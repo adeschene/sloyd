@@ -19,7 +19,7 @@ import { isShaped, shapeMap } from './shapes';
 import { nextId } from './ids';
 import { levelForLean, levelPlan, roundUp, sameLevelLine } from './levelEnds';
 import { shoulderAt, tenonAt, tenonFaults, tenonsOf, tenonStep, tenonPinKeys } from './roundTenons';
-import { legCopiesDisagree, legCopiesOffSeat, legTenonFaulted } from './tenonText';
+import { fittedMoveLinked, legCopiesDisagree, legCopiesOffSeat, legTenonFaulted } from './tenonText';
 import { dot, sub } from './vec';
 
 /**
@@ -731,7 +731,12 @@ const sameTenons = (a: readonly RoundTenon[], b: readonly RoundTenon[]) => a.len
 
 /** The plan would change nothing on world part `w` (1e-9; inv 4: a second press pushes no entry). */
 function changesNothing(w: Board, p: LegTenonPlan): boolean {
-  return near(p.length, w.length) && p.position.every((v, i) => near(v, w.position[i]!))
+  return p.position.every((v, i) => near(v, w.position[i]!)) && keepsStored(w, p);
+}
+
+/** The plan would change none of the fields `w`'s storage holds for every copy (all but `position`: a Shape user's own). */
+function keepsStored(w: Board, p: LegTenonPlan): boolean {
+  return near(p.length, w.length)
     && sameCuts(p.angleCuts, w.angleCuts, w) && (p.holes === w.holes || sameRowSet(p.holes, w.holes, w))
     && sameTenons(p.tenons, tenonsOf(w)) && p.tenons.every((t, i) => t.id === tenonsOf(w)[i]!.id)
     && sameMortiseList(p.mortises ?? [], mortisesOf(w));
@@ -912,4 +917,38 @@ export function socketPlan(doc: SloydDocument, seatId: string, diameter: number,
   }
   const holes = own.rows.map((r) => (r.id.startsWith('__socket') ? { ...r, id: nextId() } : r));
   return note ? { holes, ...legs, note } : { holes, ...legs };
+}
+
+/**
+ * fu 1125 (linked-height spec D1): the refusal of a typed move of world parts `ids` to `position`, or null. The leg follow re-fits
+ * a seated leg whose top is FITTED (`fittedTop`, Tenon the legs' own) with `fitTop`, which slides it along its axis back to the
+ * seat and re-levels its ends; on a LINKED leg those ends are on the Shape another copy uses, which did not move, so the follow
+ * refuses and the moved leg is left stale. So a leaning target whose position changes, whose Shape has another user (by
+ * `storageKey`, as `turnRefusal`: placements of one definition are not "another"), and which sits in a level seat's socket
+ * (paired BEFORE the move) with a fitted top whose re-fit at the new place would change a stored field (`keepsStored`) refuses,
+ * naming the first such target and its copies. Read by `updateBoards` and the Position fields (one decider). A re-fit that
+ * faults is not refused here (the follow skips it, as for an unlinked leg).
+ */
+export function heightRefusal(doc: SloydDocument, ids: readonly string[], position: readonly number[] | undefined): string | null {
+  if (position === undefined) return null;
+  const world = worldParts(doc);
+  const key = (x: Board) => storageKey(doc, x.id) ?? x.id;
+  for (const id of ids) {
+    const b = world.find((x) => x.id === id);
+    if (!b || !b.shape || !leans(b) || b.position.every((v, i) => v === position[i])) continue;
+    const copies = world.filter((x) => x.shape === b.shape && key(x) !== key(b));
+    if (copies.length === 0) continue;
+    const moved: Board = { ...b, position: [position[0]!, position[1]!, position[2]!] };
+    for (const seat of world) {
+      if (seat.id === b.id || leans(seat)) continue;
+      const row = seat.holes.find((r) => isSocketOf(seat, r, b));
+      if (!row || !fittedTop(seat, b, row.diameter, doc.units, row.taper)) continue;
+      const p = fitTop(seat, moved, row.diameter, doc.units, b.name, row.taper);
+      if (typeof p === 'string' || keepsStored(moved, p)) continue;
+      const names = displayNames(doc);
+      const nameOf = (x: Board) => names.get(x.id) ?? x.name;
+      return fittedMoveLinked(nameOf(b), [...new Set(copies.map(nameOf))]);
+    }
+  }
+  return null;
 }

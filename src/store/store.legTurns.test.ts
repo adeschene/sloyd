@@ -210,20 +210,15 @@ describe('fu 1120 (c) T4: a leg\'s own move and mirror carry its joint, in the s
       });
     }
   }
-  // A height move changes a fitted tenon's length: on a linked leg that tenon is on the Shape, shared with a copy that did not move.
-  // Measured: the shared tenon's re-fit would differ between the copies, so the group is refused and Front right stays stale (as
-  // before fu 1120 (c); the button then says fu 1123's words). Never Back left's tenon moved.
-  it('linked, typed Y −1/4": Back left untouched (its tenons, pins and socket); Front right left stale', () => {
+  // fu 1125: a typed height move of a linked, seated leg with fitted ends is REFUSED (`heightRefusal`): the follow would re-seat it
+  // along its axis and re-level its ends, which are on the Shape it shares with Back left (which did not move). Before fu 1125 the
+  // move was written and Front right left stale. Nothing is written, so Back left is untouched by construction.
+  it('linked, typed Y −1/4": refused, nothing written (fu 1125)', () => {
     const d0 = distinctPins();
     load(d0);
-    s().updateBoard(FR_ID(d0), { position: nudge(d0, [0, -0.25, 0]) });
-    const d1 = s().doc;
-    expect(d1).not.toBe(d0);
-    expect(JSON.stringify(builtTenons(legNamed(d1, 'Back left')))).toBe(JSON.stringify(builtTenons(legNamed(d0, 'Back left'))));
-    expect(pinKeysOf(d1, 'Back left')).toBe(pinKeysOf(d0, 'Back left'));
-    expect(JSON.stringify(pinView(d1)[2])).toBe(JSON.stringify(pinView(d0)[2]));
-    expect(socketed(d1, 'Back left')).toBe(true);
-    expect(socketed(d1, 'Front right')).toBe(false);
+    expect(s().updateBoard(FR_ID(d0), { position: nudge(d0, [0, -0.25, 0]) })).toMatch(/^Front right shares its fitted ends with Back left/);
+    expect(s().doc).toBe(d0);
+    expect(socketed(d0, 'Front right')).toBe(true);
   });
   it('unlinked, typed Y −1/4": followed and pinned, the leg\'s tenon pin keys unchanged, one undo entry', () => {
     const d0 = unlinkedPins();
