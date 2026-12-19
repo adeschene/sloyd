@@ -43,7 +43,7 @@ import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTen
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { carryDrawbore, drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
-import { followPins, followSocketPins, roundPinPlan, staleLegPins, type RoundPinSpec } from '../document/roundPinPlan';
+import { followPins, followSocketPins, legJointsKept, roundPinPlan, staleLegPins, type RoundPinSpec } from '../document/roundPinPlan';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
 import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots, withBiscuitSlots } from '../document/biscuitSlots';
@@ -1620,7 +1620,7 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
   // dragged back under its old corner). Their re-bored rows' pins are re-planned along the tenon pin's world line (D3, `lineRows`).
   if (seatsOnly) for (const id of ids) {
     const b = byId.get(id);
-    if (!b || !leans(b) || !now.has(id)) continue;
+    if (!b || !leans(b) || !now.has(id) || legJointsKept(before, after, id)) continue;
     if (world0.some((seat) => !leans(seat) && seat.holes.some((row) => isSocketOf(seat, row, b) && !holds(seat, row, b)))) moved.set(id, b);
   }
   // fu 1119: an edited seat. Its length counts too (a leg's does not): each of the three moves a face of the seat off the legs.
