@@ -1,4 +1,4 @@
-import type { Board, CutFrom, HoleRow, ProfileCut, ProfileEnd } from './types';
+import type { Board, Cut, CutFrom, HoleRow, ProfileCut, ProfileEnd } from './types';
 import type { Units } from '../units/length';
 import { biscuitSlotsAcross, slotKindWord } from './biscuitText';
 import { hasBiscuitSlots } from './biscuitSlots';
@@ -18,12 +18,12 @@ import { hasMiterKeys } from './miterKeys';
 import { keyedAcross } from './keyText';
 import { dovetailFaults, dovetailZones } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
-import { fingerSets } from './boxJoints';
+import { fingerSets, relaidFingerCuts } from './boxJoints';
 import { leans } from './lean';
 import { axisDimensions, endFacing, fromWorldOffset } from './geometry';
 import { partBounds } from './worldBounds';
 import {
-  boxJointsAcross, compoundText, crosses, curvesAndStopped, offPitch, rowTooLong, dovetailsAcross, dovetailsTooNarrow, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
+  boxJointsAcross, boxJointsOdd, boxJointsTooShort, compoundText, crosses, curvesAndStopped, offPitch, rowTooLong, dovetailsAcross, dovetailsTooNarrow, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
   thicker, tooShort,
 } from './stretchText';
 
@@ -88,11 +88,27 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   /** The end whose measured numbers gain `delta`: `far` for a near feature, the fixed end for a far one. */
   const endFor = (place: 'near' | 'far'): CutFrom => (place === 'near' ? far : fixed);
 
-  // Corner joints (S3): the layout is a function of J's span and the mate is a partition partner, so a line on J refuses;
-  // on `dim` a line in a zone refuses. `d` is never the thickness here, so `dim !== d` means `d` is J.
-  for (const f of fingerSets(b)) {
+  // Corner joints (S3): on `dim` a line in a zone refuses. `d` is never the thickness here, so `dim !== d` means `d` is J.
+  // fu 547 residue (stretch box-joint corners design R1, R2): along J a set whose span the line crosses is RE-LAID over the grown
+  // span (`relaidFingerCuts`, inv 61's layout; its cuts leave the `stretchCut` pass); one wholly on one side follows its side
+  // there, as any cut. `stretchPlan` requires the corner's mate to re-lay with it (R3). Refused: a part jointed on both dims, a
+  // shrink whose removed wood is not inside the span, too few fingers, an even count on a span-read (uneven) set.
+  const sets = fingerSets(b);
+  const relaidSets = new Map<string, Cut[]>();
+  for (const f of sets) {
     const zone: [number, number] = f.end === 'min' ? [0, f.depth] : [b[f.dim] - f.depth, b[f.dim]];
-    if (f.dim !== d || side(zone) === 'crosses') return refuse(boxJointsAcross(name));
+    if (f.dim === d) {
+      if (side(zone) === 'crosses') return refuse(boxJointsAcross(name));
+      continue;
+    }
+    const span: [number, number] = f.span ?? [0, b[d]];
+    if (side(span) !== 'crosses') continue;
+    if (sets.some((g) => g.dim === d) || band[0] < span[0] - EPS || band[1] > span[1] + EPS) return refuse(boxJointsAcross(name));
+    const out = relaidFingerCuts(f, f.layout.length + delta, far);
+    if (out === 'short') return refuse(boxJointsTooShort(name));
+    if (out === 'even') return refuse(boxJointsOdd(name));
+    relaidSets.set(f.cutIds[0]!, out);
+    for (const id of f.cutIds.slice(1)) relaidSets.set(id, []);
   }
   const dovetails = dovetailsOf(b);
   if (dovetails.length > 0) {
@@ -104,11 +120,14 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
 
   // Rectangular cuts: `stretchCut` holds the per-side rule, and a crossing cut's growth (spec §5's `cuts` row).
   let cutCrosses = false;
-  const cuts = sameList(b.cuts, (c) => {
+  const stretched = sameList(b.cuts, (c) => {
+    if (relaidSets.has(c.id)) return c;
     const out = stretchCut(b, c, d, band, far, delta);
     if (out === 'crosses') { cutCrosses = true; return c; }
     return out;
   });
+  // A re-laid set's notches take the place of its first one, in segment order.
+  const cuts = relaidSets.size === 0 ? stretched : stretched.flatMap((c) => relaidSets.get(c.id) ?? [c]);
   if (cutCrosses) return refuse(crosses(name, 'cut'));
 
   // Angle cuts: a crossing one would change its angle. One that removes nothing (`touchedRegion` null) has no span and

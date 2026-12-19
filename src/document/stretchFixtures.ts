@@ -6,6 +6,7 @@ import { createBoard, createDocument, migrateDocument } from './document';
 import type { Board, Cut, HoleRow, SloydDocument } from './types';
 import { linkByRole } from './roleLinks';
 import { applyDovetails, dovetailPlan } from './dovetails';
+import { applyBoxJoints, boxJointPlan } from './boxJoints';
 import { chiralPart } from './turnFixtures';
 
 /** A leg mortise for an apron 24.5–28.5 high: face width, across thickness, at length u 25–28 (stored from the MIN end). */
@@ -161,6 +162,26 @@ export function dovetailedDrawer(): SloydDocument {
   const plan = dovetailPlan(doc, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false });
   if (typeof plan === 'string') throw new Error(plan);
   return applyDovetails(doc, plan);
+}
+
+/**
+ * A box-jointed drawer box (fu 547 residue): the dovetailed drawer's four boards (`dovetailedDrawer`), `h` tall, box jointed by
+ * `boxJointPlan` at finger width `w` (the planner runs every end out to its mate's outside face). Board order and ids as there.
+ * J is Y at every corner; 6 tall at 1/2" fingers is 12 fingers (even), the odd finger, when there is one, at the bottom.
+ */
+export function boxJointedDrawer(o: { h?: number; w?: number; swap?: boolean } = {}): SloydDocument {
+  const h = o.h ?? 6;
+  const fb = (id: string, name: string, z: number) => createBoard({
+    id, name, posture: 'on-edge', rotation: 0, length: 12, width: h, thickness: 0.75, position: [0.5, 0, z],
+  });
+  const side = (id: string, name: string, x: number) => createBoard({
+    id, name, posture: 'on-edge', rotation: 90, length: 17.5, width: h, thickness: 0.5, position: [x, 0, 0],
+  });
+  const doc: SloydDocument = { ...createDocument('Box drawer'),
+    boards: [fb('f', 'Front', 0), fb('b', 'Back', 16.75), side('l', 'Side left', 0), side('r', 'Side right', 12.5)] };
+  const plan = boxJointPlan(doc, ['f', 'b', 'l', 'r'], { width: o.w ?? 0.5, swap: o.swap ?? false });
+  if (typeof plan === 'string') throw new Error(plan);
+  return applyBoxJoints(doc, plan);
 }
 
 /** `chiralPart('flat')` (turnFixtures: 20 long on X, 6 wide on Z, 1.5 thick; cuts c1 at length u 4–4.75, c2 at u 2–8, c3 at

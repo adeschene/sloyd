@@ -40,6 +40,15 @@ export const rowTooLong = (part: string, max: number) =>
 export interface RowCount { part: string; from: number; to: number }
 /** A box-jointed corner the line reaches (its zone on `dim`, or `d` is the corner's J). */
 export const boxJointsAcross = (part: string) => `${part} has box joints across the stretch line — move the line.`;
+/** A box-jointed corner stretched along its J without its mate (fu 547 residue, R3). */
+export const boxJointMateStays = (part: string, mate: string) =>
+  `${part}'s box joints meet ${mate}, which would not stretch with it — select both, or move the line.`;
+/** A shrink along J leaving a box-jointed corner fewer than five fingers (fu 547 residue, R2). */
+export const boxJointsTooShort = (part: string) =>
+  `${part} would be too short for its box joints — shrink less, or Box joint the corners again with narrower fingers.`;
+/** An uneven corner's re-laid set with an even count (fu 547 residue, R2): the taller part holds a finger at both edges. */
+export const boxJointsOdd = (part: string) =>
+  `${part}'s box joints need an odd number of fingers at its uneven corner — stretch by a finger more or less, or move the line.`;
 /** A dovetailed corner the line reaches on its `dim` (fu 547: along its J it re-lays itself, with its mate). */
 export const dovetailsAcross = (part: string) => `${part} has dovetails across the stretch line — move the line.`;
 /** A dovetailed corner stretched along its J without its mate (fu 547 R2). */

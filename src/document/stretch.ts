@@ -4,9 +4,10 @@ import { itemExtents } from './align';
 import { partsBounds } from './worldBounds';
 import { itemKey, storageKey, translateItems, writeBackParts } from './treeEdit';
 import { stretchPart } from './stretchPart';
-import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, copiesDiffer, dovetailMateStays, inRemovedBand, linkDiffers, type RowCount } from './stretchText';
+import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, boxJointMateStays, boxJointsAcross, copiesDiffer, dovetailMateStays, inRemovedBand, linkDiffers, type RowCount } from './stretchText';
 import { dovetailPartners } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
+import { fingerCorners, fingerSets } from './boxJoints';
 import { axisDimensions } from './geometry';
 import { EPS } from './tolerance';
 import { movesRefusal, placedMoves } from './legSockets';
@@ -199,6 +200,41 @@ export function stretchPlan(
       if (dv.dim === d) continue;
       for (const id of dovetailPartners(world, dv.id)) for (const mate of carriers.get(id) ?? []) {
         if (!grown.has(mate)) return { refused: dovetailMateStays(before.name, byId.get(mate)!.name) };
+      }
+    }
+  }
+
+  // fu 547 residue R3 (stretch box-joint corners design): a box-jointed corner re-laid along its J (`stretchPart`) stays a corner
+  // only with its mate re-laid alike. Post-condition over THE pairing (`fingerCorners`, inv 61), keyed by part id and end: every
+  // corner holding a grown part before still pairs after, with the same partner; a re-laid set no corner held before refuses
+  // (an orphan, or a misfit the pairing does not read: re-laying it alone could hide it). Skipped unless a grown part has a set.
+  if (grows.some((path) => fingerSets(byId.get(path)!).length > 0)) {
+    const pairs = (boards: readonly Board[]) => {
+      const m = new Map<string, string>();
+      for (const c of fingerCorners(boards)) {
+        const [a, b] = c.ends.map((e) => `${boards[e.part]!.id}|${e.dim}-${e.end}`) as [string, string];
+        m.set(a, b);
+        m.set(b, a);
+      }
+      return m;
+    };
+    const was = pairs(world);
+    const now2 = pairs(now);
+    const idOf = (key: string) => key.slice(0, key.lastIndexOf('|'));
+    for (const path of grows) {
+      const before = byId.get(path)!;
+      const afterSets = fingerSets(grown.get(path)!);
+      for (const f of fingerSets(before)) {
+        const key = `${path}|${f.dim}-${f.end}`;
+        const partner = was.get(key);
+        const relaid = afterSets.find((g) => g.dim === f.dim && g.end === f.end)?.layout.length !== f.layout.length;
+        if (partner === undefined) {
+          if (relaid) return { refused: boxJointsAcross(before.name) };
+          continue;
+        }
+        if (now2.get(key) === partner) continue;
+        const mate = idOf(partner);
+        return { refused: grown.has(mate) ? boxJointsAcross(before.name) : boxJointMateStays(before.name, byId.get(mate)!.name) };
       }
     }
   }

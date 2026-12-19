@@ -99,6 +99,32 @@ export function notchCuts(
   return out;
 }
 
+/**
+ * A finger set re-laid over a new length of its J span (fu 547 residue, stretch box-joint corners design R1): the stretch's ONE
+ * use of the layout (inv 61: `fingerLayout` and `notchCuts`, nothing re-derived). The set keeps its finger width, its depth, its
+ * end and where its span starts (`span[0]`, or 0); its odd finger stays at the end it is at, full fingers starting from the
+ * other end, the finger-or-notch state there kept (with no odd finger, from `start`: the caller passes the planner's start edge,
+ * J's world max). Both parts of a corner stretched together re-lay from the same world end with the same layout, so they stay
+ * exact complements (the caller confirms it: `stretchPlan`'s pairing post-condition). Ids: the set's own, in segment order; an
+ * added notch takes `<the last id>~<n>`, so the result is a pure function of the part (the preview and the action, and every
+ * occurrence of one storage, agree). `'short'` when the new layout has fewer than five fingers; `'even'` when a set read over a
+ * `span` (an uneven corner's taller part, notched at both edges) would get an even count.
+ */
+export function relaidFingerCuts(set: FingerSet, length: number, start: CutFrom): Cut[] | 'short' | 'even' {
+  const layout = fingerLayout(length, set.layout.width);
+  if (!layout) return 'short';
+  if (set.span && layout.count % 2 === 0) return 'even';
+  const anchor: CutFrom = set.oddEnd === null ? start : flipEnd(set.oddEnd);
+  const was = set.layout.count;
+  const fingerAtAnchor = anchor === 'min' ? set.fingerAtMin : fingerAtMaxOf(was, set.fingerAtMin);
+  const fingerAtMin = anchor === 'min' ? fingerAtAnchor : fingerAtMaxOf(layout.count, fingerAtAnchor);
+  const notches = Math.floor((layout.count - (fingerAtMin ? 1 : 0) + 1) / 2);
+  const last = set.cutIds[set.cutIds.length - 1]!;
+  const ids = Array.from({ length: notches }, (_, i) => set.cutIds[i] ?? `${last}~${i - set.cutIds.length + 1}`);
+  const along = positionAxisOf(set.dim, 'thickness');
+  return notchCuts(layout, fingerAtMin, flipEnd(anchor), set.dim, set.end, along, set.depth, ids, set.span?.[0] ?? 0);
+}
+
 /** A recognised box joint at one end of one dimension (§5.1). `layout` is rebuilt from what was read; `fingerAtMin`
  *  says whether `J`'s min segment carries a finger on this part, `oddEnd` which end of `J` the odd finger is at (null
  *  when every segment is `width`). Never anything world-relative. `span` (uneven-corners spec §4.3) is the part-local
