@@ -2809,7 +2809,14 @@ export const useStore = create<StoreState>((set, get) => {
       const plan = stretchPlan(get().doc, get().selectedIds, axis, size, line);
       if (plan === null) return null;
       if ('refused' in plan) return plan.refused;
-      edit(() => plan.doc);
+      // fu 1126 residue: as the Move tool, Align and spacing (`translateBoards`, `applyDeltas`): a linked leg moved apart from its
+      // copies, whose re-fit the follow would refuse, is refused before any mutation (inv 4).
+      const doc0 = get().doc;
+      const refused = movesRefusal(doc0, placedMoves(doc0, plan.doc));
+      if (refused !== null) return refused;
+      // fu 1126 residue: the leg follow (fu 1117, 1119, 1120): a stretched or moved seat re-bores its sockets under the legs that
+      // stayed, and a leg moved off its socket is re-bored with its seat, in this one edit.
+      edit((doc) => followLegs(doc, plan.doc, worldIdsUnder(doc, get().selectedIds)));
       judgeHeld();
       set({ stretchGuide: null });
       return null;
