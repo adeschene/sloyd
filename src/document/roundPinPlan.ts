@@ -459,24 +459,35 @@ export function staleLegPins(before: SloydDocument, after: SloydDocument, seatId
 /** fu 1120 (a) D4, D5: the pin of a re-seated joint planned from its LEG (tenon `t` of world part `a`, in row `r` of `b`), or null
  *  when no side of the socket part runs along the tenon pin's line. `pool`: the socket part's displaced pins (`staleLegPins`). */
 function staleSpec(doc: SloydDocument, a: Board, t: RoundTenon, b: Board, r: HoleRow, pool: readonly HoleRow[]): RoundPinSpec | null {
+  return lineSpecs(doc, a, t, b, r, pool)[0] ?? null;
+}
+
+/** Every pin spec along the tenon pin's world line, in `staleSpec`'s order of preference (its first is `staleSpec`): the row's own
+ *  side when on the line, then every face on the line in `roundPinSides`' order (fu 1120 (c) residue D3: a leg an assembly's
+ *  turn carried may need the line's OTHER face, a staked pin entering from one face only). Empty when the tenon has no pin hole. */
+export function lineSpecs(doc: SloydDocument, a: Board, t: RoundTenon, b: Board, r: HoleRow, pool: readonly HoleRow[]): RoundPinSpec[] {
   const h = roundPinHole(a, t);
-  if (!h || t.pinAt === undefined || t.pinDiameter === undefined) return null;
+  if (!h || t.pinAt === undefined || t.pinDiameter === undefined) return [];
   const line = dimAlong(b, worldDir(a, h.bit as V3));
-  if (!line) return null;
+  if (!line) return [];
   const at = legAt(frameOf(a, t, b, r), t.pinAt);
   const diameter = t.pinDiameter;
-  if (hasSocketPin(r) && r.pinAcross === line.dim) {
-    return { diameter, at, draw: 0, across: r.pinAcross, from: r.pinFrom!,
-      ...(r.pinDepth !== undefined ? { depth: r.pinDepth } : {}), ...(r.pegMaterial !== undefined ? { pegMaterial: r.pegMaterial } : {}) };
+  const out: RoundPinSpec[] = [];
+  const own = hasSocketPin(r) && r.pinAcross === line.dim;
+  if (own) {
+    out.push({ diameter, at, draw: 0, across: r.pinAcross!, from: r.pinFrom!,
+      ...(r.pinDepth !== undefined ? { depth: r.pinDepth } : {}), ...(r.pegMaterial !== undefined ? { pegMaterial: r.pegMaterial } : {}) });
   }
-  const side = roundPinSides(doc, a.id, t.id, { diameter, at }).find((x) => x.across === line.dim);
-  if (!side) return null;
   // A depth is a face's: a stopped pool takes this side's own stop, never a number typed from another face. No pool (nothing
   // displaced), as the default pin on a staked joint: stopped.
   const stopped = pool.every((x) => x.pinDepth !== undefined);
   const peg = pool.length > 0 && pool.every((x) => x.pegMaterial !== undefined && x.pegMaterial === pool[0]!.pegMaterial) ? pool[0]!.pegMaterial : undefined;
-  return { diameter, at, draw: 0, across: side.across, from: side.from,
-    ...(stopped && side.stoppedLength !== undefined ? { depth: side.stoppedLength } : {}), ...(peg !== undefined ? { pegMaterial: peg } : {}) };
+  for (const side of roundPinSides(doc, a.id, t.id, { diameter, at })) {
+    if (side.across !== line.dim || (own && side.from === r.pinFrom)) continue;
+    out.push({ diameter, at, draw: 0, across: side.across, from: side.from,
+      ...(stopped && side.stoppedLength !== undefined ? { depth: side.stoppedLength } : {}), ...(peg !== undefined ? { pegMaterial: peg } : {}) });
+  }
+  return out;
 }
 
 /** The suggested pin diameter (spec R7), from the tenon alone (fu 1110 (f): the panel's "(suggested)" label reads it on every
@@ -640,7 +651,7 @@ function pinReading(doc: SloydDocument, k: { a: string; t: string; b: string; r:
  *   groups). A seat EDIT is not only a re-bore: the same edit can misalign another joint (a plumb drawbore), which D3's
  *   premise does not cover and which must keep its pin and draw.
  */
-export function followSocketPins(before: SloydDocument, after: SloydDocument, rows?: ReadonlySet<string>): SloydDocument {
+export function followSocketPins(before: SloydDocument, after: SloydDocument, rows?: ReadonlySet<string>, lineRows?: ReadonlySet<string>): SloydDocument {
   if (after === before) return after;
   // fu 1117: a seat turned (or put in another posture) carries its rows' pin sides in its OWN frame, so a stored side now faces
   // another way in the room; every re-bored pin row of such a part first takes the face now facing where it did (`turnedSide`),
@@ -666,6 +677,18 @@ export function followSocketPins(before: SloydDocument, after: SloydDocument, ro
     if (pinReading(doc, k)?.state !== 'misaligned') continue; // pinned already (an earlier closure), half or no pin
     const was = pinReading(before, k);
     if (was !== null && was.state !== 'pinned' && was.state !== 'drawbored') continue;
+    // fu 1120 (c) residue D3 (assembly-legs design): a leg an assembly's turn or mirror carried holds its pin, and the row's side
+    // goes along the tenon pin's WORLD line (`staleSpec`, fu 1120 (a) D4: the row's own side when on it, else the nearest face on
+    // it), depth and peg wood the row's: the stored side (`pinOnLeg`) no longer runs along a quarter-turned leg's pin.
+    // The line's faces are tried in order (`lineSpecs`): a staked pin enters from one face only, and a half turn puts it on the other.
+    const t1 = tenonsOf(a1).find((x) => x.id === j.tenon), r1 = b1.holes.find((x) => x.id === j.row);
+    if (lineRows?.has(j.row) && t1 && r1) {
+      for (const spec of lineSpecs(doc, a1, t1, b1, r1, [r1])) {
+        const next = repinOne(doc, a1.id, j.tenon, spec);
+        if (next) { doc = next; break; }
+      }
+      continue;
+    }
     const spec = pinOnLeg(doc, a1.id, j.tenon);
     if (spec === null) continue;
     doc = repinOne(doc, a1.id, j.tenon, spec) ?? doc;
