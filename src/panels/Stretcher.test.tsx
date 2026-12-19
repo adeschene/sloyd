@@ -433,3 +433,44 @@ describe('a typed tenon depth on the readout (fu 479)', () => {
     expect(screen.queryByLabelText('Depth into Leg A')).toBeNull();
   });
 });
+
+describe('the Stretcher section for two rails (H stretchers, fu 476)', () => {
+  /** The square stool with its two side rungs at 6" (front leg to back leg), named Left side and Right side. */
+  const withSides = () => {
+    s().replaceDocument(squareStoolDocument());
+    for (const [a, b, n] of [['Front left', 'Back left', 'Left side'], ['Front right', 'Back right', 'Right side']] as const) {
+      act(() => { expect(s().addStretcher([id(a), id(b)], 6, 1, 5 / 8)).toBeNull(); });
+      const r = s().selectedIds[0]!;
+      act(() => s().updateBoards([r], { name: n }));
+    }
+    return s().doc;
+  };
+
+  it('shows for two side rungs, defaults its height to theirs, and Add puts the middle rung between them', async () => {
+    const doc = withSides();
+    open(doc, 'Left side', 'Right side');
+    expect(heading()).toBeInTheDocument();
+    expect(input('Height').value).toBe('6"');
+    // Not the Apron section: aprons stay leg-to-leg.
+    expect(screen.queryByRole('heading', { name: 'Apron' })).toBeNull();
+    await userEvent.click(addButton());
+    expect(screen.queryByRole('alert')).toBeNull();
+    const added = world().find((b) => b.id === s().selectedIds[0])!;
+    expect(added.name.startsWith('Stretcher')).toBe(true);
+    const f = stretcherOf(world(), added)!;
+    expect(f.seated).toBe(true);
+    expect(f.legs.map((l) => l.name).sort()).toEqual(['Left side', 'Right side']);
+    // Its own panel: the readout between the two rails, one undo entry back to the two rails alone.
+    expect(screen.getByText(/^Between (Left|Right) side and (Left|Right) side, 6" up/)).toBeInTheDocument();
+    act(() => s().undo());
+    expect(world().some((b) => b.id === added.id)).toBe(false);
+  });
+
+  it('does not show for a side rung and a leg, or a side rung and the seat', () => {
+    const doc = withSides();
+    open(doc, 'Left side', 'Front left');
+    expect(heading()).toBeNull();
+    select('Left side', 'Seat');
+    expect(heading()).toBeNull();
+  });
+});
