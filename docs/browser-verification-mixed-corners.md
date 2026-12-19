@@ -14,5 +14,6 @@ own sections, never by script.
 | 3 | Front + both sides again, Box joint the corners: "Front has dovetails in its length min end, where the box joints go — remove them first." (R1); nothing changed | PASS |
 | 4 | All four, Overall size Height 8: preview `6" → 8": grows Front, Back, Side left, Side right`; Stretch: Back 16 notches, each side 8 (16 fingers at 1/2"), the dovetails kept (4 tails); no console errors | PASS |
 | 5 | Undo: 6" with 12 / 6 / 6 cuts and every dovetail; Redo: 8" with 16 / 8 / 8; no console errors | PASS |
+| 6 | After the review fix (`d3748c3c`, reloaded): Plans: the exploded view and the side's elevation draw fingers at the back end and dovetails at the front; the key reads `A Through dovetails, 4 tails, 1:8 (4×)` and `B Box joint, 16 fingers 1/2" wide (2×)`; no console errors | PASS |
 
-5/5 PASS.
+6/6 PASS. Checks 1–5 ran at `b2f737be`; the later fix touches only the move-out (fu 982), which they do not exercise.
