@@ -470,7 +470,11 @@ describe('stretchPlan: a bookcase (spec §10)', () => {
         expect(b.length).toBe(40);
         expect(b.holes.map((r) => [r.station, r.count, r.pitch])).toEqual([[3, 18, 2], [3, 18, 2]]);
       }
+      // The preview's rows (fu 546 review): every row whose count changed, in grows order.
+      expect(p.rows).toEqual([...Array(2).fill({ part: 'Left side', from: 16, to: 18 }), ...Array(2).fill({ part: 'Right side', from: 16, to: 18 })]);
     }
+    const plain = bookcase();
+    expect(ok(stretchPlan(plain, rootIds(plain), 1, 40, 18)).rows).toEqual([]); // no full rows: nothing re-laid
   });
   it('full-height pin rows: a line through a bore, or a stretch that is not whole pitches, still refuses (fu 546)', () => {
     const doc = bookcase({ full: true });

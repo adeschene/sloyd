@@ -60,6 +60,14 @@ describe('StretchSection', () => {
     expect(previewText({ from: 48, to: 54, moves: [], stays: ['a'] }, ['Top'], u)).toBe('48" → 54": grows Top · moves 0 · 1 stay');
   });
 
+  it('previewText names every hole row a stretch re-lays, alike ones counted (fu 546 review)', () => {
+    const u = { display: 'imperial-fractional', precision: 16 } as const;
+    const rows = [{ part: 'Side', from: 16, to: 18 }, { part: 'Side', from: 16, to: 18 }, { part: 'Rail', from: 2, to: 1 }];
+    expect(previewText({ from: 36, to: 40, moves: [], stays: [], rows }, ['Side', 'Rail'], u))
+      .toBe('36" → 40": grows Side, Rail · Side\'s hole row 16 → 18 holes ×2 · Rail\'s hole row 2 → 1 holes');
+    expect(previewText({ from: 36, to: 40, moves: [], stays: [], rows: [] }, ['Side'], u)).toBe('36" → 40": grows Side');
+  });
+
   it('one part: arm, preview, Stretch, one undo restores', () => {
     loadPart('Top');
     view();

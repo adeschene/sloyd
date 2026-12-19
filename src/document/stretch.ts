@@ -4,7 +4,7 @@ import { itemExtents } from './align';
 import { partsBounds } from './worldBounds';
 import { itemKey, storageKey, translateItems, writeBackParts } from './treeEdit';
 import { stretchPart } from './stretchPart';
-import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, copiesDiffer, inRemovedBand, linkDiffers } from './stretchText';
+import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, copiesDiffer, inRemovedBand, linkDiffers, type RowCount } from './stretchText';
 import { EPS } from './tolerance';
 import { movesRefusal, placedMoves } from './legSockets';
 
@@ -27,6 +27,8 @@ export interface StretchPlan {
   moves: string[];
   /** Node paths left as they are, in tree order. */
   stays: string[];
+  /** Every hole row whose count the stretch changes (a re-laid row, fu 546), in `grows` order: the preview names them. */
+  rows: RowCount[];
 }
 
 
@@ -188,7 +190,14 @@ export function stretchPlan(
   const movedApart = movesRefusal(doc, placedMoves(doc, after));
   if (movedApart !== null) return { refused: movedApart };
 
-  return { axis, line, delta, from, to: size, doc: after, grows, moves, stays };
+  const rows: RowCount[] = grows.flatMap((path) => {
+    const before = byId.get(path)!;
+    return grown.get(path)!.holes.flatMap((r) => {
+      const was = before.holes.find((x) => x.id === r.id);
+      return was && was.count !== r.count ? [{ part: before.name, from: was.count, to: r.count }] : [];
+    });
+  });
+  return { axis, line, delta, from, to: size, doc: after, grows, moves, stays, rows };
 }
 
 /** `b` moved whole by `delta` on world axis `k`. */

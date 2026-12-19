@@ -539,6 +539,17 @@ describe('stretchPart: a hole row re-laid at its pitch (fu 546)', () => {
     expect(refused(run(rail({ holes: [pins()] }), 0, 10, 5)))
       .toBe("Rail's hole row crosses the stretch line — stretch by a whole number of its 2\" pitch, or move the line.");
   });
+  it('a re-lay past HOLE_COUNT_MAX refuses (the loader would drop the row); one landing exactly on it passes (fu 546 review)', () => {
+    const fine = (count: number) => pins({ station: 1, count, pitch: 1 / 16, diameter: 1 / 32 }); // u 1, 1 1/16, …
+    const at = 7.28125; // between the bores at 7 1/4 and 7 5/16
+    expect(refused(run(rail({ length: 40, holes: [fine(500)] }), 0, at, 1 / 4))).toBe("Rail's hole row would have more than 500 holes — stretch it less, or move the line.");
+    expect(ok(run(rail({ length: 40, holes: [fine(496)] }), 0, at, 1 / 4)).holes[0]!.count).toBe(500);
+  });
+  it('a metric pitch an imperial fraction cannot reach is named in millimetres too (fu 546 review)', () => {
+    const mm32 = 32 / 25.4;
+    expect(refused(run(rail({ length: 40, holes: [pins({ station: 3, count: 5, pitch: mm32 })] }), 0, 3 + 1.5 * mm32, 1)))
+      .toBe("Rail's hole row crosses the stretch line — stretch by a whole number of its 1-1/4\" (32 mm) pitch, or move the line.");
+  });
   it('a line through a bore: the old sentence (only moving the line helps)', () => {
     expect(refused(run(rail({ holes: [pins()] }), 0, 9, 6))).toBe("Rail's hole row crosses the stretch line — move the line.");
   });

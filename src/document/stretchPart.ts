@@ -6,7 +6,7 @@ import { stretchCut } from './cuts';
 import { rebaseAngleCuts, rebaseCurves, rebaseProfiles } from './resizeEnd';
 import { rebaseHoles } from './holeRebase';
 import { hasCompoundCut, throughOf, touchedRegion } from './angleCuts';
-import { holeRegion } from './holes';
+import { HOLE_COUNT_MAX, holeRegion } from './holes';
 import { honouredHoles } from './holeFaults';
 import { curveOutline, uvDims } from './curves';
 import { endPos, runDim } from './profiles';
@@ -23,7 +23,7 @@ import { leans } from './lean';
 import { axisDimensions, endFacing, fromWorldOffset } from './geometry';
 import { partBounds } from './worldBounds';
 import {
-  boxJointsAcross, compoundText, crosses, curvesAndStopped, offPitch, dovetailsAcross, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
+  boxJointsAcross, compoundText, crosses, curvesAndStopped, offPitch, rowTooLong, dovetailsAcross, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
   thicker, tooShort,
 } from './stretchText';
 
@@ -127,10 +127,11 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   });
 
   /** A crossing row re-laid at its pitch (fu 546), `null` when it cannot be (a bore across the band, or none left), `'pitch'`
-   *  when the holes kept in the wood do not lie on one lattice of its pitch. Each hole's distance from the row's own end `E` (`alongFrom`): a near one keeps it when `E` is the fixed end and gains `δ` when `E` moves; a far one
+   *  when the holes kept in the wood do not lie on one lattice of its pitch, `'cap'` past `HOLE_COUNT_MAX` (the loader drops such a
+   *  row and `capFault` counts it as none: the store's gate would let it through). Each hole's distance from the row's own end `E` (`alongFrom`): a near one keeps it when `E` is the fixed end and gains `δ` when `E` moves; a far one
    *  the other way round; a bore inside a shrink's removed band is dropped. The rest must sit on `first + j·pitch` (1e-9): the new
    *  row runs from the least to the greatest, every lattice point a hole (a grow's gap filled). */
-  function relay(r: HoleRow): HoleRow | null | 'pitch' {
+  function relay(r: HoleRow): HoleRow | null | 'pitch' | 'cap' {
     // A row NOT along `d`, or of one bore (or a zero pitch), has every bore at one span on `d`: crossing, each bore crosses the band
     // (null below), or a shrink's band holds them all (none kept, null). So only a row along `d` reaches the lattice.
     const moves = r.alongFrom === far;
@@ -150,6 +151,7 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
     const last = Math.max(...kept);
     const steps = Math.round((last - first) / r.pitch);
     for (const v of kept) { const j = Math.round((v - first) / r.pitch); if (Math.abs(first + j * r.pitch - v) > EPS) return 'pitch'; }
+    if (steps + 1 > HOLE_COUNT_MAX) return 'cap';
     return { ...r, station: first, count: steps + 1 };
   }
 
@@ -175,10 +177,11 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
     if (rowSide[i] !== 'crosses') continue;
     if (x === null) return refuse(crosses(name, 'hole row'));
     if (x === 'pitch') return refuse(offPitch(name, b.holes[i]!.pitch, units));
+    if (x === 'cap') return refuse(rowTooLong(name, HOLE_COUNT_MAX));
   }
   const holes = sameList(b.holes, (r, i) => {
     const x = relaid[i];
-    if (x !== null && x !== undefined && x !== 'pitch') return x;
+    if (x !== null && x !== undefined && x !== 'pitch' && x !== 'cap') return x;
     const tmp = { ...b, holes: [r] };
     rebaseHoles(tmp, d, endFor(rowSide[i] as 'near' | 'far'), delta);
     return tmp.holes[0]!;

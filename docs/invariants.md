@@ -3871,7 +3871,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         in the wood (near fixed, far moving `δ` with the far end, a bore inside a shrink's removed wood dropped), the rest required
         on one lattice of the pitch (1e-9), the new row from the least to the greatest with every lattice point a hole (a grow's
         gap filled by whole pitches); off the lattice it refuses naming the pitch (`offPitch`); a bore across a band edge keeps the
-        crossing sentence. A row's mate (a dowel or cam partner) is not re-planned with it.
+        crossing sentence; past `HOLE_COUNT_MAX` it refuses (`rowTooLong`: the loader would drop the row and `capFault` counts it as
+        none). The plan lists every row whose count changed (`StretchPlan.rows`) and the preview names them. A row's mate (a dowel
+        or cam partner) is not re-planned with it; a filled hole landing in a cut the same stretch lengthened is a kept fault.
       - **Profiles are judged per STATION**: each station on a side running along `d` is judged by its position and rebased alone
         (a one-station probe through `rebaseProfiles`), so a run along `d` across the line grows by `δ`; `through` ends and `loop`
         runs need nothing. A part with curves and a STOPPED profile (any station: not `loop`, not `through` at both ends) refuses

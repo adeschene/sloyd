@@ -1,4 +1,4 @@
-import { formatLength, type Units } from '../units/length';
+import { formatLength, formatMm, isMetric, parseLength, type Units } from '../units/length';
 
 /**
  * The stretch's copy (parametric-resize spec §4–§6; Global Constraints, verbatim): the ONE home of every refusal sentence.
@@ -21,7 +21,23 @@ export const compoundText = (part: string) => `${part} has a compound end cut, s
 export const crosses = (part: string, word: string) => `${part}'s ${word} crosses the stretch line — move the line.`;
 /** A hole row the line runs between, re-laid only by whole pitches (fu 546): the stretch is not one. */
 export const offPitch = (part: string, pitch: number, units: Units) =>
-  `${part}'s hole row crosses the stretch line — stretch by a whole number of its ${formatLength(pitch, units)} pitch, or move the line.`;
+  `${part}'s hole row crosses the stretch line — stretch by a whole number of its ${pitchText(pitch, units)} pitch, or move the line.`;
+
+/** A pitch as the user can type it back: a metric pitch in an imperial project that no fraction at its precision reaches gets
+ *  its millimetres too (`1-1/4" (32 mm)`), since a length field reads `32mm` in either units (fu 546 review). */
+function pitchText(pitch: number, units: Units): string {
+  const text = formatLength(pitch, units);
+  if (isMetric(units)) return text;
+  const back = parseLength(text, units);
+  return back !== null && Math.abs(back - pitch) <= 1e-9 ? text : `${text} (${formatMm(pitch, 1)})`;
+}
+
+/** A re-laid hole row past `HOLE_COUNT_MAX` (fu 546): the loader would drop it. */
+export const rowTooLong = (part: string, max: number) =>
+  `${part}'s hole row would have more than ${max} holes — stretch it less, or move the line.`;
+
+/** A row whose hole count a stretch changes (fu 546), for the preview: the user sees holes added or dropped before pressing. */
+export interface RowCount { part: string; from: number; to: number }
 /** A box-jointed corner the line reaches (its zone on `dim`, or `d` is the corner's J). */
 export const boxJointsAcross = (part: string) => `${part} has box joints across the stretch line — move the line.`;
 /** A dovetailed corner the line reaches (its zone on `dim`, or `d` is the corner's J). */
@@ -64,6 +80,23 @@ export const STRETCH_CANCEL = 'Cancel';
 /** The preview line: `<from> → <to>: grows <names> · moves <n> · <m> stay`. `names` are the grown parts' names in plan
  *  order: the first 4, then ` +N`; none reads `grows nothing`. `moves` counts occurrences (the plan's list, undeduped). */
 export function previewText(
+  plan: { from: number; to: number; moves: readonly string[]; stays: readonly string[]; rows?: readonly RowCount[] }, names: string[],
+  units: Units,
+): string {
+  return previewHead(plan, names, units) + rowsText(plan.rows ?? []);
+}
+
+/** ` · Side's hole row 16 → 18 holes`, one per distinct change, a repeat counted (` ×2`): two rows of one part alike read once. */
+function rowsText(rows: readonly RowCount[]): string {
+  const seen = new Map<string, number>();
+  for (const r of rows) {
+    const t = `${r.part}'s hole row ${r.from} → ${r.to} holes`;
+    seen.set(t, (seen.get(t) ?? 0) + 1);
+  }
+  return [...seen].map(([t, n]) => ` · ${t}${n > 1 ? ` ×${n}` : ''}`).join('');
+}
+
+function previewHead(
   plan: { from: number; to: number; moves: readonly string[]; stays: readonly string[] }, names: string[], units: Units,
 ): string {
   const grown = names.length === 0 ? 'nothing' : names.slice(0, 4).join(', ') + (names.length > 4 ? ` +${names.length - 4}` : '');
