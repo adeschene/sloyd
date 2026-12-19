@@ -275,6 +275,21 @@ describe('the Saw kerf field (fu 98)', () => {
   });
 });
 
+// Fu 487/499: the proud allowance, typed per project beside the glue-up allowances; 0 (off) by default.
+describe('the proud allowance field (fu 487/499)', () => {
+  it('shows 0, writes a typed allowance as one edit, and refuses past 1/8"', async () => {
+    load({ name: 'Top', length: 40, width: 22 });
+    render(<CutList onClose={() => {}} />);
+    const p = screen.getByLabelText('Proud allowance');
+    expect(p).toHaveValue('0"');
+    await userEvent.clear(p); await userEvent.type(p, '1/16{Enter}');
+    expect(useStore.getState().doc.stock.proud).toBe(1 / 16);
+    await userEvent.clear(p); await userEvent.type(p, '3/16{Enter}');
+    expect(screen.getByText(/Must be at most/)).toBeInTheDocument();
+    expect(useStore.getState().doc.stock.proud).toBe(1 / 16);
+  });
+});
+
 // Fu 557: the glue-up allowances, typed per project beside Saw kerf (inside the same EditLock), one undoable edit each.
 describe('the glue-up allowance fields (fu 557)', () => {
   it('show the project allowances and write typed ones', async () => {
@@ -285,7 +300,7 @@ describe('the glue-up allowance fields (fu 557)', () => {
     expect(l).toHaveValue('1"');
     await userEvent.clear(w); await userEvent.type(w, '1/4{Enter}');
     await userEvent.clear(l); await userEvent.type(l, '2{Enter}');
-    expect(useStore.getState().doc.stock).toEqual({ kerf: 0.125, glueWidth: 0.25, glueLength: 2 });
+    expect(useStore.getState().doc.stock).toEqual({ kerf: 0.125, glueWidth: 0.25, glueLength: 2, proud: 0 });
   });
   it('refuse past 1/2" and 6", keeping the stored values', async () => {
     load({ name: 'Top', length: 40, width: 22 });
@@ -294,7 +309,7 @@ describe('the glue-up allowance fields (fu 557)', () => {
     await userEvent.clear(w); await userEvent.type(w, '3/4{Enter}');
     await userEvent.clear(l); await userEvent.type(l, '7{Enter}');
     expect(screen.getAllByText(/Must be at most/)).toHaveLength(2);
-    expect(useStore.getState().doc.stock).toEqual({ kerf: 0.125, glueWidth: 0.125, glueLength: 1 });
+    expect(useStore.getState().doc.stock).toEqual({ kerf: 0.125, glueWidth: 0.125, glueLength: 1, proud: 0 });
   });
   it('are locked while exploded (inv 47)', () => {
     load({ name: 'Top', length: 40, width: 22 });

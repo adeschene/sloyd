@@ -428,3 +428,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     **A later joint that would meet is STAGGERED** (a shop-made one narrowed too, else skipped); earlier and stored mortises never move (the full text). **LINKED legs: the FACE RULE** (`faceRuleFor`). **On LINKED parts Loose tenon plans the UNION** (the full text).
     **Doubled rows**: as inv 68's; Auto doubles only where two SOUND rows fit. **Round ends**: on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`).
 
+72. **A proud allowance is what is CUT, never the model; `proud.ts` is its ONE home** (`proudEnds`: finger-set and THROUGH-dovetail ends
+    without an end band; `cutSize`/`proudCutStock`: core plus allowance, the same object at 0). Cut list rows, Buying, nesting, labels
+    and glue-up strips read it; the joint lines print the depth to cut; one proud line (stations from the FINISHED end; diagrams finished).
+    Nothing stored moves; at 0 byte for byte as before (fu 487/499, schema 77).

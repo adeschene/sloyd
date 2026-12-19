@@ -1,5 +1,6 @@
 import type { BandType, Board, CornerRule, ProfileSide } from './types';
 import { bandFaultText, bandFaults, bandsMeetAtCorner, coreSize, sameSide } from './banding';
+import { cutSize } from './proud';
 import type { BandFaultKind } from './banding';
 import { edgeName } from './holeText';
 import { formatLength, formatSize, type Units } from '../units/length';
@@ -43,11 +44,13 @@ export function bandLine(board: Board, types: readonly BandType[], units: Units)
 }
 
 /** The part diagram's second band note (Q1): the diagram is drawn at the FINISHED size, so say what is cut. Null when the
- *  core is the finished size (tape, or every band faulted). */
-export function coreNote(board: Board, types: readonly BandType[], units: Units): string | null {
+ *  core is the finished size (tape, or every band faulted). The size printed is what is CUT (`cutSize`: the core plus any proud
+ *  end, inv 72, so it agrees with the row); whether the note shows at all is still the band's question alone. */
+export function coreNote(board: Board, types: readonly BandType[], units: Units, proud = 0): string | null {
   const core = coreSize(board, types);
   if (core.length === board.length && core.width === board.width) return null;
-  return `Drawn at the finished size; cut ${formatLength(core.length, units)} × ${formatLength(core.width, units)} before banding.`;
+  const cut = cutSize(board, types, proud);
+  return `Drawn at the finished size; cut ${formatLength(cut.length, units)} × ${formatLength(cut.width, units)} before banding.`;
 }
 
 /** fu 781 (a draft for the copy review): a band TYPE's thickness edit (Materials & prices) that would ADD a fault to a joint

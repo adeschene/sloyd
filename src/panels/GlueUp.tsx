@@ -1,5 +1,5 @@
 import { useStore } from '../store/store';
-import { coreSize } from '../document/banding';
+import { cutSize } from '../document/proud';
 import { GLUE_MAX_STRIPS, glueStrips, glueUpStrips } from '../document/glueStrips';
 import { isSheetGood, type Board } from '../document/types';
 import { formatSize } from '../units/length';
@@ -19,13 +19,15 @@ export function GlueUp({ board }: { board: Board }) {
   const units = useStore((s) => s.doc.units);
   const allow = useStore((s) => s.doc.stock);
   const bandTypes = useStore((s) => s.doc.bandTypes);
+  const proud = useStore((s) => s.doc.stock.proud);
   const why = board.grain === 'thickness' ? 'End grain is not glued up from strips: this setting is ignored.'
     : isSheetGood(board.material) ? 'A sheet good is not glued up from strips: this setting is ignored.' : null;
   if (why !== null && board.glueUp === undefined) return null;
   const remove = <button onClick={() => updateBoard(board.id, { glueUp: undefined })}>Remove glue-up</button>;
   const n = glueUpStrips(board);
-  // The strip size from the ONE geometry, on the CORE-sized part (inv 54), as the cut list and Buying size them.
-  const strip = n === null ? null : glueStrips({ ...board, ...coreSize(board, bandTypes) }, n, allow)[0]!;
+  // The strip size from the ONE geometry, on the CUT-sized part (the core, inv 54, plus any proud end, inv 72), as the cut list and
+  // Buying size them.
+  const strip = n === null ? null : glueStrips({ ...board, ...cutSize(board, bandTypes, proud) }, n, allow)[0]!;
   return (
     <>
       <h3>Glue-up</h3>

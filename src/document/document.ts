@@ -1,6 +1,6 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
 import { GLUE_MAX_STRIPS } from './glueStrips';
-import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, isSheetGood, isCustomMaterialId, materialKind } from './types';
+import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, DEFAULT_PROUD, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, PROUD_LIMIT, isSheetGood, isCustomMaterialId, materialKind } from './types';
 import type {
   Board, BoardGlueUp, BiscuitSize, DominoSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, BoltDeclaration, HardwareUse, Lean,
@@ -534,8 +534,12 @@ export type { Section, SectionAxis } from './section';
  * Harm a v75 build would do: `validateHoleRows` and the round tenon validator rebuild the pin groups from their known keys and drop
  * the stop and the angles without a word, so a staked leg's pin reads as a square through pin: its tenon bore is drawn square, the
  * seat's bore runs out of the far edge, the joint reads misaligned, and the next autosave erases them. So a v76 file must be refused.
+ * v77 (fu 487/499, proud ends spec §4.1): `stock.proud` (inches, the proud allowance; absent or outside [0, 1/4") → 0, as `kerf`).
+ * Document-level, no step (absent means off). Harm a v76 build would do: its loader rebuilds `stock` key by key and drops `proud`;
+ * the next autosave erases it, and the cut list, Buying and nesting silently go back to flush sizes: every jointed part bought and
+ * cut short of proud. So a v77 file must be refused by a v76 build.
  */
-export const CURRENT_VERSION = 76;
+export const CURRENT_VERSION = 77;
 
 export class DocumentError extends Error {
   /**
@@ -654,7 +658,7 @@ export function createDocument(name = 'Untitled'): FlatDocument {
     version: CURRENT_VERSION,
     name,
     units: { display: 'imperial-fractional', precision: 16 },
-    stock: { kerf: DEFAULT_KERF, glueWidth: DEFAULT_GLUE_WIDTH, glueLength: DEFAULT_GLUE_LENGTH },
+    stock: { kerf: DEFAULT_KERF, glueWidth: DEFAULT_GLUE_WIDTH, glueLength: DEFAULT_GLUE_LENGTH, proud: DEFAULT_PROUD },
     guides: [],
     views: [],
     dimensions: [],
@@ -2167,12 +2171,14 @@ export function migrateDocument(raw: unknown): SloydDocument {
       : DEFAULT_KERF;
   // Schema 53 (fu 557): the glue-up allowances, read and defaulted exactly as `kerf` (absent, non-numeric or outside [0, limit) →
   // the default; the limits are typos, not glue-ups).
-  const allowance = (key: 'glueWidth' | 'glueLength', limit: number, fallback: number): number => {
+  const allowance = (key: 'glueWidth' | 'glueLength' | 'proud', limit: number, fallback: number): number => {
     const v = typeof rawStock === 'object' && rawStock !== null && !Array.isArray(rawStock) ? (rawStock as Record<string, unknown>)[key] : undefined;
     return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < limit ? v : fallback;
   };
   const glueWidth = allowance('glueWidth', GLUE_WIDTH_LIMIT, DEFAULT_GLUE_WIDTH);
   const glueLength = allowance('glueLength', GLUE_LENGTH_LIMIT, DEFAULT_GLUE_LENGTH);
+  // Schema 77 (fu 487/499): the proud allowance, read and defaulted the same way.
+  const proud = allowance('proud', PROUD_LIMIT, DEFAULT_PROUD);
 
   // Document-level, so — exactly like `stock` and unlike rotation, posture and
   // cuts — this has NO rawBoards.map step. There is no per-board version of a
@@ -2210,7 +2216,7 @@ export function migrateDocument(raw: unknown): SloydDocument {
     version: CURRENT_VERSION,
     name: typeof d.name === 'string' && d.name ? d.name : 'Untitled',
     units: { display, precision },
-    stock: { kerf, glueWidth, glueLength },
+    stock: { kerf, glueWidth, glueLength, proud },
     guides,
     views: validateViews(d.views),
     dimensions: validateDimensions(d.dimensions),

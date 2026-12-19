@@ -14,8 +14,8 @@ const unrough = (s: ShopSettings = defaultShop()): ShopSettings => ({ ...s, mate
  * diagram's pattern ids) counts renders, so a render before this one would change the bytes for a reason that is not ours.
  */
 /** Fu 557's two fields each take a `useId` tick (DimensionField) BEFORE the part diagrams render, so every diagram's pattern id
- *  (`hatchr<n>`, `crossr<n>`: PartDiagram's stripped `useId`) moves up by exactly 2: moved back here, nothing else touched. */
-const unshifted = (html: string) => html.replace(/(hatch|cross)r([0-9a-z]+)/g, (_m, kind: string, n: string) => `${kind}r${(parseInt(n, 32) - 2).toString(32)}`);
+ *  (`hatchr<n>`, `crossr<n>`: PartDiagram's stripped `useId`) moves up by exactly 2 (3 with fu 487/499's Proud allowance): moved back here, nothing else touched. */
+const unshifted = (html: string) => html.replace(/(hatch|cross)r([0-9a-z]+)/g, (_m, kind: string, n: string) => `${kind}r${(parseInt(n, 32) - 3).toString(32)}`);
 
 it('identity: a dovetail-free sheet (a dado row drawn, a plain row) renders byte for byte as before this round', () => {
   useStore.getState().replaceDocument({ ...createDocument('Id'), boards: [
@@ -37,6 +37,10 @@ it('identity: a dovetail-free sheet (a dado row drawn, a plain row) renders byte
   const glue = [...container.querySelectorAll('.cutlist-glue')];
   expect(glue.map((e) => e.textContent)).toEqual(['Glue-up width allowance', 'Glue-up length allowance']);
   for (const e of glue) e.remove();
+  // fu 487/499's proud allowance field (beside them, a third `useId` tick, moved back in `unshifted`): asserted, then removed.
+  const proud = [...container.querySelectorAll('.cutlist-proud')];
+  expect(proud.map((e) => e.textContent)).toEqual(['Proud allowance']);
+  for (const e of proud) e.remove();
   // fu 996's total stock weight: asserted, then removed.
   const total = container.querySelector('.cutlist-buying-weight-total')!;
   expect(total.textContent).toBe('Stock to buy: about 11 lb');

@@ -30,6 +30,7 @@
 | edge profiles | `profiles.ts`, `profilePath.ts`, `sweep.ts` and kin; AI `profileWorld.ts` (inv 48, 53) |
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
+| proud allowance (what is cut past a jointed end) | `proud.ts` (inv 72); words `proudText.ts` |
 | box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
 | corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
@@ -1296,6 +1297,12 @@ src/
 │   │                     read by strips, tapeRuns (line chords clipped, arcs whole) and glueLines (F1: nothing after give-way, nothing);
 │   │                     tests bandingVisible.test.ts (+ generate/joints/bandingVisible.joined.test.ts, the metric applyJoints case)
 │   ├── bandText.ts       bandLine (THE band line, moved from cutlist.ts), coreNote (`Drawn at the finished size; cut … before banding.`) (→ units), edgingMeetsText (fu 781: a band type thickness edit that adds a joint feature's fault, Materials & prices)
+│   ├── proud.ts          THE proud allowance (inv 72, fu 487/499, schema 77; no `units`): proudEnds (finger-set and THROUGH-dovetail ends, none
+│   │                     under an end band), cutSize (the banding core plus the allowance per proud end; the core at 0), proudCutStock
+│   │                     (cutStock with the same; the same array at 0). Read by cutlist.ts (row size and key, setup lines), purchase.ts,
+│   │                     labels.ts, GlueUp.tsx. The model is never changed.
+│   ├── proudText.ts      proudLine (THE proud line: cut long at which ends, what stands proud, stations from the finished end, the
+│   │                     diagrams finished) (→ units)
 │   ├── bandWorld.ts      THE world-words band converter (inv 54; AI-bands; model-facing, no → units edge): mintBandTypes (ONE design-wide pass:
 │   │                     `veneer` → the built-in, a type id → itself, `solid <m>` → the project's first 1/4in solid type of m, else ONE minted
 │   │                     `<Label> edging`; idOf throws on a key never given), bandsFor (world bands → stored, canonical; shape faults: a broad face,
@@ -2145,8 +2152,8 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/PlacedDims.tsx` and `viewport/LiveDims.tsx` (`formatLength`, their labels), `viewport/dimLabels.ts` (`formatLength`, the values Save image paints, fu 622), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
   fu 355; its model `message` stays decimal inches), `sectionView.ts` (the section's heading), `dovetailBench.ts` (the bench
   drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `rectTenonText.ts`, `stretcherText.ts`, `apronText.ts`, `boxJointText.ts`,
-  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `alignText.ts` (fu 534: a guide target's option text), `splineText.ts` (splined miters: every slot and spline string), `looseTenonText.ts` (loose tenons, fu 674: every loose-tenon string — the cut-list row, Buying's labels, the planner's sentences, the panel's and Properties' words) and `biscuitText.ts` (a biscuit slot's place on its miter face, copy review fu 831; a face slot's centres; Biscuit the joints' too narrow and too thin lengths, fu 847), `wedgeText.ts` (fu 751: the Wedges row line, Buying's stock label and planing note; `formatLength`, `ceilToTick`), `pegText.ts` (fu 1057: the Pegs row line, Buying's stock label and planing note; `formatLength`, `ceilToTick`), and `labels.ts` (part labels' strings) (`banding.ts` and
-  `roundTenons.ts`, `rectTenons.ts`, `mortises.ts`, `looseTenons.ts`, `looseTenonPlan.ts`, `miterSlots.ts`, `miterSlotFaults.ts`, `biscuitSlots.ts`, `biscuitSlotFaults.ts`, `splines.ts`, `wedges.ts` and `pegs.ts` stay numbers-only).
+  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `alignText.ts` (fu 534: a guide target's option text), `splineText.ts` (splined miters: every slot and spline string), `looseTenonText.ts` (loose tenons, fu 674: every loose-tenon string — the cut-list row, Buying's labels, the planner's sentences, the panel's and Properties' words) and `biscuitText.ts` (a biscuit slot's place on its miter face, copy review fu 831; a face slot's centres; Biscuit the joints' too narrow and too thin lengths, fu 847), `wedgeText.ts` (fu 751: the Wedges row line, Buying's stock label and planing note; `formatLength`, `ceilToTick`), `pegText.ts` (fu 1057: the Pegs row line, Buying's stock label and planing note; `formatLength`, `ceilToTick`), `proudText.ts` (fu 487/499: the proud line), and `labels.ts` (part labels' strings) (`banding.ts` and
+  `roundTenons.ts`, `rectTenons.ts`, `mortises.ts`, `looseTenons.ts`, `looseTenonPlan.ts`, `miterSlots.ts`, `miterSlotFaults.ts`, `biscuitSlots.ts`, `biscuitSlotFaults.ts`, `splines.ts`, `wedges.ts`, `pegs.ts` and `proud.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
   `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (`jointClear.ts`' `CLEAR_WORDS` and `jointOverlap.ts`' notes name a
   feature and an end, never a length), and `dominos.ts` (the Domino catalogue prints nothing; it divides by a literal 25.4, `holes.ts`' `mm` precedent; the

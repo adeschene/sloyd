@@ -60,6 +60,7 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   const setKerf = useStore((s) => s.setKerf);
   const setGlueWidth = useStore((s) => s.setGlueWidth);
   const setGlueLength = useStore((s) => s.setGlueLength);
+  const setProud = useStore((s) => s.setProud);
   // The flat document: placed parts named by their display paths (assemblies spec §6).
   const flat = flatDocument(doc);
   // The project weight line adds the hardware term, read off the STORED doc (fu 522; flat has no definitions).
@@ -165,6 +166,12 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
               <div className="cutlist-kerf cutlist-glue">
                 <DimensionField label="Glue-up length allowance" units={doc.units} value={doc.stock.glueLength} min={0} max={6}
                   onCommit={(v) => setGlueLength(v)} />
+              </div>
+              {/* Fu 487/499: the project's proud allowance, read by every "what is cut" reader through `proud.ts` (inv 72). Max 1/8"
+                  (the store refuses anything the loader would not keep: < 1/4"). 0 = off. Draft words. */}
+              <div className="cutlist-kerf cutlist-proud">
+                <DimensionField label="Proud allowance" units={doc.units} value={doc.stock.proud} min={0} max={0.125}
+                  onCommit={(v) => setProud(v)} />
               </div>
             </EditLock>
             <label className="checkbox cutlist-layout-mode">

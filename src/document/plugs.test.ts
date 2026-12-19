@@ -16,7 +16,7 @@ const raw = (row: object, version = CURRENT_VERSION) => ({ ...doc([side([])]), v
 const loaded = (row: object) => (migrateDocument(raw(row)).boards[0] as Board).holes;
 
 describe('schema 64: the stored plug (spec §2)', () => {
-  it('this build writes 66', () => expect(CURRENT_VERSION).toBe(76));
+  it('this build writes 66', () => expect(CURRENT_VERSION).toBe(77));
   it('a plug on a counterbore is kept', () => expect(loaded(PLUGGED)[0]!.plug).toBe(true));
   it('a stray plug (countersink, headless) is dropped, the row kept', () => {
     const cs = { ...ROW, head: 'countersink', headDepth: undefined, headAngle: 82, plug: true };
@@ -34,7 +34,7 @@ describe('schema 64: the stored plug (spec §2)', () => {
     const h = (migrateDocument(raw(ROW, 63)).boards[0] as Board).holes[0]!;
     expect('plug' in h).toBe(false);
   });
-  it('a v65 file is refused', () => expect(() => migrateDocument(raw(PLUGGED, 77))).toThrow(/newer version/));
+  it('a v65 file is refused', () => expect(() => migrateDocument(raw(PLUGGED, 78))).toThrow(/newer version/));
   it('a plugged row is not the same row as an unplugged one', () => expect(holeRowValues(PLUGGED)).not.toEqual(holeRowValues(ROW)));
 });
 
