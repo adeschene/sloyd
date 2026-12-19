@@ -174,8 +174,10 @@ describe('fu 1120 (c) T3: an unlinked leaning leg\'s Turn keeps its world splay 
     const a0 = frs0.map((b) => { const a = partAxis(b); return [...a.p, ...a.u]; });
     for (const r of [90, 180, 270] as const) {
       load(d0);
-      s().updateBoard(frs0[0]!.id, { rotation: ((frs0[0]!.rotation + r) % 360) as 0 | 90 | 180 | 270 });
+      expect(s().updateBoard(frs0[0]!.id, { rotation: ((frs0[0]!.rotation + r) % 360) as 0 | 90 | 180 | 270 })).toBeUndefined();
+      expect(s().doc).not.toBe(d0);
       const frs1 = worldParts(s().doc).filter((b) => b.name === 'Front right');
+      expect(frs1[0]!.rotation).not.toBe(frs0[0]!.rotation);
       frs1.forEach((b, i) => {
         expect(near(worldSlopes(b), worldSlopes(frs0[i]!))).toBe(true);
         const a = partAxis(b);
@@ -208,6 +210,30 @@ describe('fu 1120 (c) T4: a leg\'s own move and mirror carry its joint, in the s
       });
     }
   }
+  // A height move changes a fitted tenon's length: on a linked leg that tenon is on the Shape, shared with a copy that did not move.
+  // Measured: the shared tenon's re-fit would differ between the copies, so the group is refused and Front right stays stale (as
+  // before fu 1120 (c); the button then says fu 1123's words). Never Back left's tenon moved.
+  it('linked, typed Y −1/4": Back left untouched (its tenons, pins and socket); Front right left stale', () => {
+    const d0 = distinctPins();
+    load(d0);
+    s().updateBoard(FR_ID(d0), { position: nudge(d0, [0, -0.25, 0]) });
+    const d1 = s().doc;
+    expect(d1).not.toBe(d0);
+    expect(JSON.stringify(builtTenons(legNamed(d1, 'Back left')))).toBe(JSON.stringify(builtTenons(legNamed(d0, 'Back left'))));
+    expect(pinKeysOf(d1, 'Back left')).toBe(pinKeysOf(d0, 'Back left'));
+    expect(JSON.stringify(pinView(d1)[2])).toBe(JSON.stringify(pinView(d0)[2]));
+    expect(socketed(d1, 'Back left')).toBe(true);
+    expect(socketed(d1, 'Front right')).toBe(false);
+  });
+  it('unlinked, typed Y −1/4": followed and pinned, the leg\'s tenon pin keys unchanged, one undo entry', () => {
+    const d0 = unlinkedPins();
+    s().updateBoard(FR_ID(d0), { position: nudge(d0, [0, -0.25, 0]) });
+    const d1 = s().doc;
+    expect(socketed(d1, 'Front right')).toBe(true);
+    expect(byStateAll(d1)).toEqual(byStateAll(d0));
+    expect(pinsOf(d1, 'Front right').tenon).toEqual(pinsOf(d0, 'Front right').tenon);
+    expect(s().past.length).toBe(1);
+  });
   it('a gizmo drag (a gesture) is not followed: stale, as before', () => {
     const d0 = distinctPins();
     load(d0);
