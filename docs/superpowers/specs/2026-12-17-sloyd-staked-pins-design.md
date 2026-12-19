@@ -103,7 +103,12 @@ fixture. A seat bore at a free angle in plan (what linked three-legged stools wo
   `MIN_PIN_SKIN` = 1/16" of wood left beyond the stopped tip to the far face). Both the rect stopped pin's rules (S4), applied to
   a round socket. `too-wide`: judged on the pin's EXTENT along the socket axis (the pin's diameter over the sine of the angle
   between the pin and the socket axis) against the socket's diameter there. `leaves-socket`: the same extent against the socket's
-  ends.
+  ends. *Amended 2026-12-19 (fu 1122 (b), Claude's call under the user's "use your best judgement"; BUILT on `pin-leaves-1122b`):*
+  the axis extent alone missed the pin leaving the socket ACROSS it on a tilted row. `leaves-socket` now judges the whole socket
+  (`leavesSocket`): the pin is parallel to the mouth face and a through socket's far face, so it must stay `r` inside each
+  (`a·cos α > r`, `(L − a)·cos α > r`, α the bit's angle from the face's normal); a blind floor, square to the bit, past the
+  pin's deepest point `a + R·|cot θ| + r / sin θ` (a reamed wall solved on its cone). Untilted rows judge exactly as before; the
+  rule is never more lenient than this paragraph's. `too-wide` unchanged.
 - Tenon (`roundPinFaults`): `leaves-tenon` and `too-wide` judged on the oblique bore's extent along the tenon's axis (the pin's
   diameter over the sine of its angle to the axis, plus the slope's run across the tenon's diameter) against the shoulder, the tip,
   the wedge kerf, a mitered end, and the tenon's diameter. Square pins judge exactly as today (guard test).

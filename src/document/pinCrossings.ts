@@ -16,8 +16,9 @@ import type { MortiseShape } from './mortises';
  * Built only when every generator pierces both walls strictly inside the cavity and the pin's own length, and (a socket) its
  * windows lay out on the socket's unrolled wall (`socketWindows`, the SAME layout the mesh draws): otherwise nothing is attached
  * and the pin and its cavity are drawn as before, together. This is a guard, never a judgement: the pin deciders do NOT
- * guarantee it (fu 1122's review: a wide pin in a reamed socket past `WINDOW_HALF`, a blind tilted socket whose pin reaches
- * past its bottom at the wall), so such a pin draws as it did before fu 1122. Holes and shapes with no crossing are returned as
+ * guarantee it (fu 1122's review: a wide pin in a reamed socket past `WINDOW_HALF`, a drawing limit and no fault by fu 1122 (b)'s
+ * ruling; a blind tilted socket whose pin reached past its bottom at the wall is `leaves-socket` since fu 1122 (b)), so such a
+ * pin draws as it did before fu 1122. Holes and shapes with no crossing are returned as
  * the SAME objects (no key added).
  */
 export function withCrossings(holes: readonly Hole[], mortises: readonly MortiseShape[]): { holes: Hole[]; mortises: MortiseShape[] } {
