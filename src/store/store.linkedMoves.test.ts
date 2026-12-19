@@ -113,12 +113,6 @@ describe('movesRefusal (D1): the decider', () => {
     const d = distinctPins();
     expect(movesRefusal(d, new Map(['Front right', 'Front left'].map((n) => [legNamed(d, n).id, shifted(d, n, [0, -0.25, 0])] as const)))).toBe(SENTENCE);
   });
-  it('the pair moved together, but its copy already off its socket: refused (a copy with no fit disagrees)', () => {
-    const d0 = distinctPins();
-    const d = mapWorld(d0, (w) => w.map((b) => (b.name === 'Back left' ? { ...b, position: shifted(d0, 'Back left', [0.5, 0, 0]) as [number, number, number] } : b)));
-    expect(socketed(d, 'Back left')).toBe(false);
-    expect(movesRefusal(d, new Map(['Front right', 'Back left'].map((n) => [legNamed(d, n).id, shifted(d, n, [0, -0.25, 0])] as const)))).toBe(SENTENCE);
-  });
   it('a leg moved out from under its seat (2" and 8" down): not refused (the follow skips it, linked or not)', () => {
     const d = distinctPins();
     for (const dy of [-2, -8]) expect(movesRefusal(d, new Map([[FR_ID(d), shifted(d, 'Front right', [0, dy, 0])]]))).toBeNull();

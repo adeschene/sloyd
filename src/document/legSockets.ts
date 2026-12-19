@@ -955,30 +955,40 @@ export function movesRefusal(doc: SloydDocument, moves: ReadonlyMap<string, read
   /** The legs standing under `seat` once every move is made (the follow's `followPlan` reads `legsUnder` after the edit). */
   const underAfter = (seat: Board) => {
     let u = under.get(seat.id);
-    if (!u) { u = new Set(legsUnder(after, after.find((x) => x.id === seat.id)!).map((l) => l.id)); under.set(seat.id, u); }
+    if (!u) { u = new Set(legsUnder(after, at(seat)).map((l) => l.id)); under.set(seat.id, u); }
     return u;
   };
-  /** `x`'s re-fit at its new place by its BEFORE pairing (a level seat's socket, a fitted top) while it still stands under that
-   *  seat, or null. */
-  const refit = (x: Board): LegTenonPlan | null => {
+  /** Moved part `x`'s re-fit at its new place by its BEFORE pairing (a level seat's socket, a fitted top) while it still stands
+   *  under that seat, with the row, or null (the follow skips it). */
+  const refit = (x: Board): { plan: LegTenonPlan; row: HoleRow } | null => {
     for (const seat of world) {
-      if (seat.id === x.id || leans(seat)) continue;
+      if (seat.id === x.id) continue;
       const row = seat.holes.find((r) => isSocketOf(seat, r, x));
       if (!row || !fittedTop(seat, x, row.diameter, doc.units, row.taper)) continue;
       if (!underAfter(seat).has(x.id)) return null;
-      const p = fitTop(seat, at(x), row.diameter, doc.units, x.name, row.taper);
-      return typeof p === 'string' ? null : p;
+      const p = fitTop(at(seat), at(x), row.diameter, doc.units, x.name, row.taper);
+      return typeof p === 'string' ? null : { plan: p, row };
     }
     return null;
+  };
+  /** A copy's re-fit as `fitLegs` judges a Shape user: against the level seat it stands under at its new place (no pairing
+   *  needed), at `row`'s diameter; a reamed socket's own row where the seat has one at the copy (fu 449). Null when it stands
+   *  under no seat (`fitLegs`' stray) or the fit is no plan. */
+  const copyFit = (u: Board, row: HoleRow): LegTenonPlan | null => {
+    const own = after.find((s) => s.id !== u.id && !leans(s) && underAfter(s).has(u.id));
+    if (!own) return null;
+    const ownRow = row.taper !== undefined ? own.holes.find((r) => isSocketOf(own, r, at(u))) ?? row : row;
+    const p = fitTop(own, at(u), ownRow.diameter, doc.units, u.name, ownRow.taper);
+    return typeof p === 'string' ? null : p;
   };
   for (const id of moves.keys()) {
     const b = world.find((x) => x.id === id);
     if (!b || !b.shape) continue;
     const copies = world.filter((x) => x.shape === b.shape && key(x) !== key(b));
-    const p = refit(b);
-    if (p === null || keepsStored(at(b), p)) continue;
-    const mine = storedFit(doc, b, p);
-    if (copies.every((u) => { const q = refit(u); return q !== null && sameStoredFit(mine, storedFit(doc, u, q)); })) continue;
+    const fit = refit(b);
+    if (fit === null) continue;
+    const mine = storedFit(doc, b, fit.plan);
+    if (copies.every((u) => { const q = copyFit(u, fit.row); return q !== null && sameStoredFit(mine, storedFit(doc, u, q)); })) continue;
     const names = displayNames(doc);
     const nameOf = (x: Board) => names.get(x.id) ?? x.name;
     return fittedMoveLinked(nameOf(b), [...new Set(copies.map(nameOf))]);

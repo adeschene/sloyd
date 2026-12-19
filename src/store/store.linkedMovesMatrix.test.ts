@@ -60,7 +60,6 @@ import { boardSnapPoints, type BoardSnapPoint, type SnapPoint } from '../documen
 const LEGS = ['Front right', 'Front left', 'Back left', 'Back right'];
 const id = (n: string) => legNamed(s().doc, n).id;
 const pos = (d: SloydDocument, n: string) => legNamed(d, n).position;
-function allUnlinked(): SloydDocument { load(distinctPins()); s().unlinkBoards(LEGS.map((n) => legNamed(s().doc, n).id)); load(s().doc); return s().doc; }
 /** Grab Front right's first corner with `selected` selected in the Move tool and commit to that corner shifted by `dx`. */
 function moveTool(selected: string[], dx: readonly number[], grab = 'Front right'): string | null {
   useStore.setState({ selectedIds: selected, tool: 'move' });
@@ -78,7 +77,8 @@ vi.mock('../document/legSockets', async (orig) => {
 });
 
 type Op = { label: string; run: (names: string[]) => string | null };
-const subsets = (min: number) => { const out: string[][] = []; for (let k = 1; k < 16; k += 1) { const sub = LEGS.filter((_, i) => k & (1 << i)); if (sub.length >= min) out.push(sub); } return out; };
+const PARTS = [...LEGS, 'Seat'];
+const subsets = (min: number) => { const out: string[][] = []; for (let k = 1; k < 32; k += 1) { const sub = PARTS.filter((_, i) => k & (1 << i)); if (sub.length >= min && sub.some((n) => n !== 'Seat')) out.push(sub); } return out; };
 const ops: [Op, number][] = [];
 for (const dx of [[0, -0.25, 0], [0, 0.25, 0], [0, -1, 0], [0, 1, 0], [0.25, 0, 0], [-1, 0, 0], [0, 0, 0.25], [0, 0, -1]] as const) {
   ops.push([{ label: 'move ' + dx.join(','), run: (ns) => moveTool(ns.map(id), dx, ns[0]) }, 1]);
@@ -94,23 +94,35 @@ for (const axis of [0, 1, 2] as const) {
 }
 const staleAfter = (before: SloydDocument) => LEGS.filter((n) => socketed(before, n) && !socketed(s().doc, n));
 
+/** Back left already off its socket before the move: nudged 1/2" on X (still under the seat), or 8" down (under no seat). */
+const offCopy = (dx: readonly number[]) => () => { const d0 = distinctPins(); return mapWorld(d0, (w) => w.map((b) => (b.name === 'Back left' ? { ...b, position: pos(d0, 'Back left').map((v, i) => v + dx[i]!) as [number, number, number] } : b))); };
+const unlinkedOf = (base: () => SloydDocument) => (): SloydDocument => { load(base()); s().unlinkBoards(LEGS.map((n) => legNamed(s().doc, n).id)); load(s().doc); return s().doc; };
+const BASES: [string, () => SloydDocument, (o: string) => boolean][] = [
+  ['the stool', () => distinctPins(), () => true],
+  ['Back left nudged 1/2" on X', offCopy([0.5, 0, 0]), (o) => o.startsWith('move')],
+  ['Back left 8" down', offCopy([0, -8, 0]), (o) => o.startsWith('move')],
+];
+/** Legs only on a stool with a copy already off its socket: a SEAT moved there is the seat follow's (fu 1117, fu 1120 (b)),
+ *  whose whole-or-nothing refusal over a stranded copy this decider does not model (fu 1126 residue). */
+const legsOnly = (baseName: string) => (ns: string[]) => baseName === 'the stool' || !ns.includes('Seat');
 describe('the decider against the follow (spec D4 matrix)', () => {
-  it('refused exactly where the unguarded follow leaves a leg stale that the all-unlinked stool does not', () => {
+  for (const [baseName, base, opFilter] of BASES) it(`${baseName}: refused exactly where the unguarded follow leaves a leg stale that the all-unlinked stool does not`, () => {
+    const unlinkedBase = unlinkedOf(base);
     const rows: string[] = [];
     const dirty: string[] = [];
     let n = 0;
     let clean_n = 0;
     const refusedClean: string[] = [];
-    for (const [op, min] of ops) for (const ns of subsets(min)) {
+    for (const [op, min] of ops.filter(([o]) => opFilter(o.label))) for (const ns of subsets(min).filter(legsOnly(baseName))) {
       n += 1;
       // The guarded run.
-      const d0 = distinctPins(); load(d0);
+      const d0 = base(); load(d0);
       const r = op.run(ns);
       const refused = r !== null && r.includes('shares its fitted ends') && s().doc === d0;
       // The unguarded run (the follow alone), linked and all unlinked.
       flags.bypass = true;
       load(d0); op.run(ns); const linkedStale = staleAfter(d0);
-      const u0 = allUnlinked(); op.run(ns); const unlinkedStale = staleAfter(u0);
+      const u0 = unlinkedBase(); op.run(ns); const unlinkedStale = staleAfter(u0);
       flags.bypass = false;
       const clean = unlinkedStale.length === 0;
       const slip = !refused && linkedStale.length > 0;
@@ -120,7 +132,7 @@ describe('the decider against the follow (spec D4 matrix)', () => {
       if (refused) refusedClean.push(op.label.split(' ')[0] + ' ' + op.label);
       if (slip || over) rows.push(`${slip ? 'SLIP' : over ? 'OVER' : 'ODD'} ${op.label} [${ns.join('+')}] r=${r} linkedStale=${linkedStale} unlinkedStale=${unlinkedStale}`);
     }
-    console.log('MATRIX cases', n, 'clean', clean_n, 'mismatches', rows.length, 'dirty', dirty.length);
+    console.log('MATRIX', baseName, 'cases', n, 'clean', clean_n, 'mismatches', rows.length, 'dirty', dirty.length);
     for (const row of dirty) console.log('DIRTY', row);
     const byOp = new Map<string, number>(); for (const k of refusedClean) byOp.set(k, (byOp.get(k) ?? 0) + 1);
     console.log('REFUSED_CLEAN', JSON.stringify([...byOp]));
