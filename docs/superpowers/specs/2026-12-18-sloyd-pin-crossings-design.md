@@ -34,7 +34,8 @@ trims one bore against the air of the cavity it was planned to cross. The one cr
 
 Only CLEAN pins are drawn (`pinHoles`), and a clean pin pierces its cavity fully, both walls, never grazing:
 - a socket pin's axis crosses the socket's axis by construction (`socketPinHole`); `leaves-socket` keeps the bore's extent along
-  the socket inside its length, `too-wide` keeps it narrower than the socket there (`radiusAlong`: a reamed cone too),
+  the socket inside its length (*Amended 2026-12-19, fu 1122 (b): across the whole socket, so the guarantee now holds for a blind
+  tilted socket's floor at the wall too; the wide reamed pin past `WINDOW_HALF` stays a drawing limit, no fault*), `too-wide` keeps it narrower than the socket there (`radiusAlong`: a reamed cone too),
   `stops-short` makes a stopped pin end past the far wall; `meets` keeps every other hole off it;
 - a mortise pin runs along the mortise's across dimension, square to the two long cheeks; `too-wide` and `off-centre` keep it
   inside the flat run (a round end's included), `leaves-mortise` inside the depth; a tilted or twisted mortise refuses a pin.

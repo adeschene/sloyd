@@ -77,7 +77,6 @@ describe('leaves-socket across the socket (fu 1122 (b))', () => {
     let n = 0, out = 0;
     for (const depth of [1.0625, 'through' as const]) for (const tiltAlong of [0, 0.2, 0.5, -0.4]) for (const tiltAcross of [0, 0.15, 0.3, -0.25])
       for (const pinFrom of ['min', 'max'] as const) for (const taper of [undefined, 2]) for (let at = 0.05; at < 1.6; at += 0.05) {
-        if (taper !== undefined && depth === 'through') continue;
         const r: Partial<HoleRow> = { depth, tiltAlong, tiltAcross, pinFrom, pinAt: at, ...(taper !== undefined ? { taper } : {}) };
         const b = leg(r);
         if (!socketPinHole(b, b.holes[0]!)) continue;

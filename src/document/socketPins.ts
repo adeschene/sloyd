@@ -101,9 +101,10 @@ export type SocketPinFault = 'not-plain' | 'bad-axis' | 'leaves-socket' | 'too-w
  * THE socket pin decider (spec R5), NEVER a kind of `holeFaults`. Empty for an unpinned row. In order:
  * - `not-plain`: the row is not one plain bore (`count` 1, no head or exit head, not `open`, not a cam row);
  * - `bad-axis`: `pinAcross` is the row's own `face`;
- * - `leaves-socket`: a pin number not finite and positive, a side not min or max, `pinAt − r/sin θ ≤ 0`, or `pinAt + r/sin θ ≥`
- *   the socket's length along its bit (a through socket's included: a pin past its far face leaves it just as surely); θ the angle
- *   between the pin and the socket axis, 90° on an untilted row (fu 1106, staked pins spec K7: a tilted row is no longer a fault);
+ * - `leaves-socket`: a pin number not finite and positive, a side not min or max, or the pin leaving the socket anywhere across it
+ *   (`leavesSocket`, fu 1122 (b): the mouth face, a through socket's far face, a blind floor at the wall; on an untilted row the
+ *   old axis tests `pinAt ± r` inside the socket's length); θ the angle between the pin and the socket axis, 90° on an untilted row
+ *   (fu 1106, staked pins spec K7: a tilted row is no longer a fault);
  * - `too-wide`: `pinDiameter ≥` the socket's diameter at `pinAt + r/sin θ` (`radiusAlong` on a reamed row);
  * - `stops-short` (fu 1106, K7): a STOPPED pin's `pinDepth < socketPinFarWall + pinDiameter` (it must cross the socket and bear one
  *   diameter past its far wall, the rect stopped pin's S4 rule); `breaks-out`: less than `MIN_PIN_SKIN` left past its tip;
