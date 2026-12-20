@@ -283,7 +283,7 @@ describe('Q10: saved a2 stops on a turned path (B10 for stops)', () => {
     const v = geometryBoard(rampPart);
     expect(v.profiles).toEqual([]);
     const c = v.curves.find((x) => x.id === 's')!;
-    expect(c.span).toEqual({ lo: 0.1, hi: 30, stopLo: true, stopHi: true });
+    expect((c as { span?: unknown }).span).toEqual({ lo: 0.1, hi: 30, stopLo: true, stopHi: true });
     expect(runsStraight(c)).toBe(true);
     expect(fallbackCause(c)).toBe('too-tight');
     expect(viewProfileFaults(c)).toEqual([]);   // built and worded as a2 built it (the routed twin's view, as above)
