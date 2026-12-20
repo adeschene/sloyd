@@ -56,6 +56,13 @@ export function boxPinSet(board: Board, row: HoleRow): FingerSet | null {
   return null;
 }
 
+/** Spec D3a: whether `row` is a box-pin bore at `b`'s set at (`dim`, `end`): part of THAT set's joint, so never an overlap of its
+ *  zone (`zoneHits`: the kept-overlap notes and the planner's kept set; the store's `holesZoneRefusal`). */
+export function pinOfZone(b: Board, row: HoleRow, dim: Dimension, end: CutFrom): boolean {
+  const s = boxPinSet(b, row);
+  return s !== null && s.dim === dim && s.end === end;
+}
+
 /** Spec D3: the board `holeFaults` judges a box-pin bore's off-flat against: `board` with the set's OWN notches gone (the
  *  partner's fingers fill them in the glued joint), or null when `row` is no box-pin bore. */
 export function boxPinStock(board: Board, row: HoleRow): Board | null {

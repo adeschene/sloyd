@@ -26,7 +26,7 @@ import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type LooseApronO
 import { falseFrontFace, falseFrontPlan, type FalseFrontOptions } from '../document/falseFront';
 import { STRETCHER_NOT_A_STRETCHER, STRETCHER_SIZE_POSITIVE } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerSets } from '../document/boxJoints';
-import { applyBoxPins, boxPinPlan } from '../document/boxPins';
+import { applyBoxPins, boxPinPlan, pinOfZone } from '../document/boxPins';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
 import { applyDovetails, dovetailCutRefusal, dovetailPartners, dovetailPlan } from '../document/dovetails';
 import { addedJointHit, jointZones, mortiseZoneHit } from '../document/jointOverlap';
@@ -1283,7 +1283,10 @@ function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]
   // Judged with every stored row on the part (`honouredHoles`: a cam partner or an end cut decides a point), then only `rows`.
   const ids = new Set(rows.map((r) => r.id));
   const holes = honouredHoles({ ...b, holes: [...b.holes.filter((r) => !ids.has(r.id)), ...rows] }).filter((h) => ids.has(h.row));
-  const hit = zones.find(({ z }) => holes.some((h) => holeTouchesBox(h, z.region)));
+  // Fu 490 (pinned box joints spec D3a): a box-pin bore at a finger set is that set's joint, never in its way.
+  const all = [...b.holes.filter((r) => !ids.has(r.id)), ...rows];
+  const pin = (row: string, z: (typeof zones)[number]['z']) => pinOfZone(b, all.find((r) => r.id === row)!, z.dim, z.end);
+  const hit = zones.find(({ z, box }) => holes.some((h) => !(box && pin(h.row, z)) && holeTouchesBox(h, z.region)));
   return hit === undefined ? null : hit.box ? boxMoveClear(nameOf(doc, b)) : dovetailMoveClear(nameOf(doc, b));
 }
 

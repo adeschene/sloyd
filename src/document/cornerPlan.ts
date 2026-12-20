@@ -1,4 +1,5 @@
 import type { BandType, Board, Cut, CutFrom, Dimension, Region, Shape, SloydDocument, StoredBoard } from './types';
+import { pinOfZone } from './boxPins';
 import { honouredHoles, openNotch } from './holeFaults';
 import type { Units } from '../units/length';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
@@ -233,7 +234,9 @@ export interface NotedZone { z: JointZone; through: number | null; own: readonly
  *  order. Mortises are judged by `jointOverlap.ts` (a mortised part never reaches the corner planner, `featureOf`). The ONE zone
  *  reading the kept-overlap notes and the planner's `keptAt` share. */
 export function zoneHits(b: Board, n: NotedZone, bandTypes: readonly BandType[]): { kind: OverlapKind; id: string }[] {
-  const holes = honouredHoles(b).filter((h) => holeTouchesBox(h, n.z.region)).map((h) => h.row);
+  // Fu 490 (pinned box joints spec D3a): a box-pin bore at THIS zone's set is the joint's own, never an overlap.
+  const pins = new Set(b.holes.filter((r) => pinOfZone(b, r, n.z.dim, n.z.end)).map((r) => r.id));
+  const holes = honouredHoles(b).filter((h) => !pins.has(h.row) && holeTouchesBox(h, n.z.region)).map((h) => h.row);
   const cuts = cutsThatRemoveStock(b).filter((c) => !n.own.includes(c.id)
     && meetsRegion(clippedRegion(b, c), n.z.region)
     && !(n.through !== null && cutRunsThrough(b, c, n.z.dim, n.z.end, n.through)));
@@ -788,7 +791,9 @@ export function planCorners<P, F extends string>(
       const kept = keptHere(d, end);
       if (cutInTheWay(clone, op, kept)) return copy.cutInTheWay(nameOf(b));
       const R = cornerRegion(clone, op);
-      if (honouredHoles(clone).some((h) => !kept('hole', h.row) && holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
+      // Fu 490 (pinned box joints spec D3a): a box-pin bore at this end's STORED set is the joint's own (a re-plan keeps it).
+      const pinHere = (row: string) => { const r = b.holes.find((x) => x.id === row); return r !== undefined && pinOfZone(b, r, d, end); };
+      if (honouredHoles(clone).some((h) => !kept('hole', h.row) && !pinHere(h.row) && holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
       // A FRESH object each time (final review item 1): `clone` is moved in place, and the views `notClear` reads are memoised
       // per part object (`geometryBoard`, `bandRegions`), so a second judgement of the same clone would read the part as it
       // was before this move (a profile or band that follows a moved face judged where it was).

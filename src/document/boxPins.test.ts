@@ -10,6 +10,7 @@ import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
 import { IMPERIAL, type Units } from '../units/length';
 import type { Board, HoleRow, SloydDocument } from './types';
 import { useStore } from '../store/store';
+import { boxOverlapNotes } from './jointOverlap';
 
 const METRIC: Units = { display: 'metric-mm', precision: 1 };
 const T = 0.5;
@@ -185,5 +186,28 @@ describe('Pin the corners through the store (spec D7)', () => {
     const before = useStore.getState().doc;
     expect(useStore.getState().pinBoxCorners(IDS, 0.3)).toBe(boxPinTooThick('Front', 'Side left', 0.3, 0.25, IMPERIAL));
     expect(useStore.getState().doc).toBe(before);
+  });
+});
+
+describe('a box pin is its set\'s own, never an overlap of the zone (spec D3a)', () => {
+  it('no kept-overlap note for a pin; a bore beside it still notes', () => {
+    const doc = pinned(drawer());
+    const f = part(doc, 'f');
+    expect(boxOverlapNotes(f, doc.bandTypes)).toEqual([]);
+    const stray = { ...f, holes: [...f.holes, frontRow({ id: 'stray', face: 'thickness', along: 'length', station: 0.25, acrossFrom: 'min', inset: 1, depth: 0.25 })] };
+    expect(boxOverlapNotes(stray, doc.bandTypes)).toHaveLength(1);
+  });
+  it('a pin row edited under Holes, or drawn by hand, is not refused for the zone; a stray bore still is', () => {
+    useStore.getState().replaceDocument(pinned(drawer()));
+    const row = pinRows(part(useStore.getState().doc, 'f'))[0]!;
+    const { id: _id, ...rest } = row;
+    expect(useStore.getState().updateHoleRow('f', row.id, { ...rest, diameter: 0.1875 })).toBeNull();
+    expect(pinRows(part(useStore.getState().doc, 'f')).find((r) => r.id === row.id)!.diameter).toBe(0.1875);
+    useStore.getState().replaceDocument(drawer());
+    const { id: _x, ...hand } = frontRow();
+    expect(useStore.getState().addHoleRows('f', [hand])).toBeNull();
+    expect(pinRows(part(useStore.getState().doc, 'f'))).toHaveLength(1);
+    const { id: _y, ...strayRow } = frontRow({ face: 'thickness', along: 'length', station: 0.25, inset: 1, depth: 0.25 });
+    expect(useStore.getState().addHoleRows('f', [strayRow])).not.toBeNull();
   });
 });
