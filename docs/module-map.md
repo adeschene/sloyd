@@ -2009,7 +2009,9 @@ src/
 │                     one Save = one project edit + library + prices; refuses, never clamps) on materialsDraft.ts (THE
 │                     pure rows/refusals/planSave/rebaseRows) and MaterialDefinition; ProjectPriceField.tsx (fu 265: a Buying entry's
 │                     project price, a draft field like AutoField on priceDraft's keptPrice/priceText; inside EditLock; commits
-│                     through the store's setProjectPrice, empty = remove; a refusal shown in the field, hidden in print); priceDraft.ts (THE price text, parse and keep
+│                     through the store's setProjectPrice, empty = remove; a refusal shown in the field, hidden in print; fu 1136 (a):
+│                     also each per-board price, one field per size CutList offers — bought, named unpriced by fu 273's note, or
+│                     stored — the per-bd-ft field on a piece-bought entry only while stored); priceDraft.ts (THE price text, parse and keep
 │                     rule for all three sections: an untouched field keeps its stored price exactly, R13; every size field keeps its
 │                     stored size the same way: `keptDim`, `draftSheet` from `sheetFrom`, `lengthOf`); its Currency (fu 270) is CurrencyPicker.tsx (the offered list, a stored code not on it shown as itself, the relabel note, a malformed stored code's notice; enabled while locked: not the project's), the price labels reading `currencySymbol`; its Rough sizes section (fu 1027) is RoughSizes.tsx on roughSizesDraft.ts (inches, ruling P1; the standard table stored as nothing; changed judged against open; fu 1050: its refusal and a damaged table's notice show IN the section, the refusal judged in draft order with the fields it names marked, never in the shared refusal line); its Edge banding section on bandTypesDraft.ts
 │                     (THE pure band rows: newBandRow, fromDraft, bandRowRefusal — an ADDED fault judged against the STORED band

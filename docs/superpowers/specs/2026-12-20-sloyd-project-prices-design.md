@@ -46,7 +46,7 @@ project carry its own price for a material, beside the kerf and the allowances i
   `currencySymbol`), empty = the browser's price. Inside `EditLock` (inv 47), as kerf and the allowances. A draft field (inv 5):
   commits on blur or Enter (`priceDraft.ts`'s `parsePrice`/`keptPrice`: text, parse, keep rule); a refused text shows the field
   invalid and commits nothing. *Amended at build:* the placeholder is the browser's price as typed, `No price`, or `Not used` where
-  the browser buys the material by the piece (the field is still shown there, so a stored price can be seen and cleared); the field is
+  the browser buys the material by the piece (the field is still shown there, so a stored price can be seen and cleared; *amended at 81, fu 1136 (a) P5:* on a piece-bought entry it is now shown only while a price is stored, beside the per-board fields); the field is
   hidden in print (on paper the entry's note says which price was used). Not in Materials & prices: that dialog is the browser's and stays enabled while exploded (fu 270 D4).
 - **D4 The store.** `setProjectPrice(material, price: number | null)`: one `edit()` (one undo entry; refused while exploded by
   `edit()` itself); null removes the entry; an unchanged value is a no-op (the same document); refuses (returns a message, writes
