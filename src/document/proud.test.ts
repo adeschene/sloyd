@@ -33,8 +33,8 @@ describe('schema 77: stock.proud', () => {
     expect(migrateDocument(raw({ kerf: 0.0625, glueWidth: 0.25, glueLength: 2 }, 76)).stock).toEqual({ kerf: 0.0625, glueWidth: 0.25, glueLength: 2, proud: 0 });
   });
   it('this build writes 77 and refuses 78', () => {
-    expect(CURRENT_VERSION).toBe(78);
-    expect(() => migrateDocument(raw({ kerf: 0.125 }, 79))).toThrow(/newer version of Sloyd/i);
+    expect(CURRENT_VERSION).toBe(79);
+    expect(() => migrateDocument(raw({ kerf: 0.125 }, 80))).toThrow(/newer version of Sloyd/i);
   });
   it('setProud: one edit; refused outside [0, 1/4"), never clamped; a no-op when unchanged', () => {
     useStore.getState().replaceDocument(createDocument('T'));

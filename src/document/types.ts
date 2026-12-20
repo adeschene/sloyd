@@ -891,7 +891,16 @@ export interface SloydDocument {
   hardwareTypes: HardwareType[];
   /** Hardware of the project itself (hardware spec §2), canonical. */
   hardware: HardwareUse[];
+  /**
+   * Schema 79 (fu 265, project prices spec D1): the project's own prices, one per material, in the order set; ALWAYS present
+   * (`[]` = none). Read only through `projectPrices.ts`.
+   */
+  prices: ProjectPrice[];
 }
+
+/** A project's price for one material (fu 265): per board foot for a solid, per sheet for a sheet good (the unit derived from
+ *  the material's kind, inv 49, never stored); a non-negative finite number in the shop's currency (spec D7). */
+export interface ProjectPrice { material: string; price: number }
 
 /**
  * A document whose parts are all resolved, plain Boards: what `flatDocument`

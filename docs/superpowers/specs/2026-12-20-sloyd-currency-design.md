@@ -33,7 +33,9 @@ label: let the shop pick the currency its prices are in, and print every price i
    about the same shop, beside the prices it labels. No schema bump; the storage seam carries it; a build before it ignores the key
    (and drops it on its next Save, as fu 1027's `surfacing` does).
 2. **Per project, in the document.** Would travel with an exported file, but prices do not (fu 265), so a file would carry a currency
-   label and no prices to label. Costs a schema bump and strands every project saved at it on rollback. Rejected.
+   label and no prices to label. *(Amended 2026-12-20 by fu 265: a project now carries its own prices, so that reason is gone; the
+   currency stays the browser's because a project's prices, band and hardware prices and the shop's are added into one total, which
+   needs one currency. Per-project currency is fu 265's residue.)* Costs a schema bump and strands every project saved at it on rollback. Rejected.
 3. **From the browser's locale** (`navigator.language`). No UI, but wrong for anyone whose browser locale is not their yard's
    currency (an English-language browser in Germany), and not correctable. Rejected; the picker's default is still USD (D2).
 

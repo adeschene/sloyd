@@ -41,6 +41,10 @@ it('identity: a dovetail-free sheet (a dado row drawn, a plain row) renders byte
   const proud = [...container.querySelectorAll('.cutlist-proud')];
   expect(proud.map((e) => e.textContent)).toEqual(['Proud allowance']);
   for (const e of proud) e.remove();
+  // fu 265's project price fields (one per Buying entry, each in its own EditLock, after every diagram's `useId`): asserted, then removed.
+  const prices = [...container.querySelectorAll('.cutlist-project-price')];
+  expect(prices.map((e) => e.querySelector('label')!.textContent)).toEqual(["This project's price per bd ft ($)"]);
+  for (const e of prices) e.closest('fieldset')!.remove();
   // fu 996's total stock weight: asserted, then removed.
   const total = container.querySelector('.cutlist-buying-weight-total')!;
   expect(total.textContent).toBe('Stock to buy: about 11 lb');

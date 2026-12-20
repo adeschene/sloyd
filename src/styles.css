@@ -1128,6 +1128,20 @@ select.input { cursor: pointer; }
 .cutlist-kerf .field label { font-size: inherit; color: inherit; white-space: nowrap; }
 .cutlist-kerf .input { width: 5.5em; }
 
+/* fu 265: a Buying entry's project price, inline like Saw kerf; on paper the entry's note says which price was used. */
+.cutlist-project-price {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px;
+  font-size: 0.85em;
+  color: var(--ink-dim);
+}
+.cutlist-project-price label { font-size: inherit; color: inherit; white-space: nowrap; }
+.cutlist-project-price .input { width: 6em; }
+@media print { .cutlist-project-price { display: none; } }
+
 .cutlist-group {
   margin-top: 28px;
 }

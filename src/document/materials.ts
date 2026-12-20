@@ -1,10 +1,10 @@
 import {
   DEFAULT_MATERIAL, DENSITY_MAX, MATERIALS, isCustomMaterialId, materialKind,
-  type Board, type BandType, type CustomMaterial, type MaterialKind, type SheetStock, type SloydDocument, type StoredBoard,
+  type Board, type BandType, type CustomMaterial, type MaterialKind, type ProjectPrice, type SheetStock, type SloydDocument, type StoredBoard,
 } from './types';
 
 /** What pruning and upserting need. Structural, so this module builds before `SloydDocument` has `materials`. */
-export type MaterialDoc = Pick<SloydDocument, 'boards' | 'definitions' | 'shapes'> & { bandTypes?: readonly BandType[] } & { materials: CustomMaterial[] };
+export type MaterialDoc = Pick<SloydDocument, 'boards' | 'definitions' | 'shapes'> & { bandTypes?: readonly BandType[] } & { materials: CustomMaterial[] } & { prices?: ProjectPrice[] };
 
 /** Everything a page shows about one material (custom materials spec §3). */
 export interface MaterialInfo {
@@ -177,7 +177,11 @@ export function materialUses(doc: Pick<SloydDocument, 'boards' | 'definitions' |
 export function pruneMaterials<T extends MaterialDoc>(doc: T): T {
   const used = materialUses(doc);
   const kept = doc.materials.filter((m) => used.has(m.id));
-  return kept.length === doc.materials.length ? doc : { ...doc, materials: kept };
+  if (kept.length === doc.materials.length) return doc;
+  // fu 265 (project prices spec D5): a custom material's project price goes with the material; a built-in's is kept.
+  const gone = new Set(doc.materials.filter((m) => !used.has(m.id)).map((m) => m.id));
+  const prices = doc.prices?.some((p) => gone.has(p.material)) ? { prices: doc.prices.filter((p) => !gone.has(p.material)) } : {};
+  return { ...doc, materials: kept, ...prices };
 }
 
 /** Replace by id, append new; the SAME object when nothing changes. Unused entries are pruned by edit(). */

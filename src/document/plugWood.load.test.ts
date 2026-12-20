@@ -21,7 +21,7 @@ const rowsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board)
 
 describe('schema 67: a hole row plugMaterial (fu 1084)', () => {
   it('CURRENT_VERSION is 67', () => {
-    expect(CURRENT_VERSION).toBe(78);
+    expect(CURRENT_VERSION).toBe(79);
   });
   it('a solid known pick on a plugged row loads, last, a fixed point through a second load', () => {
     const d = load({ plugMaterial: 'walnut' });
@@ -65,7 +65,7 @@ describe('schema 67: a hole row plugMaterial (fu 1084)', () => {
   it('a v66 document without plugMaterial migrates byte-identical but the version', () => {
     const a = load({}, 66);
     const b = load({}, 67);
-    expect(a.version).toBe(78);
+    expect(a.version).toBe(79);
     expect(JSON.stringify({ ...a, version: 0 })).toBe(JSON.stringify({ ...b, version: 0 }));
   });
 });
