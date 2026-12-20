@@ -1,6 +1,6 @@
 import { createBoard, createDocument, flatDocument } from './document';
 import { applyBoxJoints, boxJointPlan, fingerSetAt } from './boxJoints';
-import { applyBoxPins, boxPinPlan, boxPinSet, boxPinStock, boxPinnedCorners, defaultPinDiameter } from './boxPins';
+import { applyBoxPins, boxPinPlan, boxPinSet, boxPinStock, boxPinnedCorners, defaultPinDiameter, maxPinDiameter } from './boxPins';
 import { BOX_PIN_NO_CORNER, BOX_PIN_POSITIVE, boxPinFaulted, boxPinTooThick, boxPinUneven } from './boxPinText';
 import { holeFaults } from './holeFaults';
 import { pegsOf } from './pegs';
@@ -17,11 +17,12 @@ const T = 0.5;
 const H = 4;
 
 /** A drawer (as boxJoints.test.ts' butt drawer), box-jointed at 1/2" fingers: Front/Back along X, the sides along Z. */
-function drawer(o: { t?: number } = {}): SloydDocument {
+function drawer(o: { t?: number; tf?: number; units?: Units } = {}): SloydDocument {
   const t = o.t ?? T;
-  const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: H, thickness: t, position: [t, 0, z] });
-  const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 16 + 2 * t, width: H, thickness: t, position: [x, 0, 0] });
-  const doc: SloydDocument = { ...createDocument('Drawer'), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16 + t), side('l', 'Side left', 0), side('r', 'Side right', 12 + t)] };
+  const tf = o.tf ?? t; // Front and Back's thickness (the sides are `t`)
+  const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: H, thickness: tf, position: [t, 0, z] });
+  const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 16 + 2 * tf, width: H, thickness: t, position: [x, 0, 0] });
+  const doc: SloydDocument = { ...createDocument('Drawer'), ...(o.units ? { units: o.units } : {}), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16 + tf), side('l', 'Side left', 0), side('r', 'Side right', 12 + t)] };
   const plan = boxJointPlan(doc, ['f', 'b', 'l', 'r'], { width: 0.5, swap: false });
   if (typeof plan === 'string') throw new Error(plan);
   return applyBoxJoints(doc, plan);
@@ -209,5 +210,35 @@ describe('a box pin is its set\'s own, never an overlap of the zone (spec D3a)',
     expect(pinRows(part(useStore.getState().doc, 'f'))).toHaveLength(1);
     const { id: _y, ...strayRow } = frontRow({ face: 'thickness', along: 'length', station: 0.25, inset: 1, depth: 0.25 });
     expect(useStore.getState().addHoleRows('f', [strayRow])).not.toBeNull();
+  });
+});
+
+describe('mixed thicknesses (a 3/4" Front and Back, 1/2" sides)', () => {
+  it('every corner pinned at the centre of the T×T overlap; no fault; four pegs; the bound is the sides\'', () => {
+    const doc0 = drawer({ tf: 0.75 });
+    expect(boxPinPlan(doc0, IDS, 0.3)).toBe(boxPinTooThick('Front', 'Side left', 0.3, 0.25, IMPERIAL));
+    const doc = pinned(doc0, 0.25);
+    expect(boxPinnedCorners(flatDocument(doc).boards)).toHaveLength(4);
+    expect(pegsOf(flatDocument(doc))).toHaveLength(4);
+    for (const b of worldParts(doc)) for (const r of pinRows(b)) expect(holeFaults(b, r)).toEqual([]);
+    // Front's bore: along its length at the middle of the 1/2" side's thickness, across at the middle of its own 3/4".
+    const f = pinRows(part(doc, 'f')).find((r) => r.station < 1)!;
+    expect([f.station, f.inset]).toEqual([0.25, 0.375]);
+    const l = pinRows(part(doc, 'l')).find((r) => r.station < 1)!;
+    expect([l.station, l.inset]).toEqual([0.375, 0.25]);
+  });
+});
+
+describe('maxPinDiameter: the printed bound is the accepted bound (whole grid steps)', () => {
+  it('19 mm and 11/16" stock', () => {
+    expect(maxPinDiameter(19 / 25.4, METRIC)).toBe(9 / 25.4);
+    expect(maxPinDiameter(11 / 16, IMPERIAL)).toBe(5 / 16);
+    const m = drawer({ t: 19 / 25.4, units: METRIC });
+    expect(typeof boxPinPlan(m, IDS, 9 / 25.4)).not.toBe('string');
+    expect(boxPinPlan(m, IDS, 9.5 / 25.4)).toBe(boxPinTooThick('Front', 'Side left', 9.5 / 25.4, 9 / 25.4, METRIC));
+    expect(boxPinTooThick('Front', 'Side left', 9.5 / 25.4, 9 / 25.4, METRIC)).toContain('at most 9 mm');
+    const i = drawer({ t: 11 / 16 });
+    expect(typeof boxPinPlan(i, IDS, 5 / 16)).not.toBe('string');
+    expect(boxPinTooThick('Front', 'Side left', 3 / 8, 5 / 16, IMPERIAL)).toContain('at most 5/16"');
   });
 });

@@ -19,6 +19,9 @@ import { boxPinSet, boxPinnedCorners } from './boxPins';
  * A ROUND pin (fu 1108, round pegs spec D1) gives one peg per joint whose `roundPin` is `pinned` or `drawbored` (a round pin is
  * one bore; draw 0 is a peg too), at the socket's pin bore depth (`socketPinHole`: right across the socketed part, or to its stop, `pinDepth`, fu 1106), of the socket
  * row's picked wood (`pegMaterial`), else the SOCKETED part's. Rect pegs come first, then round, each in joint order.
+ *
+ * A PINNED box-joint corner (fu 490, pinned box joints spec D5; `boxPinnedCorners`, `boxPins.ts`) gives one peg, its run the corner's
+ * J, of the corner's first part's wood (`ends[0]`, document order); after the round ones, in corner order.
  */
 
 /** The drive-and-trim allowance added to a bore's depth (the peg stands proud of the bore and is pointed at one end). */

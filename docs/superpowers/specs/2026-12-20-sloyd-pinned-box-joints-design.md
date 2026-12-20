@@ -47,6 +47,12 @@ fingers fill exactly those notches (`confirms`: depth = the partner's thickness,
 it decides the DRAWN wall, and the bore's wall in its own notch is air (the partner's bore draws the wall there), so it stays
 clipped to the part's bodies.
 
+**D3a. A box-pin bore at a set is that set's JOINT, never an overlap of its zone** (`pinOfZone`). *Amended (build), found by the
+browser check:* the Cuts section's kept-overlap note ("A hole reaches the box joints at the length min end") named the pin, and the
+store's `holesZoneRefusal` would refuse editing the pin's row under Holes (or drawing one by hand). `zoneHits` (the notes and the
+planner's kept set), the corner planner's hole test (read on the STORED part, so Box joint the corners again keeps a pin) and
+`holesZoneRefusal` (finger zones only) skip a box-pin bore at the zone's own set; a stray bore in the zone is judged as before.
+
 **D4. The pinned corner's ONE recogniser, `boxPinnedCorners(boards)` (`boxPins.ts`), over world parts.** For each
 `fingerCorners` corner, the first box-pin bore of each end's part at that end's printed set, such that the two are coaxial
 (`boreAlongAxis`, the one coaxial test) and of one diameter (1e-9). Not pinned: one side only, or two bores off each other's

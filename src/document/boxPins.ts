@@ -120,6 +120,13 @@ export function defaultPinDiameter(thinner: number, units: Units): number {
   return Math.max(Math.floor((thinner / 3) * perInch + 1e-6), least) / perInch;
 }
 
+/** Spec D7, refusal 4: the largest pin, half the thinner part rounded DOWN to the drag grid in whole steps (as
+ *  `defaultPinDiameter`), so the size the refusal prints is exactly the largest the planner takes. */
+export function maxPinDiameter(thinner: number, units: Units): number {
+  const perInch = units.display === 'metric-mm' ? 25.4 : 1 / snapStep(units);
+  return Math.floor((thinner / 2) * perInch + 1e-6) / perInch;
+}
+
 /** A written plan: each planned world part's full after-state (as box joints'), the success notes. */
 interface BoxPinPlan { parts: Map<string, Board>; notes: string[] }
 
@@ -158,8 +165,8 @@ export function boxPinPlan(doc: SloydDocument, ids: readonly string[], d: number
   for (const c of corners) {
     const [a, b] = c.ends.map((e) => world[e.part]!);
     if (c.ends.some((e) => e.set.span)) return boxPinUneven(nameOf(a!), nameOf(b!));
-    const thinner = Math.min(a!.thickness, b!.thickness);
-    if (d > thinner / 2 + EPS) return boxPinTooThick(nameOf(a!), nameOf(b!), d, thinner / 2, doc.units);
+    const max = maxPinDiameter(Math.min(a!.thickness, b!.thickness), doc.units);
+    if (d > max + EPS) return boxPinTooThick(nameOf(a!), nameOf(b!), d, max, doc.units);
   }
   const parts = new Map<string, Board>();
   const written: [string, string][] = [];
