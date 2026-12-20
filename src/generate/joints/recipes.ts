@@ -117,7 +117,7 @@ const cutIntoEnd = (b: Board, k: number, end: 'min' | 'max') => {
  * A pocket cut INTO one as a receiver stays allowed, unless it reaches a dovetailed end or a finger set (`intoCornerJoints`). Asked before
  * anything changes (inv 41).
  */
-const jointed = (b: Board) => cornerJointed(b) || hasRectTenons(b) || hasMortises(b)
+export const jointed = (b: Board) => cornerJointed(b) || hasRectTenons(b) || hasMortises(b)
   || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b) || hasTenons(b);
 
 /** Why joinery leaves `b` alone: the box-joint sentence when it has box joints, else the dovetail sentence when it has
@@ -345,6 +345,8 @@ export function applyJoints(doc: FlatDocument, sites: Site[], choices: JointChoi
     if (joint === 'butt') { applied.push({ site: site.id, joint }); continue; }
     // fu 905 r2: a loose tenon is built later, through the Loose tenon planner; here it is a butt that reports nothing.
     if (joint === 'loose-tenon') continue;
+    // fu 488 D3: a box joint likewise, through Box joint the corners' planner (`buildBoxes`).
+    if (joint === 'box-joint') continue;
     const E = boards[site.enter];
     const R = boards[site.receive];
     const k = site.axis;

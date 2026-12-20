@@ -1,4 +1,5 @@
 import type { FlatDocument, SloydDocument } from '../../document/document';
+import { boxJointPlan, defaultFingerWidth } from '../../document/boxJoints';
 import { buttJoints, type ButtJoint } from '../../document/biscuits';
 import { hasBiscuitSlots } from '../../document/biscuitSlots';
 import { looseTenonPlan, type LooseFields } from '../../document/looseTenonPlan';
@@ -6,6 +7,7 @@ import { looseTenonJoints } from '../../document/looseTenons';
 import { hasMortises } from '../../document/mortises';
 import { biscuitJoints, definitionCopy } from '../../document/splines';
 import { featureAllowed } from './featureZones';
+import { jointed } from './recipes';
 import type { RuledOut } from './featureZones';
 import type { Site } from './sites';
 
@@ -79,7 +81,7 @@ export function narrowSites(doc: SloydDocument, flat: FlatDocument, found: reado
       }
     }
   }
-  return { sites: looseTrial(doc, flat, sites), ruledOut, loose, usesLoose, biscuited };
+  return { sites: boxTrial(doc, flat, looseTrial(doc, flat, sites), new Set([...loose, ...biscuited])), ruledOut, loose, usesLoose, biscuited };
 }
 
 /** The loose tenon planner's fields for joinery (fu 905 r2, Global Constraints): every one Auto; the model supplies no size. The
@@ -149,4 +151,34 @@ function looseTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[]): Site
   }
   if (lose.size === 0) return sites;
   return sites.map((s) => (lose.has(s.id) ? { ...s, allowed: s.allowed.filter((k) => k !== 'loose-tenon') } : s));
+}
+
+/** The planner's options for a set of parts (fu 488 D1): the default width of the thinnest (Box joint the corners' own default,
+ *  `defaultFingerWidth`), the planner's phase (`swap: false`). The trial's and the build's (`boxBuild.ts`). */
+export function boxAuto(doc: SloydDocument, flat: FlatDocument, parts: readonly number[]): { width: number; swap: false } {
+  return { width: defaultFingerWidth(Math.min(...parts.map((i) => flat.boards[i]!.thickness)), doc.units), swap: false };
+}
+
+/**
+ * The box joint TRIAL (fu 488 D2): `box-joint` is ADDED (before `butt`) at an end-into-face site when THE planner (`boxJointPlan`,
+ * inv 61) joints that site's two parts alone, on the original document, at exactly their one corner. Never at a site already
+ * joined (`joined`: loose or face-biscuited, fixed butt), nor where either part is one joinery leaves alone (`jointed`: box joints,
+ * dovetails, tenons, mortises, slots, kerfs; its size and place are kept, and a joined Refine's kept parts come back byte for
+ * byte, inv 61), nor where either is a DEFINITION COPY (`definitionCopy`, as the loose trial: the write-back would follow into
+ * another placement). Never a ruled-out entry (a kind not offered is not news).
+ * The finder (`allowedFor`) never offers the kind, so a project with no corner keeps `sites` as it is (the same array).
+ */
+function boxTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[], joined: ReadonlySet<number>): Site[] {
+  let added = false;
+  const out = sites.map((s) => {
+    if (s.kind !== 'end-into-face' || joined.has(s.id)) return s;
+    const [E, R] = [flat.boards[s.enter]!, flat.boards[s.receive]!];
+    if (jointed(E) || jointed(R)) return s;
+    if ([s.enter, s.receive].some((i) => definitionCopy(doc, flat.boards, flat.boards[i]!))) return s;
+    const plan = boxJointPlan(doc, [E.id, R.id], boxAuto(doc, flat, [s.enter, s.receive]));
+    if (typeof plan === 'string' || plan.corners.length !== 1) return s;
+    added = true;
+    return { ...s, allowed: [...s.allowed.filter((k) => k !== 'butt'), 'box-joint' as const, 'butt' as const] };
+  });
+  return added ? out : sites;
 }

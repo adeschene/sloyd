@@ -1,0 +1,147 @@
+// fu 488: box joints as a joinery choice. The model picks the kind only (D1); `box-joint` is ADDED by a trial through THE
+// planner (D2), built after `applyJoints` (D3), its skips a note and a repair line (D4).
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createBoard, createDocument, flatDocument, migrateDocument } from '../../document/document';
+import type { Board, SloydDocument } from '../../document/document';
+import { applyBoxJoints, boxJointPlan, fingerSets } from '../../document/boxJoints';
+import { worldParts } from '../../document/tree';
+import type { LlmClient, LlmResult } from '../../llm/types';
+import { runJoinery } from '../run';
+import { narrowSites } from './alreadyJoined';
+import { JOINERY_PROMPT, jointsRepairMessage, siteMessage } from './choose';
+import { findSites } from './sites';
+
+const state = vi.hoisted(() => ({ refuse: null as null | ((ids: readonly string[]) => string | null) }));
+vi.mock('../../document/boxJoints', async (orig) => {
+  const real = await orig<typeof import('../../document/boxJoints')>();
+  return { ...real, boxJointPlan: vi.fn((...a: Parameters<typeof real.boxJointPlan>) => state.refuse?.(a[1]) ?? real.boxJointPlan(...a)) };
+});
+const planner = vi.mocked(boxJointPlan);
+beforeEach(() => { planner.mockClear(); state.refuse = null; });
+
+const T = 0.5, H = 4, IW = 12, ID = 16;
+const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: IW, width: H, thickness: T, position: [T, 0, z] });
+const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: ID + 2 * T, width: H, thickness: T, position: [x, 0, 0] });
+const docOf = (boards: Board[]) => migrateDocument({ ...createDocument('Drawer'), boards }) as SloydDocument;
+/** A drawer: front and back between the sides, every corner an end-into-face site the planner joins alone. */
+const drawer = () => docOf([fb('f', 'Front', 0), fb('b', 'Back', ID + T), side('l', 'Left', 0), side('r', 'Right', IW + T)]);
+/** Two case sides and a shelf housed mid-height: no corner anywhere. */
+const shelf = () => docOf([
+  createBoard({ id: 'l', name: 'Left', posture: 'upright', rotation: 90, length: 30, width: 11, thickness: 0.75, position: [0, 0, 0] }),
+  createBoard({ id: 'r', name: 'Right', posture: 'upright', rotation: 90, length: 30, width: 11, thickness: 0.75, position: [20.75, 0, 0] }),
+  createBoard({ id: 's', name: 'Shelf', posture: 'flat', rotation: 0, length: 20, width: 11, thickness: 0.75, position: [0.75, 12, 0] }),
+]);
+const label = (doc: SloydDocument, s: { enter: number; receive: number }) => {
+  const flat = flatDocument(doc);
+  return `${flat.boards[s.enter]!.name} → ${flat.boards[s.receive]!.name}`;
+};
+const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 };
+const client = (...answers: unknown[]): LlmClient => {
+  let i = 0;
+  return {
+    complete: vi.fn(async (): Promise<LlmResult> => ({ json: answers[Math.min(i++, answers.length - 1)], assistantTurn: { n: i }, usage })),
+    userTurn: (t) => t,
+    estimateCostUsd: () => 0.01,
+  };
+};
+/** Answers `box-joint` at the sites whose label `pick` accepts, butt elsewhere. */
+const answering = (doc: SloydDocument, pick: (l: string) => boolean) =>
+  client({ joints: findSites(flatDocument(doc)).map((s) => ({ site: s.id, joint: pick(label(doc, s)) ? 'box-joint' : 'butt' })) });
+const run = (c: LlmClient, doc: SloydDocument) => runJoinery(c, doc, new AbortController().signal, () => {});
+const setsOf = (doc: SloydDocument) => new Map(worldParts(doc).map((b) => [b.name, fingerSets(b).length]));
+/** The applied joints in site order (`applyJoints`' entries come first, the planners' after, as for loose tenons). */
+const bySite = (a: readonly { site: number; joint: string }[]) => [...a].sort((x, y) => x.site - y.site).map((x) => x.joint);
+const ALL = ['Front → Left', 'Front → Right', 'Back → Left', 'Back → Right'];
+
+describe('the trial adds box-joint where THE planner joins the corner (D2)', () => {
+  it('a drawer offers it at all four corners, before butt, with no ruled-out entry', () => {
+    const doc = drawer();
+    const flat = flatDocument(doc);
+    const out = narrowSites(doc, flat, findSites(flat));
+    expect(out.sites.map((s) => [label(doc, s), s.allowed.slice(-2)])).toEqual(ALL.map((l) => [l, ['box-joint', 'butt']]));
+    expect(out.ruledOut).toEqual([]);
+    expect(siteMessage(flat, out.sites)).toContain('+Z with inset 0.25–0.25), box-joint, butt.');
+  });
+
+  it('a shelf housed mid-height is no corner: nothing added, the sites as the finder made them', () => {
+    const doc = shelf();
+    const flat = flatDocument(doc);
+    const found = findSites(flat);
+    const out = narrowSites(doc, flat, found);
+    expect(out.sites.some((s) => s.allowed.includes('box-joint'))).toBe(false);
+    expect(planner).toHaveBeenCalled();
+  });
+
+  it('a part joinery leaves alone is never offered it: the front corners box-jointed already, the back corners are not', () => {
+    const doc0 = drawer();
+    const plan = boxJointPlan(doc0, ['f', 'l', 'r'], { width: 0.5, swap: false });
+    if (typeof plan === 'string') throw new Error(plan);
+    const doc = applyBoxJoints(doc0, plan);
+    const flat = flatDocument(doc);
+    const out = narrowSites(doc, flat, findSites(flat));
+    expect(out.sites.map((s) => label(doc, s))).toEqual(['Back → Left', 'Back → Right']);
+    expect(out.sites.some((s) => s.allowed.includes('box-joint'))).toBe(false);
+  });
+
+  it('a corner the planner refuses is not offered', () => {
+    state.refuse = (ids) => (ids.includes('b') ? 'Back is in the way.' : null);
+    const doc = drawer();
+    const flat = flatDocument(doc);
+    const out = narrowSites(doc, flat, findSites(flat));
+    expect(out.sites.filter((s) => s.allowed.includes('box-joint')).map((s) => label(doc, s))).toEqual(['Front → Left', 'Front → Right']);
+  });
+});
+
+describe('runJoinery builds chosen box joints (D3, D5)', () => {
+  it('all four corners: four box joints applied, two finger sets per part, the planner\'s notes in the summary', async () => {
+    const out = await run(answering(drawer(), () => true), drawer());
+    if (!('result' in out)) throw new Error('no result');
+    expect(bySite(out.result.applied)).toEqual(['box-joint', 'box-joint', 'box-joint', 'box-joint']);
+    expect(Object.fromEntries(setsOf(out.result.doc))).toEqual({ Front: 2, Back: 2, Left: 2, Right: 2 });
+    expect(out.notes).toContain('Jointed 4 corners: 8 fingers, 1/2" wide.');
+    expect(out.notes).toContain('Front is now 1" longer.');
+    expect(out.violations).toEqual([]);
+  });
+
+  it('three corners chosen: the together plan would joint the fourth (a stray), so each is planned alone; Back → Right stays butt', async () => {
+    const out = await run(answering(drawer(), (l) => l !== 'Back → Right'), drawer());
+    if (!('result' in out)) throw new Error('no result');
+    expect(bySite(out.result.applied)).toEqual(['box-joint', 'box-joint', 'box-joint', 'butt']);
+    expect(Object.fromEntries(setsOf(out.result.doc))).toEqual({ Front: 2, Back: 1, Left: 2, Right: 1 });
+  });
+
+  it('a corner the planner refuses at build is left butt with a note naming its reason (no violation, so no repair round)', async () => {
+    const c = answering(drawer(), () => true);
+    let calls = 0;
+    // Offered by the trial (four alone calls), then the build: the together plan and Back → Right alone refuse.
+    state.refuse = (ids) => (calls++ >= 4 && ids.includes('b') && ids.includes('r') ? 'Right has a hole in the way.' : null);
+    const out = await run(c, drawer());
+    if (!('result' in out)) throw new Error('no result');
+    expect(bySite(out.result.applied)).toEqual(['box-joint', 'box-joint', 'box-joint', 'butt']);
+    expect(out.notes).toContain('Back → Right: left as a butt — Right has a hole in the way.');
+    expect(out.violations).toEqual([]);
+  });
+
+  it('a drawer nobody box-joints: the planner is not called past the trial, and the run is as before', async () => {
+    const out = await run(answering(drawer(), () => false), drawer());
+    if (!('result' in out)) throw new Error('no result');
+    expect(planner).toHaveBeenCalledTimes(4);
+    expect(bySite(out.result.applied)).toEqual(['butt', 'butt', 'butt', 'butt']);
+  });
+});
+
+describe('the prompt (D6)', () => {
+  it('carries the box-joint line after loose-tenon and the rule of thumb', () => {
+    const line = "- box-joint: interlocking square fingers cut in both parts at a corner where their ends meet; the entering part grows to the receiving part's outside face. No sizes: the program sizes it.";
+    expect(JOINERY_PROMPT).toContain(`No sizes: the program sizes it.\n${line}\n- butt:`);
+    expect(JOINERY_PROMPT).toContain('Drawer, box and chest corners take box joints where box-joint is offered.');
+  });
+});
+
+describe('the repair turn (D4)', () => {
+  it('names each skipped box joint, and is unchanged with none', () => {
+    expect(jointsRepairMessage([], [], [{ site: 4, reason: 'Right has a hole in the way' }]))
+      .toContain('\nSite 4: the box joint could not be made (Right has a hole in the way); choose another joint.');
+    expect(jointsRepairMessage([], [], [])).toBe(jointsRepairMessage([], []));
+  });
+});
