@@ -41,7 +41,7 @@ import {
   apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronOverlapNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   APRON_SET_BACK_NO_MIDDLE, APRON_SET_BACK_OFF_LEGS, APRON_SET_BACK_RANGE, APRON_SHOULDER_RANGE, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
-  apronLinkedOutsides, apronThroughLeaning,
+  apronLinkedOutsides, apronThroughLeaning, apronThroughShared,
   apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet, apronLooseInUse,
 } from './apronText';
 import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
@@ -1349,6 +1349,11 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const leg = after.find((b) => b.id === legId)!;
     const m = mortisesOf(leg).find((x) => x.id === id)!;
     const faults = mortiseFaults(leg, m, doc.bandTypes);
+    // fu 755 D9: a through end whose leg shares its stored mortises with the other end's leg (a link, or one definition) meets
+    // the other end's new mortise from the opposite face: one hole entered from both faces, which no recogniser seats yet.
+    const shared = () => mortisesOf(leg).some((x) => x.id !== id && placed.some((p) => p.id === x.id)
+      && mortiseFaults({ ...leg, holes: [], mortises: [x] }, m, doc.bandTypes).includes('meets'));
+    if (through0 && faults.includes('meets') && shared()) return apronThroughShared(nameOf(leg));
     if (faults.length > 0) return apronMortiseFaulted(nameOf(leg), mortiseWords(leg, m, faults, doc));
   }
   for (const t of tenons) {

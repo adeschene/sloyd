@@ -4385,7 +4385,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`mortiseFor`, `WorldTenon.through`) and gives that end's tenon the leg's depth along it, read by THE depth reader
       (`mortiseDepth`), so the tip lies flush with the far face, end by end; the typed `tenonLength` is not read (nor validated). A
       mortise with any tilt or twist refuses (`apronThroughLeaning`, naming the leg): a square tip cannot lie flush on a face it meets at
-      an angle. `wedged` (read ONLY with `through`) adds `APRON_WEDGES` (2) kerfs at `wedgeDefaults`, THE kerf defaults (the Tenons
+      an angle. Legs whose stored mortises are one (a link, one definition) refuse when the two ends' new through mortises meet
+      there (`apronThroughShared`, judged on the final lists, only for this Add's own mortises; any other meet keeps its words): one
+      hole entered from both faces, which `seatedInMortise` does not seat (fu 1131). `wedged` (read ONLY with `through`) adds `APRON_WEDGES` (2) kerfs at `wedgeDefaults`, THE kerf defaults (the Tenons
       section's too). A haunch stays blind in the through mortise. Absent or false, the plan is byte for byte the blind one. A stored
       mortise is reused, as for a blind Add, only when the planned tenon seats in it (`seatedInMortise`): a left-over through one is; a
       blind one there is met by the planned one and refuses (`apronDifferentMortise`). `apronOf`'s tenon kind reports `through` and `wedged` end by end;

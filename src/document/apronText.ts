@@ -162,6 +162,8 @@ export const apronMortiseFaulted = (leg: string, words: string) =>
 export const apronMortiseTooSteep = (leg: string) => `${leg}'s mortise would tilt past 45° — reduce the leg's lean.`;
 /** Add apron, Through (fu 755, Claude's call D4; draft for the copy review): the leg's through mortise would tilt or twist (a
  *  leaning or raked leg), where a square tenon's tip cannot lie flush with the far face. */
+export const apronThroughShared = (leg: string): string =>
+  `${leg} is linked to the other end's leg, so their through mortises would be one hole cut from both faces — unlink the legs, or use blind tenons.`;
 export const apronThroughLeaning = (leg: string) => `${leg} leans, so a through tenon can't come out flush — use a blind tenon there.`;
 /** One of the apron's own tenons with a fault (`rectTenonFaults`); `words` are `apronTenonWords`'. */
 export const apronTenonFaulted = (apron: string, words: string) =>

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Board, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { apronOf, apronPlan, apronRefitPlan, wedgeDefaults, type ApronPlan, type TenonApronOptions } from './aprons';
-import { apronReadout, apronThroughLeaning } from './apronText';
+import { apronMortiseFaulted, apronReadout, apronThroughLeaning, apronThroughShared } from './apronText';
 import { applyApronPlan, linkedTableDocument, pairNamed, STOOL_TENONS } from './apronTenonsFixture';
 import { squareStoolDocument } from './stoolFixture';
 import { flatDocument, worldParts } from './tree';
@@ -150,6 +150,25 @@ describe('Add apron, Through (fu 755)', () => {
     const again = planOf(bare({ ...O, through: true }), 'Front left', 'Front right', { ...O, through: true });
     if (typeof again === 'string') throw new Error(again);
     expect(again.legs.some((l) => l.mortises !== undefined)).toBe(false);
+  });
+
+  it('D9: legs linked as one Shape refuse a through apron in their own words (one hole from both faces); blind still plans', () => {
+    // The four legs share ONE Shape: the front apron's two ends would cut the same stored mortise from opposite faces.
+    const d = linkedTableDocument(true);
+    expect(planOf(d, 'Front left', 'Front right', { ...O, offset: 0, through: true })).toBe(apronThroughShared('Front left'));
+    expect(typeof planOf(d, 'Front left', 'Front right', { ...O, offset: 0, tenonLength: 1 / 2 })).not.toBe('string');
+    // Blind tenons long enough to meet in the shared Shape keep the existing words: D9 is the through plan's only.
+    expect(planOf(d, 'Front left', 'Front right', { ...O, offset: 0, tenonLength: 1 })).toBe(apronMortiseFaulted('Front left', 'meet another mortise'));
+  });
+
+  it('D9 is not a hole: a through mortise meeting a dowel hole keeps the existing words', () => {
+    const d = added(table(), 'Front left', 'Front right', { top: 27, width: 4, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 1.25, apronDepth: 1 } as never).doc;
+    expect(planOf(d, 'Front left', 'Back left', { ...O, through: true })).toBe(apronMortiseFaulted('Front left', 'meet a hole'));
+  });
+
+  it('D9 is only the shared case: a meet with a mortise this Add did not plan keeps the existing sentence', () => {
+    const { doc } = added(table(), 'Front left', 'Front right', { ...O, through: true });
+    expect(planOf(doc, 'Front left', 'Back left', { ...O, through: true })).toBe("Front left's mortise would meet another mortise — choose a different height, or a smaller tenon.");
   });
 
   it('Fit the apron again keeps a through apron through after a leg moves', () => {

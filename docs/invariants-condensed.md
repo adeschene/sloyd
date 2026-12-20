@@ -382,7 +382,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     throws on a loose end without `doc`. Fit keeps the apron's mortises EXACTLY and moves each used leg mortise IN PLACE;
     never another apron's pair, never a cut tenon's claim; the recogniser ASSERTED.
     **A THROUGH apron** (fu 755): `through` plans through mortises and tenons the leg's depth (`mortiseDepth`), flush, end by end;
-    a tilting or twisting mortise refuses (`apronThroughLeaning`); `wedged` only with it (2 kerfs, `wedgeDefaults`); absent = byte
+    a tilting or twisting mortise refuses (`apronThroughLeaning`), and legs sharing one Shape whose two new through mortises meet
+    (`apronThroughShared`, fu 1131); `wedged` only with it (2 kerfs, `wedgeDefaults`); absent = byte
     for byte blind; Fit keeps it via `TenonKeep.depths: 'through'`.
 
 67. **A rect tenon and a mortise are STORED features; `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE

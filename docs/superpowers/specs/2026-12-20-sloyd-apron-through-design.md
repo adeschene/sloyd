@@ -1,6 +1,6 @@
 # Add apron `Through` (fu 755) — design
 
-Status: BUILT 2026-12-20 on branch `apron-through-755` (the user: "Go with 755, use your best judgement"; every decision below is
+Status: BUILT 2026-12-20 on branch `apron-through-755` (browser 5/5 PASS; full suite and mutations: fu 755's Status line) (the user: "Go with 755, use your best judgement"; every decision below is
 Claude's call, recorded for the user's review). No schema change: every field written already exists (schema 38's `Mortise.through`,
 `RectTenon.wedges` and kin).
 
@@ -40,6 +40,12 @@ Only the planner's own option was missing.
   (`… mortise would meet another mortise — choose a different height, or a smaller tenon.`). Lower, it plans. Measured; no new rule.
 - **D8 — linked legs** refuse an offset tenon exactly as a blind one does (`apronLinkedOutsides`); Fit the apron again keeps a through
   apron through (and its kerfs) after a leg moves, through the existing `keep.depths: 'through'` path.
+- **D9 — legs that share one Shape** (Generate links a table's four legs as one) put both ends' through mortises in the same stored
+  part, from opposite faces: one hole, which `seatedInMortise` does not seat (a tenon is seated only entering at the mouth face). They
+  refuse in their own words: `<leg> is linked to the other end's leg, so their through mortises would be one hole cut from both faces —
+  unlink the legs, or use blind tenons.` Judged on the final lists, only between this Add's own new mortises; every other meet (another
+  mortise, a hole) keeps today's words. Found by the advisor's probe after the first build; the real fix (a through mortise entered from
+  either face) widens an inv 67 recogniser: fu 1131, ask first. Cost: Through does not work on a Generated table's linked legs until then.
 
 ## Not changed
 
@@ -48,5 +54,5 @@ Generate, Refine and joinery: a mortised leg is kept whole by Refine and left al
 
 ## Verification
 
-`src/document/apronThrough.test.ts` (12), two panel tests in `src/panels/Apron.test.tsx`; mutation-tested; a browser check on the dev
+`src/document/apronThrough.test.ts` (16), two panel tests in `src/panels/Apron.test.tsx`; mutation-tested; a browser check on the dev
 server (`docs/browser-verification-apron-through.md`): no paid run (Add apron calls no model).
