@@ -44,6 +44,12 @@ const run = (c: LlmClient, doc: SloydDocument) => runJoinery(c, doc, new AbortCo
 /** Each part's dovetails as [role, lap], by name. */
 const lapsOf = (doc: SloydDocument) => Object.fromEntries(worldParts(doc).map((b) => [b.name, dovetailsOf(b).map((d) => [d.role, d.lap ?? null])]));
 const bySite = (a: readonly { site: number; joint: string }[]) => [...a].sort((x, y) => x.site - y.site).map((x) => x.joint);
+/** Sides between a front and back that run the full width: the sides (Z) enter and still take the tails. */
+const wideFront = () => {
+  const wide = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: IW + 2 * T, width: H, thickness: T, position: [0, 0, z] });
+  const inner = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: ID, width: H, thickness: T, position: [x, 0, T] });
+  return docOf([wide('f', 'Front', 0), wide('b', 'Back', ID + T), inner('l', 'Left', 0), inner('r', 'Right', IW + T)]);
+};
 const ALL = ['Front → Left', 'Front → Right', 'Back → Left', 'Back → Right'];
 const FRONT_HB_BACK_THROUGH = (l: string) => (l.startsWith('Front') ? 'half-blind-dovetail' : 'dovetail');
 
@@ -73,11 +79,19 @@ describe('the trial adds half-blind-dovetail and names the lap\'s part (D2, D3)'
     expect(out.sites.every((s) => s.allowed.includes('dovetail'))).toBe(true);
   });
 
+  it('planned ALONE (the together plan refuses), each offered site still names its lap\'s part', () => {
+    state.refuse = (ids, joint) => (joint === 'half-blind' && ids.length > 2 ? 'Together refused.' : null);
+    for (const doc of [drawer(), wideFront()]) {
+      const flat = flatDocument(doc);
+      const out = narrowSites(doc, flat, findSites(flat)).sites;
+      expect(out.filter((s) => s.allowed.includes('half-blind-dovetail'))).toHaveLength(4);
+      // The lap is always in the front or back, whichever part enters.
+      expect(out.map((s) => flat.boards[s.lapIn!]!.name)).toEqual(out.map((s) => [s.enter, s.receive].map((i) => flat.boards[i]!.name).find((nm) => nm === 'Front' || nm === 'Back')));
+    }
+  });
+
   it('a site where the corner\'s tails part is the ENTERING part names the receiving part as the lap\'s', () => {
-    // Sides between a front and back that run the full width: the sides (Z) enter and still take the tails.
-    const wide = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: IW + 2 * T, width: H, thickness: T, position: [0, 0, z] });
-    const inner = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: ID, width: H, thickness: T, position: [x, 0, T] });
-    const doc = docOf([wide('f', 'Front', 0), wide('b', 'Back', ID + T), inner('l', 'Left', 0), inner('r', 'Right', IW + T)]);
+    const doc = wideFront();
     const flat = flatDocument(doc);
     const out = narrowSites(doc, flat, findSites(flat)).sites.filter((s) => s.allowed.includes('half-blind-dovetail'));
     expect(out.length).toBe(4);
