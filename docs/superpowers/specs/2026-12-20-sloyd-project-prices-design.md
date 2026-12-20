@@ -47,7 +47,8 @@ project carry its own price for a material, beside the kerf and the allowances i
   invalid and commits nothing. Not in Materials & prices: that dialog is the browser's and stays enabled while exploded (fu 270 D4).
 - **D4 The store.** `setProjectPrice(material, price: number | null)`: one `edit()` (one undo entry; refused while exploded by
   `edit()` itself); null removes the entry; an unchanged value is a no-op (the same document); refuses (returns a message, writes
-  nothing) a price the loader would drop (negative, non-finite) or a material the document does not use or carry.
+  nothing) a price the loader would drop (negative, non-finite) or a material the loader would drop: one neither built-in nor
+  among the document's custom materials (*amended at build*: a built-in no part uses is accepted, as the loader keeps it, D5).
 - **D5 Lifecycle.** A built-in material's price is KEPT when no part uses it any more (like `bandTypes`: changing a part's material
   away and back keeps it). A CUSTOM material's price goes with the material: `pruneMaterials` (inv 49's one pruner, run on load and
   by every edit) drops the prices of the custom materials it drops, so store and loader agree.

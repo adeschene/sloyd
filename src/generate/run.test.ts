@@ -451,6 +451,16 @@ describe('runRefine', () => {
     expect(out.changes.map((c) => c.kind)).toEqual(['resized']);
   });
 
+  it('fu 265 (project prices spec D9): a Refine carries the project\'s prices', async () => {
+    const base = orig([bp('Base', [0, 0, 0], [10, 1, 10]), bp('Top', [0, 1, 0], [10, 1, 10])]);
+    const doc: SloydDocument = { ...base, prices: [{ material: 'oak', price: 6 }, { material: 'pine', price: 2 }] };
+    const d = echo(doc);
+    const { client } = fakeClient([{ ...d, parts: [d.parts[0]!, { ...d.parts[1]!, size: { ...d.parts[1]!.size, x: 14 } }] }]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error('refused');
+    expect(out.doc.prices).toEqual(doc.prices);
+  });
+
   it('re-stores an untouched non-45° miter with its exact slope (AI-angles spec §6.2: the exact-angle map is wired in)', async () => {
     const made = designToDocument({ name: 'M', parts: [bp('Rail', [0, 0, 0], [18, 3, 0.75])], assemblies: [] }).doc;
     const rail = made.boards[0]! as Board;
