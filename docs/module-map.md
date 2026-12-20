@@ -1855,12 +1855,13 @@ src/
 │                     cornerKinds.ts (fu 488, fu 501): `CornerKind` (`joint`, `words`, `plan` → corners, notes, `apply`) and its two
 │                     values, `BOX` (boxJointPlan + applyBoxJoints with `boxAuto`: the thinnest part's `defaultFingerWidth`, `swap: false`)
 │                     and `DOVETAIL` (dovetailPlan + applyDovetails with `DOVETAIL_AUTO`: through, `DEFAULT_DOVETAIL_SLOPE`, Auto count,
-│                     `swap: false`). cornerBuild.ts `buildCorners(kind, tree, flat, sites, choices)` (fu 488 D3, fu 501 D3, inv 41, 61,
-│                     62; was boxBuild.ts `buildBoxes`): run.ts calls it for BOX after applyJoints' write-back, then for DOVETAIL on its
-│                     result, before the loose build; the sites chosen `kind.joint` jointed through its planner: planned TOGETHER when the plan's corners are EXACTLY the chosen
+│                     `swap: false`) and `HALF_BLIND` (the same with `joint: 'half-blind'`, lap Auto; `lap: true`: its trial sets
+│                     `Site.lapIn`, the plan corner's pin part, which choose.ts' siteMessage prints as `(lap in <part>)`). cornerBuild.ts `buildCorners(kind, tree, flat, sites, choices)` (fu 488 D3, fu 501 D3, inv 41, 61,
+│                     62; was boxBuild.ts `buildBoxes`): run.ts calls it for BOX after applyJoints' write-back, then for DOVETAIL, then for HALF_BLIND,
+│                     each on the last result, before the loose build; the sites chosen `kind.joint` jointed through its planner: planned TOGETHER when the plan's corners are EXACTLY the chosen
 │                     pairs (the planner has no `only`), else per site in site order on the running doc; the plans' notes, then
 │                     `<enter> → <receive>: left as a butt — <reason>.` per refusal (`skippedBox`, `skippedDovetail`: repair feedback, never a violation).
-│                     alreadyJoined.ts `cornerTrial(kind, …)` (fu 488 D2, fu 501 D2; was `boxTrial`; last in `narrowSites`, BOX then DOVETAIL): ADDS `kind.joint` before `butt` at an end-into-face
+│                     alreadyJoined.ts `cornerTrial(kind, …)` (fu 488 D2, fu 501 D2; was `boxTrial`; last in `narrowSites`, BOX, DOVETAIL, then HALF_BLIND): ADDS `kind.joint` before `butt` at an end-into-face
 │                     site whose pair the planner joints: the candidates TOGETHER (a corner of the plan), alone on a refusal; never at a
 │                     `jointed` part (recipes.ts, the left-alone predicate) or a definition copy; no ruled-out entry. `kind.plan` is the trial's and the build's ONE call.
 │                     looseBuild.ts `buildLoose(tree, flat, sites, choices)` (fu 905 r2 D4, inv 41, 71): after the box write-back, the

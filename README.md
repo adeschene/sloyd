@@ -54,7 +54,7 @@ built around hand woodworking.
   tenons the legs to fit. **Add stretcher** puts a tenoned rung between two legs, and **Fit the stretcher again**
   re-fits it after a change.
 - **Add joinery…** finds where parts meet and, using Claude, chooses mortise-and-tenon, dado,
-  stopped dado, rabbet, half-lap or loose-tenon joints, or box joints or through dovetails at a box's or drawer's corners
+  stopped dado, rabbet, half-lap or loose-tenon joints, or box joints, through dovetails or half-blind dovetails (a drawer's front) at a box's or drawer's corners
   (made by the same planners as **Box joint the corners** and **Dovetail the corners**). It then cuts and resizes the parts. The result is
   saved as a new project, and the original is never changed. Parts with angle cuts, holes, curves, profiles and banding
   are accepted, and a joint kind is ruled out only where a feature is in its way. Leaning legs and compound end cuts
