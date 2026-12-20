@@ -1,8 +1,7 @@
 # Sloyd — ramp stops for stopped chamfers (design)
 
 Date: 2026-12-20. Follow-up 893 (a hand-cut stop for a stopped chamfer: a ramp, a lamb's tongue), NARROWED to the ramp.
-Status: BUILT 2026-12-20 on branch `ramp-stop-893`, SCHEMA 78, NOT merged (owed: the user's merge-and-deploy, the look, the
-copy review fu 1135). Claude's pick under the user's "Choose another feature-sized follow-up and build it"; **every ruling below is
+Status: DEPLOYED 2026-12-20 (merge `3cc2e41e`, `index-WbCwIgAj.js`, SCHEMA 78; owed: the look, the copy review fu 1135). Claude's pick under the user's "Choose another feature-sized follow-up and build it"; **every ruling below is
 *Claude's call*, recorded with its reason for the user's review** (memory: delegates decisions; record them).
 
 ## 1. Purpose
