@@ -76,6 +76,7 @@ import { camPairRows } from '../document/camBolt';
 import { boltHardwarePlan, boltRelinkPlan, withBoltDeclarations } from '../document/boltHardware';
 import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, PROUD_LIMIT, materialKind } from '../document/types';
+import { PROJECT_PRICE_NO_MATERIAL, PROJECT_PRICE_REFUSED, priceableMaterial, projectPriceOf, validProjectPrice } from '../document/projectPrices';
 import { copyHoleRow, hasSocketPin, headProblem, holeTouchesBox, openPlain, sameHoleRow, taperPlain, validPointAngle, validTaper } from '../document/holes';
 import { honouredHoles } from '../document/holeFaults';
 import { withinTiltBound } from '../document/holeTilt';
@@ -704,6 +705,11 @@ interface StoreState {
   /** The project's proud allowance (fu 487/499, schema 77): one edit; refused outside [0, 1/4"), the range the loader keeps
    *  (`PROUD_LIMIT`). A no-op when unchanged. */
   setProud: (inches: number) => void;
+  /**
+   * fu 265 (project prices spec D4): set (or, with null, remove) the project's price for a material, one undo entry; refuses (a
+   * message, nothing written) what the loader would drop. An unchanged value writes nothing.
+   */
+  setProjectPrice: (material: string, price: number | null) => string | null;
   replaceDocument: (doc: SloydDocument) => void;
   undo: () => void;
   redo: () => void;
@@ -3368,6 +3374,20 @@ export const useStore = create<StoreState>((set, get) => {
     setProud: (inches) => {
       if (!Number.isFinite(inches) || inches < 0 || inches >= PROUD_LIMIT || get().doc.stock.proud === inches) return;
       edit((doc) => ({ ...doc, stock: { ...doc.stock, proud: inches } }));
+    },
+
+    setProjectPrice: (material, price) => {
+      const doc = get().doc;
+      if (!priceableMaterial(material, doc.materials)) return PROJECT_PRICE_NO_MATERIAL;
+      if (price !== null && !validProjectPrice(price)) return PROJECT_PRICE_REFUSED;
+      const now = projectPriceOf(doc.prices, material);
+      if ((price === null ? undefined : price) === now) return null;
+      edit((d) => ({
+        ...d,
+        prices: price === null ? d.prices.filter((p) => p.material !== material)
+          : now === undefined ? [...d.prices, { material, price }] : d.prices.map((p) => (p.material === material ? { material, price } : p)),
+      }));
+      return null;
     },
 
     // `tapeHover` goes with the anchor in all three wholesale-rewrite actions

@@ -57,6 +57,10 @@ it('identity: a slot-free sheet renders byte for byte as before (the one render 
   const proud = [...container.querySelectorAll('.cutlist-proud')];
   expect(proud.map((e) => e.textContent)).toEqual(['Proud allowance']);
   for (const e of proud) e.remove();
+  // fu 265's project price fields (one per Buying entry, each in its own EditLock, after every diagram's `useId`): asserted, then removed.
+  const prices = [...container.querySelectorAll('.cutlist-project-price')];
+  expect(prices.map((e) => e.querySelector('label')!.textContent)).toEqual(["This project's price per bd ft ($)", "This project's price per bd ft ($)", "This project's price per sheet ($)"]);
+  for (const e of prices) e.closest('fieldset')!.remove();
   // fu 996's total stock weight: asserted, then removed.
   const total = container.querySelector('.cutlist-buying-weight-total')!;
   expect(total.textContent).toBe('Stock to buy: about 78 lb');

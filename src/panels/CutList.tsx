@@ -12,7 +12,9 @@ import { SheetLayout } from './SheetLayout';
 import { DimensionField } from './DimensionField';
 import { EditLock } from './EditLock';
 import { hardwareTotals, hardwareUseText } from '../document/hardware';
-import { buildPurchase, defaultShop, glueStripPart, type ShopSettings } from '../document/purchase';
+import { buildPurchase, defaultBuying, defaultShop, glueStripPart, type ShopSettings } from '../document/purchase';
+import { browserPricePlaceholder, projectPriceLabel, projectPriceOf } from '../document/projectPrices';
+import { ProjectPriceField } from './ProjectPriceField';
 import { SPLINES_HEADING } from '../document/splineText';
 import { KEYS_HEADING } from '../document/keyText';
 import { LOOSE_TENONS_HEADING } from '../document/looseTenonText';
@@ -61,6 +63,7 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   const setGlueWidth = useStore((s) => s.setGlueWidth);
   const setGlueLength = useStore((s) => s.setGlueLength);
   const setProud = useStore((s) => s.setProud);
+  const setProjectPrice = useStore((s) => s.setProjectPrice);
   // The flat document: placed parts named by their display paths (assemblies spec §6).
   const flat = flatDocument(doc);
   // The project weight line adds the hardware term, read off the STORED doc (fu 522; flat has no definitions).
@@ -390,6 +393,12 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
             {purchase.entries.map((e) => (
               <div className="cutlist-buying-entry" key={e.material}>
                 <h4>{e.label}</h4>
+                {/* fu 265 (project prices spec D3): the project's own price for this material; inv 47's lock, as kerf. */}
+                <EditLock>
+                  <ProjectPriceField label={projectPriceLabel(e.material, shop.currency ?? 'USD')} value={projectPriceOf(doc.prices, e.material)}
+                    placeholder={browserPricePlaceholder(e.material, shop.materials[e.material] ?? defaultBuying(e.material, catalog.get(e.material)?.nominal === true))}
+                    onCommit={(p) => setProjectPrice(e.material, p)} />
+                </EditLock>
                 {e.lines.map((line, i) => <p className="cutlist-buying-line" key={`l${i}`}>{line}</p>)}
                 {e.notes.map((note, i) => <p className="cutlist-buying-note" key={`n${i}`}>{note}</p>)}
                 {byMaterial.has(e.material) && <p className="cutlist-buying-note cutlist-buying-weight">{buyingWeightNote(byMaterial.get(e.material)!, flat.units)}</p>}

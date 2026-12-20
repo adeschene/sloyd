@@ -359,7 +359,7 @@ export async function runRefine(
   // nothing in them names a part, hardware spec §6, refine-features spec §3.3); custom materials the result no longer uses
   // go. Band types are the RESULT's: the project's plus any the converter minted (AI-bands spec §3.1) — the original's
   // would drop a minted type, and joinery's load gate below would then drop every band naming it.
-  let refined: SloydDocument = pruneMaterials({ ...out.doc, stock: doc.stock, units: doc.units, guides: doc.guides, materials: doc.materials, bandTypes: out.doc.bandTypes, hardwareTypes: doc.hardwareTypes, hardware: doc.hardware });
+  let refined: SloydDocument = pruneMaterials({ ...out.doc, stock: doc.stock, units: doc.units, guides: doc.guides, materials: doc.materials, bandTypes: out.doc.bandTypes, hardwareTypes: doc.hardwareTypes, hardware: doc.hardware, prices: doc.prices });
   // Plain to plain: joinery grows tenon parts, which would list every joined part as resized.
   const carried = carriedSummary(base.plain, refined);
   let violations = out.violations;
@@ -428,7 +428,7 @@ export async function runRefine(
       joints = { kept: 0, chosen: 0, dropped, skipped: [], notes: [], notJoined: joinChangedText(base.plain, kept, changed) };
     } else {
       // The joined result's own band types (the refined design's, through joinery), never the original's (AI-bands spec §3.1).
-      refined = pruneMaterials({ ...jo.result.doc, stock: doc.stock, units: doc.units, guides: doc.guides, materials: doc.materials, bandTypes: jo.result.doc.bandTypes, hardwareTypes: doc.hardwareTypes, hardware: doc.hardware });
+      refined = pruneMaterials({ ...jo.result.doc, stock: doc.stock, units: doc.units, guides: doc.guides, materials: doc.materials, bandTypes: jo.result.doc.bandTypes, hardwareTypes: doc.hardwareTypes, hardware: doc.hardware, prices: doc.prices });
       violations = [...violations, ...jo.violations];
       const shown = new Set(present.map(problemKey));
       present = [...present, ...jo.preexisting.filter((v) => alsoPresent.has(problemKey(v)) && !shown.has(problemKey(v)))];

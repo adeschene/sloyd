@@ -77,7 +77,7 @@ describe('unequal chamfer legs (fu 892)', () => {
     expect(Object.keys(load([stopped({ depth: 0.5 })]).profiles[0]!)).toEqual(['id', 'face', 'kind', 'size', 'depth', 'facing', 'run']);
   });
   it('C9: a 55 build refuses a 56 file (the version gate)', () => {
-    expect(CURRENT_VERSION).toBe(78);
+    expect(CURRENT_VERSION).toBe(79);
   });
   it('C7: words print each leg by the row\'s own label when the legs differ (copy review fu 1061: `<reach> reach, <depth> deep`)', () => {
     expect(curveLines(load([stopped({ depth: 0.5 })]), IMPERIAL)[0]).toMatch(/^Chamfer 1\/4" reach, 1\/2" deep /);

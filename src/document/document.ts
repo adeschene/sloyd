@@ -1,4 +1,5 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
+import { validatePrices } from './projectPrices';
 import { GLUE_MAX_STRIPS } from './glueStrips';
 import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, DEFAULT_PROUD, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, PROUD_LIMIT, isSheetGood, isCustomMaterialId, materialKind } from './types';
 import type {
@@ -543,8 +544,12 @@ export type { Section, SectionAxis } from './section';
  * Harm a v77 build would do: `validateProfiles` rebuilds a chamfer from its known keys and drops `runout` without a word, so
  * the model shows the router's cone where the user chose a ramp (different wood past every stop: the ramp reaches 2 × the leg,
  * the cone 0.433" on a 1/4" chamfer), and the next autosave erases the choice. So a v78 file must be refused by a v77 build.
+ * v79 (fu 265, project prices spec D8): the document's `prices` (a project's own price per material; malformed entries, unknown
+ * materials and later duplicates DROPPED, a non-array `[]`). No step: absent, a project has no prices of its own.
+ * Harm a v78 build would do: its loader rebuilds the document field by field and drops `prices` without a word, so the project
+ * reopens priced at the browser's prices and the next autosave erases the project's. So a v79 file must be refused by a v78 build.
  */
-export const CURRENT_VERSION = 78;
+export const CURRENT_VERSION = 79;
 
 export class DocumentError extends Error {
   /**
@@ -675,6 +680,7 @@ export function createDocument(name = 'Untitled'): FlatDocument {
     bandTypes: [BUILT_IN_BAND],
     hardwareTypes: [],
     hardware: [],
+    prices: [],
   };
 }
 
@@ -2237,6 +2243,8 @@ export function migrateDocument(raw: unknown): SloydDocument {
     bandTypes,
     hardwareTypes,
     hardware: validateHardware(d.hardware, hardwareIds),
+    // Schema 79 (fu 265): after the materials, against the same known set; `pruneMaterials` below drops an unused custom's price.
+    prices: validatePrices(d.prices, known),
   };
   // Links first, while each stored part is still the object validateBoard
   // built (the `legacy` map is keyed by object). worldParts tolerates missing

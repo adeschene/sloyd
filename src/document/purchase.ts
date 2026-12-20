@@ -15,6 +15,7 @@ import { pegPlaneNote, pegStockLabel } from './pegText';
 import { formatLength, formatLengthBare, formatSize, imperialAt, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
 import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT, isCurrencyCode } from '../units/quantity';
+import { projectPriceNote, projectPriceOf, projectShop } from './projectPrices';
 
 /** One by-the-piece stock size, inches; `price` per board, or null when not set. */
 export interface StockBoard { id: string; thickness: number; width: number; length: number; price: number | null }
@@ -904,8 +905,11 @@ function hardwareToBuy(hardware: readonly HardwareTotal[], currency: string): { 
  * never in it, so every purchase is byte for byte as before. `glueUps` (fu 563), when given, is filled the same way with every
  * by-the-piece glue-up's final pieces (`GlueUp`), the Labels sheet's source.
  */
-export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettings, hardwareList: readonly HardwareTotal[] = [], bought = new Map<string, number>(), glueUps: GlueUp[] = []): Purchase {
+export function buildPurchase(doc: FlatDocument, list: CutList, browserShop: ShopSettings, hardwareList: readonly HardwareTotal[] = [], bought = new Map<string, number>(), glueUps: GlueUp[] = []): Purchase {
   const catalog = catalogOf(doc);
+  const browserBuying = (m: string) => browserShop.materials[m] ?? defaultBuying(m, catalog.get(m)?.nominal === true);
+  // fu 265 (project prices spec D2): the ONE place a project's prices enter; everything below reads this shop.
+  const shop = projectShop(browserShop, doc.prices, browserBuying);
   // fu 270: every price Buying prints is in the shop's currency (absent = US dollars).
   const currency = shop.currency ?? 'USD';
   const stock = proudCutStock(doc);
@@ -942,7 +946,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
   const looseIn = (m: string) => piecesIn(loosePieces, m);
   const wedgesIn = (m: string) => piecesIn(wedgePieces, m);
   const pegsIn = (m: string) => piecesIn(pegPieces, m);
-  const entries: PurchaseEntry[] = materials.map((m) => {
+  const built: PurchaseEntry[] = materials.map((m) => {
     const label = catalog.label(m);
     const nominal = catalog.get(m)?.nominal === true;
     const buying = shop.materials[m] ?? defaultBuying(m, nominal);
@@ -1109,6 +1113,11 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
 
   const { banding, unpriced: tapeUnpriced } = tapeToBuy(doc, currency);
   const { hardware, unpriced: hardwareUnpriced } = hardwareToBuy(hardwareList, currency);
+  // fu 265 (D6): an entry whose material the project prices says which price it used, first among its notes.
+  const entries = built.map((e) => {
+    const note = projectPriceNote(e.material, e.label, projectPriceOf(doc.prices, e.material), browserBuying(e.material), currency);
+    return note === null ? e : { ...e, notes: [note, ...e.notes] };
+  });
   const total = entries.reduce((n, e) => n + (e.cost ?? 0), 0) + (banding?.cost ?? 0) + (hardware?.cost ?? 0);
   // A material is unpriced when it has something to buy (a buy line) but no cost; one that bought nothing is not.
   const unpriced = entries.filter((e) => e.cost === null && e.lines.length > 0).length;
