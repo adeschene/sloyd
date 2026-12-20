@@ -7,7 +7,7 @@ import { boxOf } from './pocket';
 import type { WorldBox } from './pocket';
 
 export type SiteKind = 'end-into-face' | 'face-against-edge' | 'crossing';
-export type JointKind = 'mortise-tenon' | 'dado' | 'stopped-dado' | 'rabbet' | 'half-lap' | 'loose-tenon' | 'butt';
+export type JointKind = 'mortise-tenon' | 'dado' | 'stopped-dado' | 'rabbet' | 'half-lap' | 'loose-tenon' | 'box-joint' | 'butt';
 export interface StopEnd { axis: 0 | 1 | 2; end: 'min' | 'max' }
 export interface Site {
   id: number; kind: SiteKind;

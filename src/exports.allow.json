@@ -61,7 +61,6 @@
  "document/bodies.ts:splitBodiesForTest",
  "document/boxJoints.ts:BoxJointCorner",
  "document/boxJoints.ts:BoxJointOptions",
- "document/boxJoints.ts:BoxJointPlan",
  "document/boxJoints.ts:fingerAtMaxOf",
  "document/boxJoints.ts:fingerLayout",
  "document/boxJoints.ts:notchCuts",

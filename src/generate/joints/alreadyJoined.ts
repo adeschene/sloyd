@@ -1,4 +1,5 @@
 import type { FlatDocument, SloydDocument } from '../../document/document';
+import { boxJointPlan, defaultFingerWidth } from '../../document/boxJoints';
 import { buttJoints, type ButtJoint } from '../../document/biscuits';
 import { hasBiscuitSlots } from '../../document/biscuitSlots';
 import { looseTenonPlan, type LooseFields } from '../../document/looseTenonPlan';
@@ -6,6 +7,7 @@ import { looseTenonJoints } from '../../document/looseTenons';
 import { hasMortises } from '../../document/mortises';
 import { biscuitJoints, definitionCopy } from '../../document/splines';
 import { featureAllowed } from './featureZones';
+import { jointed } from './recipes';
 import type { RuledOut } from './featureZones';
 import type { Site } from './sites';
 
@@ -79,7 +81,7 @@ export function narrowSites(doc: SloydDocument, flat: FlatDocument, found: reado
       }
     }
   }
-  return { sites: looseTrial(doc, flat, sites), ruledOut, loose, usesLoose, biscuited };
+  return { sites: boxTrial(doc, flat, looseTrial(doc, flat, sites)), ruledOut, loose, usesLoose, biscuited };
 }
 
 /** The loose tenon planner's fields for joinery (fu 905 r2, Global Constraints): every one Auto; the model supplies no size. The
@@ -149,4 +151,48 @@ function looseTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[]): Site
   }
   if (lose.size === 0) return sites;
   return sites.map((s) => (lose.has(s.id) ? { ...s, allowed: s.allowed.filter((k) => k !== 'loose-tenon') } : s));
+}
+
+/** The planner's options for a set of parts (fu 488 D1): the default width of the thinnest (Box joint the corners' own default,
+ *  `defaultFingerWidth`), the planner's phase (`swap: false`). The trial's and the build's (`boxBuild.ts`). */
+export function boxAuto(doc: SloydDocument, flat: FlatDocument, parts: readonly number[]): { width: number; swap: false } {
+  return { width: defaultFingerWidth(Math.min(...parts.map((i) => flat.boards[i]!.thickness)), doc.units), swap: false };
+}
+
+/**
+ * The box joint TRIAL (fu 488 D2): `box-joint` is ADDED (before `butt`) at an end-into-face site when THE planner (`boxJointPlan`,
+ * inv 61) joints that site's two parts at their corner, on the original document. Never where either part is one joinery leaves
+ * alone (`jointed`: box joints, dovetails, tenons, mortises, slots, kerfs, so never at a site already loose-tenoned or
+ * face-biscuited either; its size and place are kept, and a joined Refine's kept parts come back byte for byte, inv 61), nor where
+ * either is a DEFINITION COPY (`definitionCopy`, as the loose trial: the write-back would follow into another placement).
+ *
+ * The candidates' parts are planned TOGETHER first (one call; linked Shapes, which refuse a corner planned without their mates, are
+ * jointed whole), and a candidate is offered when its pair is one of the plan's corners. On a refusal, each candidate is planned
+ * ALONE (its two parts, exactly their one corner). Never a ruled-out entry (a kind not offered is not news). The finder
+ * (`allowedFor`) never offers the kind, so a project with no corner keeps `sites` as it is (the same array).
+ */
+function boxTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[]): Site[] {
+  const candidates = sites.filter((s) => {
+    if (s.kind !== 'end-into-face') return false;
+    const [E, R] = [flat.boards[s.enter]!, flat.boards[s.receive]!];
+    if (jointed(E) || jointed(R)) return false;
+    return ![s.enter, s.receive].some((i) => definitionCopy(doc, flat.boards, flat.boards[i]!));
+  });
+  if (candidates.length === 0) return sites;
+  const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const pairOf = (s: Site) => key(flat.boards[s.enter]!.id, flat.boards[s.receive]!.id);
+  const offer = new Set<number>();
+  const parts = [...new Set(candidates.flatMap((s) => [s.enter, s.receive]))];
+  const together = boxJointPlan(doc, parts.map((i) => flat.boards[i]!.id), boxAuto(doc, flat, parts));
+  if (typeof together !== 'string') {
+    const corners = new Set(together.corners.map((c) => key(c.a, c.b)));
+    for (const s of candidates) if (corners.has(pairOf(s))) offer.add(s.id);
+  } else {
+    for (const s of candidates) {
+      const plan = boxJointPlan(doc, [flat.boards[s.enter]!.id, flat.boards[s.receive]!.id], boxAuto(doc, flat, [s.enter, s.receive]));
+      if (typeof plan !== 'string' && plan.corners.length === 1) offer.add(s.id);
+    }
+  }
+  if (offer.size === 0) return sites;
+  return sites.map((s) => (offer.has(s.id) ? { ...s, allowed: [...s.allowed.filter((k) => k !== 'butt'), 'box-joint' as const, 'butt' as const] } : s));
 }

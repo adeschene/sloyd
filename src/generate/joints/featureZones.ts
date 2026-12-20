@@ -94,7 +94,7 @@ type BandCache = (part: number) => Bands | null;
 /** The joint kind a trial joins (every choice of one trial is one kind); only the band clause reads it (P11). `loose-tenon` is
  *  deliberately not a TrialKind: no box trial or feature rule here judges it; the loose tenon planner's own faults and stops decide
  *  (fu 905 r2 D2, the pre-call trial in `alreadyJoined.ts`). */
-type TrialKind = Exclude<JointKind, 'butt' | 'loose-tenon'>;
+type TrialKind = Exclude<JointKind, 'butt' | 'loose-tenon' | 'box-joint'>;
 /** Whether a kind GROWS (mortise-tenon, dado, stopped dado) or MOVES (rabbet, half-lap) a site's ENTERING part (`site.enter`):
  *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon,
  *  a mortise, a miter slot, a key kerf or a face biscuit slot (fu 970 D2), box joints or dovetails (fu 970 residue a), since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
@@ -444,7 +444,7 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     let stopEnds = s.stopEnds;
     const alone = leftAlone(s);
     for (const kind of s.allowed) {
-      if (kind === 'butt' || kind === 'loose-tenon') continue;
+      if (kind === 'butt' || kind === 'loose-tenon' || kind === 'box-joint') continue;
       if (alone && GROWS_OR_MOVES_E[kind]) {
         gone.add(kind);
         ruledOut.push({ site: s.id, kind, part: s.enter, leftAlone: true });
