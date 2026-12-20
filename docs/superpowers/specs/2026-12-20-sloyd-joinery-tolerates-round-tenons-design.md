@@ -1,6 +1,6 @@
 # Joinery tolerates round tenons (fu 460) — design
 
-Date: 2026-12-20. Status: BUILT 2026-12-20 (branch `round-tenon-joinery-460`); browser check 4/4 (`docs/browser-verification-round-tenon-joinery.md`).
+Date: 2026-12-20. Status: DEPLOYED 2026-12-20 (merge `d6ade44d`, `index-iZCrgLWA.js`). BUILT 2026-12-20 (branch `round-tenon-joinery-460`); browser check 4/4 (`docs/browser-verification-round-tenon-joinery.md`).
 Follows fu 905 round 1's and fu 970's pattern (`2026-12-08-sloyd-joinery-tolerates-slots-design.md`), as fu 460's own note asks.
 
 ## Intent
