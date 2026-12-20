@@ -230,10 +230,12 @@ describe('ramp stops: identity, faults, normalising, loading (D3, D5, D6, D7)', 
     return migrateDocument(JSON.parse(JSON.stringify(raw))).boards[0] as Board;
   };
   it('schema 78; the loader keeps a ramp and drops a malformed one', () => {
-    expect(CURRENT_VERSION).toBe(79);
+    expect(CURRENT_VERSION).toBe(80);
     const r = profile(dims, spec());
     expect(load([r]).profiles[0]).toEqual(r);
-    expect(load([{ ...r, runout: 'cone' }]).profiles).toHaveLength(0);
+    // Since schema 80 (lamb's tongue spec T7) an unknown stop STRING refuses the project; a non-string is malformed.
+    expect(() => load([{ ...r, runout: 'cone' }])).toThrow(/can't build \(stops "cone"\)/);
+    expect(load([{ ...r, runout: 5 }]).profiles).toHaveLength(0);
     expect(load([{ ...r, kind: 'roundover', fillet: 0 }]).profiles).toHaveLength(0);
     expect(load([profile(dims, spec({ lo: null, hi: null }))]).profiles).toHaveLength(0);
     expect(load([profile(dims, spec({ ramp: false }))]).profiles[0]).not.toHaveProperty('runout');

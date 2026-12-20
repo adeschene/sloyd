@@ -270,8 +270,9 @@ export interface ProfileCut {
   facing: 'face' | 'edge';
   run: ProfileRun;
   /** fu 893 (ramp stops spec D1, schema 78): a chamfer's stops are hand-cut RAMPS, the section scaled down to the arris
-   *  beyond each station (`rampLength`). Only on a chamfer whose run has a station end; absent: the router's run-out. */
-  runout?: 'ramp';
+   *  beyond each station (`rampLength`). Only on a chamfer whose run has a station end; absent: the router's run-out.
+   *  'tongue' (fu 1134 (a), lamb's tongue spec T1, schema 80): LAMB'S TONGUE stops, the same rules, the section scaled by an ogee. */
+  runout?: 'ramp' | 'tongue';
 }
 
 /**

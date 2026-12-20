@@ -548,8 +548,12 @@ export type { Section, SectionAxis } from './section';
  * materials and later duplicates DROPPED, a non-array `[]`). No step: absent, a project has no prices of its own.
  * Harm a v78 build would do: its loader rebuilds the document field by field and drops `prices` without a word, so the project
  * reopens priced at the browser's prices and the next autosave erases the project's. So a v79 file must be refused by a v78 build.
+ * v80 (fu 1134 (a), lamb's tongue spec T7): a chamfer profile may carry `runout: 'tongue'` (lamb's tongue stops; the ramp's rules).
+ * No step. Harm a v79 build would do: its `validateProfiles` DROPS the whole chamfer for any `runout` other than 'ramp', so the
+ * project reopens with the chamfer gone and the next autosave erases it. So a v80 file must be refused by a v79 build. From 80 an
+ * unknown `runout` STRING refuses the project (content-keyed, `refuseProfile`), so a later stop kind needs no bump.
  */
-export const CURRENT_VERSION = 79;
+export const CURRENT_VERSION = 80;
 
 export class DocumentError extends Error {
   /**
@@ -1382,6 +1386,8 @@ function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dim
     const p = item as Record<string, unknown>;
     // Refusals are decided before anything else: a newer build's profile must never be dropped quietly.
     if (typeof p.kind === 'string' && !PROFILE_KINDS.includes(p.kind as ProfileKind)) refuseProfile(`kind "${p.kind}"`);
+    // Lamb's tongue spec T7 (schema 80): an unknown stop kind is a newer build's, refused, never dropped (content-keyed).
+    if (typeof p.runout === 'string' && p.runout !== 'ramp' && p.runout !== 'tongue') refuseProfile(`stops "${p.runout}"`);
     // An ARRAY is no run any build writes: malformed, so the profile drops below (L8: it used to refuse the project, its
     // index read as an unknown key).
     const r = Array.isArray(p.run) ? null : p.run as Record<string, unknown> | null;
@@ -1407,9 +1413,10 @@ function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dim
     if (kind === 'thumbnail' || kind === 'chamfer' ? p.fillet !== undefined : !(finite(p.fillet) && p.fillet >= 0)) continue;
     if (kind === 'bead' && !((p.fillet as number) > 0)) continue;
     if (typeof r !== 'object' || r === null) continue;
-    // fu 893 (ramp stops spec D7, schema 78): `runout` is 'ramp' on a chamfer whose run has a station end; else malformed.
-    if (p.runout !== undefined && (p.runout !== 'ramp' || kind !== 'chamfer' || 'loop' in r)) continue;
-    const ramp = p.runout === 'ramp' ? { runout: 'ramp' as const } : {};
+    // fu 893 (ramp stops spec D7, schema 78), fu 1134 (a) (lamb's tongue spec T7, schema 80): `runout` is 'ramp' or 'tongue' on
+    // a chamfer whose run has a station end; else malformed (an unknown STRING was refused above).
+    if (p.runout !== undefined && ((p.runout !== 'ramp' && p.runout !== 'tongue') || kind !== 'chamfer' || 'loop' in r)) continue;
+    const ramp = p.runout === 'ramp' || p.runout === 'tongue' ? { runout: p.runout as 'ramp' | 'tongue' } : {};
     const leg = kind === 'chamfer' && p.depth !== undefined && p.depth !== p.size ? { depth: p.depth as number } : {};
     const fields = { kind, size: p.size, ...(kind === 'thumbnail' ? { depth: p.depth as number } : kind === 'chamfer' ? leg : { fillet: p.fillet as number }) };
     const sym = !profileAsymmetric(fields);

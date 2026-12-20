@@ -328,13 +328,19 @@ export function profileSpan(board: Pick<Board, Dimension>, p: ProfileCut): Curve
   const a = endPos(board, p.run.start);
   const b = endPos(board, p.run.end);
   const [lo, hi] = a <= b ? [p.run.start, p.run.end] : [p.run.end, p.run.start];
-  const ramp = p.kind === 'chamfer' && p.runout === 'ramp' ? { ramp: rampLength(p) } : {};
+  // fu 1134 (a) (lamb's tongue spec T5): a tongue is a ramp of its own length whose scale is an ogee (`tongue`).
+  const ramp = p.kind !== 'chamfer' ? {} : p.runout === 'ramp' ? { ramp: rampLength(p) } : p.runout === 'tongue' ? { ramp: tongueLength(p), tongue: true as const } : {};
   return { lo: Math.min(a, b), hi: Math.max(a, b), stopLo: !('through' in lo), stopHi: !('through' in hi), ...ramp };
 }
 
 /** A ramp stop's length along the run (ramp stops spec D2): twice the chamfer's larger leg, derived, never stored. */
 function rampLength(p: Pick<ProfileCut, 'size' | 'depth'>): number {
   return 2 * Math.max(p.size, p.depth ?? p.size);
+}
+
+/** A lamb's tongue's length along the run (lamb's tongue spec T2): three times the chamfer's larger leg, derived, never stored. */
+function tongueLength(p: Pick<ProfileCut, 'size' | 'depth'>): number {
+  return 3 * Math.max(p.size, p.depth ?? p.size);
 }
 
 /** A run with at least one station end (a stop): the only run a ramp may stand on (ramp stops spec D7). */
@@ -351,16 +357,17 @@ export function keptRunout<T extends Omit<ProfileCut, 'id'>>(p: T): T {
   const { runout: _r, ...rest } = p;
   return rest as T;
 }
-/** The loader's and the store's one test (D7): `runout` is 'ramp', on a chamfer, on a run with a station end. */
+/** The loader's and the store's one test (D7): `runout` is 'ramp' or 'tongue' (lamb's tongue spec T1), on a chamfer, on a run
+ *  with a station end. */
 function runoutLegal(p: Pick<ProfileCut, 'kind' | 'run'> & { runout?: unknown }): boolean {
-  return p.runout === undefined || (p.runout === 'ramp' && p.kind === 'chamfer' && hasStation(p.run));
+  return p.runout === undefined || ((p.runout === 'ramp' || p.runout === 'tongue') && p.kind === 'chamfer' && hasStation(p.run));
 }
 
 /** `chamfer-full` (stopped chamfers spec C4) is an AUTHORING fault only: a chamfer End to end on a STRAIGHT side is an
  *  Angles chamfer's wood, so authoring refuses it (an ADDED fault) and a stored one is noted; it never changes a build — it
  *  is decided on the SHAPE (`isSwept`), so a swept-shaped run never has it and no fallback (`fallsBack`, `stopFallsBack`)
  *  or swept build (`builtSwept`) ever reads it, and a view curve builds whatever its faults. */
-export type ProfileFault = { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' };
+export type ProfileFault = { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' };
 /** A one-side run's extent along its side, End to end included ([0, L]); null for a run chunk a2 does not build. */
 function extentOf(board: Pick<Board, Dimension>, p: ProfileCut): [number, number] | null {
   if (!oneSide(p.run)) return null;
@@ -578,7 +585,8 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
   // one with ends on two sides, it is an authoring fault (decided on the SHAPE, as C4), and the stop builds the router's.
   // Never in a straight judgement nor in phase 1 (as C4: `fallsBack`/`stopFallsBack` must not gain it), so a ramp never
   // changes whether a stop falls back to straight.
-  if (!straight && !phase1 && p.runout === 'ramp' && (!oneSide(p.run) || isSwept(stored, p))) out.push({ kind: 'ramp-swept' });
+  // fu 1134 (a) (lamb's tongue spec T6): a lamb's tongue the same, its own kind for its own words.
+  if (!straight && !phase1 && p.runout !== undefined && (!oneSide(p.run) || isSwept(stored, p))) out.push({ kind: p.runout === 'tongue' ? 'tongue-swept' : 'ramp-swept' });
   let outline: FaceOutline | null | undefined;
   let mine: Map<number, [number, number]> | null | undefined;
   for (const q of board.profiles) {

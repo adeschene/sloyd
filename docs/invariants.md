@@ -2039,6 +2039,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     two-side run it is the AUTHORING fault `ramp-swept` (decided on the shape in `profileFaults`, never in a straight or phase-1
     judgement, so a ramp never changes a stop's fallback; a stored one is noted, the swept stop builds the router's, and a
     fallen-back one's view span carries no ramp). `runout` is in `PROFILE_FIELDS` (inv 40) and `curveValues` appends `,ramp:L`.
+    **A LAMB'S TONGUE (fu 1134 (a), schema 80, spec `2026-12-20-sloyd-lambs-tongue-design.md`) is `runout: 'tongue'`, carried by
+    `profileSpan` as `CurveSpan.ramp` (L = 3 × the larger leg) WITH `CurveSpan.tongue: true`;** every ramp reader reads it as a ramp of
+    that length, and only the shape asks `tongue`: `stopScale` is the ONE home of a hand stop's scale (the ramp's 1 − u, the
+    tongue's (1 + cos πu)/2), `tongueSlabs` its slab count; `rampPieces` builds it as convex slabs (inv 48) whose chamfer-face planes
+    carry their section-edge index, so a2's smooth-pair rule joins the slabs to each other and to the band (no facet line, inv 16),
+    and `runoutNormals().lineNormals` gives the true surface's normal. On a swept run it is `tongue-swept` (the ramp's rule).
+    `curveValues` appends `,tongue` after `,ramp:L`. From schema 80 an unknown `runout` STRING refuses the project (`refuseProfile`).
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

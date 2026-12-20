@@ -9,9 +9,9 @@ const part = (over: object) => ({ ...createBoard({ id: 'b1', name: 'Top', materi
 const loadPart = (over: object, version = CURRENT_VERSION) => migrateDocument(raw({ boards: [part(over)] }, version)).boards[0] as Board;
 
 describe('schema 61: a stored glue-up (fu 556)', () => {
-  it('CURRENT_VERSION is 61', () => expect(CURRENT_VERSION).toBe(79));
+  it('CURRENT_VERSION is 61', () => expect(CURRENT_VERSION).toBe(80));
   it('a version  72 file is refused', () => {
-    expect(() => migrateDocument(raw({ boards: [part({})] }, 80))).toThrow(DocumentError);
+    expect(() => migrateDocument(raw({ boards: [part({})] }, 81))).toThrow(DocumentError);
   });
   it('{ strips: 4 } loads on a plain part', () => expect(loadPart({ glueUp: { strips: 4 } }).glueUp).toEqual({ strips: 4 }));
   it('{ strips: 4 } loads on a Shape', () => {

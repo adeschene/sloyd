@@ -41,7 +41,7 @@ const PRESET_EDGES: readonly ProfileEdge[] = [...PROFILE_EDGES].sort((a, b) => {
 type RunKind = 'through' | 'stopped' | 'loop';
 const RUN_LABEL: Record<RunKind, string> = { through: 'End to end', stopped: 'Stopped', loop: 'All round' };
 /** fu 893 (ramp stops spec D8): a stopped chamfer's stop kinds. */
-const STOPS_LABEL = { routed: 'Routed', ramp: 'Ramp' } as const;
+const STOPS_LABEL = { routed: 'Routed', ramp: 'Ramp', tongue: "Lamb's tongue" } as const;
 type StationRun = { start: ProfileEnd; end: ProfileEnd };
 /** The End to end run on `side` (the form `isSwept` judges a side by). */
 const throughRun = (side: ProfileSide): StationRun => ({ start: { side: { ...side }, through: 'min' }, end: { side: { ...side }, through: 'max' } });
@@ -140,7 +140,7 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
     return { ...next, run: canonicalRun(stored_, next.face, { start: reSide(run.start), end: reSide(run.end) }) };
   };
   /** fu 893 (ramp stops spec D7): every row edit is built from the chunk-1 fields, which know nothing of the Stops, so it
-   *  carries the stored `runout` unless it sets one itself (the Stops select: 'ramp', or the key set to undefined for Routed);
+   *  carries the stored `runout` unless it sets one itself (the Stops select: 'ramp' or 'tongue', or the key set to undefined for Routed);
    *  `keptRunout` then drops a ramp the edit makes illegal (End to end, All round, another kind). */
   const carry = (next: Next): Next => keptRunout('runout' in next || profile.runout === undefined ? next : { ...next, runout: profile.runout });
   /** The refusal for `next` (nothing stored), or null: a profile fault it ADDS — its own first, in the row's words, then any
@@ -281,10 +281,11 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
   const runNow: RunKind = loop ? 'loop' : stopped ? 'stopped' : 'through';
   const runR = useReasons(key, board, runKeys, runNow, (k) => refuse(withRun(k), null));
   // fu 893 (ramp stops spec D8): a stopped chamfer's Stops, Routed (the router's run-out) or Ramp (hand-cut ramps).
-  const stopsKeys = ['routed', 'ramp'] as const;
+  // fu 1134 (a) (lamb's tongue spec T8): and Lamb's tongue.
+  const stopsKeys = ['routed', 'ramp', 'tongue'] as const;
   const { id: _id, ...bare } = profile;
-  const withStops = (k: (typeof stopsKeys)[number]): Next => ({ ...bare, runout: k === 'ramp' ? 'ramp' : undefined });
-  const stopsR = useReasons(key, board, stopsKeys, profile.runout === 'ramp' ? 'ramp' : 'routed', (k) => refuse(withStops(k), null));
+  const withStops = (k: (typeof stopsKeys)[number]): Next => ({ ...bare, runout: k === 'routed' ? undefined : k });
+  const stopsR = useReasons(key, board, stopsKeys, profile.runout ?? 'routed', (k) => refuse(withStops(k), null));
   const opt = (reasons: Partial<Record<string, string>>, key: string, label: string) => {
     const why = reasons[key];
     return <option key={key} value={key} disabled={why !== undefined}>{why ? `${label} — ${why}` : label}</option>;
@@ -372,7 +373,7 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
         {stopped && p.kind === 'chamfer' && (
           <div className="field">
             <label htmlFor={`profile-stops-${profile.id}`}>Stops</label>
-            <select id={`profile-stops-${profile.id}`} className="input" value={profile.runout === 'ramp' ? 'ramp' : 'routed'} {...stopsR.focus}
+            <select id={`profile-stops-${profile.id}`} className="input" value={profile.runout ?? 'routed'} {...stopsR.focus}
               onChange={(e) => set(withStops(e.target.value as (typeof stopsKeys)[number]))}>
               {stopsKeys.map((k) => opt(stopsR.reasons, k, STOPS_LABEL[k]))}
             </select>
