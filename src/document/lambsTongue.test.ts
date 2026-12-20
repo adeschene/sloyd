@@ -89,13 +89,18 @@ const PLACEMENTS = (['length', 'width'] as const).flatMap((across) => (['min', '
   (['min', 'max'] as const).map((face) => ({ across, from, face }))));
 
 describe("lamb's tongue: the scale and the span (T2, T3, T5)", () => {
-  it('the slab count: the sagitta within tolerance, 4 at least, 24 at most', () => {
-    expect(tongueSlabs(0)).toBe(4);
-    const k0 = (0.25 * 0.25) / Math.hypot(0.25, 0.25);
-    const n = tongueSlabs(k0);
-    expect((k0 * Math.PI * Math.PI) / (16 * n * n)).toBeLessThanOrEqual(0.005);
-    expect((k0 * Math.PI * Math.PI) / (16 * (n - 1) * (n - 1))).toBeGreaterThan(0.005);
-    expect(tongueSlabs(100)).toBe(24);
+  it('the slabs (T3): the tongue faces meet exactly at the definition\'s n + 1 uniform stations per stop', () => {
+    for (const s of [spec(), spec({ size: 0.5 }), spec({ size: 0.375, depth: 0.125 })]) {
+      const { b } = stopped(s);
+      const S = s.size, D = s.depth ?? s.size, Lt = 3 * Math.max(S, D);
+      const n = tongueSlabs((S * D) / Math.hypot(S, D));
+      const xs = new Set<number>();
+      for (const f of boardBodies(geometryBoard(b)).flatMap((x) => x.faces)) {
+        if (f.runout !== 'lo' || profileEdgeOf(f) === null) continue;
+        for (const p of f.verts) xs.add(Math.round(((3 - p[0]!) / Lt) * n * 1e6) / 1e6);
+      }
+      expect([...xs].sort((x, y) => x - y), JSON.stringify(s)).toEqual(Array.from({ length: n + 1 }, (_, i) => i));
+    }
   });
   it('L is three times the larger leg; the span carries tongue beside ramp; the reach is L', () => {
     const { b, c } = stopped(spec());

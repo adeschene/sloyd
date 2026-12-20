@@ -46,6 +46,8 @@ chamfer's full width at the stop to nothing at the arris. Sloyd cannot draw, cut
 - **D7 — Loader:** `runout` other than `'ramp'`, on a kind other than chamfer, or on a run with no station end, is malformed:
   the profile is DROPPED (the depth-on-the-wrong-kind precedent). **Store:** `addProfiles`/`updateProfile` normalise first
   (`keptRunout`): an edit that makes the run End to end or changes the kind drops the key, so no build writes a malformed one.
+  *Amended (fu 1134 (a), schema 80, lamb's tongue spec T7):* `'tongue'` is a second legal value, and an UNKNOWN `runout` string now
+  REFUSES the project (content-keyed, `refuseProfile`) instead of dropping the profile; a non-string `runout` is still malformed.
 - **D8 — Words** (*Claude's call*, owed to a copy review). *Amended (browser check):* the Plans key (`featureKeys.ts`) reads
   `Chamfer 1/4", stopped, ramped` (it read `, stopped` alone, found on the Plans sheet). The Profiles row gains a `Stops` select, `Routed` | `Ramp`, shown
   for a chamfer whose run is Stopped; the profile line's stop words read `(stopped, ramped)` for a ramp; the fault
