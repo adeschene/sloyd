@@ -190,6 +190,8 @@ export default function App() {
   const [shopReadFailed, setShopReadFailed] = useState(false);
   // fu 1050 (b): only the rough-sizes table was damaged (the standard is showing); the prices were read.
   const [surfacingReadFailed, setSurfacingReadFailed] = useState(false);
+  // fu 270: only the stored currency was malformed (US dollars are showing); the prices were read.
+  const [currencyReadFailed, setCurrencyReadFailed] = useState(false);
   // The browser's custom-material library (custom materials spec §4.1), read once like the prices and replaced
   // on a successful save. Opening a project never writes it.
   const [library, setLibrary] = useState<{ materials: CustomMaterial[]; readFailed: boolean }>({ materials: [], readFailed: false });
@@ -269,10 +271,11 @@ export default function App() {
   );
   useEffect(() => {
     void storage.getLlmSettings().then(setLlmSettingsState);
-    void storage.getShopSettings().then(({ settings, readFailed, surfacingReadFailed: tableFailed }) => {
+    void storage.getShopSettings().then(({ settings, readFailed, surfacingReadFailed: tableFailed, currencyReadFailed: codeFailed }) => {
       setShop(settings);
       setShopReadFailed(readFailed);
       setSurfacingReadFailed(tableFailed);
+      setCurrencyReadFailed(codeFailed);
     });
     void storage.getMaterialLibrary().then(setLibrary);
     void storage.getHardwareLibrary().then(setHardwareLibrary);
@@ -284,10 +287,11 @@ export default function App() {
     if (which === 'materials') void storage.getMaterialLibrary().then(setLibrary);
     else if (which === 'hardware') void storage.getHardwareLibrary().then(setHardwareLibrary);
     else if (which === 'shop') {
-      void storage.getShopSettings().then(({ settings, readFailed, surfacingReadFailed: tableFailed }) => {
+      void storage.getShopSettings().then(({ settings, readFailed, surfacingReadFailed: tableFailed, currencyReadFailed: codeFailed }) => {
         setShop(settings);
         setShopReadFailed(readFailed);
         setSurfacingReadFailed(tableFailed);
+        setCurrencyReadFailed(codeFailed);
       });
     }
     else if (which === 'joint') void storage.getJointHardware().then(setJointHardware);
@@ -1262,6 +1266,7 @@ export default function App() {
           shop={shop}
           readFailed={shopReadFailed}
           surfacingReadFailed={surfacingReadFailed}
+          currencyReadFailed={currencyReadFailed}
           project={doc.materials}
           library={library.materials}
           libraryReadFailed={library.readFailed}
@@ -1321,6 +1326,7 @@ export default function App() {
               setShop(s);
               setShopReadFailed(false);
               setSurfacingReadFailed(false);
+              setCurrencyReadFailed(false);
             } else failed.push('your prices');
             if (failed.length === 0) return null;
             // Claimed only when this Save did change the project (not for prices, the library alone, or exploded).

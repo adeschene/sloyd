@@ -14,7 +14,7 @@ import { wedgePlaneNote, wedgeStockLabel } from './wedgeText';
 import { pegPlaneNote, pegStockLabel } from './pegText';
 import { formatLength, formatLengthBare, formatSize, imperialAt, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
-import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT } from '../units/quantity';
+import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT, isCurrencyCode } from '../units/quantity';
 
 /** One by-the-piece stock size, inches; `price` per board, or null when not set. */
 export interface StockBoard { id: string; thickness: number; width: number; length: number; price: number | null }
@@ -36,6 +36,11 @@ export interface ShopSettings {
   extra?: Record<string, unknown>;
   /** The shop's rough sizes (fu 1027), sorted by `tally`; ABSENT = `STANDARD_SURFACING`. Written only when it differs. */
   surfacing?: RoughSize[];
+  /**
+   * fu 270: the ISO 4217 code every price is in (`isCurrencyCode`); ABSENT = US dollars, and dollars are stored as absent. It
+   * LABELS the prices: switching it converts nothing.
+   */
+  currency?: string;
 }
 
 /**
@@ -137,7 +142,7 @@ export function defaultShop(): ShopSettings {
  * the material ids whose entry the person changed in the dialog (judged against what it opened with, not against
  * `fresh`); each takes `saved`'s entry, or is removed when `saved` has none. Every other entry, and `extra`, are fresh's.
  */
-export function mergeShop(fresh: ShopSettings, saved: ShopSettings, changed: ReadonlySet<string>, surfacingChanged = false): ShopSettings {
+export function mergeShop(fresh: ShopSettings, saved: ShopSettings, changed: ReadonlySet<string>, surfacingChanged = false, currencyChanged = false): ShopSettings {
   const materials = { ...fresh.materials };
   for (const id of changed) {
     const s = saved.materials[id];
@@ -146,7 +151,12 @@ export function mergeShop(fresh: ShopSettings, saved: ShopSettings, changed: Rea
   }
   // fu 1027: the rough-sizes table follows the same rule as one material: this Save's when the person changed it, else fresh's.
   const surfacing = surfacingChanged ? saved.surfacing : fresh.surfacing;
-  return { layout: SHOP_LAYOUT, materials, ...(fresh.extra ? { extra: fresh.extra } : {}), ...(surfacing ? { surfacing } : {}) };
+  // fu 270: the currency too (dollars are stored as nothing).
+  const currency = currencyChanged ? saved.currency : fresh.currency;
+  return {
+    layout: SHOP_LAYOUT, materials, ...(fresh.extra ? { extra: fresh.extra } : {}), ...(surfacing ? { surfacing } : {}),
+    ...(currency && currency !== 'USD' ? { currency } : {}),
+  };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -201,8 +211,8 @@ function validateBuying(material: string, raw: unknown): MaterialBuying | null {
  * A top-level `extra` object (left by an earlier faulty write) is folded in as stored entries; `materials`
  * wins a key both hold.
  */
-export function validateShop(raw: unknown): { settings: ShopSettings; ok: boolean; surfacingOk: boolean } {
-  if (!isObj(raw) || raw.layout !== SHOP_LAYOUT || !isObj(raw.materials)) return { settings: defaultShop(), ok: false, surfacingOk: true };
+export function validateShop(raw: unknown): { settings: ShopSettings; ok: boolean; surfacingOk: boolean; currencyOk: boolean } {
+  if (!isObj(raw) || raw.layout !== SHOP_LAYOUT || !isObj(raw.materials)) return { settings: defaultShop(), ok: false, surfacingOk: true, currencyOk: true };
   const stored: Record<string, unknown> = { ...(isObj(raw.extra) ? raw.extra : {}), ...raw.materials };
   let ok = true;
   const materials: Record<string, MaterialBuying> = {};
@@ -231,7 +241,13 @@ export function validateShop(raw: unknown): { settings: ShopSettings; ok: boolea
     if (rows) settings.surfacing = rows;
     else surfacingOk = false;
   }
-  return { settings, ok, surfacingOk };
+  // fu 270: a well-formed code is kept (dollars as nothing); anything else is dropped to dollars and reported on its own.
+  let currencyOk = true;
+  if ('currency' in raw) {
+    if (isCurrencyCode(raw.currency)) { if (raw.currency !== 'USD') settings.currency = raw.currency; }
+    else currencyOk = false;
+  }
+  return { settings, ok, surfacingOk, currencyOk };
 }
 
 /** One material's lines in the cut list's Buying section; every string is built here (invariant 19). */
@@ -269,7 +285,8 @@ const sizeDims = (s: StockBoard, units: Units, nominal: boolean) => {
 };
 /** A PART as the user sees it: in the project's units (a metric project reads mm). */
 const partDims = (b: Board, units: Units) => formatSize([b.thickness, b.width, b.length], units);
-const priceText = (cost: number | null) => (cost === null ? 'no price' : formatMoney(cost));
+/** A cost as Buying prints it, in the shop's currency (fu 270). */
+const priceText = (cost: number | null, currency: string) => (cost === null ? 'no price' : formatMoney(cost, currency));
 /** The packer's own stock test (`fitsStock`, fu 354), so a part admitted here always gets a board. */
 const fitsIn = (f: { w: number; h: number }, s: StockBoard, units: Units) => fitsStock(f.w, s.length, units) && fitsStock(f.h, s.width, units);
 /** Stock at least as thick as the part: in metric, reading no thinner at whole mm (fu 354); in imperial, at least as thick at EPS
@@ -518,7 +535,7 @@ function packMaterial(groups: ReadonlyMap<number, Board[]>, thicknesses: readonl
   return { count, cheaperUnknown, chosen, cost };
 }
 
-function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], shopStock: SloydDocument['stock'], units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set(), glueUps: GlueUp[] = []): { entry: PurchaseEntry; bought: number } {
+function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], shopStock: SloydDocument['stock'], units: Units, currency: string, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set(), glueUps: GlueUp[] = []): { entry: PurchaseEntry; bought: number } {
   const notes: string[] = [];
   // A spline, key, loose tenon, wedge or peg piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`,
   // `keyPieceName`, `looseTenonPieceName`, `wedgePieceName`, `pegPieceName`; a loose tenon has its own, `looseTenonPlaneNote`, fu 906 F), so it is
@@ -803,7 +820,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   }
   const used = stock.filter((s) => count.has(s.id));
   const cost = used.some((s) => s.price === null) ? null : used.reduce((n, s) => n + count.get(s.id)! * s.price!, 0);
-  const lines = used.length > 0 ? [`Buy ${used.map((s) => `${count.get(s.id)} × ${sizeDims(s, units, nominal)}`).join(', ')} · ${priceText(cost)}`] : [];
+  const lines = used.length > 0 ? [`Buy ${used.map((s) => `${count.get(s.id)} × ${sizeDims(s, units, nominal)}`).join(', ')} · ${priceText(cost, currency)}`] : [];
   const layouts = used.map((s) => {
     const dims = sizeDims(s, units, nominal);
     return {
@@ -823,7 +840,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
 /** Tape to buy (edge banding spec §4.4): per tape type, the runs' total rounded UP to whole feet (what is bought is rounded,
  *  inv 18); priced by the foot; metric reads metres to 0.1 with the bought feet beside. Null when nothing is taped. `cost` is
  *  null only when no line is priced; `unpriced` counts the lines with no price. */
-function tapeToBuy(doc: FlatDocument): { banding: Purchase['banding']; unpriced: number } {
+function tapeToBuy(doc: FlatDocument, currency: string): { banding: Purchase['banding']; unpriced: number } {
   const inches = new Map<string, number>();
   for (const b of doc.boards) for (const r of tapeRuns(b, doc.bandTypes)) inches.set(r.type.id, (inches.get(r.type.id) ?? 0) + r.length);
   if (inches.size === 0) return { banding: null, unpriced: 0 };
@@ -836,7 +853,7 @@ function tapeToBuy(doc: FlatDocument): { banding: Purchase['banding']; unpriced:
     const c = t.pricePerFoot === null ? null : feet * t.pricePerFoot;
     if (c === null) unpriced++; else { cost += c; priced = true; }
     const amount = isMetric(doc.units) ? `${(total * 0.0254).toFixed(1)} m, buy ${feet}′` : `buy ${feet}′`;
-    return `${t.name}, ${tradeLength(t.tapeWidth, doc.units)} wide: ${amount} · ${priceText(c)}`;
+    return `${t.name}, ${tradeLength(t.tapeWidth, doc.units)} wide: ${amount} · ${priceText(c, currency)}`;
   });
   return { banding: { lines, cost: priced ? cost : null }, unpriced };
 }
@@ -865,7 +882,7 @@ function unpricedTail(materials: number, bandTypes: number, hardware: number): s
 
 /** Hardware to buy (hardware spec §4.2): packs rounded UP (what is bought is rounded, inv 18), priced per pack. Null when
  *  there is none. `cost` is null only when no line is priced; `unpriced` counts the lines with no price. */
-function hardwareToBuy(hardware: readonly HardwareTotal[]): { hardware: Purchase['hardware']; unpriced: number } {
+function hardwareToBuy(hardware: readonly HardwareTotal[], currency: string): { hardware: Purchase['hardware']; unpriced: number } {
   if (hardware.length === 0) return { hardware: null, unpriced: 0 };
   let cost = 0;
   let priced = false;
@@ -875,7 +892,7 @@ function hardwareToBuy(hardware: readonly HardwareTotal[]): { hardware: Purchase
     const c = type.pricePerPack === null ? null : packs * type.pricePerPack;
     if (c === null) unpriced++; else { cost += c; priced = true; }
     const what = type.packSize === 1 ? `buy ${total}` : `${total}, buy ${packs} pack${packs === 1 ? '' : 's'} of ${type.packSize}`;
-    return `${type.name}: ${what} · ${priceText(c)}`;
+    return `${type.name}: ${what} · ${priceText(c, currency)}`;
   });
   return { hardware: { lines, cost: priced ? cost : null }, unpriced };
 }
@@ -889,6 +906,8 @@ function hardwareToBuy(hardware: readonly HardwareTotal[]): { hardware: Purchase
  */
 export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettings, hardwareList: readonly HardwareTotal[] = [], bought = new Map<string, number>(), glueUps: GlueUp[] = []): Purchase {
   const catalog = catalogOf(doc);
+  // fu 270: every price Buying prints is in the shop's currency (absent = US dollars).
+  const currency = shop.currency ?? 'USD';
   const stock = proudCutStock(doc);
   // Edging strips follow the parts in `cutStock`; they are never glued up (glue-ups spec §3).
   const edging = new Set(stock.slice(doc.boards.length).map((b) => b.id));
@@ -931,7 +950,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     if (buying.mode === 'piece' && !isSheetGood(m)) {
       const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m), ...keyPieces.filter((b) => b.material === m),
         ...loosePieces.filter((b) => b.material === m), ...wedgePieces.filter((b) => b.material === m), ...pegPieces.filter((b) => b.material === m)];
-      const { entry, bought: v } = byThePiece(m, label, parts, buying.stock, doc.stock, doc.units, nominal, edging, rounded, glueUps);
+      const { entry, bought: v } = byThePiece(m, label, parts, buying.stock, doc.stock, doc.units, currency, nominal, edging, rounded, glueUps);
       bought.set(m, v);
       return entry;
     }
@@ -950,7 +969,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
         bought.set(m, (bought.get(m) ?? 0) + buy);
         const cost = price === null ? null : (buy / INCHES_PER_BOARD_FOOT) * price;
         sum += cost ?? 0;
-        return `${what}: buy ${formatBoardFeet(buy)} (${formatBoardFeet(net)} ${basis} × ${buying.wasteFactor}) · ${priceText(cost)}`;
+        return `${what}: buy ${formatBoardFeet(buy)} (${formatBoardFeet(net)} ${basis} × ${buying.wasteFactor}) · ${priceText(cost, currency)}`;
       };
       // fu 786 (the user's ruling): splines, keys, loose tenons, wedges (fu 751) and pegs (fu 1057) are resawn from the material's own lumber, so each thickness of
       // them FOLDS into the line of the THINNEST group of the material at least as thick (the board they come out of with the
@@ -1057,7 +1076,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
       unplaceable += nesting?.unplaceable.length ?? 0;
       const cost = price === null ? null : n * price;
       sum += cost ?? 0;
-      return `${what}: buy ${n} sheet${n === 1 ? '' : 's'} · ${priceText(cost)}`;
+      return `${what}: buy ${n} sheet${n === 1 ? '' : 's'} · ${priceText(cost, currency)}`;
     };
     const lines = groups.map((g) => line(g.label, g.nesting, g.thickness));
     // Splines, then keys, then loose tenons, then wedges, then pegs: their own nesting per thickness on the material's sheet, drawn in Buying (a
@@ -1088,8 +1107,8 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     return { material: m, label, mode: 'sheet', lines, notes, layouts, cost: price === null ? null : sum, unplaceable };
   });
 
-  const { banding, unpriced: tapeUnpriced } = tapeToBuy(doc);
-  const { hardware, unpriced: hardwareUnpriced } = hardwareToBuy(hardwareList);
+  const { banding, unpriced: tapeUnpriced } = tapeToBuy(doc, currency);
+  const { hardware, unpriced: hardwareUnpriced } = hardwareToBuy(hardwareList, currency);
   const total = entries.reduce((n, e) => n + (e.cost ?? 0), 0) + (banding?.cost ?? 0) + (hardware?.cost ?? 0);
   // A material is unpriced when it has something to buy (a buy line) but no cost; one that bought nothing is not.
   const unpriced = entries.filter((e) => e.cost === null && e.lines.length > 0).length;
@@ -1098,7 +1117,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     unpricedTail(unpriced, tapeUnpriced, hardwareUnpriced),
     unplaced > 0 ? `(${unplaced} part${unplaced === 1 ? '' : 's'} not placed)` : '',
   ].filter(Boolean).join(' ');
-  const amount = entries.some((e) => e.cost !== null) || banding?.cost != null || hardware?.cost != null ? formatMoney(total) : '—';
+  const amount = entries.some((e) => e.cost !== null) || banding?.cost != null || hardware?.cost != null ? formatMoney(total, currency) : '—';
   return { entries, banding, hardware, total, totalLabel: `Estimated materials: ${amount}${tail ? ` ${tail}` : ''}` };
 }
 

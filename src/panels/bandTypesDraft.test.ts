@@ -72,6 +72,6 @@ describe('a tape price too long to be a number is refused (R4)', () => {
     const tape = newBandRow('tape', initialBandRows(original));
     const row = { ...tape, draft: { ...tape.draft, price: '9'.repeat(400) } };
     expect(bandFieldValid(row, 'price')).toBe(false);
-    expect(bandRowRefusal(row, [row], ctx)).toBe('Price must be dollars or empty.');
+    expect(bandRowRefusal(row, [row], ctx)).toBe('Price must be a number or empty.');
   });
 });

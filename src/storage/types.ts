@@ -137,10 +137,11 @@ export interface StorageAdapter {
   /**
    * The browser-level shop settings (lumber yield and cost spec §2). Never throws. Absent → defaults;
    * unreadable, another layout or an invalid entry → defaults for what failed and `readFailed: true`. A damaged rough-sizes
-   * table alone → the standard table and `surfacingReadFailed: true`, `readFailed` false (fu 1050 (b)).
+   * table alone → the standard table and `surfacingReadFailed: true`, `readFailed` false (fu 1050 (b)). A malformed currency
+   * alone → US dollars and `currencyReadFailed: true` (fu 270).
    * Reading NEVER writes: a value a newer build stored must survive a rollback.
    */
-  getShopSettings(): Promise<{ settings: ShopSettings; readFailed: boolean; surfacingReadFailed: boolean }>;
+  getShopSettings(): Promise<{ settings: ShopSettings; readFailed: boolean; surfacingReadFailed: boolean; currencyReadFailed: boolean }>;
   /** Store the shop settings. False, changing nothing, when storage is unavailable or the write fails. */
   setShopSettings(settings: ShopSettings): Promise<boolean>;
   /** The browser's custom-material library (custom materials spec §2.4). Never throws; reading never writes.

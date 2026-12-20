@@ -111,7 +111,7 @@ export function hardwareRowRefusal(r: HardwareRow, rows: readonly HardwareRow[],
   const other = live(rows).find((o) => o.id !== r.id && nameKey(o) === key);
   if (other && (nameTyped(r) || nameTyped(other))) return `Another hardware type is called "${other.draft.name.trim()}".`;
   if (packOf(r.draft.packSize) === undefined) return `Pack size must be a whole number from 1 to ${PACK_SIZE_MAX}.`;
-  if (priceOf(r) === undefined) return 'Price must be dollars or empty.';
+  if (priceOf(r) === undefined) return 'Price must be a number or empty.';
   // Draft words (copy review fu 1013).
   if (weightOf(r, ctx.units ?? IMPERIAL) === undefined) return `Weight each must be above 0 and at most ${massEachLimitText(ctx.units ?? IMPERIAL)}, or empty.`;
   return null;
