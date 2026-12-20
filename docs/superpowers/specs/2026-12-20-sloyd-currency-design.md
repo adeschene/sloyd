@@ -41,7 +41,8 @@ label: let the shop pick the currency its prices are in, and print every price i
 
 - **D1 Storage.** `ShopSettings.currency?: string`, an ISO 4217 code. ABSENT = USD, and USD is written as absent (as the standard
   rough-sizes table is), so a shop that never picks one stores exactly what it stores today. `validateShop` keeps a stored value that
-  is three capital letters AND that `Intl.NumberFormat` accepts as a currency; anything else is dropped (USD) and reported on its own
+  is well-formed (`isCurrencyCode`: three capital letters, `/^[A-Z]{3}$/`; `Intl.NumberFormat` accepts every such code, so no
+  further check would add anything); anything malformed is dropped (USD) and reported on its own
   flag, `currencyOk` (fu 1050 (b)'s pattern), so the dialog does not claim the PRICES could not be read. `setShopSettings` writes it
   as a top-level key. `mergeShop` takes this Save's currency only when the person changed it in the dialog, else fresh's (fu 1033's
   rule, as `surfacing`).
@@ -52,8 +53,8 @@ label: let the shop pick the currency its prices are in, and print every price i
   `Intl.NumberFormat('en-US', { style: 'currency', currency })`. USD prints exactly today's `$1,234.50`; CAD `CA$1,234.50`, GBP
   `£1,234.50`, EUR `€1,234.50`, AUD `A$…`, NZD `NZ$…`, CHF `CHF 1,234.50`, SEK/NOK/DKK by code, JPY `¥1,235` (no minor unit: the
   currency's own digits). en-US grouping on purpose: Sloyd's other numbers are en-US (`caps.ts`), and a fixed locale keeps every
-  printed string the same on every machine (tests, the user's browser, a print). An unknown code falls back to USD rather than throw
-  (anti-goal). Buying reads `shop.currency` in `buildPurchase` (every `priceText` and the total).
+  printed string the same on every machine (tests, the user's browser, a print). A MALFORMED code prints US dollars rather than throw
+  (anti-goal); a well-formed code not on the list (`MXN`) prints by its code (`MX$`/`MXN`). Buying reads `shop.currency` in `buildPurchase` (every `priceText` and the total).
 - **D4 Where it sits.** A `Currency` select at the top of Materials & prices, under its first note, with a note under it:
   `Changing the currency relabels your prices; it does not convert them.` It is part of the dialog's one Save and Cancel discards it.
   It stays enabled when the project is exploded or locked: like prices, it is not the project's.
