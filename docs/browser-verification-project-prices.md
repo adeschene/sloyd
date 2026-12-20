@@ -14,6 +14,7 @@ pine by the piece). Project left in place: `fu 265 check: project prices` (a new
 | 5 | Pine, bought by the piece in this browser | PASS: the placeholder reads `Not used`; a typed `3` is stored, the piece prices stay the browser's, and the note says `This project's price per bd ft is not used: this browser buys Pine by the piece.` |
 | 6 | Reload | PASS: the project reopens from storage at version 79 with both prices (read from its saved record) |
 
-A note on method: importing `store.ts` from the console after a full reload twice bound a SECOND store instance (an empty
+A note on method: the console's import of `store.ts` before any reload bound the app's own store (row 1's setup: the name and the
+two parts, saved under the project's id); once, after a reload, the same import bound a SECOND store instance (an empty
 `Untitled` document) rather than the app's; its edits were checked to have written nothing to storage (only this check's project
 holds prices). Rows 2–5 were driven through the page itself. No paid runs.
