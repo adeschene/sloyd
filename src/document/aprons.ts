@@ -41,7 +41,7 @@ import {
   apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronOverlapNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   APRON_SET_BACK_NO_MIDDLE, APRON_SET_BACK_OFF_LEGS, APRON_SET_BACK_RANGE, APRON_SHOULDER_RANGE, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
-  apronLinkedOutsides,
+  apronLinkedOutsides, apronThroughLeaning, apronThroughShared,
   apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet, apronLooseInUse,
 } from './apronText';
 import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
@@ -839,6 +839,12 @@ export interface TenonApronOptions {
   /** Haunched tenons spec §6.3: each tenon gets a haunch toward world-UP to the apron's top (`haunchInset` 0), a third of the
    *  tenon length (rounded down, at least a grid step) long, and each leg mortise the matching step. Absent or false: today's plan. */
   haunched?: boolean;
+  /** fu 755: THROUGH tenons. Each end's tenon runs the leg's whole depth along its axis (`throughLengths`: flush with the leg's
+   *  far face, `tenonLength` ignored) and each leg mortise is through (`Mortise.through`). A leg whose mortise would tilt or
+   *  twist refuses (`apronThroughLeaning`). Absent or false: today's blind plan, byte for byte. */
+  through?: boolean;
+  /** fu 755: on a through plan only, two wedge kerfs in each tenon at the hand section's defaults (`wedgeDefaults`). */
+  wedged?: boolean;
   /** fu 676: as `ApronOptions.setBack`. */
   setBack?: number;
   /** fu 708: the typed shoulders (each at least 0), top and bottom; absent: `APRON_TOP_SHOULDER` and `APRON_BOTTOM_SHOULDER`,
@@ -888,6 +894,14 @@ function addFrame(doc: SloydDocument, legs: readonly [Board, Board], legIds: [st
 export function defaultTenon(thickness: number, units: Units): number {
   return snapToGrid(thickness / 3, units);
 }
+
+/** Wedge kerfs' defaults (through-tenons spec §6.1), THE one home (the Tenons section and Add apron's Wedged, fu 755): kerf width
+ *  1/16" (2 mm), kerf depth 3/4 of the tenon's length rounded DOWN to the grid. */
+export const wedgeDefaults = (length: number, units: Units) => ({
+  wedgeDepth: floorToGrid(length * 0.75, units), wedgeKerf: units.display === 'metric-mm' ? mm(2) : 1 / 16,
+});
+/** How many kerfs Add apron's Wedged cuts in each tenon (fu 755, Claude's call D3): two, the hand section's usual pick. */
+const APRON_WEDGES = 2;
 
 /** The world middle of the piece at height `y` (spec §4.2): the centre of the axis points (`partAxis`, at `y`) of every
  *  UPRIGHT part in `container`. */
@@ -1203,7 +1217,9 @@ function metMortise(doc: SloydDocument, world: readonly Board[], leg: Board, met
 function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOptions, keep?: TenonKeep, except?: ReadonlySet<string>):
   ApronPlan | string {
   const units = doc.units;
-  if (![o.top, o.width, o.thickness, o.tenon, o.tenonLength].every((v) => Number.isFinite(v) && v > 0)) return APRON_TENON_SIZE_POSITIVE;
+  // fu 755: Add's through plan derives each tenon's length from its leg, so a typed length is not read (Fit again never sets it).
+  const through0 = !keep && o.through === true;
+  if (![o.top, o.width, o.thickness, o.tenon, ...(through0 ? [] : [o.tenonLength])].every((v) => Number.isFinite(v) && v > 0)) return APRON_TENON_SIZE_POSITIVE;
   const world = worldParts(doc);
   const legs = legIds.map((id) => {
     const w = world.find((b) => b.id === id);
@@ -1240,7 +1256,23 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   const out = outsideSign(doc, legIds, f);
   const L = o.tenonLength;
   const kept = keep?.tenons;
-  const lengths = kept ? [kept[0].length, kept[1].length] as const : [L, L] as const;
+  // fu 755: a through tenon runs its leg's whole depth along its axis, end by end: the through mortise Add will plan there, at
+  // the planned section, measured by THE depth reader (`mortiseDepth`). A mortise that would tilt or twist refuses (D4).
+  let throughDepths: readonly [number, number] | null = null;
+  if (through0) {
+    const sec0 = tenonCentre(o, units, f.ends[0][c], out);
+    const ds: number[] = [];
+    for (const i of [0, 1] as const) {
+      const leg = legs[f.legOf[i]]!;
+      const wt: WorldTenon = { ...worldTenonAt(f, i, sec0.y, sec0.cross, { width: tw, tenon: o.tenon }, 1), through: true };
+      const m = mortiseFor(leg, f.entries[i], wt);
+      if (m === null) return apronMortiseTooSteep(nameOf(leg));
+      if ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0) return apronThroughLeaning(nameOf(leg));
+      ds.push(mortiseDepth(leg, { ...m, id: '' }));
+    }
+    throughDepths = [ds[0]!, ds[1]!];
+  }
+  const lengths = kept ? [kept[0].length, kept[1].length] as const : throughDepths ?? [L, L] as const;
   const position: Board['position'] = [f.position[0], f.position[1], f.position[2]];
   // The frame's `min` end is at the world min along the run (turn 0 or 90), so the min corner moves back by THAT end's tenon.
   position[k] -= lengths[0];
@@ -1253,12 +1285,15 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   const widthFrom: CutFrom = dirOf(plain, 'width')[1] > 0 ? 'min' : 'max';
   const thicknessFrom: CutFrom = dirOf(plain, 'thickness')[c] === out ? 'max' : 'min';
   // Haunched (spec §6.3): toward world-UP, to the apron's top, a third of the length rounded down (at least a grid step).
-  const haunch = o.haunched
-    ? { haunchFrom: (widthFrom === 'min' ? 'max' : 'min') as CutFrom, haunchInset: 0, haunchLength: Math.max(floorToGrid(L / 3, units), snapStep(units)) }
-    : {};
-  const tenons: RectTenon[] = kept ? [kept[0], kept[1]] : (['min', 'max'] as const).map((end) => ({
-    id: nextId(), end, length: L, width: tw, widthFrom, widthInset: sh.bottom,
-    thickness: o.tenon, thicknessFrom, thicknessInset: (T - o.tenon) / 2 - o.offset, ...haunch,
+  // Each end's own length (fu 755: a through end's is its leg's depth; otherwise both are the typed length, as before).
+  const haunch = (len: number) => (o.haunched
+    ? { haunchFrom: (widthFrom === 'min' ? 'max' : 'min') as CutFrom, haunchInset: 0, haunchLength: Math.max(floorToGrid(len / 3, units), snapStep(units)) }
+    : {});
+  // fu 755 (D3): Wedged, on a through plan only, two kerfs at the hand section's defaults.
+  const wedges = (len: number) => (through0 && o.wedged ? { wedges: APRON_WEDGES as 2, ...wedgeDefaults(len, units) } : {});
+  const tenons: RectTenon[] = kept ? [kept[0], kept[1]] : (['min', 'max'] as const).map((end, j) => ({
+    id: nextId(), end, length: lengths[j]!, width: tw, widthFrom, widthInset: sh.bottom,
+    thickness: o.tenon, thicknessFrom, thicknessInset: (T - o.tenon) / 2 - o.offset, ...wedges(lengths[j]!), ...haunch(lengths[j]!),
   }));
   const apron = withRectTenons(plain, tenons);
 
@@ -1272,8 +1307,8 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const leg = trial === doc ? legs[f.legOf[i]]! : worldParts(trial).find((b) => b.id === legs[f.legOf[i]]!.id)!;
     const tenon = apron.rectTenons!.find((t) => t.end === (i === 0 ? 'min' : 'max'))!;
     const kept_ = keep?.depths?.[i];
-    const through = kept_ === 'through';
-    const depth = typeof kept_ === 'number' ? kept_ : L + mortiseClearance(units);
+    const through = kept_ === 'through' || through0;
+    const depth = typeof kept_ === 'number' ? kept_ : lengths[i] + mortiseClearance(units);
     const at = kept ? keptCentre(apron, tenon, c) : sec;
     const strip = haunchStrip(apron, tenon, depth);
     const wt: WorldTenon = { ...worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth),
@@ -1314,6 +1349,11 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const leg = after.find((b) => b.id === legId)!;
     const m = mortisesOf(leg).find((x) => x.id === id)!;
     const faults = mortiseFaults(leg, m, doc.bandTypes);
+    // fu 755 D9: a through end whose leg shares its stored mortises with the other end's leg (a link, or one definition) meets
+    // the other end's new mortise from the opposite face: one hole entered from both faces, which no recogniser seats yet.
+    const shared = () => mortisesOf(leg).some((x) => x.id !== id && placed.some((p) => p.id === x.id)
+      && mortiseFaults({ ...leg, holes: [], mortises: [x] }, m, doc.bandTypes).includes('meets'));
+    if (through0 && faults.includes('meets') && shared()) return apronThroughShared(nameOf(leg));
     if (faults.length > 0) return apronMortiseFaulted(nameOf(leg), mortiseWords(leg, m, faults, doc));
   }
   for (const t of tenons) {
@@ -1443,6 +1483,9 @@ export interface FoundTenonApron extends FoundApronBase {
   /** Each end's (the `min` end's first) mortise depth past its tenon's length, read off the mortise it uses: kept by Fit
    *  again, which keeps each mortise's depth. An end whose leg offers no free mortise takes the other end's. */
   clearance: [number, number];
+  /** fu 755: each end's used mortise is through, and each tenon carries wedge kerfs (the `min` end's first): the readout's words. */
+  through: [boolean, boolean];
+  wedged: [boolean, boolean];
 }
 
 /** One end of a loose apron as the readout says it (apron loose tenon spec §6.1, §6.2): the tenon's thickness × width × length
@@ -1762,11 +1805,12 @@ export function apronOf(world: readonly Board[], apron: Board, bandTypes?: reado
     if (!a || !b || a.leg.id === b.leg.id) return null;
     const legs: [Board, Board] = [a.leg, b.leg];
     const own = new Set([apron.id]);
-    const depthPast = (i: 0 | 1): number | null => {
+    const usedOne = (i: 0 | 1): Mortise | null => {
       const m = usedMortise(world, apron, ts[i], legs[i], own, bandTypes);
-      const one = m && 'tied' in m ? m.tied[0]! : m;
-      return one ? mortiseDepth(legs[i], one) - ts[i].length : null;
+      return m && 'tied' in m ? m.tied[0]! : m;
     };
+    const used = [usedOne(0), usedOne(1)] as const;
+    const depthPast = (i: 0 | 1): number | null => (used[i] ? mortiseDepth(legs[i], used[i]!) - ts[i].length : null);
     const d0 = depthPast(0);
     const d1 = depthPast(1);
     if (d0 === null && d1 === null) return null;
@@ -1777,6 +1821,8 @@ export function apronOf(world: readonly Board[], apron: Board, bandTypes?: reado
       joint: 'tenons', legs, top, offset: apronOffset(apron, k, legs, top, width), seated: a.seated && b.seated, tenons: ts,
       tenon: t.thickness, tenonWidth: t.width, tenonLength: t.length, tenonOffset: (e[c] - t.thickness) / 2 - t.thicknessInset,
       side: apronSide(c, (t.thicknessFrom === 'max' ? face : 0 - face) as 1 | -1), clearance: [d0 ?? d1!, d1 ?? d0!],
+      through: [used[0] !== null && isThrough(used[0]), used[1] !== null && isThrough(used[1])],
+      wedged: [ts[0].wedges !== undefined, ts[1].wedges !== undefined],
     };
   }
 

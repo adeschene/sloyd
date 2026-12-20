@@ -254,6 +254,38 @@ describe('the Joint select (tenons spec §4.2)', () => {
     expect(apronOf(world(), aprons()[0]!)!.seated).toBe(true);
   });
 
+  it('fu 755: Through (default off) hides Tenon length and shows Wedged; on, Add writes flush through tenons, wedged when asked', async () => {
+    const user = userEvent.setup();
+    open(linkedTableDocument(false), 'Front left', 'Front right');
+    expect(screen.queryByRole('checkbox', { name: 'Through' })).toBeNull();
+    await toTenons(user);
+    const box = screen.getByRole('checkbox', { name: 'Through' }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(screen.queryByRole('checkbox', { name: 'Wedged' })).toBeNull();
+    expect(screen.queryAllByLabelText('Tenon length')).not.toHaveLength(0);
+    await user.click(box);
+    expect(screen.queryAllByLabelText('Tenon length')).toHaveLength(0);
+    await user.click(screen.getByRole('checkbox', { name: 'Wedged' }));
+    await user.click(addButton());
+    const ts = rectTenonsOf(aprons()[0]!);
+    expect(ts.map((t) => [t.length, t.wedges])).toEqual([[1.5, 2], [1.5, 2]]);
+    const f = apronOf(world(), aprons()[0]!);
+    expect(f?.joint === 'tenons' && [f.seated, f.through]).toEqual([true, [true, true]]);
+  });
+
+  it('fu 755: a bad Tenon length hidden by Through no longer disables Add; Through off brings the field back', async () => {
+    const user = userEvent.setup();
+    open(linkedTableDocument(false), 'Front left', 'Front right');
+    await toTenons(user);
+    await user.clear(input('Tenon length'));
+    await user.type(input('Tenon length'), 'abc{Enter}');
+    expect(addButton()).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Through' }));
+    expect(addButton()).not.toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Through' }));
+    expect(screen.queryAllByLabelText('Tenon length')).not.toHaveLength(0);
+  });
+
   it('an offset of 1/4" on a 3/4" apron with a 1/4" tenon refuses in the field and disables Add', async () => {
     const user = userEvent.setup();
     open(squareStoolDocument(), 'Front right', 'Front left');

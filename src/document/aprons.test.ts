@@ -1591,7 +1591,7 @@ describe('linked legs whose aprons\' outsides face opposite ways (AT-SD10)', () 
 
   it('the readout at Offset 0 says centred, never "offset 0\" toward …" (fu 716); a non-zero offset keeps its clause', () => {
     const t = { thickness: 0.25, width: 2.25, length: 0.625 };
-    const f = { top: 29, joint: 'tenons' as const, side: 'back' as const, tenons: [t, t] as const };
+    const f = { top: 29, joint: 'tenons' as const, side: 'back' as const, tenons: [t, t] as const, through: [false, false] as const, wedged: [false, false] as const };
     expect(apronReadout('Post A', 'Post B', { ...f, tenonOffset: 0 }, IN))
       .toBe('Between Post A and Post B, top at 29" · tenons 1/4" × 2-1/4" × 5/8" at each end, centred');
     expect(apronReadout('Post A', 'Post B', { ...f, tenonOffset: 1 / 8 }, IN))

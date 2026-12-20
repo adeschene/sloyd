@@ -57,7 +57,9 @@ export const apronSide = (crossAxis: 0 | 2, sign: 1 | -1): ApronSide =>
 export type ApronReadoutFields = { top: number } & (
   | { joint: 'dowels'; dowels: number; diameter: number; legDepth: number; apronDepth: number }
   | { joint: 'tenons'; tenonOffset: number; side: ApronSide;
-    tenons: readonly [ReadoutTenon, ReadoutTenon] }
+    tenons: readonly [ReadoutTenon, ReadoutTenon];
+    /** fu 755: each end's mortise is through (the `min` end's first), and its tenon carries wedge kerfs. */
+    through: readonly [boolean, boolean]; wedged: readonly [boolean, boolean] }
   | { joint: 'loose'; looseEnds: readonly [LooseReadout, LooseReadout] });
 /** One loose end as the readout says it (apron loose tenon spec §6.2). */
 type LooseReadout = ReadoutTenon & { count: number; domino: DominoSize | null; round: boolean };
@@ -86,8 +88,12 @@ export const apronReadout = (a: string, b: string, f: ApronReadoutFields, units:
       : `${looseEndText(f.looseEnds[0], units)} at one end, ${looseEndText(f.looseEnds[1], units)} at the other`)
     : f.joint === 'dowels'
     ? `${f.dowels} dowels ${holeLengthText(f.diameter, units, 'diameter')} × ${formatLength(f.legDepth + f.apronDepth, units)} at each end`
-    : `tenons ${sameSize(f.tenons[0], f.tenons[1]) ? `${tenonSize(f.tenons[0], units)} at each end`
-      : `${tenonSize(f.tenons[0], units)} at one end, ${tenonSize(f.tenons[1], units)} at the other`}, ${f.tenonOffset <= 1e-9 ? 'centred' : `offset ${formatLength(f.tenonOffset, units)} toward the ${f.side}`}`}`;
+    : `${f.through[0] && f.through[1] ? 'through ' : ''}tenons ${sameSize(f.tenons[0], f.tenons[1]) ? `${tenonSize(f.tenons[0], units)} at each end`
+      : `${tenonSize(f.tenons[0], units)} at one end, ${tenonSize(f.tenons[1], units)} at the other`}${both(f.through, 'through')}${both(f.wedged, 'wedged')}, ${f.tenonOffset <= 1e-9 ? 'centred' : `offset ${formatLength(f.tenonOffset, units)} toward the ${f.side}`}`}`;
+/** fu 755: `, wedged` when both ends are, `, one end <word>` when one is (the word `through` itself leads the clause when both
+ *  are, so it adds nothing here then). */
+const both = (ends: readonly [boolean, boolean], word: 'through' | 'wedged') =>
+  (ends[0] && ends[1] ? (word === 'wedged' ? ', wedged' : '') : ends[0] || ends[1] ? `, one end ${word}` : '');
 /** An apron whose joints are no longer recognised but whose legs are still found (§6.2). */
 export const apronStale = (a: string, b: string) => `No longer fits ${a} and ${b} — Fit the apron again.`;
 /** A re-fit's closure plans one shared row in two places (§6.3), or a used row a round tenon is seated in; names the parts. */
@@ -117,6 +123,8 @@ export const APRON_FIELDS = {
   top: 'Top', width: 'Width', thickness: 'Thickness', dowels: 'Dowels', diameter: 'Dowel diameter',
   legDepth: 'Depth in leg', apronDepth: 'Depth in apron',
   joint: 'Joint', tenon: 'Tenon', offset: 'Offset', tenonLength: 'Tenon length', haunched: 'Haunched',
+  // fu 755 (drafts for the copy review): a through tenon, flush with each leg's far face, and its wedge kerfs.
+  through: 'Through', wedged: 'Wedged',
   // fu 676, fu 708 (drafts, copy review fu 1008).
   setBack: 'Set back', topShoulder: 'Top shoulder', bottomShoulder: 'Bottom shoulder',
 } as const;
@@ -152,6 +160,11 @@ export const apronMortiseFaulted = (leg: string, words: string) =>
   `${leg}'s mortise would ${words} — choose a different height, or a smaller tenon.`;
 /** A planned mortise past the ONE tilt bound (`withinTiltBound`): the leg's lean is what to change. */
 export const apronMortiseTooSteep = (leg: string) => `${leg}'s mortise would tilt past 45° — reduce the leg's lean.`;
+/** Add apron, Through (fu 755, Claude's call D4; draft for the copy review): the leg's through mortise would tilt or twist (a
+ *  leaning or raked leg), where a square tenon's tip cannot lie flush with the far face. */
+export const apronThroughShared = (leg: string): string =>
+  `${leg} is linked to the other end's leg, so their through mortises would be one hole cut from both faces — unlink the legs, or use blind tenons.`;
+export const apronThroughLeaning = (leg: string) => `${leg} leans, so a through tenon can't come out flush — use a blind tenon there.`;
 /** One of the apron's own tenons with a fault (`rectTenonFaults`); `words` are `apronTenonWords`'. */
 export const apronTenonFaulted = (apron: string, words: string) =>
   `${apron}'s tenon would ${words} — choose a shorter or smaller tenon.`;
