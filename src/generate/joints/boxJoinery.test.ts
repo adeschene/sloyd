@@ -76,7 +76,7 @@ describe('the trial adds box-joint where THE planner joins the corner (D2)', () 
 
   it('a divider between front and back is no corner: the together plan offers the four corners only', () => {
     const divider = createBoard({ id: 'd', name: 'Divider', posture: 'on-edge', rotation: 90, length: ID, width: 3, thickness: T, position: [6.25, 0, T] });
-    const doc = docOf([...drawer().boards, divider]);
+    const doc = docOf([...(drawer().boards as Board[]), divider]);
     const flat = flatDocument(doc);
     const out = narrowSites(doc, flat, findSites(flat));
     expect(out.sites.filter((s) => s.allowed.includes('box-joint')).map((s) => label(doc, s))).toEqual(ALL);
@@ -131,7 +131,7 @@ describe('the trial adds box-joint where THE planner joins the corner (D2)', () 
 
 /** The drawer with its sides one Shape (the right mirrored, as Mirror makes it) and its front and back another. */
 const linkedDrawer = () => {
-  const parts = drawer().boards;
+  const parts = drawer().boards as Board[];
   const by = (id: string) => parts.find((b) => b.id === id)!;
   const sides: Shape = { id: 's1', ...sharedOf(by('l')) };
   const ends: Shape = { id: 's2', ...sharedOf(by('f')) };
