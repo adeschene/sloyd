@@ -70,6 +70,15 @@ cut-list or plan it.
   smooth shading, the outline on both faces; Plans and the part diagram words; the cut list; a curved side's refusal. The look
   is owed to the user's eye.
 
+## Build notes
+
+- `npm run build` green; full suite 848 files, 22460 passed + 3 todo, with one failure fixed after the run: `exports.test.ts` (the new
+  `stopScale`/`tongueSlabs` exports had no production importer: both are module-private, the test derives the slab count from
+  T3's definition); that file and `lambsTongue.test.ts` then green. The schema bump moved 49 test files' version pins (79 → 80,
+  the newer-version refusals 80 → 81).
+- Mutations: 15 of the code, all red (scale, L, slab count and floor, edge tags, normal branch and sign, slope sign, the upper
+  slab plane, the loader's accept and refusal, the span flag, the key, the fault kind, the panel option, the words).
+
 ## 4. Residue
 
 A typed tongue length; a different stop at each end; tongues on swept runs; a tongue on a roundover (not convex per slab: its
