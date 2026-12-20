@@ -60,10 +60,10 @@ describe('the trial adds box-joint where THE planner joins the corner (D2)', () 
     const doc = drawer();
     const flat = flatDocument(doc);
     const out = narrowSites(doc, flat, findSites(flat));
-    // fu 501 D2 adds dovetail after it, before butt.
-    expect(out.sites.map((s) => [label(doc, s), s.allowed.slice(-3)])).toEqual(ALL.map((l) => [l, ['box-joint', 'dovetail', 'butt']]));
+    // fu 501 D2 adds dovetail after it, and its half-blind round half-blind-dovetail, before butt.
+    expect(out.sites.map((s) => [label(doc, s), s.allowed.slice(-4)])).toEqual(ALL.map((l) => [l, ['box-joint', 'dovetail', 'half-blind-dovetail', 'butt']]));
     expect(out.ruledOut).toEqual([]);
-    expect(siteMessage(flat, out.sites)).toContain('+Z with inset 0.25–0.25), box-joint, dovetail, butt.');
+    expect(siteMessage(flat, out.sites)).toContain('+Z with inset 0.25–0.25), box-joint, dovetail, half-blind-dovetail (lap in Back), butt.');
   });
 
   it('a shelf housed mid-height is no corner: nothing added, the sites as the finder made them', () => {

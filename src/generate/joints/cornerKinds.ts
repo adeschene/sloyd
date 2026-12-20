@@ -4,7 +4,7 @@ import { applyDovetails, DEFAULT_DOVETAIL_SLOPE, dovetailPlan, type DovetailPlan
 
 /** A corner plan as joinery reads it: the corners it joints (two world ids each), its success lines, and its write (on the
  *  document it was planned on). */
-export interface CornerPlanned { corners: readonly { a: string; b: string }[]; notes: readonly string[]; apply: () => SloydDocument }
+export interface CornerPlanned { corners: readonly { a: string; b: string; tails?: string }[]; notes: readonly string[]; apply: () => SloydDocument }
 
 /**
  * A corner joint kind joinery may choose (fu 488 box joints, fu 501 dovetails): its `joint` value, its repair-line words and THE
@@ -12,8 +12,10 @@ export interface CornerPlanned { corners: readonly { a: string; b: string }[]; n
  * (`alreadyJoined.ts` `cornerTrial`) and the build (`cornerBuild.ts` `buildCorners`) read only this.
  */
 export interface CornerKind {
-  joint: 'box-joint' | 'dovetail';
+  joint: 'box-joint' | 'dovetail' | 'half-blind-dovetail';
   words: string;
+  /** The trial records each offered site's pin part (`Site.lapIn`, fu 501 half-blind D2). */
+  lap?: true;
   plan: (doc: SloydDocument, flat: FlatDocument, parts: readonly number[]) => CornerPlanned | string;
 }
 
@@ -39,8 +41,17 @@ export const BOX: CornerKind = {
  *  tails side), through corners only. */
 const DOVETAIL_AUTO = { slope: DEFAULT_DOVETAIL_SLOPE, count: null, swap: false, joint: 'through' } as const;
 
+/** Joinery's half-blind options (fu 501 half-blind D1): `DOVETAIL_AUTO`, the Half-blind Joint, the lap Auto (`autoLap`). */
+const HALF_BLIND_AUTO = { ...DOVETAIL_AUTO, joint: 'half-blind', lap: null } as const;
+
 /** Through dovetails (fu 501): `dovetailPlan` + `applyDovetails` with `DOVETAIL_AUTO`. */
 export const DOVETAIL: CornerKind = {
   joint: 'dovetail', words: 'dovetail',
   plan: (doc, flat, parts) => planned(dovetailPlan(doc, idsOf(flat, parts), DOVETAIL_AUTO), (p) => applyDovetails(doc, p)),
+};
+
+/** Half-blind dovetails (fu 501 half-blind): `dovetailPlan` + `applyDovetails` with `HALF_BLIND_AUTO`; its trial records the lap's part. */
+export const HALF_BLIND: CornerKind = {
+  joint: 'half-blind-dovetail', words: 'half-blind dovetail', lap: true,
+  plan: (doc, flat, parts) => planned(dovetailPlan(doc, idsOf(flat, parts), HALF_BLIND_AUTO), (p) => applyDovetails(doc, p)),
 };

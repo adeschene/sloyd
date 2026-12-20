@@ -66,11 +66,12 @@ describe('the trial adds dovetail where THE planner dovetails the corner (D2)', 
     const doc = drawer();
     const flat = flatDocument(doc);
     const out = narrowSites(doc, flat, findSites(flat));
-    expect(out.sites.map((s) => [label(doc, s), s.allowed.slice(-3)])).toEqual(ALL.map((l) => [l, ['box-joint', 'dovetail', 'butt']]));
+    // The half-blind round's kind follows it (fu 501 half-blind D3).
+    expect(out.sites.map((s) => [label(doc, s), s.allowed.slice(-4)])).toEqual(ALL.map((l) => [l, ['box-joint', 'dovetail', 'half-blind-dovetail', 'butt']]));
     expect(out.ruledOut).toEqual([]);
-    expect(siteMessage(flat, out.sites)).toContain('box-joint, dovetail, butt.');
-    // One together plan, with joinery's options (D1).
-    expect(planner).toHaveBeenCalledTimes(1);
+    expect(siteMessage(flat, out.sites)).toContain('box-joint, dovetail, half-blind-dovetail (lap in Front), butt.');
+    // One together plan per dovetail trial (through, then half-blind), the first with joinery's through options (D1).
+    expect(planner).toHaveBeenCalledTimes(2);
     expect(planner.mock.calls[0]![2]).toEqual({ slope: 8, count: null, swap: false, joint: 'through' });
   });
 
@@ -113,7 +114,7 @@ describe('the trial adds dovetail where THE planner dovetails the corner (D2)', 
   it('a corner the planner refuses is not offered (the together plan refuses, so each is planned alone)', () => {
     state.refuse = (ids) => (ids.includes('b') ? 'Back is in the way.' : null);
     expect(offered(drawer())).toEqual(['Front → Left', 'Front → Right']);
-    expect(planner).toHaveBeenCalledTimes(5); // together, then the four alone
+    expect(planner).toHaveBeenCalledTimes(10); // together, then the four alone; for each dovetail trial
   });
 });
 
@@ -201,7 +202,7 @@ describe('runJoinery builds chosen dovetails (D3, D5)', () => {
   it('a drawer nobody dovetails: the planner is not called past the trial, and the run is as before', async () => {
     const out = await run(answering(drawer(), () => null), drawer());
     if (!('result' in out)) throw new Error('no result');
-    expect(planner).toHaveBeenCalledTimes(1); // the trial's one together plan
+    expect(planner).toHaveBeenCalledTimes(2); // each dovetail trial's one together plan
     expect(bySite(out.result.applied)).toEqual(['butt', 'butt', 'butt', 'butt']);
   });
 });
@@ -209,7 +210,8 @@ describe('runJoinery builds chosen dovetails (D3, D5)', () => {
 describe('the prompt (D6)', () => {
   it('carries the dovetail line after box-joint and the split rule of thumb', () => {
     const line = "- dovetail: through dovetails at a corner where two parts' ends meet: angled tails in one part, pins in the other, end grain showing on both outside faces. No sizes: the program sizes it.";
-    expect(JOINERY_PROMPT).toContain(`outside face. No sizes: the program sizes it.\n${line}\n- butt:`);
+    // The half-blind round's line follows it.
+    expect(JOINERY_PROMPT).toContain(`outside face. No sizes: the program sizes it.\n${line}\n- half-blind-dovetail:`);
     expect(JOINERY_PROMPT).toContain('Drawer, box and chest corners take dovetails where dovetail is offered, or box joints where only box-joint is.');
   });
 });

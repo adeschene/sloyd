@@ -22,7 +22,7 @@ import { FEATURE_CHECK_FAILED, keptClear, runOutClear } from './joints/featureZo
 import { narrowSites } from './joints/alreadyJoined';
 import { buildLoose } from './joints/looseBuild';
 import { buildCorners } from './joints/cornerBuild';
-import { BOX, DOVETAIL } from './joints/cornerKinds';
+import { BOX, DOVETAIL, HALF_BLIND } from './joints/cornerKinds';
 import type { RuledOut } from './joints/featureZones';
 import { alreadyBiscuitedLine, alreadyLooseLine, ruledOutLine } from '../document/ruledOutText';
 import { joineryRefusal, jointFaults } from './joints/tapers';
@@ -578,18 +578,21 @@ export async function runJoinery(
     // planner keeps a box-joint corner it would part (fu 503); the loose build then plans around both.
     const boxes = buildCorners(BOX, tree, flat, sites, choices);
     const dovetails = buildCorners(DOVETAIL, boxes.doc, flat, sites, choices);
-    const loose = buildLoose(dovetails.doc, flat, sites, choices);
+    // Then the chosen half-blind dovetails (fu 501 half-blind D4): either order with the through ones gives the same parts (measured).
+    const halfBlind = buildCorners(HALF_BLIND, dovetails.doc, flat, sites, choices);
+    const loose = buildLoose(halfBlind.doc, flat, sites, choices);
     const raw = checkDesign(loose.doc === tree ? flatDocument(joined.doc) : flatDocument(loose.doc), limits);
     const violations = introduced(raw);
     const looseApplied = [
       ...boxes.joined.map((site) => ({ site, joint: 'box-joint' as const })), ...boxes.skipped.map(({ site }) => ({ site, joint: 'butt' as const })),
       ...dovetails.joined.map((site) => ({ site, joint: 'dovetail' as const })), ...dovetails.skipped.map(({ site }) => ({ site, joint: 'butt' as const })),
+      ...halfBlind.joined.map((site) => ({ site, joint: 'half-blind-dovetail' as const })), ...halfBlind.skipped.map(({ site }) => ({ site, joint: 'butt' as const })),
       ...loose.joined.map((site) => ({ site, joint: 'loose-tenon' as const })), ...loose.skipped.map(({ site }) => ({ site, joint: 'butt' as const })),
     ].sort((x, y) => x.site - y.site);
     const result = { ...joined, doc: loose.doc, applied: [...joined.applied, ...looseApplied] };
     const kept = joined.applied.filter((a) => a.joint !== 'butt' && fixed.has(a.site)).length;
-    // A skipped loose tenon, box joint or dovetail is a note and repair feedback (`skippedLoose`, `skippedBox`, `skippedDovetail`), never a violation (inv 41: never counted toward "fewest").
-    return { doc: loose.doc, violations, result, notes: [...summary, ...notes, ...boxes.notes, ...dovetails.notes, ...loose.notes], preexisting: [...preexisting, ...raw.filter(also)], kept, chosen: open.length, skippedLoose: loose.skipped, skippedBox: boxes.skipped, skippedDovetail: dovetails.skipped };
+    // A skipped loose tenon, box joint or dovetail is a note and repair feedback (`skippedLoose`, `skippedBox`, `skippedDovetail`, `skippedHalfBlind`), never a violation (inv 41: never counted toward "fewest").
+    return { doc: loose.doc, violations, result, notes: [...summary, ...notes, ...boxes.notes, ...dovetails.notes, ...halfBlind.notes, ...loose.notes], preexisting: [...preexisting, ...raw.filter(also)], kept, chosen: open.length, skippedLoose: loose.skipped, skippedBox: boxes.skipped, skippedDovetail: dovetails.skipped, skippedHalfBlind: halfBlind.skipped };
   };
   if (open.length === 0) return { ...build(merge([]), []), usage: ZERO_USAGE };
   try {
@@ -601,7 +604,7 @@ export async function runJoinery(
         if (res.json === null) return { value: null, feedback: jointsUnusableMessage(res.unusable ?? 'unparseable') };
         const { choices, notes } = parseChoices(res.json, open, flat);
         const value = build(merge(choices), notes);
-        return { value, feedback: jointsRepairMessage(value.violations, value.skippedLoose, value.skippedBox, value.skippedDovetail) };
+        return { value, feedback: jointsRepairMessage(value.violations, value.skippedLoose, value.skippedBox, value.skippedDovetail, value.skippedHalfBlind) };
       },
     }, signal, onProgress, { keepBestOnError: true });
   } catch (e) {

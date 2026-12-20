@@ -11,7 +11,7 @@ import { GATE_TOLERANCE } from './unjoin';
 import { KEPT_SIZE_KINDS } from './featureZones';
 import type { JointKind, Site, StopEnd } from './sites';
 
-const JOINTS: JointKind[] = ['mortise-tenon', 'dado', 'stopped-dado', 'rabbet', 'half-lap', 'loose-tenon', 'box-joint', 'dovetail', 'butt'];
+const JOINTS: JointKind[] = ['mortise-tenon', 'dado', 'stopped-dado', 'rabbet', 'half-lap', 'loose-tenon', 'box-joint', 'dovetail', 'half-blind-dovetail', 'butt'];
 const n = (v: number) => `${+v.toFixed(4)}`;
 const snap = (v: number) => Math.round(v / SNAP_INCHES) * SNAP_INCHES;
 const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v));
@@ -30,9 +30,10 @@ Joints:
 - loose-tenon: a separate tenon glued into a mortise in EACH part; neither part changes length. No sizes: the program sizes it.
 - box-joint: interlocking square fingers cut in both parts at a corner where their ends meet; the entering part grows to the receiving part's outside face. No sizes: the program sizes it.
 - dovetail: through dovetails at a corner where two parts' ends meet: angled tails in one part, pins in the other, end grain showing on both outside faces. No sizes: the program sizes it.
+- half-blind-dovetail: dovetails whose pin part keeps a solid lap at its outside face, so the joint does not show on that face; the site names the part that keeps the lap. No sizes: the program sizes it.
 - butt: leave the site as it is. Choose it where a joint adds nothing.
 
-Rules of thumb: rails and aprons into legs take mortise and tenon; shelves and dividers into case sides take dados, stopped at the edge that shows (usually the front); backs take rabbets; crossing stretchers take half-laps. Two tenons entering one leg from adjacent faces at the same height will collide unless both are short. A top resting on legs or aprons is fastened, not housed — choose butt unless it is a workbench with tenons. Choose loose-tenon only where mortise-tenon is not offered, or where the design already uses loose tenons (the message says so). Drawer, box and chest corners take dovetails where dovetail is offered, or box joints where only box-joint is.
+Rules of thumb: rails and aprons into legs take mortise and tenon; shelves and dividers into case sides take dados, stopped at the edge that shows (usually the front); backs take rabbets; crossing stretchers take half-laps. Two tenons entering one leg from adjacent faces at the same height will collide unless both are short. A top resting on legs or aprons is fastened, not housed — choose butt unless it is a workbench with tenons. Choose loose-tenon only where mortise-tenon is not offered, or where the design already uses loose tenons (the message says so). Drawer, box and chest corners take dovetails where dovetail is offered, or box joints where only box-joint is. A drawer's front corners take half-blind dovetails where half-blind-dovetail is offered with the lap in the front.
 
 Answer for every site, using its number. All sizes are decimal inches.`;
 
@@ -77,6 +78,7 @@ export function siteMessage(doc: FlatDocument, sites: Site[], usesLoose = false)
         case 'dado': return `dado (depth ${n(r.dadoDepth[0])}–${n(r.dadoDepth[1])})`;
         case 'stopped-dado': return `stopped-dado (depth ${n(r.dadoDepth[0])}–${n(r.dadoDepth[1])}; stopAt ${s.stopEnds.map((e) => `${stopLabel(e)} with inset ${n(r.inset(e)[0])}–${n(r.inset(e)[1])}`).join(' or ')})`;
         case 'rabbet': return `rabbet (depth ${n(r.rabbetDepth[0])}–${n(r.rabbetDepth[1])})`;
+        case 'half-blind-dovetail': return `half-blind-dovetail (lap in ${doc.boards[s.lapIn!]!.name})`;
         default: return j;
       }
     });
@@ -344,12 +346,14 @@ export function validChoice(c: JointChoice, s: Site, doc: FlatDocument): boolean
 /** The repair turn: the problems the joints introduced, then (fu 905 r2 D4) one line per chosen loose tenon the build left butt
  *  (`skippedLoose`, site ids with the planner's reason), so the retry can choose another joint there. A skip is never a problem: it
  *  is not counted, and with none the message is as before, byte for byte. A chosen box joint the build left butt (fu 488 D4,
- *  `skippedBox`) is a line after them, the same way, then a chosen dovetail (fu 501 D4, `skippedDovetail`). */
-export function jointsRepairMessage(v: Violation[], skippedLoose: readonly { site: number; reason: string }[] = [], skippedBox: readonly { site: number; reason: string }[] = [], skippedDovetail: readonly { site: number; reason: string }[] = []): string {
+ *  `skippedBox`) is a line after them, the same way, then a chosen dovetail (fu 501 D4, `skippedDovetail`) and half-blind dovetail
+ *  (`skippedHalfBlind`). */
+export function jointsRepairMessage(v: Violation[], skippedLoose: readonly { site: number; reason: string }[] = [], skippedBox: readonly { site: number; reason: string }[] = [], skippedDovetail: readonly { site: number; reason: string }[] = [], skippedHalfBlind: readonly { site: number; reason: string }[] = []): string {
   const loose = skippedLoose.map((s) => `\nSite ${s.site}: the loose tenon could not be made (${s.reason}); choose another joint.`).join('');
   const box = skippedBox.map((s) => `\nSite ${s.site}: the box joint could not be made (${s.reason}); choose another joint.`).join('');
   const dovetail = skippedDovetail.map((s) => `\nSite ${s.site}: the dovetail could not be made (${s.reason}); choose another joint.`).join('');
-  return `The joints you chose cause ${v.length} new problem${v.length === 1 ? '' : 's'}:\n${v.map((x) => `- ${x.message}`).join('\n')}${loose}${box}${dovetail}\n\nReturn the whole joint list again, changed to avoid them (for example, shorter tenons where two meet).`;
+  const halfBlind = skippedHalfBlind.map((s) => `\nSite ${s.site}: the half-blind dovetail could not be made (${s.reason}); choose another joint.`).join('');
+  return `The joints you chose cause ${v.length} new problem${v.length === 1 ? '' : 's'}:\n${v.map((x) => `- ${x.message}`).join('\n')}${loose}${box}${dovetail}${halfBlind}\n\nReturn the whole joint list again, changed to avoid them (for example, shorter tenons where two meet).`;
 }
 
 export function jointsUnusableMessage(reason: 'truncated' | 'unparseable'): string {

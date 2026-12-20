@@ -5,7 +5,7 @@ import { looseTenonPlan, type LooseFields } from '../../document/looseTenonPlan'
 import { looseTenonJoints } from '../../document/looseTenons';
 import { hasMortises } from '../../document/mortises';
 import { biscuitJoints, definitionCopy } from '../../document/splines';
-import { BOX, DOVETAIL, type CornerKind } from './cornerKinds';
+import { BOX, DOVETAIL, HALF_BLIND, type CornerKind } from './cornerKinds';
 import { featureAllowed } from './featureZones';
 import { jointed } from './recipes';
 import type { RuledOut } from './featureZones';
@@ -81,7 +81,7 @@ export function narrowSites(doc: SloydDocument, flat: FlatDocument, found: reado
       }
     }
   }
-  const cornered = cornerTrial(DOVETAIL, doc, flat, cornerTrial(BOX, doc, flat, looseTrial(doc, flat, sites)));
+  const cornered = cornerTrial(HALF_BLIND, doc, flat, cornerTrial(DOVETAIL, doc, flat, cornerTrial(BOX, doc, flat, looseTrial(doc, flat, sites))));
   return { sites: cornered, ruledOut, loose, usesLoose, biscuited };
 }
 
@@ -155,7 +155,8 @@ function looseTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[]): Site
 }
 
 /**
- * The corner TRIAL (fu 488 D2, fu 501 D2), one per corner kind (`BOX`, then `DOVETAIL`): `kind.joint` is ADDED (before `butt`) at an
+ * The corner TRIAL (fu 488 D2, fu 501 D2), one per corner kind (`BOX`, `DOVETAIL`, then `HALF_BLIND`, which also records each offered
+ * site's pin part as `lapIn`, fu 501 half-blind D2): `kind.joint` is ADDED (before `butt`) at an
  * end-into-face site when THE planner (`kind.plan`: box joints inv 61, dovetails inv 62) joints that site's two parts at their
  * corner, on the original document. Never where either part is one joinery leaves alone (`jointed`: box joints, dovetails, tenons,
  * mortises, slots, kerfs, so never at a site already loose-tenoned or face-biscuited either; its size and place are kept, and a
@@ -177,18 +178,23 @@ function cornerTrial(kind: CornerKind, doc: SloydDocument, flat: FlatDocument, s
   if (candidates.length === 0) return sites;
   const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   const pairOf = (s: Site) => key(flat.boards[s.enter]!.id, flat.boards[s.receive]!.id);
-  const offer = new Set<number>();
+  /** Offered sites by id, with the corner's tails part (world id) where the planner names one. */
+  const offer = new Map<number, string | undefined>();
   const parts = [...new Set(candidates.flatMap((s) => [s.enter, s.receive]))];
   const together = kind.plan(doc, flat, parts);
   if (typeof together !== 'string') {
-    const corners = new Set(together.corners.map((c) => key(c.a, c.b)));
-    for (const s of candidates) if (corners.has(pairOf(s))) offer.add(s.id);
+    const corners = new Map(together.corners.map((c) => [key(c.a, c.b), c.tails]));
+    for (const s of candidates) if (corners.has(pairOf(s))) offer.set(s.id, corners.get(pairOf(s)));
   } else {
     for (const s of candidates) {
       const plan = kind.plan(doc, flat, [s.enter, s.receive]);
-      if (typeof plan !== 'string' && plan.corners.length === 1) offer.add(s.id);
+      if (typeof plan !== 'string' && plan.corners.length === 1) offer.set(s.id, plan.corners[0]!.tails);
     }
   }
   if (offer.size === 0) return sites;
-  return sites.map((s) => (offer.has(s.id) ? { ...s, allowed: [...s.allowed.filter((k) => k !== 'butt'), kind.joint, 'butt' as const] } : s));
+  /** The pin part (fu 501 half-blind D2): the site's part that is not the corner's tails part. */
+  const lapIn = (s: Site) => (offer.get(s.id) === flat.boards[s.enter]!.id ? s.receive : s.enter);
+  return sites.map((s) => (offer.has(s.id)
+    ? { ...s, allowed: [...s.allowed.filter((k) => k !== 'butt'), kind.joint, 'butt' as const], ...(kind.lap ? { lapIn: lapIn(s) } : {}) }
+    : s));
 }

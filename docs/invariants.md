@@ -3469,7 +3469,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       a refusal), never at a `jointed` part or a definition copy, never a ruled-out entry. `applyJoints` skips it; the ONE corner build
       (`buildCorners`, `cornerBuild.ts`) writes it through `dovetailPlan` + `applyDovetails` after the box joints (whose corners
       `partedBoxCorner` keeps), before the loose build; a refusal is a butt with a note and a repair line, never a violation (inv 41).
-      Half-blind and lipped corners are never chosen (residue of fu 501). No dovetail layout is decided anywhere else.
+      Lipped corners are never chosen (residue of fu 501). No dovetail layout is decided anywhere else.
+    - **Joinery may CHOOSE a half-blind dovetail, the same way (fu 501's half-blind round, 2026-12-20).** `half-blind-dovetail` is a
+      third corner kind (`HALF_BLIND`, `cornerKinds.ts`: `DOVETAIL_AUTO` with `joint: 'half-blind'`, lap Auto), its trial run after
+      `DOVETAIL`'s and its build after the through dovetails (either order gives the same parts, measured). Which part takes the pins
+      and so keeps the lap is `dovetailCornerStyle`'s alone: the trial records it on the offered site (`Site.lapIn`, from the plan's
+      corner `tails`) and the site message prints `half-blind-dovetail (lap in <part>)`; the model never sets a Swap or a lap.
     - **The cut list** prints one line per STORED dovetail (`dovetailLine`, `dovetailText.ts`, after the finger-set lines and before
       the square-tenon lines; a faulted one still printed), and on the TAIL part's row only, beside its diagrams, the bench drawings
       (`dovetailBenches`, `dovetailBench.ts`: one pair per distinct fault-free tails layout, two equal ends one pair noted `both
