@@ -226,7 +226,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     sheet size and density come only from a `MaterialCatalog` (`catalogOf(doc)`) — no global registry. **A
     document carries exactly the custom materials its parts, shapes, band types and slot, kerf and mortise picks use**
     (`pruneMaterials` on load and in `edit()`); every path that makes a project from another carries them.
-    Generate's schema stays byte-identical. A project's prices follow its materials (fu 265: `pruneMaterials` drops a dropped custom's price; `projectPrices.ts` the ONE home, `projectShop` the ONE entry into Buying). Nominal names only on an EXACT section match across the grain, off Buying's footprint (none for end grain; metric: the same whole mm); drawings keep
+    Generate's schema stays byte-identical. A project's prices follow its materials (fu 265: `pruneMaterials` drops a dropped custom's price; `projectPrices.ts` the ONE home, `projectShop` the ONE entry into Buying; a sized price, fu 1136 (a), is keyed by size via `sameSize`, never a stock id). Nominal names only on an EXACT section match across the grain, off Buying's footprint (none for end grain; metric: the same whole mm); drawings keep
     actual dimensions.
 50. **`holes.ts` is the ONE place holes become geometry; `boardBodies` stays hole-free and
     convex. `holeFaults` is the ONE strict-rule decider.** An add is refused on any fault, an edit only

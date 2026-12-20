@@ -15,7 +15,7 @@ import { pegPlaneNote, pegStockLabel } from './pegText';
 import { formatLength, formatLengthBare, formatSize, imperialAt, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
 import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT, isCurrencyCode } from '../units/quantity';
-import { projectPriceNote, projectPriceOf, projectShop } from './projectPrices';
+import { piecePriceNotes, projectPriceNote, projectPriceOf, projectShop } from './projectPrices';
 
 /** One by-the-piece stock size, inches; `price` per board, or null when not set. */
 export interface StockBoard { id: string; thickness: number; width: number; length: number; price: number | null }
@@ -269,6 +269,9 @@ export interface PurchaseEntry {
 /** A glued part's final pieces (fu 563), in glue-up order: filled through `buildPurchase`'s out array for the Labels sheet, so
  *  the stickers name exactly what Buying cuts. `partId` is the placed part's id (an end-grain panel's for its strips, fu 561). */
 export interface GlueUp { partId: string; pieces: Board[] }
+/** A by-the-piece material's sizes (fu 1136 (a)), filled through `buildPurchase`'s `sizes`: the sizes its line buys, and the
+ *  smaller unpriced sizes its notes say would hold its parts (fu 273), for the Buying entry's per-board price fields. */
+export interface PieceSizes { bought: StockBoard[]; unpriced: StockBoard[] }
 export interface Purchase {
   entries: PurchaseEntry[];
   banding: { lines: string[]; cost: number | null } | null;
@@ -279,11 +282,13 @@ export interface Purchase {
 }
 
 /** A stock size as the yard names it: `2×4 × 8′` for a nominal material's section, else actual `t × w × l`. */
-const sizeDims = (s: StockBoard, units: Units, nominal: boolean) => {
+const sizeDims = (s: Pick<StockBoard, 'thickness' | 'width' | 'length'>, units: Units, nominal: boolean) => {
   const name = nominal ? nominalName(s.thickness, s.width, units) : null;
   if (name === null) return tradeSize([s.thickness, s.width, s.length], units);
   return `${name} × ${stockLengthText(s.length, units.precision)}${mmBracket([s.thickness, s.width, s.length], units)}`;
 };
+/** A stock size as Buying prints it (fu 1136 (a): the Buying entry's per-board price fields name their size so). */
+export const stockSizeText = sizeDims;
 /** A PART as the user sees it: in the project's units (a metric project reads mm). */
 const partDims = (b: Board, units: Units) => formatSize([b.thickness, b.width, b.length], units);
 /** A cost as Buying prints it, in the shop's currency (fu 270). */
@@ -536,7 +541,7 @@ function packMaterial(groups: ReadonlyMap<number, Board[]>, thicknesses: readonl
   return { count, cheaperUnknown, chosen, cost };
 }
 
-function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], shopStock: SloydDocument['stock'], units: Units, currency: string, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set(), glueUps: GlueUp[] = []): { entry: PurchaseEntry; bought: number } {
+function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], shopStock: SloydDocument['stock'], units: Units, currency: string, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set(), glueUps: GlueUp[] = []): { entry: PurchaseEntry; bought: number; used: StockBoard[]; unpriced: StockBoard[] } {
   const notes: string[] = [];
   // A spline, key, loose tenon, wedge or peg piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`,
   // `keyPieceName`, `looseTenonPieceName`, `wedgePieceName`, `pegPieceName`; a loose tenon has its own, `looseTenonPlaneNote`, fu 906 F), so it is
@@ -835,7 +840,9 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   // The stock its line buys (fu 995): every board counted, at its stored (ACTUAL) size; glue-up strips are inside these boards.
   const bought = used.reduce((n, s) => n + count.get(s.id)! * s.thickness * s.width * s.length, 0);
   // Nothing bought is not "priced at $0" (final review): null, and with no buy line it is not counted as unpriced.
-  return { entry: { material, label, mode: 'piece', lines, notes, layouts, cost: used.length > 0 ? cost : null, unplaceable }, bought };
+  // fu 1136 (a): the smaller unpriced sizes fu 273's notes name, so Buying can offer a project price for each.
+  const unpriced = [...new Set([...cheaperUnknown.values()].map((c) => c.smaller))];
+  return { entry: { material, label, mode: 'piece', lines, notes, layouts, cost: used.length > 0 ? cost : null, unplaceable }, bought, used, unpriced };
 }
 
 /** Tape to buy (edge banding spec §4.4): per tape type, the runs' total rounded UP to whole feet (what is bought is rounded,
@@ -905,7 +912,7 @@ function hardwareToBuy(hardware: readonly HardwareTotal[], currency: string): { 
  * never in it, so every purchase is byte for byte as before. `glueUps` (fu 563), when given, is filled the same way with every
  * by-the-piece glue-up's final pieces (`GlueUp`), the Labels sheet's source.
  */
-export function buildPurchase(doc: FlatDocument, list: CutList, browserShop: ShopSettings, hardwareList: readonly HardwareTotal[] = [], bought = new Map<string, number>(), glueUps: GlueUp[] = []): Purchase {
+export function buildPurchase(doc: FlatDocument, list: CutList, browserShop: ShopSettings, hardwareList: readonly HardwareTotal[] = [], bought = new Map<string, number>(), glueUps: GlueUp[] = [], sizes = new Map<string, PieceSizes>()): Purchase {
   const catalog = catalogOf(doc);
   const browserBuying = (m: string) => browserShop.materials[m] ?? defaultBuying(m, catalog.get(m)?.nominal === true);
   // fu 265 (project prices spec D2): the ONE place a project's prices enter; everything below reads this shop.
@@ -954,8 +961,9 @@ export function buildPurchase(doc: FlatDocument, list: CutList, browserShop: Sho
     if (buying.mode === 'piece' && !isSheetGood(m)) {
       const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m), ...keyPieces.filter((b) => b.material === m),
         ...loosePieces.filter((b) => b.material === m), ...wedgePieces.filter((b) => b.material === m), ...pegPieces.filter((b) => b.material === m)];
-      const { entry, bought: v } = byThePiece(m, label, parts, buying.stock, doc.stock, doc.units, currency, nominal, edging, rounded, glueUps);
+      const { entry, bought: v, used, unpriced } = byThePiece(m, label, parts, buying.stock, doc.stock, doc.units, currency, nominal, edging, rounded, glueUps);
       bought.set(m, v);
+      sizes.set(m, { bought: used, unpriced });
       return entry;
     }
     if (buying.mode === 'board-foot' && !isSheetGood(m)) {
@@ -1113,10 +1121,14 @@ export function buildPurchase(doc: FlatDocument, list: CutList, browserShop: Sho
 
   const { banding, unpriced: tapeUnpriced } = tapeToBuy(doc, currency);
   const { hardware, unpriced: hardwareUnpriced } = hardwareToBuy(hardwareList, currency);
-  // fu 265 (D6): an entry whose material the project prices says which price it used, first among its notes.
+  // fu 265 (D6): an entry whose material the project prices says which price it used, first among its notes; then its sized
+  // prices' (fu 1136 (a), P6), in the order set.
   const entries = built.map((e) => {
     const note = projectPriceNote(e.material, e.label, projectPriceOf(doc.prices, e.material), browserBuying(e.material), currency);
-    return note === null ? e : { ...e, notes: [note, ...e.notes] };
+    const nominal = catalog.get(e.material)?.nominal === true;
+    const pieces = piecePriceNotes(doc.prices, e.material, e.label, browserBuying(e.material), sizes.get(e.material)?.bought ?? [], currency, (s) => sizeDims(s, doc.units, nominal));
+    const first = [...(note === null ? [] : [note]), ...pieces];
+    return first.length === 0 ? e : { ...e, notes: [...first, ...e.notes] };
   });
   const total = entries.reduce((n, e) => n + (e.cost ?? 0), 0) + (banding?.cost ?? 0) + (hardware?.cost ?? 0);
   // A material is unpriced when it has something to buy (a buy line) but no cost; one that bought nothing is not.
