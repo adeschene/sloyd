@@ -2,7 +2,7 @@
 // planner (D2), built after `applyJoints` (D3), its skips a note and a repair line (D4).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoard, createDocument, flatDocument, migrateDocument } from '../../document/document';
-import type { Board, SloydDocument } from '../../document/document';
+import type { Board, Definition, SloydDocument } from '../../document/document';
 import { applyBoxJoints, boxJointPlan, fingerSets } from '../../document/boxJoints';
 import { worldParts } from '../../document/tree';
 import type { LlmClient, LlmResult } from '../../llm/types';
@@ -81,6 +81,20 @@ describe('the trial adds box-joint where THE planner joins the corner (D2)', () 
     const out = narrowSites(doc, flat, findSites(flat));
     expect(out.sites.map((s) => label(doc, s))).toEqual(['Back → Left', 'Back → Right']);
     expect(out.sites.some((s) => s.allowed.includes('box-joint'))).toBe(false);
+  });
+
+  it('a drawer defined once and placed TWICE is never offered it (a definition copy); placed once, it is', () => {
+    const def: Definition = { id: 'd', boards: drawer().boards, instances: [], hardware: [] };
+    const placed = (n: number) => migrateDocument({ ...createDocument('Chest'), boards: [], definitions: [def], instances: [
+      { id: 'i1', name: 'Upper', definition: 'd', position: [0, 10, 0], rotation: 0 },
+      ...(n === 2 ? [{ id: 'i2', name: 'Lower', definition: 'd', position: [0, 0, 0], rotation: 0 as const }] : []),
+    ] }) as SloydDocument;
+    const offered = (doc: SloydDocument) => {
+      const flat = flatDocument(doc);
+      return narrowSites(doc, flat, findSites(flat)).sites.filter((s) => s.allowed.includes('box-joint')).length;
+    };
+    expect(offered(placed(2))).toBe(0);
+    expect(offered(placed(1))).toBe(4);
   });
 
   it('a corner the planner refuses is not offered', () => {

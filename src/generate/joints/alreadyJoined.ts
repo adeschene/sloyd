@@ -81,7 +81,7 @@ export function narrowSites(doc: SloydDocument, flat: FlatDocument, found: reado
       }
     }
   }
-  return { sites: boxTrial(doc, flat, looseTrial(doc, flat, sites), new Set([...loose, ...biscuited])), ruledOut, loose, usesLoose, biscuited };
+  return { sites: boxTrial(doc, flat, looseTrial(doc, flat, sites)), ruledOut, loose, usesLoose, biscuited };
 }
 
 /** The loose tenon planner's fields for joinery (fu 905 r2, Global Constraints): every one Auto; the model supplies no size. The
@@ -161,17 +161,17 @@ export function boxAuto(doc: SloydDocument, flat: FlatDocument, parts: readonly 
 
 /**
  * The box joint TRIAL (fu 488 D2): `box-joint` is ADDED (before `butt`) at an end-into-face site when THE planner (`boxJointPlan`,
- * inv 61) joints that site's two parts alone, on the original document, at exactly their one corner. Never at a site already
- * joined (`joined`: loose or face-biscuited, fixed butt), nor where either part is one joinery leaves alone (`jointed`: box joints,
- * dovetails, tenons, mortises, slots, kerfs; its size and place are kept, and a joined Refine's kept parts come back byte for
+ * inv 61) joints that site's two parts alone, on the original document, at exactly their one corner. Never where either part is
+ * one joinery leaves alone (`jointed`: box joints, dovetails, tenons, mortises, slots, kerfs, so never at a site already
+ * loose-tenoned or face-biscuited either; its size and place are kept, and a joined Refine's kept parts come back byte for
  * byte, inv 61), nor where either is a DEFINITION COPY (`definitionCopy`, as the loose trial: the write-back would follow into
  * another placement). Never a ruled-out entry (a kind not offered is not news).
  * The finder (`allowedFor`) never offers the kind, so a project with no corner keeps `sites` as it is (the same array).
  */
-function boxTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[], joined: ReadonlySet<number>): Site[] {
+function boxTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[]): Site[] {
   let added = false;
   const out = sites.map((s) => {
-    if (s.kind !== 'end-into-face' || joined.has(s.id)) return s;
+    if (s.kind !== 'end-into-face') return s;
     const [E, R] = [flat.boards[s.enter]!, flat.boards[s.receive]!];
     if (jointed(E) || jointed(R)) return s;
     if ([s.enter, s.receive].some((i) => definitionCopy(doc, flat.boards, flat.boards[i]!))) return s;
