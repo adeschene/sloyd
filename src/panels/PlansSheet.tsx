@@ -10,7 +10,7 @@ import { planSlotJoints } from '../document/slotJointKeys';
 import { planFingerSets } from '../document/fingerCornerKeys';
 import { hardwareKeys, hardwareTotals, hardwareUseText } from '../document/hardware';
 import { isAnyLine } from '../document/types';
-import { EXPLODE_SPREAD } from '../document/explode';
+import { EXPLODE_SPREAD, type ExplodeMode } from '../document/explode';
 import { detachedNote, placedDimLines } from '../document/placedDims';
 import { ExplodedFigure, PlanTrio, SectionBlock, trioScale } from './PlanFigure';
 import type { ViewCapture } from './captureViews';
@@ -58,6 +58,8 @@ export function PlansSheet({ onClose, captureViews }: {
   // The section keeps the piece trio's scale, placed rows included; memoised, as the slider re-renders the sheet (fu 263).
   const pieceScale = useMemo(() => trioScale(parts, doc.bandTypes, doc.dimensions, doc.units, pieceFingerSets), [parts, doc.bandTypes, doc.dimensions, doc.units, pieceFingerSets]);
   const [amount, setAmount] = useState(SHEET_EXPLODE);
+  // fu 257 (explode along joints spec E7): the sheet's own mode, starting from the viewport's, as the amount is its own.
+  const [mode, setMode] = useState<ExplodeMode>(() => useStore.getState().explodeMode);
   // The figure follows the slider at low priority (fu 263): an isometric of a furniture piece takes 100 ms and more to
   // draw, so the thumb moves at once and the figure catches up with the latest value, skipping the ones in between.
   const drawnAmount = useDeferredValue(amount);
@@ -106,6 +108,10 @@ export function PlansSheet({ onClose, captureViews }: {
               <input type="range" min={0} max={1} step={0.05} value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))} />
             </label>
+            <label className="plans-along">
+              <input type="checkbox" checked={mode === 'joints'} onChange={(e) => setMode(e.target.checked ? 'joints' : 'centre')} />
+              Along joints
+            </label>
             <label className="plans-lines">
               <input type="checkbox" checked={showLines && allLines.length > 0} disabled={allLines.length === 0}
                 onChange={(e) => setShowLines(e.target.checked)} />
@@ -131,7 +137,7 @@ export function PlansSheet({ onClose, captureViews }: {
           <>
             <section className="plans-section">
               <h3>Exploded view</h3>
-              <ExplodedFigure doc={doc} amount={drawnAmount * EXPLODE_SPREAD} />
+              <ExplodedFigure doc={doc} amount={drawnAmount * EXPLODE_SPREAD} mode={mode} />
             </section>
             {viewShots !== null && (
               <section className="plans-section plans-saved-views">

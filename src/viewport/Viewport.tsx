@@ -114,7 +114,7 @@ function CameraKeys({ suspended, viewRef, pendingPose, cameraRef }: {
       // fu 260: while exploded, frame the parts where they are DRAWN — the same offsets Viewport hands
       // BoardMesh. Read at call time: framing is an event, and explodeOffsets is cached per (doc, amount).
       const s = useStore.getState();
-      const offsets = s.explode > 0 ? explodeOffsets(s.doc, s.explode * EXPLODE_SPREAD) : null;
+      const offsets = s.explode > 0 ? explodeOffsets(s.doc, s.explode * EXPLODE_SPREAD, s.explodeMode) : null;
       const bounds = subsetBounds(subset, offsets);
       if (!bounds) return;
       const center = new THREE.Vector3(...bounds.center);
@@ -546,12 +546,13 @@ export function Viewport({
   const doc = useStore((s) => s.doc);
   const catalog = useStore((s) => catalogOf(s.doc));
   const explode = useStore((s) => s.explode);
+  const explodeMode = useStore((s) => s.explodeMode);
   const section = useStore((s) => s.section);
   // The ONE shared plane follows the store before paint (invariant 51): a slider move is one uniform, no rebuild.
   useLayoutEffect(() => { if (section) syncSectionPlane(section); }, [section]);
   const offsets = useMemo(
-    () => (explode > 0 ? explodeOffsets(doc, explode * EXPLODE_SPREAD) : null),
-    [doc, explode],
+    () => (explode > 0 ? explodeOffsets(doc, explode * EXPLODE_SPREAD, explodeMode) : null),
+    [doc, explode, explodeMode],
   );
   const openPath = useStore((s) => s.openPath);
   const hiddenIds = useStore((s) => s.hiddenIds);

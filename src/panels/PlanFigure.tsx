@@ -9,7 +9,7 @@ import { fingerCorners } from '../document/boxJoints';
 import { planLines } from '../document/planLines';
 import { dimensionView, type DimLine } from '../document/dimensions';
 import type { Units } from '../units/length';
-import { explodeOffsets } from '../document/explode';
+import { explodeOffsets, type ExplodeMode } from '../document/explode';
 import { DIM_LABEL_PAD, EXT_GAP, fitChain, noRoomNote, offDrawingNote, packPlaced, type PackedLine, type PlacedLabel } from './planDims';
 import { DIM_BAND, DIM_ROW, ISO_MARGIN, PLACED_ROWS_MAX, PLAN_WIDTH, VIEW_GAP, layoutTrio, toSvg, type Placement, type TrioLayout, type TrioRows } from './planLayout';
 import { detachedNote, placedDimLines, type PlacedLine } from '../document/placedDims';
@@ -541,8 +541,8 @@ const KEY_CORNER = 0.3;
  *  props (fu 263): the sheet passes it a DEFERRED amount, so the slider's urgent render leaves it alone. One numbered
  *  balloon per cut-list row, in columns beside the drawing (plans balloons spec §3–4), and one key balloon per keyed hardware
  *  type (fu 667), its keys and placements read once per document (`hardwareKeys`, the table's own). */
-export const ExplodedFigure = memo(function ExplodedFigure({ doc, amount }: { doc: SloydDocument; amount: number }) {
-  const d = useMemo(() => drawView(worldParts(doc), ISO, explodeOffsets(doc, amount), { hiddenLines: false, bandTypes: doc.bandTypes }), [doc, amount]);
+export const ExplodedFigure = memo(function ExplodedFigure({ doc, amount, mode = 'centre' }: { doc: SloydDocument; amount: number; mode?: ExplodeMode }) {
+  const d = useMemo(() => drawView(worldParts(doc), ISO, explodeOffsets(doc, amount, mode), { hiddenLines: false, bandTypes: doc.bandTypes }), [doc, amount, mode]);
   // The cut list's own numbering (plans balloons spec §2): the sheet and the cut list cannot disagree.
   const rows = useMemo(() => buildCutList(flatDocument(doc)).groups.flatMap((g) => g.rows), [doc]);
   const keyRows = useMemo(() => {
