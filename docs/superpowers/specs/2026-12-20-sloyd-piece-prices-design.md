@@ -1,7 +1,7 @@
 # Sloyd — per-project piece prices (fu 1136 (a))
 
-Status: BUILT 2026-12-20 on branch `piece-prices-1136`, SCHEMA 81. Not merged or deployed at writing: merge and deploy need the
-user's own yes.
+Status: DEPLOYED 2026-12-20 (merge `e10e1710`, `index-CIw_xnJF.js`, SCHEMA 81) on the user's "Yes, merge and deploy"; BUILT on
+branch `piece-prices-1136`.
 
 Claude's pick under "Choose another feature-sized follow-up and build it". Every ruling below (P1–P8) is Claude's call, recorded
 with its reason, per the user's standing "use your best judgement". Extends fu 265 (`2026-12-20-sloyd-project-prices-design.md`),
