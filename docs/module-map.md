@@ -1816,7 +1816,7 @@ src/
 │                     featureZones.ts' boreHit judges each round tenon's `tenonZone` after slots (word `round tenons`, the slot cache's
 │                     `slotRegions`); unjoin.ts' `sameJoined` adds `tenons`; fingerClaim.ts' `featuresKey` adds `tenons` and run.ts'
 │                     `guardedKept` adds every round-tenoned kept root part; tests joints/roundTenonJoineryFixtures.ts (TEST-ONLY: pegRail,
-│                     enteringShelves, stretcheredPosts, joinedStretcheredPosts), joints/joineryRoundTenons.test.ts, roundTenonsRefine.test.ts)
+│                     enteringShelves, stretcheredPosts, postWithOuterBatten, joinedStretcheredPosts), joints/joineryRoundTenons.test.ts, roundTenonsRefine.test.ts)
 │                     (fu 970, inv 41, 61, 68–70:
 │                     tapers.ts' splineRefusal, keyRefusal and faceSlotRefusal DELETED, also from repair.ts' chain and refine.ts' plainForRefine —
 │                     the chain was lean, round tenon, compound, tapers/angles; recipes.ts' `jointed` and featureZones.ts' pre-call `leftAlone` add
@@ -2177,7 +2177,7 @@ Files with an entry below (moved from `CLAUDE.md` 2026-11-01; add a file's name 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `dowelledMiterFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
 `dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camClearRims.snapshot.json`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners),
-`featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons), `apronLooseFixture.ts` (loose aprons, fu 674), `splineFixtures.ts` (splined miters), `biscuitFixtures.ts` (biscuited frame), `looseTenonFixtures.ts` (loose-tenoned door frame, fu 674), `slotJoineryFixtures.ts` (fu 970's slotted, keyed and face-biscuited projects with plain parts added, `generate/joints/`).
+`featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons), `apronLooseFixture.ts` (loose aprons, fu 674), `splineFixtures.ts` (splined miters), `biscuitFixtures.ts` (biscuited frame), `looseTenonFixtures.ts` (loose-tenoned door frame, fu 674), `slotJoineryFixtures.ts` (fu 970's slotted, keyed and face-biscuited projects with plain parts added, `generate/joints/`), `roundTenonJoineryFixtures.ts` (fu 460's round-tenoned projects, `generate/joints/`).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).
