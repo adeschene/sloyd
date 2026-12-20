@@ -286,6 +286,7 @@ describe('Q10: saved a2 stops on a turned path (B10 for stops)', () => {
     expect(c.span).toEqual({ lo: 0.1, hi: 30, stopLo: true, stopHi: true });
     expect(runsStraight(c)).toBe(true);
     expect(fallbackCause(c)).toBe('too-tight');
+    expect(viewProfileFaults(c)).toEqual([]);   // built and worded as a2 built it (the routed twin's view, as above)
     // the stored ramp is still the authoring fault, so the row says why it is not built
     expect(profileFaults(rampPart, ramp).map((f) => f.kind)).toEqual(['too-tight', 'ramp-swept']);
   });
