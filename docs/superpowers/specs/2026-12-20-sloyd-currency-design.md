@@ -1,6 +1,6 @@
 # Sloyd — prices in your currency (fu 270) — design
 
-Date: 2026-12-20. Status: DESIGN (Claude's pick under "choose a feature-sized task/follow-up to work on, use your best judgement when it
+Date: 2026-12-20. Status: BUILT 2026-12-20 on branch `currency-270` (browser 5/5, `docs/browser-verification-currency.md`); was DESIGN (Claude's pick under "choose a feature-sized task/follow-up to work on, use your best judgement when it
 comes to questions, and build it"; every decision below is Claude's call, marked D1–D8, each owed to the user).
 
 ## Intent
