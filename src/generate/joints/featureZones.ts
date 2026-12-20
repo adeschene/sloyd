@@ -10,6 +10,7 @@ import { biscuitLens, hasMiterSlots, miterSlotsOf, slotPrism } from '../../docum
 import { isBiscuitSlot } from '../../document/biscuitModel';
 import { hasMiterKeys, keyPrism, miterKeysOf } from '../../document/miterKeys';
 import { biscuitSlotsOf, faceBiscuitLens, hasBiscuitSlots } from '../../document/biscuitSlots';
+import { hasTenons, tenonsOf, tenonZone } from '../../document/roundTenons';
 import { DIMENSION_ORDER } from '../../document/geometry';
 import { cornerJointed } from '../../document/leanKeep';
 import type { V3 } from '../../document/angleCuts';
@@ -38,12 +39,12 @@ const holeRegions = (b: Board) => honouredHoles(b).map(holeRegion);
  *  `flatDocument` gave it (apron tenons spec §6), and moved into the trial's frame by the running shift. (`resizeEnd` has
  *  re-anchored mortises since fu 721, so the mid-trial board's own would agree; reading the original once keeps the cache.) */
 type MortiseCache = (part: number) => Region[] | null;
-/** One part's stored miter slots, key kerfs and face biscuit slots (fu 970 D3), each as its word and its board-local box, read
+/** One part's stored miter slots, key kerfs and face biscuit slots (fu 970 D3), and its round tenons' zones (fu 460 D3), each as its word and its board-local box, read
  *  once per `featureAllowed` call off the part as `flatDocument` gave it and moved into the trial's frame by the running shift,
  *  as mortises are. */
 type SlotEntry = { word: FeatureWord; region: Region };
 type SlotCache = (part: number) => SlotEntry[] | null;
-const hasSlots = (b: Board) => hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
+const hasSlots = (b: Board) => hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b) || hasTenons(b);
 /** The whole stock: the region of a slot, kerf or face slot whose shape cannot be built (spec D3: never ignored, CONSERVATIVE). */
 const stockBox = (b: Board): Region => ({ length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] });
 /** The box of a feature's vertices (DIMENSION_ORDER), or the whole stock when any bound is not finite. */
@@ -55,7 +56,9 @@ const boxOf = (b: Board, ps: readonly V3[]): Region => {
 /** Each slot's, kerf's and face slot's region through its ONE reader: a spline slot's prism (`slotPrism`, mouth and floor), a
  *  biscuit slot's JUDGED lens (`biscuitLens`, never the drawn one, inv 68), a kerf's prism (`keyPrism`) and a face slot's JUDGED
  *  lens (`faceBiscuitLens`, inv 70). The box holds every vertex, so it is CONSERVATIVE (it may be larger than the feature, never
- *  smaller); a reader that returns null (no usable miter, a kerf off its edge) gives the whole stock. */
+ *  smaller); a reader that returns null (no usable miter, a kerf off its edge) gives the whole stock. Then each round tenon's
+ *  ZONE (fu 460 D3: `tenonZone`, THE zone, the end slab from the shoulder to the end over the full section; CONSERVATIVE, as a
+ *  cut anywhere in it faults the tenon, `tenonFaults`' `meets-feature`), worded `round tenons`. */
 function slotRegions(b: Board): SlotEntry[] {
   const out: SlotEntry[] = [];
   for (const s of miterSlotsOf(b)) {
@@ -75,6 +78,7 @@ function slotRegions(b: Board): SlotEntry[] {
     const l = faceBiscuitLens(b, f, 'judged');
     out.push({ word: 'biscuit slots', region: boxOf(b, [...l.near, ...l.far, ...l.mouth]) });
   }
+  for (const t of tenonsOf(b)) out.push({ word: 'round tenons', region: tenonZone(b, t) });
   return out;
 }
 const hasShaped = (b: Board) => b.curves.length > 0 || b.profiles.length > 0;
@@ -375,11 +379,11 @@ export function keptClear(flat: FlatDocument, sites: readonly Site[], c: JointCh
  *   conflict rules rabbet out at every member, a trimmed part's included: a unit is resolved as one.
  *
  * `sites` comes back in order with the same ids; a narrowed site (fewer kinds or fewer stop ends) is a new object, every
- * other keeps its identity, and with nothing narrowed the same array comes back (with no hole, mortise, rect tenon, box joint, dovetail, slot, kerf, curve, profile or band anywhere, byte for byte). `ruledOut` lists each
+ * other keeps its identity, and with nothing narrowed the same array comes back (with no hole, mortise, rect tenon, round tenon, box joint, dovetail, slot, kerf, curve, profile or band anywhere, byte for byte). `ruledOut` lists each
  * (site, kind) in site order then `allowed` order, which `allowedFor` builds in JOINTS order, naming the first part met.
  */
 export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { sites: Site[]; ruledOut: RuledOut[] } {
-  // A feature a trial can meet (`watchFeatures` reads holes, mortises, slots, kerfs, face slots, curves, profiles and bands; rect
+  // A feature a trial can meet (`watchFeatures` reads holes, mortises, slots, kerfs, face slots, round tenons' zones (`hasSlots`), curves, profiles and bands; rect
   // tenons kept as before). Box joints and dovetails are no such feature: they count only for the pre-call below, so a project
   // whose only features are corner joints runs no trial (fu 978 (m): every trial there met nothing, at ~40 ms a 16-site carcase).
   const trials = flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || hasShaped(b) || b.bands.length > 0 || hasSlots(b));
@@ -426,12 +430,12 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
 
   // Pre-call (fu 905 D2): a kind that grows or moves the ENTERING part (`GROWS_OR_MOVES_E`: every non-butt kind today) would
   // be skipped by `applyJoints` on a part with a rect tenon or a mortise, or (fu 970 D2) a miter slot, a key kerf or a face
-  // biscuit slot, or (fu 970 residue a) box joints or dovetails (`cornerJointed`), so its trial would rule nothing out. Each
+  // biscuit slot, or (fu 970 residue a) box joints or dovetails (`cornerJointed`), or (fu 460 D2) a round tenon, so its trial would rule nothing out. Each
   // such kind is ruled out here, before any trial, marked `leftAlone` (its line is the part's left-alone sentence, fu 972),
   // never sent or priced. A carried rider or a trimmed third part stays a post-call refusal.
   const leftAlone = (s: Site): boolean => {
     const b = flat.boards[s.enter]!;
-    return cornerJointed(b) || hasMortises(b) || hasRectTenons(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
+    return cornerJointed(b) || hasMortises(b) || hasRectTenons(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b) || hasTenons(b);
   };
 
   const ruledOut: RuledOut[] = [];

@@ -26,6 +26,12 @@ export const TENON_SIZE_POSITIVE = "A round tenon's diameter and length must be 
 export const TENON_END_RECT = 'This end already has a tenon.';
 export const TENON_MEETS_RECT = 'The round tenon would run into the tenon at the other end — shorten one.';
 
+/** Why joinery leaves a part with a round tenon alone (fu 460 D2, the round-1 frame, counted as fu 972): never grown, trimmed
+ *  or moved, as a rect-jointed or slotted part (`recipes.ts` `leftAloneReason`). `b` is the part as `flatDocument` resolved
+ *  it. The skip reason and, at the ruled-out line's place, the pre-call's note. */
+export const roundTenonedLeftAlone = (part: string, b: Pick<Board, 'tenons'>) =>
+  `${part} has ${(b.tenons?.length ?? 0) === 1 ? 'a round tenon' : 'round tenons'}, so joinery leaves its size and place alone`;
+
 /** Copy (verbatim, Global Constraints): a leg found under a seat whose top tenon is not seated in it (round tenons spec
  *  §6.4, the stale-socket note's tenon twin). */
 export const tenonStale = (leg: string) => `${leg}'s tenon no longer fits its socket — Bore leg sockets again.`;

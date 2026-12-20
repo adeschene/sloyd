@@ -41,6 +41,7 @@ import { dovetailJoinChanged } from '../document/dovetailText';
 import { fingerSets } from '../document/boxJoints';
 import { hasRectTenons } from '../document/rectTenons';
 import { rectJointKindsNoun, rectJointedNoun } from '../document/rectTenonText';
+import { hasTenons } from '../document/roundTenons';
 import { hasMortises } from '../document/mortises';
 import { boxJointJoinChanged } from '../document/boxJointText';
 import { changedKept } from './joints/fingerClaim';
@@ -366,7 +367,8 @@ export async function runRefine(
   // The re-join guard's names (inv 61 (c)): every part of a kept assembly, and each kept root part that is `keptWhole` (a
   // corner joint or a head, counterbores spec §9).
   // A root part kept through a dowel joint or a link (fu 682) is guarded too: joinery must not move it off the kept part.
-  const guardedKept = keptFlat.filter((b) => parentPath(b.id) !== null || keptWhole(b) || kept.joined.has(`b:${b.id}`)).map((b) => b.name);
+  // So is a round-tenoned root part (fu 460 D6; here, not in `keptWhole`, which also decides which assemblies are kept).
+  const guardedKept = keptFlat.filter((b) => parentPath(b.id) !== null || keptWhole(b) || hasTenons(b) || kept.joined.has(`b:${b.id}`)).map((b) => b.name);
   if (base.joints) {
     // A meeting the ORIGINAL plain design had but no record covers was left butt (butt leaves
     // no cut; the gate's round trip proved it): a fixed butt, never re-opened (spec §4).

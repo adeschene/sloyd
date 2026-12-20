@@ -16,7 +16,7 @@ import { DETAIL_CAPS, limitLines, placedCeiling } from './prompt';
 import type { Detail } from './prompt';
 import { GATE_REFUSAL, gateUnjoin } from './joints/unjoin';
 import type { RecordedJoint } from './joints/unjoin';
-import { compoundRefusal, joineryRefusal, leaningRefusal, tenonRefusal } from './joints/tapers';
+import { compoundRefusal, joineryRefusal, leaningRefusal } from './joints/tapers';
 import { findSites } from './joints/sites';
 import { carryFromOriginal } from '../document/featureCarry';
 import { featuredNote } from '../document/carryText';
@@ -90,13 +90,10 @@ export function plainForRefine(doc: SloydDocument): RefineBase {
     // decider (invariant 41), BEFORE the gate — whose read-back is box-based and would refuse in the wrong words.
     const leaning = leaningRefusal('refine', flat);
     if (leaning) return { refused: { reason: 'lean-joint', message: leaning } };
-    // Likewise a kept part with a round tenon (round tenons spec §9), by the same decider's second step, as for a tilted row below.
-    const tenoned = tenonRefusal('refine', flat);
-    if (tenoned) return { refused: { reason: 'lean-joint', message: tenoned } };
     // A kept part with a rectangular tenon or a mortise is NOT refused here (fu 905 D1), nor one with a miter slot, a key kerf
-    // or a face biscuit slot (fu 970 D1): the re-join leaves its size and place alone, and a part joinery grew and then
+    // or a face biscuit slot (fu 970 D1), nor one with a round tenon (fu 460 D1, kept exactly and guarded, D6): the re-join leaves its size and place alone, and a part joinery grew and then
     // tenoned, mortised or slotted is refused by the gate's own proof (fu 905 D5, fu 970 D5).
-    // A kept part with a compound end cut IS refused (square-set legs spec §4), by the decider's third step: the gate's
+    // A kept part with a compound end cut IS refused (square-set legs spec §4), by the decider's second step: the gate's
     // read-back would re-anchor its cuts field by field (`rebaseAngleCuts`) and a re-join could not keep it exactly.
     const compound = compoundRefusal('refine', flat);
     if (compound) return { refused: { reason: 'lean-joint', message: compound } };

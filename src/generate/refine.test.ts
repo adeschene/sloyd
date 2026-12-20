@@ -25,6 +25,7 @@ import { keepsExactly, keptParts, keptNote } from '../document/leanKeep';
 import { linkByRole } from '../document/roleLinks';
 import { socketPlan } from '../document/legSockets';
 import { partBounds } from '../document/worldBounds';
+import { joinedStretcheredPosts } from './joints/roundTenonJoineryFixtures';
 import { applyBoxJoints, boxJointPlan, fingerLayout, fingerSets, notchCuts } from '../document/boxJoints';
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
@@ -395,7 +396,6 @@ describe('Refine and angled holes (angled holes spec §9)', () => {
 
 describe('Refine and round tenons (round tenons spec §9)', () => {
   const T = { id: 't1', end: 'max' as const, diameter: 0.75, length: 1 };
-  const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
   const top = (): Board => createBoard({ id: 'P', name: 'Top', length: 20, width: 10, thickness: 0.75, posture: 'flat', position: [0, 0, 20] });
   const rung = (id = 'L', name = 'Rung', x = 0): Board => ({ ...createBoard({ id, name, length: 18, width: 1.5, thickness: 1.25, posture: 'flat', position: [x, 0, 0] }), tenons: [{ ...T }] });
   const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('T'), boards });
@@ -432,13 +432,20 @@ describe('Refine and round tenons (round tenons spec §9)', () => {
     expect(refineRefusal(doc)).toBe("Refine can't keep a leaning part, a part with angled holes or a part with a round tenon inside an assembly yet — Ungroup it first: Frame › Rung.");
   });
 
-  it('a JOINED Refine is refused up front when a part has a round tenon, in its own words; the lean speaks first', () => {
-    const msg = "Refine can't keep joints with a part with a round tenon yet: Rung.";
-    const joined = docOf({ ...top(), cuts: [CUT] }, rung());
-    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'lean-joint', message: msg } });
+  it('a JOINED Refine is no longer refused for a round tenon (fu 460 D1): the gate reads the joints back; the lean still speaks first', () => {
+    // The stretchered posts, the rail mortise-and-tenoned into both posts: a real joined design (a lone dado would be refused by
+    // the gate's own proof, as for any project).
+    const joined = joinedStretcheredPosts();
+    const base = plainForRefine(joined);
+    if ('refused' in base) throw new Error(base.refused.message);
+    expect(base.joints?.map((j) => [j.enter, j.receive, j.choice.joint])).toEqual([['Rail', 'Post a', 'mortise-tenon'], ['Rail', 'Post b', 'mortise-tenon']]);
+    // The plain design keeps the rung's tenons and the posts' sockets exactly.
+    const named = (d: SloydDocument, n: string) => flatDocument(d).boards.find((b) => b.name === n)!;
+    expect(named(base.plain, 'Stretcher').tenons).toEqual(named(joined, 'Stretcher').tenons);
+    for (const n of ['Post a', 'Post b']) expect(named(base.plain, n).holes, n).toEqual(named(joined, n).holes);
     const info = refineDialogInfo(joined);
     expect(info.joined).toBe(true);
-    expect(info.refusal).toBe(msg);
+    expect(info.refusal).toBeNull();
     // An unjoined one is not refused.
     expect(refineRefusal(docOf(top(), rung()))).toBeNull();
     // With leaning legs, the lean's sentence wins.
@@ -480,7 +487,7 @@ describe('Refine and compound end cuts (square-set legs spec §4)', () => {
     expect(refineRefusal(doc)).toBe("Refine can't keep a leaning part, a part with angled holes or a part with a round tenon inside an assembly yet — Ungroup it first: Frame › Front right.");
   });
 
-  it('a JOINED Refine is refused up front for a compound cut, in its own words; the tenon speaks first', () => {
+  it('a JOINED Refine is refused up front for a compound cut, in its own words, a tenoned part beside it too (fu 460 D1)', () => {
     const msg = "Refine can't keep joints with a part with a compound end cut yet: Front right.";
     const joined = withCut(clearedSquareStoolDocument());
     expect(plainForRefine(joined)).toEqual({ refused: { reason: 'lean-joint', message: msg } });
@@ -489,7 +496,7 @@ describe('Refine and compound end cuts (square-set legs spec §4)', () => {
     expect(info.refusal).toBe(msg);
     const cleared = clearedSquareStoolDocument();
     const rung = { ...createBoard({ name: 'Rung', length: 18, width: 1.5, thickness: 1.25, posture: 'flat', position: [40, 0, 0] }), tenons: [{ ...T }] };
-    expect(refineRefusal(withCut(migrateDocument({ ...cleared, boards: [...cleared.boards, rung] })))).toBe("Refine can't keep joints with a part with a round tenon yet: Rung.");
+    expect(refineRefusal(withCut(migrateDocument({ ...cleared, boards: [...cleared.boards, rung] })))).toBe("Refine can't keep joints with a part with a compound end cut yet: Front right.");
   });
 });
 

@@ -9,7 +9,7 @@ import type { ProfileKind } from './types';
  *  `edge band` for a band (chunk 3), `mortises` for a mortise a pocket or a trim meets (apron tenons spec §6), `spline slots`, `biscuit slots` (a miter's or a
  *  face's) and `key kerfs` for the slots and kerfs a pocket or a trim meets (fu 970 D3). A part joinery
  *  leaves ALONE is not a feature in the way: its line is `RuledOutLine`'s `leftAlone` form (copy review fu 972). */
-export type FeatureWord = 'holes' | 'mortises' | 'spline slots' | 'biscuit slots' | 'key kerfs' | 'curve' | 'edge band' | 'roundover profile' | 'cove profile' | 'Roman ogee profile' | 'bead profile' | 'thumbnail profile' | 'chamfer profile';
+export type FeatureWord = 'holes' | 'mortises' | 'spline slots' | 'biscuit slots' | 'key kerfs' | 'round tenons' | 'curve' | 'edge band' | 'roundover profile' | 'cove profile' | 'Roman ogee profile' | 'bead profile' | 'thumbnail profile' | 'chamfer profile';
 /** An edge profile's word (`profileWord`'s values). */
 export type ProfileWord = Extract<FeatureWord, `${string} profile`>;
 const PROFILE_WORDS: Record<ProfileKind, ProfileWord> = {
@@ -37,7 +37,7 @@ function joined(words: string[]): string {
 }
 
 /** The plural feature words (`are`); every other takes `is` (P8). */
-const PLURAL: ReadonlySet<FeatureWord> = new Set<FeatureWord>(['holes', 'mortises', 'spline slots', 'biscuit slots', 'key kerfs']);
+const PLURAL: ReadonlySet<FeatureWord> = new Set<FeatureWord>(['holes', 'mortises', 'spline slots', 'biscuit slots', 'key kerfs', 'round tenons']);
 
 /** The verb agrees with the feature word: `are` after a `PLURAL` word, `is` otherwise (P8). A left-alone line names
  *  the part's own sentence in the feature's place (the pre-call rules out every kind, so it is always the butt form today). */
