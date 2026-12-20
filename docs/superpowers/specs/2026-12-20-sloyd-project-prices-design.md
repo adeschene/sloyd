@@ -1,6 +1,6 @@
 # Sloyd — per-project prices (fu 265) — design
 
-Date: 2026-12-20. Status: BUILT 2026-12-20 on branch `project-prices-265`, SCHEMA 79, NOT merged (browser 6/6,
+Date: 2026-12-20. Status: DEPLOYED 2026-12-20 (merge `fca476db`, `index-Biz58TZV.js`), SCHEMA 79; built on branch `project-prices-265` (browser 6/6,
 `docs/browser-verification-project-prices.md`). Was DESIGN (Claude's pick under "Choose another feature-sized follow-up and build it"; every ruling below is
 Claude's call, marked D1–D10, each owed to the user). fu 265 is the lumber yield round's option C ("Per-project overrides are a later
 round", lumber yield spec §1); no index marks it ask first.
