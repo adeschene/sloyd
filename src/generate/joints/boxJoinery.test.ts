@@ -122,6 +122,19 @@ describe('runJoinery builds chosen box joints (D3, D5)', () => {
     if (!('result' in out)) throw new Error('no result');
     expect(bySite(out.result.applied)).toEqual(['box-joint', 'box-joint', 'box-joint', 'butt']);
     expect(Object.fromEntries(setsOf(out.result.doc))).toEqual({ Front: 2, Back: 1, Left: 2, Right: 1 });
+    // Each alone plan's own lines reach the summary.
+    expect(out.notes.filter((n) => n === 'Jointed 1 corner: 8 fingers, 1/2" wide.')).toHaveLength(3);
+  });
+
+  it('the width is the THINNEST chosen part\'s default (3/4" front and back, 1/2" sides: 1/2" fingers)', async () => {
+    const tf = 0.75;
+    const thick = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: IW, width: H, thickness: tf, position: [T, 0, z] });
+    const sideT = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: ID + 2 * tf, width: H, thickness: T, position: [x, 0, 0] });
+    const mixed = () => docOf([thick('f', 'Front', 0), thick('b', 'Back', ID + tf), sideT('l', 'Left', 0), sideT('r', 'Right', IW + T)]);
+    const out = await run(answering(mixed(), () => true), mixed());
+    if (!('result' in out)) throw new Error('no result');
+    expect(bySite(out.result.applied)).toEqual(['box-joint', 'box-joint', 'box-joint', 'box-joint']);
+    expect(out.notes).toContain('Jointed 4 corners: 8 fingers, 1/2" wide.');
   });
 
   it('a corner the planner refuses at build is left butt with a note naming its reason (no violation, so no repair round)', async () => {
