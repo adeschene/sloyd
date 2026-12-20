@@ -2,7 +2,7 @@
 
 Status: BUILT 2026-12-19 on branch `fingers-489` (Claude's pick under "choose a feature-sized task/follow-up, use your best
 judgement when it comes to questions, and build it"; every decision below is Claude's call, recorded with its reason). No
-schema change (77).
+schema change (77). Browser check 5/5 PASS 2026-12-20 (`docs/browser-verification-four-finger-corners.md`).
 
 ## Intent
 
