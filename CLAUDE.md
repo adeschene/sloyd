@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `863f284f` (master: merge of `half-blind-joinery-501`: fu 501, Add joinery chooses half-blind dovetails), bundle `index-DnuXOycM.js`, CSS `index-ChOG-bBq.css`, SCHEMA 77** (2026-12-20; `docs/rounds.md`).
-- **Rollback:** every build back to `94a25b56` (`index-DWqgUBAX.js`) is free (each one's caveat, e.g. `3d4eb505` `index-d_w80I5N.js` never offers a half-blind dovetail: `docs/rounds.md`). Before it, no free rollback: any earlier build REFUSES every project saved at 77 (nearest `5ff98d08`, `index-Cq8e0r5U.js`, schema 76): export first. Each older schema boundary strands more (76 `360d8e34`, 75 `0c336c50`, …): `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". BUILT, not merged: fu 755 (Add apron `Through`/`Wedged`), branch `apron-through-755`, no schema change. Latest closures: 501 narrowed (through, then half-blind dovetails) 2026-12-20, merges `3d4eb505`, `863f284f`; 487/499 (proud ends; the last schema bump) 2026-12-19, `94a25b56`, schema 77. Every closure: `docs/rounds.md`.
+- **Production: `d8532458` (master: merge of `apron-through-755`: fu 755, Add apron `Through` and `Wedged`), bundle `index-CJvd0ptC.js`, CSS `index-ChOG-bBq.css`, SCHEMA 77** (2026-12-20; `docs/rounds.md`).
+- **Rollback:** every build back to `94a25b56` (`index-DWqgUBAX.js`) is free (each one's caveat, e.g. `863f284f` `index-DnuXOycM.js` has no Add apron Through: `docs/rounds.md`). Before it, no free rollback: any earlier build REFUSES every project saved at 77 (nearest `5ff98d08`, `index-Cq8e0r5U.js`, schema 76): export first. Each older schema boundary strands more (76 `360d8e34`, 75 `0c336c50`, …): `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 755 (Add apron Through/Wedged) 2026-12-20, merge `d8532458`, no schema change (residue 1131 ask first); 501 narrowed (through, then half-blind dovetails) 2026-12-20, merges `3d4eb505`, `863f284f`; 487/499 (proud ends; the last schema bump) 2026-12-19, `94a25b56`, schema 77. Every closure: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 

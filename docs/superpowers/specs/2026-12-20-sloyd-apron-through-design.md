@@ -1,6 +1,6 @@
 # Add apron `Through` (fu 755) — design
 
-Status: BUILT 2026-12-20 on branch `apron-through-755` (browser 5/5 PASS; full suite and mutations: fu 755's Status line) (the user: "Go with 755, use your best judgement"; every decision below is
+Status: DEPLOYED 2026-12-20 (merge `d8532458`, `index-CJvd0ptC.js`; browser 5/5 PASS; full suite and mutations: fu 755's Status line); built on branch `apron-through-755` (the user: "Go with 755, use your best judgement"; every decision below is
 Claude's call, recorded for the user's review). No schema change: every field written already exists (schema 38's `Mortise.through`,
 `RectTenon.wedges` and kin).
 
