@@ -1043,6 +1043,15 @@ describe('boxJointPlan: refusals (each leaves the document unchanged)', () => {
     refuses(docOf(drawerParts('butt', { h: 1.6 })), DRAWER_IDS, 'Front and Side left are too narrow for four 1/2" fingers — try narrower fingers.');
   });
 
+  it('an UNEVEN corner laid out at four: the odd-count refusal with a suggested width, not "too narrow" (fu 489 moved the boundary)', () => {
+    // The uneven drawer's parts unjointed: the Front 1/2" taller above and below a 2" shared span; 1/2" fingers lay out 4 (even).
+    const front = createBoard({ id: 'f', name: 'Front', posture: 'on-edge', rotation: 0, length: 12, width: 3, thickness: T, position: [T, -0.5, 0] });
+    const [, b, l, r] = drawerParts('butt', { h: 2 });
+    const doc = docOf([front, b!, l!, r!]);
+    const out = boxJointPlan(doc, DRAWER_IDS, { width: 0.5, swap: false });
+    expect(out).toMatch(/^Front and Side left need an odd number of fingers, so Front can hold Side left's fingers at both edges; try 7\/16" fingers\.$/);
+  });
+
   it.each([[2, 0.5, 0.5], [1.9, 0.5, 0.4], [1.75, 0.5, 0.25]])('four fingers (fu 489): H %s at %s plans every corner, complementary, no tenon read (odd %s)', (h, w, odd) => {
     const doc = docOf(drawerParts('butt', { h }));
     const plan = ok(boxJointPlan(doc, DRAWER_IDS, { width: w, swap: false }));
@@ -1261,7 +1270,7 @@ describe('uneven: the recogniser (uneven-corners spec §4.3)', () => {
   });
 
   it('pass 2 reads nothing when what is left is no set', () => {
-    // Three left (notch, finger, notch): fewer than five (plain 1 each side, 2w, so today's reading is no set either).
+    // Three left (notch, finger, notch): fewer than four, the floor since fu 489 (plain 1 each side, 2w, so today's reading is no set either).
     expect(read(3.5, [cut('a', 1, 0.5), cut('b', 2, 0.5)])).toEqual([]);
     // An odd segment INSIDE what is left (a 1/4 finger between full ones): no set by today's rule.
     expect(read(3.75, [cut('a', 0.5, 0.5), cut('b', 1.25, 0.5), cut('c', 2.25, 0.5)])).toEqual([]);

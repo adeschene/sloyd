@@ -169,6 +169,10 @@ describe('stretchPlan: an uneven box-jointed drawer heightened along J (fu 547 r
   it('grown by one finger: an even count, refused', () => {
     expect(refusal(stretchPlan(unevenBoxDrawer(), IDS, 1, 7, 2))).toBe(boxJointsOdd('Front'));
   });
+  it('shrunk to four fingers over the span: the even-count refusal, no longer too short (fu 489 moved the boundary); to three: too short', () => {
+    expect(refusal(stretchPlan(unevenBoxDrawer(), IDS, 1, 3 + 1, 2))).toBe(boxJointsOdd('Front'));
+    expect(refusal(stretchPlan(unevenBoxDrawer(), IDS, 1, 2.25 + 1, 2))).toBe(boxJointsTooShort('Front'));
+  });
   it('a line in the Front\'s plain wood below the sides: the Front grows there, its sets follow, the rest move; every corner pairs', () => {
     const doc = unevenBoxDrawer();
     const p = ok(stretchPlan(doc, IDS, 1, 6.75, -0.25));
