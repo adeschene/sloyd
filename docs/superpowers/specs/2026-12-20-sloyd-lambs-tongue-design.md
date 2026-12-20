@@ -1,7 +1,7 @@
 # Sloyd — lamb's tongue stops for stopped chamfers (design)
 
 Date: 2026-12-20. Follow-up 1134 (a) (ramp stops' residue: "a lamb's tongue, the curved hand-cut stop; feature-sized").
-Status: DESIGN → BUILD on branch `lambs-tongue-1134`. Claude's pick under the user's "choose a feature-sized task or a set of
+Status: BUILT 2026-12-20 on branch `lambs-tongue-1134` (browser 5/6 PASS, row 5 unit-pinned: `docs/browser-verification-lambs-tongue.md`; 15/15 mutants red). Claude's pick under the user's "choose a feature-sized task or a set of
 related follow-ups to work on, use your best judgement when it comes to questions, and build it". **Every ruling below is
 *Claude's call*, recorded with its reason for the user's review** (memory: delegates decisions; record them). NOT merged, NOT
 deployed: merge and deploy need the user's own yes.

@@ -61,8 +61,8 @@ describe('schema 60: a mortise pegMaterial (fu 1067)', () => {
     expect('pegMaterial' in mortisesIn(a)[0]!).toBe(false);
   });
   it('a version  78 file is refused', () => {
-    expect(() => load({ pegMaterial: 'oak' }, 80)).toThrow(DocumentError);
-    expect(() => load({}, 80)).toThrow(/newer version of Sloyd/i);
+    expect(() => load({ pegMaterial: 'oak' }, 81)).toThrow(DocumentError);
+    expect(() => load({}, 81)).toThrow(/newer version of Sloyd/i);
   });
 });
 

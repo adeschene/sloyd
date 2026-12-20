@@ -35,7 +35,7 @@ describe('schema 53: HardwareType.weight (fu 522)', () => {
     expect(JSON.stringify(migrateDocument(raw([type()], 52)))).not.toContain('weight"');
   });
   it('a v54 file is refused by the newer-version gate', () => {
-    expect(() => migrateDocument(raw([type({ weight: 1 })], 80))).toThrow(/newer version of Sloyd/i);
+    expect(() => migrateDocument(raw([type({ weight: 1 })], 81))).toThrow(/newer version of Sloyd/i);
   });
 });
 

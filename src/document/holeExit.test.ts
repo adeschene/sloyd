@@ -84,7 +84,7 @@ describe('schema 65 loader', () => {
   });
   it('a v64 document loads unchanged; a v66 one is refused', () => {
     expect(load(R, 64).holes).toEqual([{ id: 'h', ...R }]);
-    expect(() => load(RX, 80)).toThrow(/newer version of Sloyd/i);
+    expect(() => load(RX, 81)).toThrow(/newer version of Sloyd/i);
   });
 });
 

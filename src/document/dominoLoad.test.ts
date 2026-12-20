@@ -64,6 +64,6 @@ describe('schema 46: the DF 700 sizes (fu 916)', () => {
     expect(a.hardwareTypes[0]!.domino).toBe('5x30');
   });
   it('a v52 file is refused', () => {
-    expect(() => migrateDocument(raw({}, 80))).toThrow(DocumentError);
+    expect(() => migrateDocument(raw({}, 81))).toThrow(DocumentError);
   });
 });

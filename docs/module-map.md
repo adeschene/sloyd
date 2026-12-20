@@ -1284,14 +1284,18 @@ src/
 │   │                     b2: StopFrame ({at, F, N, end}: the station's MODEL chord, Q12), stopAxis (`at − BEARING·N`), stopRunoutPieces (a2's
 │   │                     inscribed sectors in that frame; a2's functions untouched), stopRunoutNormals (the revolved normal about stopAxis);
 │   │                     fu 893 ramp stops: a span's `ramp` (L) branches runoutPieces (rampPieces: the section scaled to the arris, one
-│   │                     tetrahedron per stop, untagged planes), the waste and air testers (inRamp) and runoutReach (= L)
+│   │                     tetrahedron per stop, untagged planes), the waste and air testers (inRamp) and runoutReach (= L); fu 1134 (a)
+│   │                     lamb's tongue: stopScale (THE hand-stop scale: 1 − u, or (1 + cos πu)/2), tongueSlabs (the slab count), a
+│   │                     `tongue` span builds rampPieces as convex slabs whose chamfer planes carry their section-edge index, and
+│   │                     runoutNormals' lineNormals branches to the true surface's normal
 │   ├── curveText.ts      curveLine/curveLines (THE bench lines; four equal corners collapse; four equal unfaulted profiles on one face
 │   │                     collapse — a stopped profile never; profileName, filletWords), curveFaultText, profileFaultText / profileFaultNote
 │   │                     (THE fault words) (→ units); b1: sweptLine (`<name> all round <face>`, `, round the corner(s)`, `, top on the
 │   │                     edge`), RUNS_STRAIGHT_NOTE (the fallback's row note; the bench line has none); b2: runsStraightNote(kind) (the note
 │   │                     by cause: too tight, would overlap another profile, would run off the part), stopWords (`, from <a> to <b>
 │   │                     (stopped)` one side; `, from <Start> round <between> to <Stop> (stopped)` two, `<between>` walking the sides in travel
-│   │                     order — never the path), sweptRun (a stop's `round the corner(s)` only for a through end at a corner arc)
+│   │                     order — never the path), sweptRun (a stop's `round the corner(s)` only for a through end at a corner arc); stoppedWord /
+│   │                     stoppedKey (the stop words: `(stopped)`, `(stopped, ramped)`, `(stopped, lamb's tongue)`, and the Plans key's)
 │   ├── bandModel.ts      edge banding's stored model (inv 54; imports only `ids` and `types`): BUILT_IN_BAND (`band-iron-on`),
 │   │                     BAND_KINDS, CORNER_RULES, BAND_SIDES (canonical: width-min, width-max, length-min, length-max), BAND_FIELDS
 │   │                     (inv 40), canonicalBands, mirrorBands (inv 44: a flag flip), copyBand/sameBands/bandValues, withBands,

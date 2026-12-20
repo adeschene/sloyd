@@ -55,6 +55,6 @@ describe('schema 40: MiterSlot.through and .material (through splines spec §3, 
   });
 
   it('a document saved at 46 is refused', () => {
-    expect(() => at(80, [through])).toThrow(/newer version/);
+    expect(() => at(81, [through])).toThrow(/newer version/);
   });
 });
