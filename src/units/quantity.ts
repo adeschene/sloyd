@@ -50,14 +50,38 @@ export function formatSquareFeet(squareInches: number): string {
   return `${(squareInches / INCHES_PER_SQUARE_FOOT).toFixed(DECIMALS)} sq ft`;
 }
 
+/** A well-formed ISO 4217 code (fu 270): three capital letters. What `validateShop` keeps and `formatMoney` prints. */
+export const isCurrencyCode = (v: unknown): v is string => typeof v === 'string' && /^[A-Z]{3}$/.test(v);
+
+const moneyFormats = new Map<string, Intl.NumberFormat>();
+/** en-US grouping always (every machine prints the same string), in `currency`; a malformed code is US dollars, never a throw. */
+function moneyFormat(currency: string): Intl.NumberFormat {
+  const code = isCurrencyCode(currency) ? currency : 'USD';
+  let f = moneyFormats.get(code);
+  if (!f) {
+    try {
+      f = new Intl.NumberFormat('en-US', { style: 'currency', currency: code });
+    } catch {
+      f = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    }
+    moneyFormats.set(code, f);
+  }
+  return f;
+}
+
 /**
- * A price, printed: US dollars, two decimals, thousands separators — `$1,234.50`.
- * The one home of money formatting (lumber yield and cost spec §3.4); the cut
- * list's Buying section never formats a price itself. Sums are kept exact by the
- * caller and rounded only here, for display.
+ * A price, printed in the shop's currency (fu 270; US dollars by default): thousands separators, the currency's own
+ * decimals — `$1,234.50`, `£1,234.50`, `CA$1,234.50`, `¥1,235`. The one home of money formatting (lumber yield and cost
+ * spec §3.4); the cut list's Buying section never formats a price itself. Sums are kept exact by the caller and rounded
+ * only here, for display. The currency LABELS the number: nothing converts it.
  */
-export function formatMoney(dollars: number): string {
-  return `$${dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export function formatMoney(amount: number, currency = 'USD'): string {
+  return moneyFormat(currency).format(amount);
+}
+
+/** The symbol `formatMoney` prints for `currency` (`$`, `£`, `CA$`, `CHF`): the price fields' labels (fu 270). */
+export function currencySymbol(currency: string): string {
+  return moneyFormat(currency).formatToParts(1).find((p) => p.type === 'currency')?.value ?? '$';
 }
 
 /** Pounds to the kilogram: the exact international pound (weight spec §6). */

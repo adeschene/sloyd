@@ -12,7 +12,7 @@ import {
   type MaterialBuying, type ShopSettings, type StockBoard,
 } from '../document/purchase';
 import { IMPERIAL, formatLength, imperialAt, parseLength, type Units } from '../units/length';
-import { formatDensity } from '../units/quantity';
+import { currencySymbol, formatDensity } from '../units/quantity';
 import {
   initialRows, newRow, planSave, rebaseRows, rowNotes, rowRefusal, setRowKind,
   // Not a React hook, whatever its name says: a pure row transform, called from a click handler.
@@ -23,6 +23,7 @@ import { MaterialDefinition } from './MaterialDefinition';
 import { EXPLODED_TITLE } from './ViewportControls';
 import { Popover } from './Popover';
 import { RoughSizes } from './RoughSizes';
+import { CurrencyPicker } from './CurrencyPicker';
 import { parseRoughDrafts, storedSurfacing, toRoughDrafts, type RoughDraft } from './roughSizesDraft';
 import { bandFieldValid, newBandRow, planBandTypes, type BandRow } from './bandTypesDraft';
 import {
@@ -39,6 +40,8 @@ interface Props {
   readFailed: boolean;
   /** Only the stored rough-sizes table could not be read: the standard is showing, and a Save replaces it (fu 1050 (b)). */
   surfacingReadFailed?: boolean;
+  /** Only the stored currency was malformed: US dollars are showing, and a Save replaces it (fu 270). */
+  currencyReadFailed?: boolean;
   /** This project's custom materials (doc.materials). */
   project: CustomMaterial[];
   library: CustomMaterial[];
@@ -162,7 +165,7 @@ function fromDraft(d: Draft): MaterialBuying | undefined {
  * listener closes it (it renders above the cut list, which ignores Escape while it is open).
  */
 export function MaterialsDialog({
-  shop, readFailed, surfacingReadFailed = false, project, library, libraryReadFailed, locked, newFor, newBand = null, onSave, onClose,
+  shop, readFailed, surfacingReadFailed = false, currencyReadFailed = false, project, library, libraryReadFailed, locked, newFor, newBand = null, onSave, onClose,
   bandTypes = DEFAULT_BAND_TYPES, parts = NO_PARTS, solids = BUILT_IN_SOLIDS,
   newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, hardwareLibrary = NO_HARDWARE, hardwareLibraryReadFailed = false, bandLibrary = NO_BANDS, bandLibraryReadFailed = false, jointHardware = NO_HARDWARE, jointHardwareReadFailed = false, units = IMPERIAL, readFresh,
 }: Props) {
@@ -186,6 +189,10 @@ export function MaterialsDialog({
   const roughSeq = useRef(0);
   const nextRoughId = () => `n${roughSeq.current++}`;
   const openRough = useRef<string | null>(null);
+  // fu 270: the shop's currency, and what it opened with (a Save takes it only when changed, fu 1033's rule).
+  const [currency, setCurrency] = useState(() => shop.currency ?? 'USD');
+  const [openCurrency] = useState(() => shop.currency ?? 'USD');
+  const symbol = currencySymbol(currency);
   if (openRough.current === null) openRough.current = JSON.stringify(storedSurfacing(shop.surfacing ?? STANDARD_SURFACING) ?? null);
   const [bandRows, setBandRows] = useState<BandRow[]>(() => {
     // A failed read lists no library rows (the library is left as it is). A remembered built-in (fu 1039) is never a library row:
@@ -393,6 +400,8 @@ export function MaterialsDialog({
     const roughStored = 'rows' in rough ? storedSurfacing(rough.rows) : undefined;
     if (roughStored) saved.surfacing = roughStored;
     const surfacingChanged = JSON.stringify(roughStored ?? null) !== openRough.current;
+    if (currency !== 'USD') saved.currency = currency;
+    const currencyChanged = currency !== openCurrency;
     // Changed = parsed differs from what it showed at open, or it has no open-time entry (a row added since, or any new row).
     const changed = new Set(keys.filter((m) => {
       const was = openBuying.current![m];
@@ -410,7 +419,7 @@ export function MaterialsDialog({
       jointHardware: fresh.joint.readFailed && openJoint !== null,
     };
     const message = await onSave({
-      shop: mergeShop(fresh.shop.settings, saved, changed, surfacingChanged),
+      shop: mergeShop(fresh.shop.settings, saved, changed, surfacingChanged, currencyChanged),
       // fu 1041: a wood an edging brings in joins the project's material upserts, in the ONE project edit.
       plan: { ...freshResult, project: [...freshResult.project, ...adoptedWoods.filter((m) => !freshResult.project.some((p) => p.id === m.id))], bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan,
         hardwareLibrary: freshHardware !== null && 'refused' in freshHardware ? null : freshHardware,
@@ -447,7 +456,7 @@ export function MaterialsDialog({
         )}
         {d.mode === 'board-foot' && (
           <>
-            <label>Price per bd ft ($)
+            <label>Price per bd ft ({symbol})
               <input className="input" aria-label={`${label}: price per board foot`} value={d.price}
                 aria-invalid={bad(keptPrice(d.price, d.priceFrom) !== undefined)} onChange={(e) => set(m, { ...d, price: e.target.value })} />
             </label>
@@ -463,7 +472,7 @@ export function MaterialsDialog({
           </>
         )}
         {d.mode === 'sheet' && (
-          <label>Price per sheet ($)
+          <label>Price per sheet ({symbol})
             <input className="input" aria-label={`${label}: price per sheet`} value={d.price}
               aria-invalid={bad(keptPrice(d.price, d.priceFrom) !== undefined)} onChange={(e) => set(m, { ...d, price: e.target.value })} />
           </label>
@@ -689,6 +698,7 @@ export function MaterialsDialog({
       <div className="modal-sheet lumber-sheet" ref={sheet} tabIndex={-1}>
         <h2>Materials &amp; prices</h2>
         <p className="modal-note">Leave a price empty if you don't know it.</p>
+        <CurrencyPicker value={currency} readFailed={currencyReadFailed} onChange={setCurrency} />
         {readFailed && <p className="field-error" role="status">Saved prices could not be read; showing defaults. Saving will replace them.</p>}
         {libFailed && <p className="field-error" role="status">Your saved materials could not be read; the library will not be changed.</p>}
         {builtIns.map((m) => (
@@ -764,7 +774,7 @@ export function MaterialsDialog({
           onReset={() => setRoughDrafts(toRoughDrafts(STANDARD_SURFACING).map((d) => ({ ...d, id: nextRoughId() })))} />
         {bandSection}
         {hardwareSection}
-        {!valid && <p className="field-error" role="status">Fix the highlighted fields: prices are dollars (or empty), sizes are positive lengths, waste factor is {WASTE_FACTOR_MIN}–{WASTE_FACTOR_MAX}.</p>}
+        {!valid && <p className="field-error" role="status">Fix the highlighted fields: prices are numbers (or empty), sizes are positive lengths, waste factor is {WASTE_FACTOR_MIN}–{WASTE_FACTOR_MAX}.</p>}
         {shownRefusal !== null && <p className="field-error" role="status">{shownRefusal}</p>}
         {error && <p className="field-error" role="status">{error}</p>}
         <div className="modal-actions">

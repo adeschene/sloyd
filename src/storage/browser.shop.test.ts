@@ -17,7 +17,7 @@ class MemoryStorage implements Storage {
 
 describe('shop settings storage', () => {
   it('reads defaults, unflagged, when nothing is stored', async () => {
-    expect(await new BrowserStorageAdapter(new MemoryStorage()).getShopSettings()).toEqual({ settings: defaultShop(), readFailed: false, surfacingReadFailed: false });
+    expect(await new BrowserStorageAdapter(new MemoryStorage()).getShopSettings()).toEqual({ settings: defaultShop(), readFailed: false, surfacingReadFailed: false, currencyReadFailed: false });
   });
 
   it('round-trips what it stores', async () => {
@@ -25,7 +25,7 @@ describe('shop settings storage', () => {
     const s = defaultShop();
     s.materials.oak = { mode: 'board-foot', pricePerBoardFoot: 7.25, wasteFactor: 1.5 };
     expect(await a.setShopSettings(s)).toBe(true);
-    expect(await a.getShopSettings()).toEqual({ settings: s, readFailed: false, surfacingReadFailed: false });
+    expect(await a.getShopSettings()).toEqual({ settings: s, readFailed: false, surfacingReadFailed: false, currencyReadFailed: false });
   });
 
   it('round-trips a rough-sizes table (fu 1027), and stores no key for a shop without one', async () => {
@@ -33,9 +33,29 @@ describe('shop settings storage', () => {
     const a = new BrowserStorageAdapter(mem);
     const s = { ...defaultShop(), surfacing: [{ tally: 1, surfaced: 0.625 }, { tally: 2, surfaced: 1.75 }] };
     expect(await a.setShopSettings(s)).toBe(true);
-    expect(await a.getShopSettings()).toEqual({ settings: s, readFailed: false, surfacingReadFailed: false });
+    expect(await a.getShopSettings()).toEqual({ settings: s, readFailed: false, surfacingReadFailed: false, currencyReadFailed: false });
     expect(await a.setShopSettings(defaultShop())).toBe(true);
     expect('surfacing' in JSON.parse(mem.getItem(SHOP_KEY)!)).toBe(false);
+  });
+
+  it('round-trips a currency (fu 270), and stores no key for dollars', async () => {
+    const mem = new MemoryStorage();
+    const a = new BrowserStorageAdapter(mem);
+    const s = { ...defaultShop(), currency: 'GBP' };
+    expect(await a.setShopSettings(s)).toBe(true);
+    expect(JSON.parse(mem.getItem(SHOP_KEY)!).currency).toBe('GBP');
+    expect(await a.getShopSettings()).toEqual({ settings: s, readFailed: false, surfacingReadFailed: false, currencyReadFailed: false });
+    expect(await a.setShopSettings({ ...defaultShop(), currency: 'USD' })).toBe(true);
+    expect('currency' in JSON.parse(mem.getItem(SHOP_KEY)!)).toBe(false);
+  });
+
+  it('a malformed stored currency reads as dollars, flagged on its own, and the read writes nothing (fu 270)', async () => {
+    const mem = new MemoryStorage();
+    const raw = JSON.stringify({ ...defaultShop(), currency: 'pounds' });
+    mem.setItem(SHOP_KEY, raw);
+    const back = await new BrowserStorageAdapter(mem).getShopSettings();
+    expect(back).toEqual({ settings: defaultShop(), readFailed: false, surfacingReadFailed: false, currencyReadFailed: true });
+    expect(mem.getItem(SHOP_KEY)).toBe(raw);
   });
 
   it('keeps unknown ids (extra) and custom prices across a write and a read', async () => {
@@ -75,7 +95,7 @@ describe('shop settings storage', () => {
     for (const raw of ['{not json', JSON.stringify({ layout: 2, materials: {} })]) {
       const store = new MemoryStorage();
       store.setItem(SHOP_KEY, raw);
-      expect(await new BrowserStorageAdapter(store).getShopSettings()).toEqual({ settings: defaultShop(), readFailed: true, surfacingReadFailed: false });
+      expect(await new BrowserStorageAdapter(store).getShopSettings()).toEqual({ settings: defaultShop(), readFailed: true, surfacingReadFailed: false, currencyReadFailed: false });
       expect(store.getItem(SHOP_KEY)).toBe(raw);
     }
   });
@@ -86,7 +106,7 @@ describe('shop settings storage', () => {
     s.materials.oak = { mode: 'board-foot', pricePerBoardFoot: 7.25, wasteFactor: 1.5 };
     const raw = JSON.stringify({ ...s, surfacing: [{ tally: 1, surfaced: 0.8 }, { tally: 1.001, surfaced: 0.8 }] });
     store.setItem(SHOP_KEY, raw);
-    expect(await new BrowserStorageAdapter(store).getShopSettings()).toEqual({ settings: s, readFailed: false, surfacingReadFailed: true });
+    expect(await new BrowserStorageAdapter(store).getShopSettings()).toEqual({ settings: s, readFailed: false, surfacingReadFailed: true, currencyReadFailed: false });
     expect(store.getItem(SHOP_KEY)).toBe(raw);
   });
 
@@ -95,6 +115,6 @@ describe('shop settings storage', () => {
     store.full = true;
     expect(await new BrowserStorageAdapter(store).setShopSettings(defaultShop())).toBe(false);
     expect(await new BrowserStorageAdapter(null).setShopSettings(defaultShop())).toBe(false);
-    expect(await new BrowserStorageAdapter(null).getShopSettings()).toEqual({ settings: defaultShop(), readFailed: false, surfacingReadFailed: false });
+    expect(await new BrowserStorageAdapter(null).getShopSettings()).toEqual({ settings: defaultShop(), readFailed: false, surfacingReadFailed: false, currencyReadFailed: false });
   });
 });

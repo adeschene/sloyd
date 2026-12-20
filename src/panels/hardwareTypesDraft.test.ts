@@ -48,7 +48,7 @@ describe('the Hardware section (hardware spec §5.2)', () => {
   it('price: negative refused, empty is null', () => {
     const rows = initialHardwareRows(original);
     const edit = (price: string) => rows.map((r) => (r.id === 'h' ? { ...r, draft: { ...r.draft, pricePerPack: price } } : r));
-    expect(hardwareRowRefusal(edit('-1')[0]!, edit('-1'), none)).toBe('Price must be dollars or empty.');
+    expect(hardwareRowRefusal(edit('-1')[0]!, edit('-1'), none)).toBe('Price must be a number or empty.');
     expect(hardwareFieldValid(edit('-1')[0]!, 'pricePerPack')).toBe(false);
     expect(planHardwareTypes(edit(''), original, none)).toEqual([{ ...hinge, pricePerPack: null }, screws]);
     expect(planHardwareTypes(edit('4.25'), original, none)).toEqual([{ ...hinge, pricePerPack: 4.25 }, screws]);

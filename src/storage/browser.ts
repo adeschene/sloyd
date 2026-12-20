@@ -703,17 +703,17 @@ export class BrowserStorageAdapter implements StorageAdapter {
     }
   }
 
-  async getShopSettings(): Promise<{ settings: ShopSettings; readFailed: boolean; surfacingReadFailed: boolean }> {
+  async getShopSettings(): Promise<{ settings: ShopSettings; readFailed: boolean; surfacingReadFailed: boolean; currencyReadFailed: boolean }> {
     const raw = this.store ? readRaw(this.store, SHOP_KEY) : null;
-    if (raw === null) return { settings: defaultShop(), readFailed: false, surfacingReadFailed: false };
+    if (raw === null) return { settings: defaultShop(), readFailed: false, surfacingReadFailed: false, currencyReadFailed: false };
     let parsed: unknown = null;
     try {
       parsed = JSON.parse(raw);
     } catch {
       // unparseable reads as damaged: validateShop(null) gives defaults and the flag
     }
-    const { settings, ok, surfacingOk } = validateShop(parsed);
-    return { settings, readFailed: !ok, surfacingReadFailed: !surfacingOk };
+    const { settings, ok, surfacingOk, currencyOk } = validateShop(parsed);
+    return { settings, readFailed: !ok, surfacingReadFailed: !surfacingOk, currencyReadFailed: !currencyOk };
   }
 
   async setShopSettings(settings: ShopSettings): Promise<boolean> {
@@ -722,8 +722,11 @@ export class BrowserStorageAdapter implements StorageAdapter {
       // Unknown ids (`extra`) are stored back INSIDE `materials`, never as a top-level field: that is the
       // shape every build reads (a v14 build included), so a price no build here knows survives a Save.
       // fu 1027: the rough-sizes table rides as its own top-level key; a build before it ignores the key (and drops it on its Save).
-      const { layout, materials, extra, surfacing } = settings;
-      this.store.setItem(SHOP_KEY, JSON.stringify({ layout, materials: { ...extra, ...materials }, ...(surfacing ? { surfacing } : {}) }));
+      // fu 270: the currency likewise (absent = US dollars).
+      const { layout, materials, extra, surfacing, currency } = settings;
+      this.store.setItem(SHOP_KEY, JSON.stringify({
+        layout, materials: { ...extra, ...materials }, ...(surfacing ? { surfacing } : {}), ...(currency && currency !== 'USD' ? { currency } : {}),
+      }));
       return true;
     } catch {
       return false;

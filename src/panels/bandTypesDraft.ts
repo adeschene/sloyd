@@ -130,7 +130,7 @@ export function bandRowRefusal(r: BandRow, rows: readonly BandRow[], ctx: BandCt
     const v = lengthOf(r.draft[f.key], storedNumber(r, f.key));
     if (v === undefined || (f.key === 'tapeWidth' && v <= 0)) return `${f.label} must be a length.`;
   }
-  if (r.kind === 'tape' && priceOf(r) === undefined) return 'Price must be dollars or empty.';
+  if (r.kind === 'tape' && priceOf(r) === undefined) return 'Price must be a number or empty.';
   if (r.kind === 'solid') {
     if (lengthOf(r.draft.thickness, storedNumber(r, 'thickness')) === 0) return 'Solid edging needs a thickness.';
     if (!ctx.solids.has(r.draft.material ?? '')) return 'Edging comes from solid wood.';

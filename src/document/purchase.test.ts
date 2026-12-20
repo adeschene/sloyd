@@ -294,8 +294,8 @@ describe('validateShop', () => {
   });
 
   it('defaults when absent or unreadable, and flags it', () => {
-    expect(validateShop(null)).toEqual({ settings: defaultShop(), ok: false, surfacingOk: true });
-    expect(validateShop({ layout: 2, materials: {} })).toEqual({ settings: defaultShop(), ok: false, surfacingOk: true });
+    expect(validateShop(null)).toEqual({ settings: defaultShop(), ok: false, surfacingOk: true, currencyOk: true });
+    expect(validateShop({ layout: 2, materials: {} })).toEqual({ settings: defaultShop(), ok: false, surfacingOk: true, currencyOk: true });
   });
   it('gives a material missing from the stored value its default without flagging', () => {
     const r = validateShop({ layout: 1, materials: { oak: { mode: 'board-foot', pricePerBoardFoot: 8, wasteFactor: 1.5 } } });
