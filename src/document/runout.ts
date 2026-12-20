@@ -153,14 +153,39 @@ export function runoutPieces(board: Pick<Board, Dimension>, c: ViewCurve): { pla
 }
 
 /**
+ * The scale of a hand-cut stop's section at u = x / L past the station (lamb's tongue spec T2): THE one home. A ramp's is
+ * 1 − u (fu 893 D2); a lamb's tongue's the ogee (1 + cos πu) / 2, tangent to the chamfer at u = 0 and to the arris at u = 1.
+ * 1 before the station, 0 past L.
+ */
+export function stopScale(tongue: boolean, u: number): number {
+  if (u <= 0) return 1;
+  if (u >= 1) return 0;
+  return tongue ? (1 + Math.cos(Math.PI * u)) / 2 : 1 - u;
+}
+
+/** A lamb's tongue's slabs (lamb's tongue spec T3): the fewest uniform slabs whose chord sagitta of the scaled surface,
+ *  k0·π²/(16 n²) (k0 the arris's distance from the chamfer face), is within CURVE_TOLERANCE; 4 at least, CURVE_SEGMENTS_MAX at
+ *  most. */
+export function tongueSlabs(k0: number): number {
+  const n = Math.ceil(Math.PI * Math.sqrt(Math.abs(k0) / (16 * CURVE_TOLERANCE)) - 1e-9);
+  return Math.min(CURVE_SEGMENTS_MAX, Math.max(4, n));
+}
+
+/**
  * A ramp-stopped chamfer's ramps (fu 893, ramp stops spec D2, D4): beyond each stop by x in [0, L] the waste is the section
  * scaled toward the arris (s, t) = (0, 0) by (1 − x/L). Each convex piece of the section (the chamfer's one triangle) is a
  * convex cone: its edges with ns·s + nt·t + c·(1 − x/L) >= 0, and the stop plane x >= 0 — a tetrahedron, convex (inv 48).
  * Every plane is a plain cut: no arc, no section-edge name, so the ramp creases against the chamfer and the part's faces and
  * takes a flat normal. Tagged with its end only for the piece type.
+ * A LAMB'S TONGUE (fu 1134 (a), lamb's tongue spec T3, T4): the same construction per SLAB [x_i, x_i+1] of `tongueSlabs`, the
+ * scale running linearly between `stopScale` at its two ends (a convex polytope; the slab planes x >= x_i and, but on the last,
+ * x <= x_i+1); its section-edge planes carry their `outlineRun` index (`edge`), so the slabs' chamfer faces are named like the
+ * band's: a2's smooth-pair rule joins them to each other and to the band (tangent at the station), and the normals read the
+ * true surface (`runoutNormals().lineNormals`).
  */
 function rampPieces(board: Pick<Board, Dimension>, c: ViewCurve, L: number): { planes: Half[]; onArc: boolean[]; edge: ([number, number] | null)[]; runout: 'lo' | 'hi' }[] {
   const span = spanOf(c)!;
+  const tongue = span.tongue === true;
   const f = sectionFrame(board, c);
   const sec = profileSection(board, c);
   const lift = (nk: number, nu: number, nv: number, d: number): Half => {
@@ -171,22 +196,34 @@ function rampPieces(board: Pick<Board, Dimension>, c: ViewCurve, L: number): { p
   };
   const out: { planes: Half[]; onArc: boolean[]; edge: ([number, number] | null)[]; runout: 'lo' | 'hi' }[] = [];
   const ends: ('lo' | 'hi')[] = [...(span.stopLo ? ['lo' as const] : []), ...(span.stopHi ? ['hi' as const] : [])];
+  const pieces = convexPieces(sec.pts, sec.arc).map(({ pts }) => pts.flatMap((p, i) => {
+    const q = pts[(i + 1) % pts.length]!;
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (l < 1e-14) return [];
+    const ns = -(q[1] - p[1]) / l, nt = (q[0] - p[0]) / l;
+    return [{ ns, nt, k0: -(ns * p[0] + nt * p[1]), index: outlineRun(sec.pts, p, q) }];
+  }));
+  const n = tongue ? tongueSlabs(Math.max(...pieces.flat().map((e) => Math.abs(e.k0)))) : 1;
   for (const end of ends) {
     const fwd = end === 'lo' ? -1 : 1;
     const station = end === 'lo' ? span.lo : span.hi;
-    for (const { pts } of convexPieces(sec.pts, sec.arc)) {
-      const planes: Half[] = [lift(fwd, 0, 0, -fwd * station)];   // x = fwd·(x_k − station) >= 0
-      pts.forEach((p, i) => {
-        const q = pts[(i + 1) % pts.length]!;
-        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        if (l < 1e-14) return;
-        const ns = -(q[1] - p[1]) / l, nt = (q[0] - p[0]) / l;
-        const k0 = -(ns * p[0] + nt * p[1]);
-        // ns·s + nt·t + k0·(1 − x/L) with s = uOut·(uEdge − x_iu), t = vIn·(x_iv − vFace), x = fwd·(x_k − station).
-        planes.push(lift(-k0 * fwd / L, -ns * f.uOut, nt * f.vIn,
-          k0 + ns * f.uOut * f.uEdge - nt * f.vIn * f.vFace + (k0 * fwd * station) / L));
-      });
-      out.push({ planes, onArc: planes.map(() => false), edge: planes.map(() => null), runout: end });
+    for (let i = 0; i < n; i += 1) {
+      const x0 = (i / n) * L, x1 = ((i + 1) / n) * L;
+      const g0 = stopScale(tongue, x0 / L), g1 = stopScale(tongue, x1 / L);
+      // The slab's scale a + b·x: the ramp's (1, −1/L) on its one slab.
+      const b = (g1 - g0) / (x1 - x0), a = g0 - b * x0;
+      for (const edges of pieces) {
+        const planes: Half[] = [lift(fwd, 0, 0, -fwd * station - x0)];   // x = fwd·(x_k − station) >= x0
+        if (i < n - 1) planes.push(lift(-fwd, 0, 0, fwd * station + x1));   // x <= x1 (the last slab closes at the arris)
+        const slab = planes.length;
+        for (const e of edges) {
+          // ns·s + nt·t + k0·(a + b·x) with s = uOut·(uEdge − x_iu), t = vIn·(x_iv − vFace), x = fwd·(x_k − station).
+          planes.push(lift(e.k0 * b * fwd, -e.ns * f.uOut, e.nt * f.vIn,
+            e.k0 * a - e.k0 * b * fwd * station + e.ns * f.uOut * f.uEdge - e.nt * f.vIn * f.vFace));
+        }
+        out.push({ planes, onArc: planes.map(() => false),
+          edge: tongue ? [...Array<null>(slab).fill(null), ...edges.map((e) => e.index)] : planes.map(() => null), runout: end });
+      }
     }
   }
   return out;
@@ -284,16 +321,16 @@ export function profileWasteTester(board: Pick<Board, Dimension>, c: ViewCurve):
     const run = p[f.k];
     const beyond = span && run < span.lo && axes.lo ? axes.lo : span && run > span.hi && axes.hi ? axes.hi : null;
     if (!beyond) return inPolygonClosed(pts, [s, t]);
-    if (span!.ramp !== undefined) return inRamp(pts, s, t, Math.abs(run - beyond.run), span!.ramp);
+    if (span!.ramp !== undefined) return inRamp(pts, s, t, Math.abs(run - beyond.run), span!.ramp, span!.tongue === true);
     const rho = Math.hypot(run - beyond.run, p[f.iu] - beyond.u);
     return inPolygonClosed(pts, [rho - BEARING, t]);
   };
 }
 
 /** Ramp stops (fu 893, D2), from the definition: x past the stop, (s, t) in the section scaled by (1 − x/L) toward the arris
- *  (closed; at x = L only the arris itself). */
-function inRamp(pts: readonly P2[], s: number, t: number, x: number, L: number): boolean {
-  const k = 1 - x / L;
+ *  (closed; at x = L only the arris itself). A lamb's tongue (fu 1134 (a), T2): scaled by the TRUE ogee, `stopScale`. */
+function inRamp(pts: readonly P2[], s: number, t: number, x: number, L: number, tongue: boolean): boolean {
+  const k = stopScale(tongue, x / L);
   if (k <= 1e-12) return Math.abs(s) <= CURVE_EPS && Math.abs(t) <= CURVE_EPS && x <= L + CURVE_EPS;
   return inPolygonClosed(pts as P2[], [s / k, t / k]);
 }
@@ -320,7 +357,8 @@ export function profileAirTester(board: Pick<Board, Dimension>, c: ViewCurve): (
     const run = p[f.k];
     const beyond = span && run < span.lo && axes.lo ? axes.lo : span && run > span.hi && axes.hi ? axes.hi : null;
     // fu 893 (D4): a ramp is plain cut faces only (a chamfer's section has no arc), so its air is its waste.
-    if (beyond && span!.ramp !== undefined) return inRamp(pts, s, t, Math.abs(run - beyond.run), span!.ramp);
+    // fu 1134 (a) (T5): a lamb's tongue the same (its faces are its chamfer face scaled: no arc).
+    if (beyond && span!.ramp !== undefined) return inRamp(pts, s, t, Math.abs(run - beyond.run), span!.ramp, span!.tongue === true);
     const q: P2 = beyond ? [Math.hypot(run - beyond.run, p[f.iu] - beyond.u) - BEARING, t] : [s, t];
     if (!inPolygonClosed(pts, q)) return false;
     return !pts.some((a, i) => arc[i] && distToSegment(q, a, pts[(i + 1) % pts.length]!) <= CURVE_EPS);
@@ -401,9 +439,38 @@ export function runoutNormals(board: Pick<Board, Dimension>, c: ViewCurve): {
     const rho = Math.hypot(rk, ru);
     return { st: [rho - BEARING, f.vIn * (p[f.iv]! - f.vFace)], rk, ru, rho };
   };
+  // fu 1134 (a) (lamb's tongue spec T4): a lamb's tongue's slab faces on a section edge take the TRUE surface's normal, the
+  // gradient of ns·s + nt·t + k0·g(x/L) (g = `stopScale`), when every vertex lies on it within the slabs' sagitta; else flat.
+  const tongue = span?.tongue === true && span.ramp !== undefined ? span.ramp : null;
   return {
     lineNormals(end, verts, a, b) {
       const p0 = pts[a]!, p1 = pts[(b + 1) % pts.length]!;
+      if (tongue !== null) {
+        const L = tongue;
+        const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        const ns = -(p1[1] - p0[1]) / l, nt = (p1[0] - p0[0]) / l;
+        const k0 = -(ns * p0[0] + nt * p0[1]);
+        const n = tongueSlabs(k0);
+        const tol = (Math.abs(k0) * Math.PI * Math.PI) / (16 * n * n) * (1 + 1e-9) + CURVE_EPS;
+        const fwd = end === 'lo' ? -1 : 1;
+        const station = end === 'lo' ? span!.lo : span!.hi;
+        const at = (p: readonly number[]) => {
+          const x = fwd * (p[f.k]! - station);
+          const s = f.uOut * (f.uEdge - p[f.iu]!), t = f.vIn * (p[f.iv]! - f.vFace);
+          return { x, off: ns * s + nt * t + k0 * stopScale(true, x / L) };
+        };
+        if (verts.some((p) => { const q = at(p); return q.x < -CURVE_EPS || q.x > L + CURVE_EPS || Math.abs(q.off) > tol; })) return null;
+        return (p) => {
+          const u = Math.min(1, Math.max(0, at(p).x / L));
+          const dg = (-Math.PI / 2) * Math.sin(Math.PI * u) / L;   // d g(x/L) / dx
+          const N: V3 = [0, 0, 0];
+          N[f.k] = k0 * dg * fwd;
+          N[f.iu] = -ns * f.uOut;
+          N[f.iv] = nt * f.vIn;
+          const m = Math.hypot(N[0], N[1], N[2]);
+          return [N[0] / m, N[1] / m, N[2] / m];
+        };
+      }
       if (verts.some((p) => distToSegment(stOf(end, p).st, p0, p1) > sagitta)) return null;
       const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
       const ns = -(p1[1] - p0[1]) / l, nt = (p1[0] - p0[0]) / l;

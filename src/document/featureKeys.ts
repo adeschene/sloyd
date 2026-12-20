@@ -11,7 +11,7 @@ import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
 import { angleCutRemovesNothing, chamferFields, deepestCorner, depthAt, keptHalfSpace, miterDegrees, taperFields } from './angleCuts';
 import { archFields, bowFields, cornerFields, localSegments, spanOf } from './curves';
-import { curveFaulted, curveLineEntries, filletWords, profileName, sweptRun } from './curveText';
+import { curveFaulted, curveLineEntries, filletWords, profileName, stoppedKey, sweptRun } from './curveText';
 import { endToEnd, geometryBoard, profileFields, viewProfileFaults } from './profiles';
 import { BAND_SIDES, bandFaults, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
@@ -123,7 +123,7 @@ function curveText(c: CurveCut, b: Board, units: Units, collapsed: boolean): str
   const prof = profileFields(c);
   // Final review F2: the fillet words too (THE bench line's helper), or a filleted and a plain profile share a letter.
   // A stopped profile (P15): `, stopped` — a key carries no positions, and a stopped one never collapses.
-  if (prof) return `${profileName(prof, units)}${filletWords(prof, units)}${spanOf(c) ? (spanOf(c)!.ramp !== undefined ? ', stopped, ramped' : ', stopped') : ''}${collapsed ? ' (4×)' : ''}`;
+  if (prof) return `${profileName(prof, units)}${filletWords(prof, units)}${spanOf(c) ? stoppedKey(spanOf(c)!) : ''}${collapsed ? ' (4×)' : ''}`;
   const arch = archFields(c);
   if (arch) {
     if (arch.rise === arch.span / 2) return `Half-round notch, ${f(arch.span)} wide`;
