@@ -52,6 +52,18 @@ describe('the per-board fields (P5)', () => {
     type(NARROW, '');
     expect(prices()).toEqual([]);
   });
+  it('a smaller unpriced size its notes name (fu 273) gets a field; pricing it buys it', () => {
+    useStore.getState().replaceDocument({
+      ...createDocument('T'), boards: [createBoard({ id: 'a', name: 'Top', material: 'walnut', length: 48, width: 3.5, thickness: 0.75 })],
+    });
+    const s = shop();
+    (s.materials.walnut as { stock: { price: number | null }[] }).stock[0]!.price = null;
+    render(<CutList onClose={() => {}} shop={s} />);
+    expect(screen.getByText(/a 3\/4" × 4" × \S+ would hold its parts \(no price set\)/)).toBeInTheDocument();
+    expect((screen.getByLabelText(NARROW) as HTMLInputElement).placeholder).toBe('No price');
+    type(NARROW, '5');
+    expect(screen.getByText(/^Buy 1 × 3\/4" × 4" × \S+ · \$5\.00$/)).toBeInTheDocument();
+  });
   it('a stored per-bd-ft price on a piece-bought material keeps its field (fu 265 D3)', () => {
     useStore.getState().setProjectPrice('walnut', 12);
     render(<CutList onClose={() => {}} shop={shop()} />);

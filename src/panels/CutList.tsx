@@ -12,7 +12,7 @@ import { SheetLayout } from './SheetLayout';
 import { DimensionField } from './DimensionField';
 import { EditLock } from './EditLock';
 import { hardwareTotals, hardwareUseText } from '../document/hardware';
-import { buildPurchase, defaultBuying, defaultShop, glueStripPart, stockSizeText, type ShopSettings, type StockBoard } from '../document/purchase';
+import { buildPurchase, defaultBuying, defaultShop, glueStripPart, stockSizeText, type PieceSizes, type ShopSettings } from '../document/purchase';
 import { browserPiecePlaceholder, browserPricePlaceholder, pieceSizeKey, piecePriceLabel, piecePriceOf, pricedSizes, projectPriceLabel, projectPriceOf, sameSize } from '../document/projectPrices';
 import type { PieceSize } from '../document/types';
 import { ProjectPriceField } from './ProjectPriceField';
@@ -75,8 +75,9 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   const hardware = hardwareTotals(doc);
   // The stock each material's lines buy (fu 995), filled by buildPurchase.
   const bought = new Map<string, number>();
-  // fu 1136 (a): the stock sizes each by-the-piece material buys, filled by buildPurchase (the per-board price fields).
-  const boughtSizes = new Map<string, StockBoard[]>();
+  // fu 1136 (a): the stock sizes each by-the-piece material buys, and the unpriced ones its notes name, filled by buildPurchase
+  // (the per-board price fields).
+  const boughtSizes = new Map<string, PieceSizes>();
   const purchase = buildPurchase(flat, list, shop, hardware, bought, [], boughtSizes);
   const catalog = catalogOf(flat);
   // Each Buying entry's weight in the finished piece (fu 524): `weightOf` split by material (inv 63).
@@ -397,8 +398,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
               <div className="cutlist-buying-entry" key={e.material}>
                 <h4>{e.label}</h4>
                 {/* fu 265 (project prices spec D3): the project's own price for this material; inv 47's lock, as kerf. fu 1136 (a)
-                    (piece prices spec P5): a material this browser buys by the piece shows a price per board for each size it buys
-                    and each size the project prices, and its per-bd-ft field only while one is stored; one bought otherwise shows
+                    (piece prices spec P5): a material this browser buys by the piece shows a price per board for each size it buys,
+                    each smaller unpriced size its notes say would hold its parts (fu 273), and each size the project prices, and its per-bd-ft field only while one is stored; one bought otherwise shows
                     its sized prices only while stored (so each can be seen and cleared). */}
                 {(() => {
                   const nominal = catalog.get(e.material)?.nominal === true;
@@ -406,7 +407,7 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
                   const currency = shop.currency ?? 'USD';
                   const own = projectPriceOf(doc.prices, e.material);
                   const sizes: PieceSize[] = [];
-                  for (const s of [...(buying.mode === 'piece' ? boughtSizes.get(e.material) ?? [] : []), ...pricedSizes(doc.prices, e.material)]) {
+                  for (const s of [...(buying.mode === 'piece' ? [...boughtSizes.get(e.material)?.bought ?? [], ...boughtSizes.get(e.material)?.unpriced ?? []] : []), ...pricedSizes(doc.prices, e.material)]) {
                     if (!sizes.some((x) => sameSize(x, s))) sizes.push(s);
                   }
                   return (
