@@ -46,7 +46,7 @@ export function projectPriceOf(prices: readonly ProjectPrice[] | undefined, mate
 
 /** Whether a project price for `material` applies to how the shop buys it (D2): by the board foot for a solid, by the sheet for a
  *  sheet good. A solid bought by the piece keeps the shop's piece prices. */
-export function priceApplies(material: string, buying: MaterialBuying): boolean {
+function priceApplies(material: string, buying: MaterialBuying): boolean {
   return isSheetGood(material) ? buying.mode === 'sheet' : buying.mode === 'board-foot';
 }
 
