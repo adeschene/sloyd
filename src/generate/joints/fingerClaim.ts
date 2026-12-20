@@ -54,10 +54,10 @@ export function firstBrokenSet(before: readonly Board[], after: readonly Board[]
   return null;
 }
 
-/** A part's stored joint features and holes, exactly (fu 970 D6): what the re-join must never change on a kept part. Stored
+/** A part's stored joint features (round tenons too, fu 460 D6) and holes, exactly (fu 970 D6): what the re-join must never change on a kept part. Stored
  *  ORDER is compared on purpose: a kept part comes back exactly, so a reordered list is a change (field order within an
  *  entry is not: `stableJson`). */
-const featuresKey = (b: Board) => stableJson([b.mortises, b.rectTenons, b.miterSlots, b.miterKeys, b.biscuitSlots, dovetailsOf(b), b.holes]);
+const featuresKey = (b: Board) => stableJson([b.mortises, b.rectTenons, b.miterSlots, b.miterKeys, b.biscuitSlots, dovetailsOf(b), b.holes, b.tenons]);
 
 /** Every cut of `need` is one of `have`'s, as a multiset (each matched to a distinct cut by `sameCut`, ids ignored; the free
  *  list `sameCutSet` uses). Extra cuts in `have` are allowed. */
@@ -79,7 +79,7 @@ function cutsWithin(need: readonly Cut[], have: readonly Cut[]): boolean {
  * - a box-jointed or dovetailed part (`cornerJointed(p)`): its recognised finger sets, its dovetails, its size, its world
  *   position and its cuts (as a set, ids ignored) exactly as `p`'s — unchanged by D6 (inv 61 (c));
  * - any other part: its size and world position, and its stored mortises, rect tenons, miter slots, miter keys, face biscuit
- *   slots, dovetails and holes exactly as `p`'s, and every cut of the refined plain part (`refinedPlain`'s of that name) in
+ *   slots, dovetails, holes and round tenons exactly as `p`'s, and every cut of the refined plain part (`refinedPlain`'s of that name) in
  *   `q`'s cuts as a multiset (ids ignored). An extra cut in `q` is one the re-join added (`joined` is `applyJoints` over
  *   `refinedPlain`), so a kept part's joinery pockets may be re-cut. A part missing from `refinedPlain` is named
  *   (conservative).

@@ -570,50 +570,38 @@ describe('leaning parts (splayed legs spec §8): joinery, Repair and a joined Re
 });
 
 
-describe('round tenons (round tenons spec §9): joinery, Repair and a joined Refine refuse, one decider', () => {
+describe('round tenons (fu 460 D1): joinery, Repair and a joined Refine no longer refuse them', () => {
   const T = { id: 't1', end: 'max' as const, diameter: 0.75, length: 1 };
   const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
   const top = (): Board => createBoard({ id: 'P', name: 'Top', length: 20, width: 10, thickness: 0.75, posture: 'flat', position: [0, 0, 20] });
   const rung = (name = 'Rung', x = 0): Board => ({ ...createBoard({ name, length: 18, width: 1.5, thickness: 1.25, posture: 'flat', position: [x, 0, 0] }), tenons: [{ ...T }] });
   const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('T'), boards });
 
-  it('joinery refuses a tenoned part: the verbatim text, decided before any call or mutation', async () => {
-    const doc = docOf(top(), rung());
-    const before = JSON.stringify(doc);
-    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a round tenon yet: Rung.");
-    const complete = vi.fn();
-    const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
-    const out = await runJoinery(client, doc, new AbortController().signal, () => {});
-    expect(out).toEqual({ refused: "Add joinery can't join a part with a round tenon yet: Rung." });
-    expect(complete).not.toHaveBeenCalled();
-    expect(JSON.stringify(doc)).toBe(before);
-  });
-
-  it('names the caller and the FIRST tenoned part in flat order; a tenon-free document is unchanged', () => {
+  it('no entry refuses a tenoned part, in any flat order', () => {
     const doc = docOf(top(), rung('Rung 1'), rung('Rung 2', 30));
-    expect(joineryRefusal('repair', doc)).toBe("Repair can't join a part with a round tenon yet: Rung 1.");
-    expect(joineryRefusal('refine', doc)).toBe("Refine can't keep joints with a part with a round tenon yet: Rung 1.");
-    expect(joineryRefusal('joinery', { ...doc, boards: [...doc.boards].reverse() })).toBe("Add joinery can't join a part with a round tenon yet: Rung 2.");
-    expect(joineryRefusal('joinery', docOf(top()))).toBeNull();
+    for (const e of ['joinery', 'repair', 'refine'] as const) {
+      expect(joineryRefusal(e, doc), e).toBeNull();
+      expect(joineryRefusal(e, { ...doc, boards: [...doc.boards].reverse() }), e).toBeNull();
+    }
   });
 
-  it('a LINKED tenoned pair (the tenon on the Shape) is refused by name, through the resolved part', () => {
+  it('a LINKED tenoned pair (the tenon on the Shape) is not refused either; Repair runs', () => {
     const linked = linkByRole(docOf(top(), { ...rung('Left'), id: 'L' }, { ...rung('Right', 30), id: 'R' }), new Map([['L', 'rung'], ['R', 'rung']]));
     expect(linked.shapes).toHaveLength(1);
     expect(linked.boards.some((b) => 'tenons' in b)).toBe(false);
-    expect(joineryRefusal('joinery', linked)).toBe("Add joinery can't join a part with a round tenon yet: Left.");
+    expect(joineryRefusal('joinery', linked)).toBeNull();
     const cut = { ...linked, boards: linked.boards.map((b) => (b.name === 'Top' ? { ...(b as Board), cuts: [CUT] } : b)) };
-    expect(repairDocument(cut)).toEqual({ refused: "Repair can't join a part with a round tenon yet: Left." });
+    expect(JSON.stringify(repairDocument(cut) ?? null)).not.toContain('round tenon');
   });
 
-  it('runs after the leaning refusal: a document with both speaks the lean\'s sentence', () => {
+  it('the leaning refusal still speaks first', () => {
     const stool = stoolDocument();
     const doc = migrateDocument({ ...stool, boards: [rung('Rung', 40), ...stool.boards] });
     expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a leaning part yet: Front right.");
   });
 
-  it('Repair refuses a joined project with a tenoned part in its own words; one with no cuts has nothing to repair', () => {
-    expect(repairDocument(docOf({ ...top(), cuts: [CUT] }, rung()))).toEqual({ refused: "Repair can't join a part with a round tenon yet: Rung." });
+  it('Repair no longer refuses a joined project with a tenoned part; one with no cuts has nothing to repair', () => {
+    expect(JSON.stringify(repairDocument(docOf({ ...top(), cuts: [CUT] }, rung())) ?? null)).not.toContain('round tenon');
     expect(repairDocument(docOf(top(), rung()))).toBeNull();
   });
 });
@@ -655,11 +643,11 @@ describe('compound end cuts (square-set legs spec §4): joinery, Repair and a jo
     expect(compoundRefusal('joinery', flatDocument({ ...doc, boards: doc.boards.filter((b) => b.name === 'Seat'), shapes: [] }))).toBeNull();
   });
 
-  it('order: lean, then tenon, then compound — a leaning one speaks the lean, a tenoned cleared one the tenon', () => {
+  it('order: lean, then compound — a leaning one speaks the lean, a tenoned cleared one the compound (fu 460 D1: no tenon step)', () => {
     const lean = squareStoolDocument();
     expect(joineryRefusal('joinery', migrateDocument({ ...lean, boards: [...lean.boards, rung()] }))).toBe("Add joinery can't join a leaning part yet: Front right.");
     const cleared = clearedSquareStoolDocument();
-    expect(joineryRefusal('joinery', migrateDocument({ ...cleared, boards: [...cleared.boards, rung()] }))).toBe("Add joinery can't join a part with a round tenon yet: Rung.");
+    expect(joineryRefusal('joinery', migrateDocument({ ...cleared, boards: [...cleared.boards, rung()] }))).toBe("Add joinery can't join a part with a compound end cut yet: Front right.");
   });
 
   it('order: compound before the angle-at-joint rule — a taper into its joint beside a cleared leg speaks the compound', () => {
@@ -670,11 +658,11 @@ describe('compound end cuts (square-set legs spec §4): joinery, Repair and a jo
     expect(joineryRefusal('joinery', both)).toBe("Add joinery can't join a part with a compound end cut yet: Front right.");
   });
 
-  it('Repair refuses a joined project with a compound cut in its own words, after the tenon; one with no cuts has nothing to repair', () => {
+  it('Repair refuses a joined project with a compound cut in its own words, a tenoned part beside it too; one with no cuts has nothing to repair', () => {
     const cleared = clearedSquareStoolDocument();
     expect(repairDocument(withCut(cleared))).toEqual({ refused: "Repair can't join a part with a compound end cut yet: Front right." });
     expect(repairDocument(cleared)).toBeNull();
-    expect(repairDocument(withCut(migrateDocument({ ...cleared, boards: [...cleared.boards, rung()] })))).toEqual({ refused: "Repair can't join a part with a round tenon yet: Rung." });
+    expect(repairDocument(withCut(migrateDocument({ ...cleared, boards: [...cleared.boards, rung()] })))).toEqual({ refused: "Repair can't join a part with a compound end cut yet: Front right." });
     expect(repairDocument(withCut(squareStoolDocument()))).toEqual({ refused: "Repair can't join a leaning part yet: Front right." });
   });
 });
@@ -730,9 +718,9 @@ describe('rect tenons and mortises (fu 905 D1): joinery, Repair and a joined Ref
     expect(flatDocument(out.result.doc).boards.find((b) => b.name === 'Rail')!.length).toBe(10.5);
   });
 
-  it('runs after the round-tenon refusal: a document with both speaks the round tenon\'s sentence', () => {
+  it('a document with a rect tenon and a round tenon is not refused either (fu 460 D1)', () => {
     const rung: Board = { ...createBoard({ name: 'Rung', length: 18, width: 1.5, thickness: 1.25, posture: 'flat', position: [0, 0, 40] }), tenons: [{ id: 't1', end: 'max', diameter: 0.75, length: 1 }] };
-    expect(joineryRefusal('joinery', docOf(top(), apron(), rung))).toBe("Add joinery can't join a part with a round tenon yet: Rung.");
+    expect(joineryRefusal('joinery', docOf(top(), apron(), rung))).toBeNull();
   });
 
   it('a mortised part alone is not refused either, in any entry or flat order', () => {

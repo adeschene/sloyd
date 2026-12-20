@@ -3,7 +3,7 @@ import type { Board, Cut, FlatDocument, SloydDocument } from '../../document/doc
 import { TOUCH, worldSolids } from '../../document/designCheck';
 import { cutBox, gateUnjoin, readJoints, rejoin, sameCut, sameCutSet } from './unjoin';
 import { dovetailsOf, hasDovetails } from '../../document/dovetailModel';
-import { compoundRefusal, leaningRefusal, tenonRefusal } from './tapers';
+import { compoundRefusal, leaningRefusal } from './tapers';
 import { claimThenDecide, firstBrokenSet, restoreFingerSets } from './fingerClaim';
 
 /**
@@ -126,12 +126,11 @@ export function repairDocument(doc: SloydDocument): RepairCheck {
     // a leaning part is refused in Repair's own words before either runs, by joinery's ONE decider (inv 41). One with no
     // cuts left to read (box joints claimed) has nothing to repair (null), so a leaning prototype never shows a second
     // refusal beside joinery's.
-    // A part with a round tenon likewise (round tenons spec §9), after the lean, and then a part with a compound end cut
-    // (square-set legs spec §4), as in `joineryRefusal`. A rectangular tenon or a mortise no longer refuses (fu 905 D1), nor a
-    // miter slot, a key kerf or a face biscuit slot (fu 970 D1): Repair never changes a size or a position, and its re-join
-    // leaves such a part alone.
+    // Then a part with a compound end cut (square-set legs spec §4), as in `joineryRefusal`. A rectangular tenon or a mortise
+    // no longer refuses (fu 905 D1), nor a miter slot, a key kerf or a face biscuit slot (fu 970 D1), nor a round tenon (fu 460
+    // D1): Repair never changes a size or a position, and its re-join leaves such a part alone.
     const leaning = joined
-      ? leaningRefusal('repair', flat) ?? tenonRefusal('repair', flat) ?? compoundRefusal('repair', flat)
+      ? leaningRefusal('repair', flat) ?? compoundRefusal('repair', flat)
       : null;
     if (leaning) return { refused: leaning };
     const r = repairJoints(unclaimed, storedKeys(doc));

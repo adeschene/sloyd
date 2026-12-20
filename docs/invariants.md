@@ -666,7 +666,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     otherwise answer first). A joined Refine also refuses up front when any part has a TILTED hole row (angled holes Ruling T11a,
     inv 56: such a part is kept exactly, which a re-join cannot promise): `plainForRefine` decides it in the same place, BEFORE
     `gateUnjoin` (`Refine can't keep a part with angled holes in a joined project yet: <name>.`, reason `'lean-joint'`).
-    **A part with a ROUND TENON is refused, never joined (round tenons spec §9, inv 58), by the decider's SECOND step:**
+    **A part with a ROUND TENON was refused, never joined (round tenons spec §9, inv 58), by the decider's SECOND step, until fu 460
+    (below: now LEFT ALONE; `tenonRefusal` and `TENON_TEXT` deleted). As written:**
     `joineryRefusal` runs `leaningRefusal`, then `tenonRefusal(entry, flat)` — the first part in flat order carrying any stored
     tenon (`hasTenons`: a faulted one counts; a flat part is resolved, so a Shape's tenon counts for every user), one verbatim
     sentence per caller (`Add joinery can't join a part with a round tenon yet: <name>.`, `Repair can't join a part with a round
@@ -675,13 +676,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     tenonRefusal` with the same "some part has cuts" gate; `plainForRefine` calls `tenonRefusal` after `leaningRefusal` and BEFORE
     the tilted-row check (ruling T10c, matching `joineryRefusal`'s order), reason `'lean-joint'`. Needed because `shapedFeatures`
     reads `profileView` (a tenon's waste is no shaped feature), so `featureAllowed` would not see a tenon.
-    **A part with a COMPOUND end cut is refused, never joined (square-set legs spec §4, inv 59), by the decider's THIRD and last step** (its
-    third when written; the spline, key and face slot steps inserted before it were removed by fu 970, below): `joineryRefusal` runs `leaningRefusal`, `tenonRefusal`, then `compoundRefusal(entry, flat)` — the first part in flat order
+    **A part with a COMPOUND end cut is refused, never joined (square-set legs spec §4, inv 59), by the decider's SECOND and last step** (its
+    third when written; the spline, key and face slot steps inserted before it were removed by fu 970, and the round-tenon step before it by fu 460, below): `joineryRefusal` runs `leaningRefusal`, then `compoundRefusal(entry, flat)` — the first part in flat order
     for which `hasCompoundCut` holds (a flat part is resolved, so a Shape's cut counts for every user), one verbatim sentence per
     caller (`Add joinery can't join a part with a compound end cut yet: <name>.`, `Repair can't join a part with a compound end cut
     yet: <name>.`, `Refine can't keep joints with a part with a compound end cut yet: <name>.`) — then the taper and angle rules.
-    Repair calls `leaningRefusal ?? tenonRefusal ?? compoundRefusal` under the same "some part has cuts" gate; `plainForRefine` calls
-    it right after `tenonRefusal` and BEFORE the tilted-row check and `gateUnjoin`, reason `'lean-joint'`. Only Level the ends makes a
+    Repair calls `leaningRefusal ?? compoundRefusal` under the same "some part has cuts" gate; `plainForRefine` calls
+    it right after `leaningRefusal` and BEFORE the tilted-row check and `gateUnjoin`, reason `'lean-joint'`. Only Level the ends makes a
     compound cut, on a leaning part the first step already refuses, so this step fires only after Clear lean. It is why
     `rebaseAngleCuts` (field by field) and the box-based read-back never see one: every production entry to `applyJoints` and
     `readJoints` sits behind one of the three calls.
@@ -798,7 +799,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `2026-12-08-sloyd-joinery-tolerates-slots-design.md`, D1–D6; it replaced splined miters spec §9 C8's, keyed miters spec §9's and butt
     biscuits spec §9's whole-project refusals, `splineRefusal`, `keyRefusal`, `faceSlotRefusal` and their `SPLINE_TEXT`, `KEY_REFUSAL`,
     `FACE_SLOT_REFUSAL`, deleted).** Add joinery, Repair and a joined Refine run on such a project and join the other contacts; the
-    decider's chain is now lean, round tenon, compound, then the taper and angle rules (Repair's and `plainForRefine`'s the same order).
+    decider's chain was then lean, round tenon, compound, then the taper and angle rules (since fu 460: lean, compound, then the taper and angle rules; Repair's and `plainForRefine`'s the same order).
     Mitered corners make no site (their boxes overlap), with splines, keys or biscuits: pinned, so a site finder that starts finding
     them fails loudly. **(D2) Left alone:** `recipes.ts`' LOCAL `jointed` is `cornerJointed(b) || hasRectTenons(b) || hasMortises(b) ||
     hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b)` (`cornerJointed` itself is NOT widened, inv 56), so round 1's sites cover
@@ -830,6 +831,26 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     shifted 1/4" passed `gateUnjoin`. `resizeEnd`/`resizeAt` do NOT rebase miter slots or kerfs (D2 forbids the trims that would need
     it; fu 977); this comparison catches one that slips through. **(D6) A joined Refine's guard** is `fingerClaim.ts`
     `changedKept(original, refinedPlain, joined, names, drop)` (was `changedBoxJointed`): inv 61 (c).
+    **A part with a ROUND TENON is LEFT ALONE, never refused (fu 460, spec `2026-12-20-sloyd-joinery-tolerates-round-tenons-design.md`,
+    D1–D6; it replaced round tenons spec §9's whole-project refusal, `tenonRefusal` and `TENON_TEXT`, deleted).** Add joinery, Repair
+    and a joined Refine run on such a project (a plumb table with Add stretcher's rungs; a hand-typed tenon) and join the other contacts;
+    the chain is lean, compound, then the taper and angle rules. **(D2) Left alone:** `jointed` also reads `hasTenons(b)` (measured
+    harm: a mortise and tenon or a dado grows the entering part and moves its tenon off its end, at the tenon's end faulting it), as do
+    the pre-call `leftAlone` and the early-return gate; `leftAloneReason` words it after the rect-joint sentence and before the slot one:
+    `tenonText.ts` `roundTenonedLeftAlone`, `<part> has a round tenon, so joinery leaves its size and place alone` (`round tenons` for
+    more than one); a faulted tenon counts; a Shape's for every user. **(D3) Pockets:** `boreHit` judges a part's round tenons after its
+    slots, each by its ZONE, `tenonZone` (THE zone: the end slab from the shoulder to the end over the full section; CONSERVATIVE, as any
+    cut there faults the tenon, `tenonFaults`' `meets-feature`), read off the part as `flatDocument` gave it, moved by the running shift;
+    word `round tenons` (`PLURAL`, verb `are`). **No pocket meets a tenon's zone.** **(D4) Seats:** no recipe unseats a seated tenon
+    (measured: a grown socket holder's bores re-anchor with `resizeEnd`; a rung's box stops at its shoulders, so it makes no site with
+    its legs; a MOVE of a socket holder (a half-lap, a rabbet panel) is refused by the existing move guard, `moving <part> would drive
+    it into <rung>`, since the rung's box includes its tenons and so reaches into each socket); pinned per kind and site
+    (`joineryRoundTenons.test.ts`), so a recipe that moves a socket holder without its bores fails. A loose tenon is never planned
+    at a tenon's end or zone: `looseTenonPlan` reads the tenon as a joint already on that face ("already joined"; measured and
+    pinned, unchanged). **(D5)** `sameJoined` also compares `tenons` (`sameStoredFeatures`; defensive: no read-back path changes
+    one today). **(D6)** `changedKept`'s `featuresKey` includes `tenons`, and `run.ts`' `guardedKept` adds every round-tenoned
+    kept root part (`hasTenons`; not `keptWhole`, which also decides which assemblies are kept), so a re-join that changed one comes
+    back unjoined.
 42. **A group move rounds the GROUP's min corner once and adds one delta
     (`moveGroupTo` → `translateBoards`); one selected part keeps the separate single-part
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
@@ -2182,7 +2203,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     tenon (the design schema is unchanged, fu 322), so none reaches the model and none comes back squared. `turnCandidates` never
     turns one (through `keepsExactly`; one place decides it, Task 10 review). A joined Refine refuses one (`tenonRefusal`, inv 41,
     `Refine can't keep joints with a part with a round tenon yet: <name>.`), after the lean and BEFORE the tilted-row check (ruling
-    T10c). `keptNote`'s header names round tenons only when one is kept (`These parts lean, have angled holes or have round tenons,
+    T10c) — until fu 460: a joined Refine now keeps it exactly and guards it through the re-join (inv 41). `keptNote`'s header names round tenons only when one is kept (`These parts lean, have angled holes or have round tenons,
     …`; otherwise the old header), so a tenon-free prompt is byte for byte as before (ruling T10b).
     **A part with a COMPOUND end cut is KEPT exactly too** (square-set legs spec §4, inv 59): `keepsExactly(b)` also holds when
     `hasCompoundCut(b)`, so no world-word converter (`worldAngles`, `angleCutsFor`) ever reads one as a single-slope miter, and
@@ -2505,7 +2526,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       reads only `units.display` through a TYPE-only `Units` import, so `roundTenons.ts` takes no `→ units` edge; `defaultTenon` takes
       a `metric` boolean for the same reason). `tenonText.ts` produces the strings and imports `units` (the edge rule).
     - **AI paths**: Generate is unchanged (the design schema is byte for byte the same, fu 322); Refine KEEPS a tenoned part exactly
-      (`keepsExactly`, inv 56) and a joined Refine refuses one; joinery and Repair refuse a tenoned document (`tenonRefusal`, inv 41).
+      (`keepsExactly`, inv 56); joinery, Repair and a joined Refine leave a tenoned part's size and place alone and keep pockets off its
+      zone (fu 460, inv 41; before it they refused the whole document, `tenonRefusal`, deleted).
       No path squares an end: a tenon is never lost silently.
     - **A stretcher** (inv 60) is a part whose two tenons are seated in blind sockets in two upright legs: it is held by clause
       (d) through those joints (each leg reaches the floor without it) — no clause, hint or reader is added for it (between

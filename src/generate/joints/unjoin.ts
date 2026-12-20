@@ -506,7 +506,9 @@ export function sameJoined(a: FlatDocument, b: FlatDocument): boolean {
       // Stored joint features (fu 970 D5): a read-back that moves a mortise, tenon, slot or kerf is not the joined design.
       sameStoredFeatures(p.mortises, q.mortises) && sameStoredFeatures(p.rectTenons, q.rectTenons) &&
       sameStoredFeatures(p.miterSlots, q.miterSlots) && sameStoredFeatures(p.miterKeys, q.miterKeys) &&
-      sameStoredFeatures(p.biscuitSlots, q.biscuitSlots);
+      sameStoredFeatures(p.biscuitSlots, q.biscuitSlots) &&
+      // Round tenons (fu 460 D5, defensive: no read-back path changes one today).
+      sameStoredFeatures(p.tenons, q.tenons);
   });
 }
 

@@ -18,6 +18,8 @@ import { hasMiterSlots } from '../../document/miterSlots';
 import { hasMiterKeys } from '../../document/miterKeys';
 import { hasBiscuitSlots } from '../../document/biscuitSlots';
 import { slotJointedLeftAlone } from '../../document/slotJointText';
+import { roundTenonedLeftAlone } from '../../document/tenonText';
+import { hasTenons } from '../../document/roundTenons';
 import { boxOf, pocketFor } from './pocket';
 import type { V3, WorldBox } from './pocket';
 import type { JointKind, Site, StopEnd } from './sites';
@@ -110,20 +112,23 @@ const cutIntoEnd = (b: Board, k: number, end: 'min' | 'max') => {
  *   user through `flatDocument`.
  * - A stored miter slot, key kerf or face biscuit slot (fu 970, spec D2), on the same terms: a resize or move takes a slot or
  *   kerf off its partner across the corner or the butt joint (its spline, key or biscuit planned on the old part).
+ * - A stored round tenon (fu 460, spec D2), on the same terms: a grow moves the tenon off its end (measured), a move takes
+ *   it out of its socket. A pocket into its zone is kept off before the call (`featureZones`, D3).
  * A pocket cut INTO one as a receiver stays allowed, unless it reaches a dovetailed end or a finger set (`intoCornerJoints`). Asked before
  * anything changes (inv 41).
  */
 const jointed = (b: Board) => cornerJointed(b) || hasRectTenons(b) || hasMortises(b)
-  || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
+  || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b) || hasTenons(b);
 
 /** Why joinery leaves `b` alone: the box-joint sentence when it has box joints, else the dovetail sentence when it has
  *  dovetails (dovetails spec §7), else the tenon-and-mortise sentence by kind when it has either (fu 905 D2; copy review
- *  fu 972), else the slot sentence (`slotJointedLeftAlone`, fu 970 D2). THE one
+ *  fu 972), else the round-tenon sentence (`roundTenonedLeftAlone`, fu 460 D2), else the slot sentence (`slotJointedLeftAlone`, fu 970 D2). THE one
  *  left-alone sentence: the skip reason here, and the pre-call's ruled-out note (`run.ts` `ruledOutLines`), so a part is
  *  worded the same way in both places (fu 971 (a)). */
 export const leftAloneReason = (b: Board) => (fingerSets(b).length > 0 ? boxJointedLeftAlone(b.name)
   : hasDovetails(b) ? dovetailedLeftAlone(b.name)
-    : hasRectTenons(b) || hasMortises(b) ? rectJointedLeftAlone(b.name, b) : slotJointedLeftAlone(b.name, b));
+    : hasRectTenons(b) || hasMortises(b) ? rectJointedLeftAlone(b.name, b)
+      : hasTenons(b) ? roundTenonedLeftAlone(b.name, b) : slotJointedLeftAlone(b.name, b));
 
 /**
  * A pocket about to be cut into `b` (the world `box`, as the recipe will cut it) that reaches a dovetailed end's zone
