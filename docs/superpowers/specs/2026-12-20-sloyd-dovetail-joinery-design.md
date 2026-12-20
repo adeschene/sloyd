@@ -53,6 +53,9 @@ on purpose.
 
 - Half-blind and lipped dovetails as joinery choices (a drawer front).
 - Generate/Refine authoring dovetails (fu 322's grammar cost) — unchanged.
+- A drawer whose front and back are one Shape UNTURNED (both at rotation 0) is offered box joints but no dovetail: THE planner
+  refuses (their pins would face opposite Shape faces). Turned 180° (a real outside-face link), all four corners are offered
+  and built (both pinned).
 - A linked corner whose together plan refuses is planned alone and may refuse for a link reason: left butt with the planner's
   sentence (as fu 488).
 
