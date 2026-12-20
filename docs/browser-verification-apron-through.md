@@ -2,7 +2,7 @@
 
 Run 2026-12-20 on the dev server (localhost:5199, the user's Chrome over the tunnel, Claude driving claude-in-chrome), branch
 `apron-through-755` at `24c1758c`. Dev project **`fu 755 check: bench legs`** (left in place): two plumb 1-3/4" × 1-3/4" × 17"
-legs, 30" apart (min corners at x = 0 and x = 30). No paid run (Add apron calls no model).
+legs, 30" apart (min corners at x = 0 and x = 30). No paid run (Add apron calls no model). Shipped in merge `d8532458` (`index-CJvd0ptC.js`, DEPLOYED 2026-12-20); D9 (linked legs as one Shape) came after this check and is pinned by tests only (`apronThrough.test.ts`).
 
 | # | Step | Expected | Result |
 |---|---|---|---|
