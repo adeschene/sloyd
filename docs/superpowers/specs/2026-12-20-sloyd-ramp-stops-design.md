@@ -30,7 +30,8 @@ chamfer's full width at the stop to nothing at the arris. Sloyd cannot draw, cut
   `stopFallsBack`'s phase 1, as C4's `chamfer-full`), so a ramp never changes whether a stop falls back: on a tight arch
   the routed and the ramp stop both fall back (first draft: the ramp's fault blocked the fallback, building the stop swept
   and `too-tight`); a fallen-back ramp stop's view span carries no `ramp`, so it builds the router's run-out, its view
-  faults a2's; the stored profile keeps `ramp-swept` for the row (`profilesFinal.test.ts`).
+  faults a2's; the stored profile keeps `ramp-swept` for the row (`profilesFinal.test.ts`). A stored swept ramp comes from an import, and
+  probably from a resize or stretch that moves a station onto a curve (unmeasured; fu 1134 (f)).
 - **D4 — The view carries it: `CurveSpan.ramp` (= L), set ONLY by `profileSpan`** for a chamfer with `runout: 'ramp'`. Every
   reader of a span that applies a run-out branches on it, beside `square`: `runoutPieces` (one convex piece per stop),
   `profileWasteTester`/`profileWasteContains` (the independent oracle), `profileAirTester`, `runoutReach` (= L, so the
