@@ -122,7 +122,7 @@ export function defaultPinDiameter(thinner: number, units: Units): number {
 
 /** Spec D7, refusal 4: the largest pin, half the thinner part rounded DOWN to the drag grid in whole steps (as
  *  `defaultPinDiameter`), so the size the refusal prints is exactly the largest the planner takes. */
-export function maxPinDiameter(thinner: number, units: Units): number {
+function maxPinDiameter(thinner: number, units: Units): number {
   const perInch = units.display === 'metric-mm' ? 25.4 : 1 / snapStep(units);
   return Math.floor((thinner / 2) * perInch + 1e-6) / perInch;
 }

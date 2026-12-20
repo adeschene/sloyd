@@ -1,6 +1,6 @@
 import { createBoard, createDocument, flatDocument } from './document';
 import { applyBoxJoints, boxJointPlan, fingerSetAt } from './boxJoints';
-import { applyBoxPins, boxPinPlan, boxPinSet, boxPinStock, boxPinnedCorners, defaultPinDiameter, maxPinDiameter } from './boxPins';
+import { applyBoxPins, boxPinPlan, boxPinSet, boxPinStock, boxPinnedCorners, defaultPinDiameter } from './boxPins';
 import { BOX_PIN_NO_CORNER, BOX_PIN_POSITIVE, boxPinFaulted, boxPinTooThick, boxPinUneven } from './boxPinText';
 import { holeFaults } from './holeFaults';
 import { pegsOf } from './pegs';
@@ -229,16 +229,15 @@ describe('mixed thicknesses (a 3/4" Front and Back, 1/2" sides)', () => {
   });
 });
 
-describe('maxPinDiameter: the printed bound is the accepted bound (whole grid steps)', () => {
+describe('the too-thick bound: the printed size is the accepted size (whole grid steps)', () => {
   it('19 mm and 11/16" stock', () => {
-    expect(maxPinDiameter(19 / 25.4, METRIC)).toBe(9 / 25.4);
-    expect(maxPinDiameter(11 / 16, IMPERIAL)).toBe(5 / 16);
     const m = drawer({ t: 19 / 25.4, units: METRIC });
     expect(typeof boxPinPlan(m, IDS, 9 / 25.4)).not.toBe('string');
     expect(boxPinPlan(m, IDS, 9.5 / 25.4)).toBe(boxPinTooThick('Front', 'Side left', 9.5 / 25.4, 9 / 25.4, METRIC));
     expect(boxPinTooThick('Front', 'Side left', 9.5 / 25.4, 9 / 25.4, METRIC)).toContain('at most 9 mm');
     const i = drawer({ t: 11 / 16 });
     expect(typeof boxPinPlan(i, IDS, 5 / 16)).not.toBe('string');
+    expect(boxPinPlan(i, IDS, 3 / 8)).toBe(boxPinTooThick('Front', 'Side left', 3 / 8, 5 / 16, IMPERIAL));
     expect(boxPinTooThick('Front', 'Side left', 3 / 8, 5 / 16, IMPERIAL)).toContain('at most 5/16"');
   });
 });
