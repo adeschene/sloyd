@@ -201,6 +201,7 @@ The gates are unchanged (HT §5.1, HT-R7–R11). New:
   (one solver for the apron and Mortise to fit). The leg's haunch pocket runs to the apron's top level, so on a leg flush with the
   apron's top it leaves through the leg's top: the one break-out the haunch piece may make (§7.1).
 - No `Through` choice on Add apron (aprons are blind, *my call*); a through-mortised apron reaches Fit again only by hand edits.
+  **Superseded 2026-12-20 (fu 755):** Add apron's `Mortise and tenon` has a `Through` checkbox (and `Wedged`): `docs/superpowers/specs/2026-12-20-sloyd-apron-through-design.md`.
 - **Fit the apron again** keeps every stored tenon field (AT §4.3's `keep.tenons`, now with wedges and haunch) and re-plans each
   mortise THROUGH THE SAME SOLVER: a kept depth stays (`keep.depths`), a kept THROUGH stays through, a haunched tenon's mortise
   is re-stepped. If the builder cannot show a case keeps its kind, Fit refuses it, naming the feature — never re-plans it as

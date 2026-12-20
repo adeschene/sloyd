@@ -33,8 +33,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 ## Status
 
 - **Production: `863f284f` (master: merge of `half-blind-joinery-501`: fu 501, Add joinery chooses half-blind dovetails), bundle `index-DnuXOycM.js`, CSS `index-ChOG-bBq.css`, SCHEMA 77** (2026-12-20; `docs/rounds.md`).
-- **Rollback:** to `3d4eb505` (`index-d_w80I5N.js`) free (Add joinery there never offers a half-blind dovetail); to `bc10d1e7` (`index-CKKe3KQj.js`) free (no dovetail); to `0e3b4417` (`index-CsCAAfeV.js`) free (Add joinery there never offers a box joint); to `d6ade44d` (`index-iZCrgLWA.js`) free (prices print in dollars there; its next Materials & prices Save drops the stored currency); to `f75b43bc` (`index-_lyqZX4u.js`) free (joinery there refuses a project with a round tenon); to `94a25b56` (`index-DWqgUBAX.js`) free (a four-finger corner opens there as plain notches). Before it, no free rollback: any earlier build REFUSES every project saved at 77 (nearest `5ff98d08`, `index-Cq8e0r5U.js`, schema 76): export first. From `5ff98d08`, any build back to `c12fcc0d` (`index-B4uGD3ma.js`) is free; before it, also every project saved at 76 (nearest `360d8e34`, `index-DYmwbXmE.js`, schema 75). Further back, each schema boundary strands more (75 `0c336c50`, 74 `bb5c0bbf`, 73 `ecf8563e`, 72 `50bc5c88`, 71 `1d6f8672`, 70 `8a0e1d78`, 69 `924bcef0`, 68 `7d40e69d`, 67 `809b6f9d`, 66 `fc78667e`, 65 `4f25cce0`). Every build, its bundle and caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 501 narrowed (Add joinery chooses through, then half-blind dovetails) 2026-12-20, merges `3d4eb505`, `863f284f`, no schema change; 488 (box joints) 2026-12-20, merge `bc10d1e7`; 487/499 narrowed (proud ends; the last schema bump) 2026-12-19, merge `94a25b56`, schema 77. Every earlier closure, with its merge and schema: `docs/rounds.md` (table and Status log).
+- **Rollback:** every build back to `94a25b56` (`index-DWqgUBAX.js`) is free (each one's caveat, e.g. `3d4eb505` `index-d_w80I5N.js` never offers a half-blind dovetail: `docs/rounds.md`). Before it, no free rollback: any earlier build REFUSES every project saved at 77 (nearest `5ff98d08`, `index-Cq8e0r5U.js`, schema 76): export first. Each older schema boundary strands more (76 `360d8e34`, 75 `0c336c50`, …): `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". BUILT, not merged: fu 755 (Add apron `Through`/`Wedged`), branch `apron-through-755`, no schema change. Latest closures: 501 narrowed (through, then half-blind dovetails) 2026-12-20, merges `3d4eb505`, `863f284f`; 487/499 (proud ends; the last schema bump) 2026-12-19, `94a25b56`, schema 77. Every closure: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 22264 tests (3 todo) across 840 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 22280 tests (3 todo) across 841 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

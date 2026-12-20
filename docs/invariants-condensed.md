@@ -381,6 +381,9 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     second layout), ALL OR NOTHING; legs in a copied assembly get it IN the assembly. LINKED legs: a UNION in the Shape (the full text). `apronOf` reads loose pairs ONLY from `looseTenonJoints` and
     throws on a loose end without `doc`. Fit keeps the apron's mortises EXACTLY and moves each used leg mortise IN PLACE;
     never another apron's pair, never a cut tenon's claim; the recogniser ASSERTED.
+    **A THROUGH apron** (fu 755): `through` plans through mortises and tenons the leg's depth (`mortiseDepth`), flush, end by end;
+    a tilting or twisting mortise refuses (`apronThroughLeaning`); `wedged` only with it (2 kerfs, `wedgeDefaults`); absent = byte
+    for byte blind; Fit keeps it via `TenonKeep.depths: 'through'`.
 
 67. **A rect tenon and a mortise are STORED features; `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
     fault decider; `seatedInMortise` is the ONE recogniser.** Joinery leaves both alone (inv 41; it may loose-tenon them, inv 71). A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
