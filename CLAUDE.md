@@ -202,7 +202,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
    - **PROHIBITION: never judge a pin fault inside `tenonFaults`, `holeFaults` or `seatedIn`.**
 59. **A square-set lean is `m = T`** (`leanMap`); compound end miters via `hasCompoundCut`.
 60. **A stretcher is an ordinary part; `stretchers.ts` is the ONE planner**; only a typed tenon depth is stored; a middle (H) rung between two stretchers is the same planner (`lineBetween`, fu 476).
-61. **A box joint is ordinary rectangular cuts; `boxJoints.ts` is layout, recogniser and planner**; write-back `writeBackParts` (`keepWorld`); a stretch re-lays a set only through `relaidFingerCuts`.
+61. **A box joint is ordinary rectangular cuts; `boxJoints.ts` is layout, recogniser and planner**; write-back `writeBackParts` (`keepWorld`); a stretch re-lays a set only through `relaidFingerCuts`; a PIN is two ordinary through bores, `boxPins.ts` its ONE home (fu 490).
    - **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a kept part butt, and do not drop the (c) guard.**
    - **PROHIBITION: never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.**
 62. **A dovetail is a stored end feature; `dovetails.ts` decides, `dovetailLayout` lays out**; it shares a part with box joints only at the two ends of one dimension (fu 503).
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 22283 tests (3 todo) across 841 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 22304 tests (3 todo) across 842 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

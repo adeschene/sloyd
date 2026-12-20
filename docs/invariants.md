@@ -3224,6 +3224,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     ONE re-lay: `fingerLayout` over the new J length at the set's own width, `notchCuts` with its depth, end and span start; the odd finger
     kept at its end, the other end's state kept; ids counted from `idsFrom` (the stored J min); `'short'` under four fingers (fu 489), `'even'` for a
     span-read set. Nothing else in `stretchPart` lays out fingers.
+    - **Pins (fu 490, pinned box joints spec `2026-12-20-sloyd-pinned-box-joints-design.md`; NO schema change).** A pinned corner is TWO
+      ORDINARY hole rows, one per part: a single plain (`plainRow`: no head, tilt, point, taper, plug, opening or pin key) THROUGH bore on
+      the set's J face whose disc lies inside the set's zone (by its radius, on the set's `dim` and the thickness), at a set with no
+      `span` (`boxPinSet`, part-local). `boxPins.ts` is its ONE home: `holeFaults` judges such a bore's off-flat with THAT set's own
+      notches filled (`boxPinStock`; every other check and cut as any bore; `holeInStock`, the drawn wall, is unchanged: the wall stays
+      clipped to the part); a box-pin bore at a set is that set's joint, never an overlap of its zone (`pinOfZone`: `zoneHits`, the
+      corner planner's hole test, the store's `holesZoneRefusal`); `boxPinnedCorners` pairs the two bores at a `fingerCorners` corner
+      (one diameter, coaxial by `boreAlongAxis`) and `pegs.ts` lists ONE peg per pinned corner (nothing counted is stored, inv 55);
+      `boxPinPlan` writes them through `writeCorners` with the link post-condition. No misfit is decided here and nothing is a check kind.
 
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE
     view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`, laid over the ONE J span `dovetailSpan`** (dovetails chunk 2,

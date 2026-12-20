@@ -11,6 +11,7 @@ import { HOLE_EPS, HOLE_SEGMENTS, boardHoles, closingRadius, coneGenerator, camF
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
+import { boxPinStock } from './boxPins';
 
 /** Fu 449 (tapered sockets spec §4): the smallest radius, in inches, a reamed bore may narrow to at its far end. */
 const TAPER_CLOSES = 1 / 64;
@@ -1048,6 +1049,8 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
   const env = (h: Hole) => { let v = envelopes.get(h); if (!v) { v = holeEnvelope(h); envelopes.set(h, v); } return v; };
   const boxes = new Map<Hole, Box>();
   const box = (h: Hole) => { let v = boxes.get(h); if (!v) { v = envelopeBox(env(h)); boxes.set(h, v); } return v; };
+  const pinStock = boxPinStock(board, row);
+  const pinChecks = pinStock ? stockChecks(pinStock) : null;
   const out: HoleFault[] = [];
   for (const h of mine) {
     const e = entries.get(h) ?? null;
@@ -1055,7 +1058,9 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     if (edge && !exempt(h, e)) out.push({ index: h.index, kind: 'breaks-out', edge });
     const curve = intoCurve(board, h, e);
     if (curve) out.push({ index: h.index, kind: 'breaks-out', curve });
-    if (offFlat(checks, h, e?.cut, e)) out.push({ index: h.index, kind: 'off-flat' });
+    // Fu 490 (pinned box joints spec D3): a box-pin bore's off-flat is judged with its finger set's OWN notches filled (the
+    // partner's fingers fill them); every other check, and every other cut, as any bore.
+    if (offFlat(pinChecks ?? checks, h, e?.cut, e)) out.push({ index: h.index, kind: 'off-flat' });
     const hit = [...mine.filter((o) => o.index !== h.index), ...others].find((o) => partners?.get(h) !== o && meets(h, o, e, entries.get(o), env, box));
     if (hit) {
       const near = camFloorPast(h, hit);

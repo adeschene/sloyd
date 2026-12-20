@@ -31,7 +31,7 @@
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
 | proud allowance (what is cut past a jointed end) | `proud.ts` (inv 72); words `proudText.ts` |
-| box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `cornerTrial(BOX)`, build `generate/joints/cornerBuild.ts` `buildCorners(BOX)`, kinds `cornerKinds.ts`, fu 488, fu 501) (inv 61) |
+| box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `boxPins.ts` (pins, fu 490), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `cornerTrial(BOX)`, build `generate/joints/cornerBuild.ts` `buildCorners(BOX)`, kinds `cornerKinds.ts`, fu 488, fu 501) (inv 61) |
 | corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts`; joinery's caller (`cornerTrial(DOVETAIL)`, `buildCorners(DOVETAIL)`, `cornerKinds.ts` `DOVETAIL`, fu 501) (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
@@ -301,6 +301,13 @@ src/
 │   │                     the far corners' view, R11), panels/PlanFigure.tsx and PlansSheet.tsx (planFingerSets per piece and per definition;
 │   │                     the trio drawn once, PlansSheetSingleDraw.test.tsx). PlansSheet's `Saved views` box (fu 541): off by default, the capture loop once on check,
 │   │                     one captioned `<img>` per view after the exploded view, object URLs revoked on uncheck and unmount (PlansSheet.views.test.tsx). Dovetail socket snaps (fu 870): dovetails.snaps.test.ts
+│   ├── boxPins.ts        Pinned box joints (fu 490, inv 61), THE one home of a box pin, no → units edge: boxPinSet (the part-local bore
+│   │                     predicate), boxPinStock (holeFaults' off-flat with the set's own notches filled), pinOfZone (a pin is its set's
+│   │                     joint: zoneHits, the corner planner, the store's holesZoneRefusal), boxPinnedCorners (the pairing; pegs.ts lists
+│   │                     one peg per pinned corner), defaultPinDiameter, maxPinDiameter (whole grid steps: the printed bound is the
+│   │                     accepted one), boxPinPlan/applyBoxPins (Pin the corners, via writeCorners). Cycles holeFaults → boxPins →
+│   │                     holeFaults and boxPins ↔ cornerPlan are call-time only (no top-level reads); keep it so. boxPins.test.ts
+│   ├── boxPinText.ts     THE pinned box joint words (→ units): the field, button, refusals and the success line
 │   ├── fingerParity.ts   Box joints' even-N parity (fingerAtMaxOf), a leaf importing nothing, read by boxJoints.ts and boxJointText.ts
 │   ├── boxJointText.ts   THE box joints words (→ units: it produces strings), verbatim: the refusals (boxCutInTheWay … boxLinkSplit; uneven corners: boxOddCount, boxOddCountAny), the
 │   │                     success lines (boxJointedLines, boxLengthLine; uneven corners: boxSwapKept, boxPlainLine), fingerSetLine (the cut list's and the diagram's; a set with a `span` reads over it, "(plain wood beyond)", its edges "of the span"), the joinery

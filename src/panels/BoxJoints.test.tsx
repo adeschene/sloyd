@@ -209,3 +209,23 @@ describe('the orphaned box-joint note (fu 979)', () => {
     expect(orphanNotes()[0]).toMatch(/ Move them back together, or delete its notches below: they are shared with other parts \(copies or linked parts\), so deleting them takes them off those too\.$/);
   });
 });
+
+describe('Pin the corners (fu 490, pinned box joints spec D7)', () => {
+  it('defaults to a third of the thinnest part; pins every corner; the notes; a refusal shown verbatim', async () => {
+    open(drawer(), ...ALL);
+    await userEvent.click(button());
+    expect((screen.getByLabelText('Pin diameter') as HTMLInputElement).value).toBe('1/8"');
+    await userEvent.click(screen.getByRole('button', { name: 'Pin the corners' }));
+    expect(screen.getByText('Pinned Front and Side left with a 1/8" pin.').tagName).toBe('P');
+    expect(s().past.length).toBe(2);
+    const pins = worldParts(s().doc).flatMap((b) => b.holes.filter((r) => r.depth === 'through'));
+    expect(pins).toHaveLength(8);
+    const field = screen.getByLabelText('Pin diameter');
+    await userEvent.clear(field);
+    await userEvent.type(field, '3/8{Enter}');
+    expect(screen.queryByText(/^Pinned /)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Pin the corners' }));
+    expect(screen.getByRole('alert').textContent).toBe('A 3/8" pin is too thick for the corner of Front and Side left — at most 1/4", half the thinner part.');
+    expect(s().past.length).toBe(2);
+  });
+});
