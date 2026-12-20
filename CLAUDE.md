@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `3cc2e41e` (master: merge of `ramp-stop-893`: fu 893 narrowed, ramp stops for stopped chamfers), bundle `index-WbCwIgAj.js`, CSS `index-ChOG-bBq.css`, SCHEMA 78** (2026-12-20; `docs/rounds.md`).
 - **Rollback:** no free rollback: any earlier build REFUSES every project saved at 78 (nearest `930261b7`, `index-RVq6fSDe.js`, schema 77): export first. Each older schema boundary strands more (77 `94a25b56`, 76 `360d8e34`, 75 `0c336c50`, …): `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 893 narrowed (ramp stops) 2026-12-20, merge `3cc2e41e`, SCHEMA 78 (residue 1134 record-only, copy review 1135 owed); 490 narrowed (pinned box joints) 2026-12-20, merge `930261b7`, no schema change (residue 1132 record-only, copy review 1133 owed); 755 (Add apron Through/Wedged) 2026-12-20, merge `d8532458`, no schema change (residue 1131 ask first); 501 narrowed (through, then half-blind dovetails) 2026-12-20, merges `3d4eb505`, `863f284f`; 487/499 (proud ends) 2026-12-19, `94a25b56`, schema 77. Every closure: `docs/rounds.md`.
+- **NEXT:** fu 265 narrowed (per-project prices, SCHEMA 79) BUILT on branch `project-prices-265`, NOT merged: merging and deploying it is the user's call (it ends free rollback to `3cc2e41e`). Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 893 narrowed (ramp stops) 2026-12-20, merge `3cc2e41e`, SCHEMA 78 (residue 1134 record-only, copy review 1135 owed); 490 narrowed (pinned box joints) 2026-12-20, merge `930261b7`, no schema change (residue 1132 record-only, copy review 1133 owed); 755 (Add apron Through/Wedged) 2026-12-20, merge `d8532458`, no schema change (residue 1131 ask first); 501 narrowed (through, then half-blind dovetails) 2026-12-20, merges `3d4eb505`, `863f284f`; 487/499 (proud ends) 2026-12-19, `94a25b56`, schema 77. Every closure: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **78**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **79**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -181,7 +181,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 46. **The tree has ONE composition, ONE walk (`worldParts`); every edit goes back through `treeEdit.ts`.**
 47. **Exploded is read-only** (`edit()`, `undo`, `redo` are the gate); drawings come from `drawView`.
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles and tenons become geometry; bodies stay CONVEX.**
-49. **A custom material's KIND is in its id**; a document carries exactly the materials it uses (`pruneMaterials`).
+49. **A custom material's KIND is in its id**; a document carries exactly the materials it uses (`pruneMaterials`), and their project prices (fu 265, `projectPrices.ts`).
 50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only (the part diagram reads `pinHoles`, fu 1105). A pointed blind hole's cone (or brad spur) is its last piece (`holePieces`); `pointReach` its ONE reach (a twist cone at `pointAngle`, 135°/90°, else 118°, fu 1082); `pointHonoured` decides where a stored point is used. A far-side (exit) counterbore (fu 572, schema 65) is a third piece, role `'exit'`, found by `pieceRole` (`[0]` stays the entry head by design); `exit-blind` is judged before the entry reach test. An OPEN row's hole (fu 331, schema 69) may cross ONE edge of its face: `openNotch` is the ONE predicate; `holeInStock` is unchanged; its air reaches nothing in D4.3 (`notchClipped`, fu 1098). A REAMED row (fu 449, schema 70) carries `taper` (°); `radiusAlong`/`widest`/`coneSilhouettes`/`coneGenerator` its ONE homes; it matches no other joint; entering an end cut, `slideToCut` follows its generator (fu 1099 (e)). A PLUGGED counterbore end (fu 1085) is drawn FILLED in the finished views through ONE decider, `pluggedEnds` (`openPieces`, `airHoles` for guide hits and `stockProbe`, `holeFaults.ts`); the part diagram draws it open; a hole not in the stock draws open; a plug's top is long grain (`crossGrainPlan`, fu 1100 (b), (c)). Heads that MEET (fu 1091) are drawn and snapped as their UNION through ONE decider, `headsMeet` (`holes.ts`); `holePieces` and every judging reader unchanged. A pin's crossing of its socket or mortise (fu 1122) is ONE home, `withCrossings`; Plans and the part diagram read it only through `cavitySpan`, `boreSpan`, `crossingLoops` (fu 1122 D6).
 51. **The section cut is view state with ONE writer (`setSection`)**; caps only from `sectionCaps`; a plug in another wood is its `plugs`, every plug's glue line its `plugLines`, every plug's piece its `plugPieces` (neither in `outline`) (fu 1100 (a), (j)).
 52. **Length ↔ text only through `units/length.ts`, with the document's `Units`**; stored values are inches.
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 22369 tests (3 todo) across 844 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 22392 tests (3 todo) across 846 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

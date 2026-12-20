@@ -1,6 +1,7 @@
 # Sloyd — per-project prices (fu 265) — design
 
-Date: 2026-12-20. Status: DESIGN (Claude's pick under "Choose another feature-sized follow-up and build it"; every ruling below is
+Date: 2026-12-20. Status: BUILT 2026-12-20 on branch `project-prices-265`, SCHEMA 79, NOT merged (browser 6/6,
+`docs/browser-verification-project-prices.md`). Was DESIGN (Claude's pick under "Choose another feature-sized follow-up and build it"; every ruling below is
 Claude's call, marked D1–D10, each owed to the user). fu 265 is the lumber yield round's option C ("Per-project overrides are a later
 round", lumber yield spec §1); no index marks it ask first.
 
@@ -44,7 +45,9 @@ project carry its own price for a material, beside the kerf and the allowances i
   `This project's price per bd ft (<symbol>)` or `… per sheet (<symbol>)` (the shop currency's symbol, fu 270's
   `currencySymbol`), empty = the browser's price. Inside `EditLock` (inv 47), as kerf and the allowances. A draft field (inv 5):
   commits on blur or Enter (`priceDraft.ts`'s `parsePrice`/`keptPrice`: text, parse, keep rule); a refused text shows the field
-  invalid and commits nothing. Not in Materials & prices: that dialog is the browser's and stays enabled while exploded (fu 270 D4).
+  invalid and commits nothing. *Amended at build:* the placeholder is the browser's price as typed, `No price`, or `Not used` where
+  the browser buys the material by the piece (the field is still shown there, so a stored price can be seen and cleared); the field is
+  hidden in print (on paper the entry's note says which price was used). Not in Materials & prices: that dialog is the browser's and stays enabled while exploded (fu 270 D4).
 - **D4 The store.** `setProjectPrice(material, price: number | null)`: one `edit()` (one undo entry; refused while exploded by
   `edit()` itself); null removes the entry; an unchanged value is a no-op (the same document); refuses (returns a message, writes
   nothing) a price the loader would drop (negative, non-finite) or a material the loader would drop: one neither built-in nor
@@ -74,3 +77,10 @@ project carry its own price for a material, beside the kerf and the allowances i
 ## Rollback
 
 SCHEMA 79: every build before it REFUSES a project saved at 79 (nearest `3cc2e41e`, schema 78): export first.
+
+## Build notes
+
+- Mutation-tested (15 mutants): 14 red. M10 (the joined re-join site in `run.ts` without `prices`) is EQUIVALENT: joinery's
+  result is built from `refined`, which the first site already gave the prices; the explicit carry is kept for symmetry with
+  `stock` and `guides`, and the re-join path is pinned anyway (`run.test.ts`).
+- fu 270's spec, approach 2, amended in place (D7).
