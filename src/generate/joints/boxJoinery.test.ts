@@ -83,6 +83,18 @@ describe('the trial adds box-joint where THE planner joins the corner (D2)', () 
     expect(out.sites.filter((s) => label(doc, s).startsWith('Divider')).length).toBeGreaterThan(0);
   });
 
+  it('a face-against-edge site is never offered it, though the planner would joint that corner (D2: end into face only)', () => {
+    const doc = docOf([
+      createBoard({ id: 's', name: 'Side', posture: 'on-edge', rotation: 90, length: 12, width: 4, thickness: 0.5, position: [0, 0.5, 0] }),
+      createBoard({ id: 'bt', name: 'Bottom', posture: 'flat', rotation: 0, length: 10, width: 12, thickness: 0.5, position: [0, 0, 0] }),
+    ]);
+    const flat = flatDocument(doc);
+    const found = findSites(flat);
+    expect(found.map((s) => s.kind)).toEqual(['face-against-edge']);
+    expect(typeof boxJointPlan(doc, ['s', 'bt'], { width: 0.5, swap: false })).not.toBe('string');
+    expect(narrowSites(doc, flat, found).sites[0]!.allowed).not.toContain('box-joint');
+  });
+
   it('a part joinery leaves alone is never offered it: the front corners box-jointed already, the back corners are not', () => {
     const doc0 = drawer();
     const plan = boxJointPlan(doc0, ['f', 'l', 'r'], { width: 0.5, swap: false });
