@@ -41,6 +41,9 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
     legDepth?: number; apronDepth?: number; tenon?: number; offset?: number; tenonLength?: number; setBack?: number;
     topShoulder?: number; bottomShoulder?: number }>({});
   const [haunched, setHaunched] = useState(false);
+  // fu 755: Through (each tenon flush with its leg's far face; Tenon length is then derived, so its field is hidden) and Wedged.
+  const [through, setThrough] = useState(false);
+  const [wedged, setWedged] = useState(false);
   // The Loose tenon joint's three picks (apron loose tenon spec §5.4); everything else of the loose planner is Auto.
   const [picks, setPicks] = useState<LoosePicks>({ domino: null, material: null, ends: null });
   const materials = useStore((s) => s.doc.materials);
@@ -91,7 +94,8 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const add = () => {
     const before = useStore.getState().doc;
     const o = joint === 'tenons'
-      ? { joint: 'tenons' as const, top, width, thickness, tenon, tenonLength, offset, ...(haunched ? { haunched: true as const } : {}), ...back, ...shoulders }
+      ? { joint: 'tenons' as const, top, width, thickness, tenon, tenonLength, offset, ...(haunched ? { haunched: true as const } : {}),
+        ...(through ? { through: true as const, ...(wedged ? { wedged: true as const } : {}) } : {}), ...back, ...shoulders }
       : joint === 'loose' ? { joint: 'loose' as const, top, width, thickness, domino: picks.domino, material: picks.material, ends: picks.ends ?? null, ...back }
         : { top, width, thickness, dowels, diameter, legDepth, apronDepth: depthInApron, ...back };
     const plan = apronPlan(before, [a, b], o);
@@ -151,13 +155,26 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
                 if (v >= (thickness - tenon) / 2 - 1e-9) return APRON_TENON_OFFSET_RANGE;
                 commit('offset')(v);
               }} onErrorChange={flag('offset')} />
-            {dim('tenonLength', tenonLength)}
+            {!through && dim('tenonLength', tenonLength)}
             {atLeast0('topShoulder', topShoulder)}
             {atLeast0('bottomShoulder', bottomShoulder)}
             <label className="checkbox">
               <input type="checkbox" checked={haunched} onChange={(e) => { setHaunched(e.target.checked); setError(null); }} />
               {APRON_FIELDS.haunched}
             </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={through} onChange={(e) => { setThrough(e.target.checked);
+                // The hidden Tenon length field's refusal goes with it, as a joint switch drops an unmounted field's.
+                if (e.target.checked) setRefused(({ tenonLength: _t, ...f }) => f);
+                setError(null); }} />
+              {APRON_FIELDS.through}
+            </label>
+            {through && (
+              <label className="checkbox">
+                <input type="checkbox" checked={wedged} onChange={(e) => { setWedged(e.target.checked); setError(null); }} />
+                {APRON_FIELDS.wedged}
+              </label>
+            )}
           </>
         )}
       </div>

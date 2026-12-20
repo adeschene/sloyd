@@ -10,7 +10,7 @@ import { catalogOf } from '../document/materials';
 import { materialKind } from '../document/types';
 import { dominoMortiseRow, dominoUnpairedRow, LOOSE_ENDS_ROUND, LOOSE_ENDS_SQUARE, looseMortiseRow } from '../document/looseTenonText';
 import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisePinFaults, mortisesOf } from '../document/mortises';
-import { defaultTenon } from '../document/aprons';
+import { defaultTenon, wedgeDefaults } from '../document/aprons';
 import { floorToGrid } from '../document/stretchers';
 import { axisFrame, snapStep, snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
@@ -44,10 +44,6 @@ interface TenonDraft {
   ends?: 'round';
 }
 
-/** The wedge defaults (through-tenons spec §6.1): kerf width 1/16" (2 mm), kerf depth 3/4 of the tenon's length rounded DOWN to the grid. */
-const wedgeDefaults = (length: number, units: Units) => ({
-  wedgeDepth: floorToGrid(length * 0.75, units), wedgeKerf: isMetric(units) ? mm(2) : 1 / 16,
-});
 
 /** The wedge fields all-or-none: none when `wedges` is unset (the other two dropped, the key absent, and the wood and fat end
  *  with them: fu 1053), else each unset one at its default (the wood and fat end stay absent: the part's own, Auto). */
