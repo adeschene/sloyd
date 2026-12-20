@@ -18,7 +18,7 @@ label: let the shop pick the currency its prices are in, and print every price i
 ## Non-goals
 
 - **Converting** prices between currencies. A switch RELABELS the numbers; it never multiplies them (D5).
-- Per-project prices or currency (fu 265, a schema bump; open on its own).
+- Per-project prices or currency (fu 265, a schema bump; open on its own). *(Per-project prices DEPLOYED 2026-12-20, `fca476db`, schema 79; per-project currency is fu 1136 (b).)*
 - Decimal commas in typed prices (`12,50`): a price is still typed `12.50` (D6; residue).
 - The Generate/Refine cost estimate (`llm/types.ts`): Anthropic bills in US dollars, so it stays dollars.
 
