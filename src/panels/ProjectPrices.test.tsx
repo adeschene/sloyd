@@ -5,6 +5,7 @@ import type { CustomMaterial } from '../document/document';
 import { defaultShop, type ShopSettings } from '../document/purchase';
 import { PROJECT_PRICE_NO_MATERIAL, PROJECT_PRICE_REFUSED } from '../document/projectPrices';
 import { CutList } from './CutList';
+import { ProjectPriceField } from './ProjectPriceField';
 
 // fu 265 (project prices spec D3, D4): the Buying field and the store's one writer.
 const shop = (): ShopSettings => {
@@ -60,6 +61,18 @@ describe('the Buying field (D3)', () => {
     fireEvent.focus(f);
     fireEvent.blur(f);
     expect(useStore.getState().canUndo()).toBe(false);
+  });
+  it('the field alone: an untouched focus and blur never commits; Escape reverts without committing (inv 5)', () => {
+    const onCommit = vi.fn(() => null);
+    render(<ProjectPriceField label="P" value={14} placeholder="10" onCommit={onCommit} />);
+    const f = screen.getByLabelText('P') as HTMLInputElement;
+    fireEvent.focus(f);
+    fireEvent.blur(f);
+    fireEvent.focus(f);
+    fireEvent.change(f, { target: { value: '20' } });
+    fireEvent.keyDown(f, { key: 'Escape' });
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(f.value).toBe('14');
   });
   it('locked while exploded (inv 47)', () => {
     useStore.getState().setExplode(0.5);

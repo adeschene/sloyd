@@ -683,7 +683,8 @@ describe('runRefine — custom materials (custom materials spec §6)', () => {
     const sites = findSites(flat);
     const joined0 = paint(migrateDocument(applyJoints(flat, sites, sites.map((s) => defaultChoice(s, flat, sites))).doc), 'm-s-ash1', [ASH]);
     // A construction line rides through the joined re-join too (construction-lines spec §9: both run.ts sites).
-    const joined: SloydDocument = { ...joined0, guides: [{ id: 'l1', at: [0, 2, 3], axis: 'x' }] };
+    // fu 265 (project prices spec D9): the project's prices ride through the joined path too (a custom's with its material).
+    const joined: SloydDocument = { ...joined0, guides: [{ id: 'l1', at: [0, 2, 3], axis: 'x' }], prices: [{ material: 'm-s-ash1', price: 8 }, { material: 'oak', price: 4 }] };
     expect(flatDocument(joined).boards.some((b) => b.cuts.length > 0)).toBe(true);
     const p = plainForRefine(joined); if ('refused' in p) throw new Error(p.refused.message);
     const { client } = fakeClient([echo(p.plain)]);
@@ -693,6 +694,7 @@ describe('runRefine — custom materials (custom materials spec §6)', () => {
     expect(out.doc.guides).toEqual(joined.guides);
     expect(flatDocument(out.doc).boards.map((b) => (b as Board).material)).toEqual(['m-s-ash1', 'm-s-ash1']);
     expect(out.doc.materials).toEqual([ASH]);
+    expect(out.doc.prices).toEqual(joined.prices);
   });
 });
 
@@ -923,6 +925,17 @@ describe('runRefine — joined designs', () => {
     expect(listed.length).toBeGreaterThan(0);
     expect(listed.every((l) => l.includes('Shelf 3'))).toBe(true);
     expect(out.joints!.chosen).toBe(listed.length);
+  });
+
+  it('fu 265 (project prices spec D9): a Refine that runs joinery carries the project\'s prices (the re-join site)', async () => {
+    const priced: SloydDocument = { ...joined, prices: [{ material: 'oak', price: 4 }] };
+    const echo = plainEcho(priced);
+    const withShelf = { ...echo, parts: [...echo.parts, { ...echo.parts.find((p) => p.name === 'Shelf 1')!, name: 'Shelf 3', at: { ...echo.parts.find((p) => p.name === 'Shelf 1')!.at, y: 60 } }] };
+    const { client } = fakeClient([withShelf, { joints: [] }]);
+    const out = await go(client, priced);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(client.complete).toHaveBeenCalledTimes(2);
+    expect(out.doc.prices).toEqual(priced.prices);
   });
 
   it('joinery\'s own rounds report stage "join"; the design call\'s do not (fu 242)', async () => {
