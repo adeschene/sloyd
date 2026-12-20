@@ -10,7 +10,7 @@ describe('schema 39: Board.miterSlots (splined miters spec §3)', () => {
     migrateDocument({ ...createDocument('T'), version, boards: [{ ...base, ...(miterSlots === undefined ? {} : { miterSlots }) }, ...extra] });
   const slotsOf = (doc: { boards: unknown[] }, i = 0) => (doc.boards[i] as Board).miterSlots;
 
-  it('this build writes 45 (schemas 40 to 44 are document.v40.test.ts to document.v44.test.ts; 45 is dominoLoad.test.ts)', () => expect(CURRENT_VERSION).toBe(79));
+  it('this build writes 45 (schemas 40 to 44 are document.v40.test.ts to document.v44.test.ts; 45 is dominoLoad.test.ts)', () => expect(CURRENT_VERSION).toBe(80));
 
   it('round-trips a slot', () => {
     expect(slotsOf(at(39, [slot]))).toEqual([slot]);
@@ -48,7 +48,7 @@ describe('schema 39: Board.miterSlots (splined miters spec §3)', () => {
 
   it('a schema-38 document loads byte for byte as before (version aside), with no miterSlots key', () => {
     const doc = at(38);
-    expect(doc.version).toBe(79);
+    expect(doc.version).toBe(80);
     expect(JSON.stringify(doc.boards)).toBe(
       '[{"id":"b1","name":"Front","position":[0,0,0],"rotation":0,"length":20,"width":6,"thickness":0.75,"posture":"flat","grain":"length","material":"oak","cuts":[],"angleCuts":[],"holes":[],"curves":[],"profiles":[],"bands":[],"cornerRule":"long","hardware":[]}]',
     );

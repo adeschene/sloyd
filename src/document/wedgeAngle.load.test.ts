@@ -16,7 +16,7 @@ const lineOf = (spread: string, angle: number) => (((angle + (spread === 'thickn
 
 describe('schema 73: wedgeAngle (spec §4)', () => {
   it('this build writes 75; a 78 file is refused', () => {
-    expect(CURRENT_VERSION).toBe(79);
+    expect(CURRENT_VERSION).toBe(80);
     expect(() => migrateDocument(raw([TENON], 80))).toThrow(/newer version of Sloyd/i);
   });
 
