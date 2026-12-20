@@ -11,7 +11,7 @@ import { flatDocument, worldParts } from './tree';
 import { mapWorld } from './treeEdit';
 import { checkDesign } from './designCheck';
 import { isThrough, mortiseFaults, mortisesOf, withMortises } from './mortises';
-import { rectTenonFaults, rectTenonsOf } from './rectTenons';
+import { rectTenonFaults, rectTenonsOf, withRectTenons } from './rectTenons';
 import { mm } from './holes';
 import type { Units } from '../units/length';
 
@@ -64,6 +64,26 @@ describe('Add apron, Through (fu 755)', () => {
     const f = { top: 27, joint: 'tenons' as const, side: 'front' as const, tenons: [t, t] as const, tenonOffset: 0 };
     expect(apronReadout('A', 'B', { ...f, through: [true, false], wedged: [false, true] }, IN))
       .toBe('Between A and B, top at 27" · tenons 1/4" × 3-1/4" × 1-1/2" at each end, one end through, one end wedged, centred');
+  });
+
+  it('found back end by end: one tenon unwedged and its mortise made blind by hand read through and wedged at one end only', () => {
+    const { doc, apron } = added(table(), 'Front left', 'Front right', { ...O, through: true, wedged: true });
+    // The max end (Front right): its tenon shortened to 1" with no kerfs, its mortise blind 1-1/16" deep.
+    const legR = legNamed(doc, 'Front right');
+    const edited = mapWorld(doc, (w) => w.map((b) => {
+      if (b.id === apron.id) {
+        return withRectTenons(b, rectTenonsOf(b).map((t) => {
+          if (t.end !== 'max') return t;
+          const { wedges: _w, wedgeDepth: _d, wedgeKerf: _k, ...rest } = t;
+          return { ...rest, length: 1 };
+        }));
+      }
+      if (b.id === legR.id) return withMortises(b, mortisesOf(b).map(({ through: _t, ...m }) => ({ ...m, depth: 1 + 1 / 16 })));
+      return b;
+    }));
+    const ap = worldParts(edited).find((b) => b.id === apron.id)!;
+    const f = apronOf(worldParts(edited), ap, edited.bandTypes, edited);
+    expect(f?.joint === 'tenons' && [f.through, f.wedged]).toEqual([[true, false], [true, false]]);
   });
 
   it('Wedged cuts two kerfs per tenon at the hand section\'s defaults; metric kerfs are 2 mm', () => {
