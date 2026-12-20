@@ -23,9 +23,12 @@ is the ONE decider of layout; a width the model guesses is a refusal or a misfit
 
 **D2. Offered by trial, ADDED (not narrowed) (Claude's call).** `allowedFor`/`findSites` are unchanged. In
 `narrowSites`, after the loose trial, `boxTrial` adds `box-joint` (before `butt`) at an `end-into-face` site
-when THE planner joins that site's two parts alone on the original document (one corner, the pair itself), unless the
-site is already joined (loose / face-biscuited, fixed butt) or either part is a definition copy (`definitionCopy`, as
-the loose trial: a write-back would follow into the other placement). No ruled-out entry (a kind not offered is not
+when THE planner joins that site's two parts alone on the original document (one corner, the pair itself), unless
+either part is one joinery leaves alone (`recipes.ts` `jointed`: box joints, dovetails, tenons, mortises, slots, kerfs;
+so never at a loose-tenoned or face-biscuited site either) or a definition copy (`definitionCopy`, as the loose trial: a
+write-back would follow into the other placement). The `jointed` gate was found by the joined-Refine pin (`run.test.ts`,
+"the model adds a part meeting the kept drawer"): without it a kept box-jointed part was offered fingers, against inv 61's
+keep (its size and place, byte for byte). No ruled-out entry (a kind not offered is not
 news). Reason: offering it everywhere then narrowing would change every site list in every pinned test for nothing,
 and a project with no corner stays byte for byte. `featureAllowed` never sees the kind (the planner judges features
 in the corner region itself, inv 61).
@@ -53,7 +56,15 @@ thumb (drawer, box and chest corners take box joints where offered). The prompt/
 **D7. Refine (Claude's call, no change).** A joined Refine treats joinery-made finger sets exactly as user-made ones
 (the parts are kept whole, inv 61's guards). Not widened.
 
+**Observed (Claude's call, no code).** The planner also joints a carcase's top and bottom corners and, geometrically, a
+back panel's ends flush with a top's back edge; both are offered. The prompt's rule of thumb points at drawers, boxes
+and chests, and on a carcase (paid run 2) the model chose dados and stopped dados, no box joint. Narrowing the offer by
+a woodworking rule would put a second decider beside the planner (inv 61); not done.
+
 ## Residue
+
+- A second Add joinery on a design whose corners are partly box-jointed offers no box joint at the parts already
+  jointed (`jointed`, as every other kind): finishing a half-jointed drawer is Box joint the corners' job.
 
 - Generate/Refine authoring box joints (fu 322's grammar cost) — unchanged.
 - A linked corner whose together plan refuses is planned alone and may refuse for a link reason; no unlink fallback

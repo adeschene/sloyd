@@ -31,7 +31,7 @@
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
 | proud allowance (what is cut past a jointed end) | `proud.ts` (inv 72); words `proudText.ts` |
-| box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
+| box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `boxTrial`, build `generate/joints/boxBuild.ts` `buildBoxes`, fu 488) (inv 61) |
 | corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
@@ -1852,6 +1852,14 @@ src/
 │                     `The design already uses loose tenons.` line), `jointsRepairMessage(v, skippedLoose)` (one `Site N: the loose tenon
 │                     could not be made (…)` line per build skip; none → byte for byte as before); featureZones.ts: loose-tenon is NOT a
 │                     TrialKind (the box-trial loop skips it); recipes.ts applyJoints builds nothing for it (butt, no `applied` entry);
+│                     boxBuild.ts `buildBoxes(tree, flat, sites, choices)` (fu 488 D3, inv 41, 61): after applyJoints' write-back, before
+│                     the loose build, the sites chosen `box-joint` jointed through boxJointPlan + applyBoxJoints with `boxAuto` (the
+│                     thinnest part's `defaultFingerWidth`, `swap: false`): planned TOGETHER when the plan's corners are EXACTLY the chosen
+│                     pairs (the planner has no `only`), else per site in site order on the running doc; the plans' notes, then
+│                     `<enter> → <receive>: left as a butt — <reason>.` per refusal (`skippedBox`: repair feedback, never a violation).
+│                     alreadyJoined.ts `boxTrial` (fu 488 D2, last in `narrowSites`): ADDS `box-joint` before `butt` at an end-into-face
+│                     site the planner joints alone at its one corner; never at a `jointed` part (recipes.ts, the left-alone predicate)
+│                     or a definition copy; no ruled-out entry. `boxAuto` is the trial's and the build's options.
 │                     looseBuild.ts `buildLoose(tree, flat, sites, choices)` (fu 905 r2 D4, inv 41, 71): after the box write-back, the
 │                     chosen sites planned TOGETHER through looseTenonPlan + applyLooseTenons (links as they stand), `strays` (a part no
 │                     chosen site names; a NEW mortise whose mouth lies on an unchosen contact's face; `extra`) escalated by `planSet` /
