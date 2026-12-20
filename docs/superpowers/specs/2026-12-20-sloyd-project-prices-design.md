@@ -19,7 +19,7 @@ project carry its own price for a material, beside the kerf and the allowances i
 
 ## Non-goals (residue, fu 265's own follow-up)
 
-- By-the-piece prices (a stock size's price): the shop's sizes are browser-level and keyed by ids another browser does not share.
+- By-the-piece prices (a stock size's price): the shop's sizes are browser-level and keyed by ids another browser does not share. (*Built as fu 1136 (a), schema 81, keyed by SIZE rather than id: `2026-12-20-sloyd-piece-prices-design.md`.*)
 - A per-project currency (D7).
 - Overriding how a material is bought (mode, waste factor, rough), or the rough sizes.
 - Band-tape and hardware prices: already the project's (their types are in the document).

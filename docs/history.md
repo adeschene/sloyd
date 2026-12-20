@@ -10127,3 +10127,17 @@ Claude's pick under "Choose another feature-sized follow-up and build it": the l
 ## Lamb's tongue stops (fu 1134 (a)) — 2026-12-20
 
 Claude's pick under "choose a feature-sized task … and build it": the classic hand-cut stop for a stopped chamfer, the residue of the ramp round. A third stop kind, `runout: 'tongue'` (SCHEMA 80): beyond each station the chamfer section is scaled toward the arris by the ogee (1 + cos πu)/2 over 3 × the larger leg, tangent to the chamfer at the station and to the arris at the end. It reuses the ramp's path wholesale — the span carries `ramp: L` plus `tongue: true`, so every ramp reader (reach, testers, keys) needed no change — and only the shape asks. Convexity (inv 48) comes from slabs: in each slab the scale is affine, so each piece is the ramp's own construction. The part that looked risky, drawing it as one surface, fell out of the existing a2 machinery: tagging the slabs' chamfer-face planes with their section-edge index (the ramp's are untagged) made the smooth-pair rule join them to each other and to the band, and a branch in `runoutNormals().lineNormals` gives the true normal. The bump was forced by the 79 loader dropping the whole chamfer for an unknown `runout`; from 80 an unknown stop string refuses the project instead, so the next stop kind needs no bump. 15 mutants, all red. Browser on dev: one smooth tongue, no facet lines, words in the row, cut list and Plans. Residue 1138, copy review 1139.
+
+## Per-project piece prices (fu 1136 (a), 2026-12-20, schema 81)
+
+Claude picked this under "Choose another feature-sized follow-up and build it". It was fu 265's named non-goal: a project could
+carry its own price per bd ft or per sheet, but not a board's price where the browser buys by the piece. fu 265 left it out
+because shop sizes are keyed by browser-local ids, so P2 keys a project price by SIZE instead, read as the stock table reads it
+(1/64"). The price lives on the existing `ProjectPrice` as an optional `size` (P1), so fu 265's carriers (prune, Refine, undo)
+come for free. `projectShop` writes the price into every stock entry of that size, so the packer and the price-plan search take
+it as the browser's own price; a test pins that it changes which boards are bought. Schema 81, because an 80 build would read a
+sized price as the price per bd ft.
+
+The browser check found a gap the unit tests had not. A browser with unpriced pine stock bought a 1×6, and fu 273's note said a
+1×4 would hold the parts (no price set), but there was no field to price the 1×4. The fields now include the smaller unpriced
+sizes that note names. Pricing the 1×4 then switched the purchase to it. 12 mutants, all red.
