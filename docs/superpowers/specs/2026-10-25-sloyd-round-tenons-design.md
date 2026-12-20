@@ -284,6 +284,9 @@ on the seat's Holes section, when a tenon that was seated is not.
   `turnCandidates` never turns one. A joined Refine refuses one, as for a tilted row.
 - **Joinery and Repair refuse a part with a tenon** through the ONE decider, `joineryRefusal`, after `leaningRefusal`, in one
   sentence (my call: v1; a later chunk can rule kinds out per site instead).
+- **AMENDED (fu 460, 2026-12-20; spec `2026-12-20-sloyd-joinery-tolerates-round-tenons-design.md`):** the refusal is gone from all
+  three entries. Joinery leaves a round-tenoned part's size and place alone, keeps every pocket off a tenon's zone (`tenonZone`),
+  and a joined Refine keeps the part exactly and guards it through the re-join.
 
 ## 10. What it costs if wrong (my biggest calls)
 
