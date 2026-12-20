@@ -67,6 +67,7 @@ describe('E2: loose tenons and dowels — along the mortise face normal and the 
     const d = handLooseTableDocument();
     expect(looseTenonJoints(flatDocument(d)).length).toBeGreaterThan(0);
     const r = reachOf(at(d, 'Front right'));
+    expect(r).toBeGreaterThan(1);
     near(at(d, 'Front right'), [r, 0, 0]);
     near(at(d, 'Front left'), [-r, 0, 0]);
     near(at(d, 'Rail'), [0, 0, 0]);
@@ -79,6 +80,7 @@ describe('E2: loose tenons and dowels — along the mortise face normal and the 
     const d = applyApronPlan(t, p);
     expect(dowelPairings(flatDocument(d))).toHaveLength(2);
     const r = reachOf(at(d, 'Front right'));
+    expect(r).toBeGreaterThan(1);
     near(at(d, 'Front right'), [r, 0, 0]);
     near(at(d, 'Front left'), [-r, 0, 0]);
     near(at(d, 'Apron'), [0, 0, 0]);
