@@ -345,8 +345,8 @@ export function applyJoints(doc: FlatDocument, sites: Site[], choices: JointChoi
     if (joint === 'butt') { applied.push({ site: site.id, joint }); continue; }
     // fu 905 r2: a loose tenon is built later, through the Loose tenon planner; here it is a butt that reports nothing.
     if (joint === 'loose-tenon') continue;
-    // fu 488 D3: a box joint likewise, through Box joint the corners' planner (`buildBoxes`).
-    if (joint === 'box-joint') continue;
+    // fu 488 D3, fu 501 D3: a box joint or a dovetail likewise, through its corner planner (`buildCorners`).
+    if (joint === 'box-joint' || joint === 'dovetail') continue;
     const E = boards[site.enter];
     const R = boards[site.receive];
     const k = site.axis;

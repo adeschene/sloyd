@@ -41,6 +41,9 @@ import { MOVE_OUT_COPY } from './cornerText';
  * every sentence is `dovetailText.ts`'s, as box joints' are `boxJointText.ts`').
  */
 
+/** The default slope, 1:8 (spec §4, Global Constraints): Dovetail the corners' field's start and joinery's (fu 501 D1). */
+export const DEFAULT_DOVETAIL_SLOPE = 8;
+
 /** The pin width at the narrow end (spec §3.2, the user: fixed, never typed): 1/4" imperial, 6 mm metric. */
 export function pinWidth(units: Units): number {
   return units.display === 'metric-mm' ? 6 / 25.4 : 0.25;

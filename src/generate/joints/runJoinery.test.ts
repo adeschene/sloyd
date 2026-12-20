@@ -781,8 +781,9 @@ describe('runJoinery with holes (joinery-holes spec §3.5)', () => {
   it('JOINERY_PROMPT and JOINT_SCHEMA are unchanged', () => {
     const hash = createHash('sha256').update(JOINERY_PROMPT).update('\0').update(JSON.stringify(JOINT_SCHEMA)).digest('hex');
     // fu 905 r2 Task 1 changed both on purpose: the loose-tenon enum value, joint line and rule of thumb. fu 488 D1/D6 likewise:
-    // the box-joint enum value, joint line and rule of thumb.
-    expect(hash).toBe('466672cffe5e8da127ab26a16b8cfa75e4ed1a4a04adb82a75bd31a1d248a72c');
+    // the box-joint enum value, joint line and rule of thumb. fu 501 D1/D6: the dovetail enum value, joint line and the drawer
+    // rule of thumb split.
+    expect(hash).toBe('8917f0d4d12c4c6122f040a24313249427644ec5b61a20994e7aadc2d2c09ef7');
   });
 });
 

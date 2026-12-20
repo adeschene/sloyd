@@ -50,8 +50,8 @@ describe('allowedFor', () => {
 describe('the prompt and schema', () => {
   it('the JOINT_SCHEMA enum is the Global Constraints order', () => {
     const items = ((JOINT_SCHEMA.properties as Record<string, { items: { properties: { joint: { enum: string[] } } } }>).joints).items;
-    // fu 488 D1 added box-joint before butt.
-    expect(items.properties.joint.enum).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'rabbet', 'half-lap', 'loose-tenon', 'box-joint', 'butt']);
+    // fu 488 D1 added box-joint before butt; fu 501 D1 dovetail after it.
+    expect(items.properties.joint.enum).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'rabbet', 'half-lap', 'loose-tenon', 'box-joint', 'dovetail', 'butt']);
   });
   it('JOINERY_PROMPT carries both verbatim lines, the joint line between half-lap and butt', () => {
     const joint = '- loose-tenon: a separate tenon glued into a mortise in EACH part; neither part changes length. No sizes: the program sizes it.';

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { NO_NOTES, useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { worldParts, type Board } from '../document/document';
-import { dovetailFaults, dovetailMisfits, dovetailOrphans, dovetailPartners, dovetailPlan } from '../document/dovetails';
+import { DEFAULT_DOVETAIL_SLOPE, dovetailFaults, dovetailMisfits, dovetailOrphans, dovetailPartners, dovetailPlan } from '../document/dovetails';
 import { DOVETAIL_COUNT_MAX, dovetailsOf, hasDovetails } from '../document/dovetailModel';
 import { sharedOutsideSelection } from '../document/biscuits';
 import { dovetailOverlapNotes } from '../document/jointOverlap';
@@ -15,8 +15,8 @@ import type { Units } from '../units/length';
 import { displayNames } from '../document/tree';
 import { DimensionField } from './DimensionField';
 
-/** The default slope (spec §4, Global Constraints): 1:8. */
-const DEFAULT_SLOPE = 8;
+/** The default slope (spec §4, Global Constraints): 1:8, `DEFAULT_DOVETAIL_SLOPE` (one home with joinery's, fu 501 D1). */
+const DEFAULT_SLOPE = DEFAULT_DOVETAIL_SLOPE;
 /** A slope as typed: a plain non-negative decimal. Its range (1:4 to 1:12) is the planner's refusal after the click, never
  *  a parse error (spec §4). */
 const parseSlope = (text: string): number | null => (/^\s*\d+(\.\d+)?\s*$/.test(text) ? Number(text.trim()) : null);
