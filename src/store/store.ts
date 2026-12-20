@@ -37,7 +37,7 @@ import { copyAngleCut, sameAngleCut } from '../document/angleCuts';
 import { CUT_GEOMETRY_KEYS } from '../document/cuts';
 import { allFinite } from '../document/finite';
 import { copyCurve, sameCurve } from '../document/curves';
-import { copyProfile, sameProfile, stoppedChamferOf } from '../document/profiles';
+import { copyProfile, keptRunout, sameProfile, stoppedChamferOf } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, libraryMatch, pruneHardwareLinks, sameHardware, withHardwareLink, withRememberedHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
@@ -4041,7 +4041,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || profiles.length === 0) return null;
-      const added = profiles.map((p) => ({ ...copyProfile(p as ProfileCut), id: nextId() }));
+      // fu 893 (ramp stops spec D7): a ramp only where it is legal (`keptRunout`).
+      const added = profiles.map((p) => ({ ...keptRunout(copyProfile(p as ProfileCut)), id: nextId() }));
       const clear = jointClearRefusal(get().doc, board, { ...board, profiles: [...board.profiles, ...added] });
       if (clear) return clear;
       const slot = slotRefusal(get().doc, board, { ...board, profiles: [...board.profiles, ...added] });
@@ -4055,7 +4056,7 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       const cur = board?.profiles.find((p) => p.id === profileId);
       if (!board || !cur) return null;
-      const after: ProfileCut = { ...copyProfile(next as ProfileCut), id: profileId };
+      const after: ProfileCut = { ...keptRunout(copyProfile(next as ProfileCut)), id: profileId };   // fu 893 (D7)
       if (sameProfile(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const clear = jointClearRefusal(get().doc, board, { ...board, profiles: board.profiles.map((c) => (c.id === profileId ? after : c)) });
       if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()

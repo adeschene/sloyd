@@ -273,6 +273,23 @@ describe('Q10: saved a2 stops on a turned path (B10 for stops)', () => {
     expect(runsStraight(c)).toBe(true);
     expect(fingerprint(b)).toEqual(B1_STOPS.tightStop);
   });
+  it('fu 893 (D3): a ramp never changes the fallback; a fallen-back ramp stop builds the router\'s run-out', () => {
+    const t = tightStop();
+    const ch = { ...t.profiles[0]!, kind: 'chamfer' as const, facing: 'face' as const } as ProfileCut;
+    const ramp = { ...ch, runout: 'ramp' as const };
+    const routedPart = { ...t, profiles: [ch] }, rampPart = { ...t, profiles: [ramp] };
+    expect(stopFallsBack(routedPart, ch)).toBe(true);
+    expect(stopFallsBack(rampPart, ramp)).toBe(true);
+    const v = geometryBoard(rampPart);
+    expect(v.profiles).toEqual([]);
+    const c = v.curves.find((x) => x.id === 's')!;
+    expect((c as { span?: unknown }).span).toEqual({ lo: 0.1, hi: 30, stopLo: true, stopHi: true });
+    expect(runsStraight(c)).toBe(true);
+    expect(fallbackCause(c)).toBe('too-tight');
+    expect(viewProfileFaults(c)).toEqual([]);   // built and worded as a2 built it (the routed twin's view, as above)
+    // the stored ramp is still the authoring fault, so the row says why it is not built
+    expect(profileFaults(rampPart, ramp).map((f) => f.kind)).toEqual(['too-tight', 'ramp-swept']);
+  });
   it('I2\'s pair: the stop runs straight, the End to end builds swept, every reader equals b1', () => {
     const b = i2Pair();
     const view = geometryBoard(b);

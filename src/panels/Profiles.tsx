@@ -5,7 +5,7 @@ import {
   profileOf, profileToFields, uvDims, DEFAULT_PROFILE_EDGE, PROFILE_EDGES, PROFILE_KINDS,
 } from '../document/document';
 import type { Board, CutFrom, Dimension, ProfileCut, ProfileEdge, ProfileEnd, ProfileFields, ProfileKind, ProfileSide } from '../document/document';
-import { PROFILE_KIND_LABEL, stoppedSeed, canonicalRun, endPos, endToEnd, fallbackCause, oneSide, profileFaults, runDim, runsStraight, travelSign, viewProfileFaults, type ProfileFault } from '../document/profiles';
+import { PROFILE_KIND_LABEL, keptRunout, stoppedSeed, canonicalRun, endPos, endToEnd, fallbackCause, oneSide, profileFaults, runDim, runsStraight, travelSign, viewProfileFaults, type ProfileFault } from '../document/profiles';
 import { throughConsistent } from '../document/profilePath';
 import { curveFaultText, curveLine, profileFaultNote, runsStraightNote, sweptLine } from '../document/curveText';
 import { endWord } from '../document/holeText';
@@ -40,6 +40,8 @@ const PRESET_EDGES: readonly ProfileEdge[] = [...PROFILE_EDGES].sort((a, b) => {
 });
 type RunKind = 'through' | 'stopped' | 'loop';
 const RUN_LABEL: Record<RunKind, string> = { through: 'End to end', stopped: 'Stopped', loop: 'All round' };
+/** fu 893 (ramp stops spec D8): a stopped chamfer's stop kinds. */
+const STOPS_LABEL = { routed: 'Routed', ramp: 'Ramp' } as const;
 type StationRun = { start: ProfileEnd; end: ProfileEnd };
 /** The End to end run on `side` (the form `isSwept` judges a side by). */
 const throughRun = (side: ProfileSide): StationRun => ({ start: { side: { ...side }, through: 'min' }, end: { side: { ...side }, through: 'max' } });
@@ -137,12 +139,17 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
     const reSide = (e: ProfileEnd): ProfileEnd => ({ ...e, side: { ...ns.start.side } });
     return { ...next, run: canonicalRun(stored_, next.face, { start: reSide(run.start), end: reSide(run.end) }) };
   };
+  /** fu 893 (ramp stops spec D7): every row edit is built from the chunk-1 fields, which know nothing of the Stops, so it
+   *  carries the stored `runout` unless it sets one itself (the Stops select: 'ramp', or the key set to undefined for Routed);
+   *  `keptRunout` then drops a ramp the edit makes illegal (End to end, All round, another kind). */
+  const carry = (next: Next): Next => keptRunout('runout' in next || profile.runout === undefined ? next : { ...next, runout: profile.runout });
   /** The refusal for `next` (nothing stored), or null: a profile fault it ADDS — its own first, in the row's words, then any
    *  other profile's on the part, named as Curves names it (`curveEditRefusal`; Task 3's ledger 3: a two-side run never
    *  falls back, so it could fault a neighbour) — then, for a straight next, chunk 1's curve and hole refusals, or, for a
    *  swept next, the hole refusal alone (a swept profile has no chunk-1 curve). Every profile is judged before and after,
    *  by fault (an overlap by which profile it overlaps, R14). */
-  const refuse = (next: Next, control: Control | null): string | null => {
+  const refuse = (raw: Next, control: Control | null): string | null => {
+    const next = carry(raw);
     const mine: ProfileCut = { ...next, id: profile.id };
     const after: Board = { ...stored_, profiles: stored_.profiles.map((x) => (x.id === profile.id ? mine : x)) };
     // In the order the sentences were chosen before R14: a new fault KIND of its own, then another profile's (named), and only
@@ -162,7 +169,8 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
     return refusalFor(board, curve, nextCurve, control, after) ?? mortiseRefusal(stored_, after, bandTypes);
   };
   /** Tries the edit: the refusal text when it is refused (nothing stored), else null. */
-  const attempt = (next: Next, control: Control | null): string | null => {
+  const attempt = (raw: Next, control: Control | null): string | null => {
+    const next = carry(raw);
     const refused = refuse(next, control);
     if (refused) return refused;
     setError(null);
@@ -272,6 +280,11 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
   const runKeys: readonly RunKind[] = ['through', 'stopped', 'loop'];
   const runNow: RunKind = loop ? 'loop' : stopped ? 'stopped' : 'through';
   const runR = useReasons(key, board, runKeys, runNow, (k) => refuse(withRun(k), null));
+  // fu 893 (ramp stops spec D8): a stopped chamfer's Stops, Routed (the router's run-out) or Ramp (hand-cut ramps).
+  const stopsKeys = ['routed', 'ramp'] as const;
+  const { id: _id, ...bare } = profile;
+  const withStops = (k: (typeof stopsKeys)[number]): Next => ({ ...bare, runout: k === 'ramp' ? 'ramp' : undefined });
+  const stopsR = useReasons(key, board, stopsKeys, profile.runout === 'ramp' ? 'ramp' : 'routed', (k) => refuse(withStops(k), null));
   const opt = (reasons: Partial<Record<string, string>>, key: string, label: string) => {
     const why = reasons[key];
     return <option key={key} value={key} disabled={why !== undefined}>{why ? `${label} — ${why}` : label}</option>;
@@ -356,6 +369,15 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
             {runKeys.map((k) => opt(runR.reasons, k, RUN_LABEL[k]))}
           </select>
         </div>
+        {stopped && p.kind === 'chamfer' && (
+          <div className="field">
+            <label htmlFor={`profile-stops-${profile.id}`}>Stops</label>
+            <select id={`profile-stops-${profile.id}`} className="input" value={profile.runout === 'ramp' ? 'ramp' : 'routed'} {...stopsR.focus}
+              onChange={(e) => set(withStops(e.target.value as (typeof stopsKeys)[number]))}>
+              {stopsKeys.map((k) => opt(stopsR.reasons, k, STOPS_LABEL[k]))}
+            </select>
+          </div>
+        )}
         {ends && (
           // min 0, not DimensionField's own greater-than-zero: 0 is the min end itself (a through end, F4).
           <>

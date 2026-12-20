@@ -538,8 +538,13 @@ export type { Section, SectionAxis } from './section';
  * Document-level, no step (absent means off). Harm a v76 build would do: its loader rebuilds `stock` key by key and drops `proud`;
  * the next autosave erases it, and the cut list, Buying and nesting silently go back to flush sizes: every jointed part bought and
  * cut short of proud. So a v77 file must be refused by a v76 build.
+ * v78 (fu 893, ramp stops spec D6, D7): a chamfer profile may carry `runout: 'ramp'` (hand-cut ramp stops; only on a chamfer
+ * whose run has a station end, else the PROFILE is dropped). No step: absent, a stop is the router's run-out.
+ * Harm a v77 build would do: `validateProfiles` rebuilds a chamfer from its known keys and drops `runout` without a word, so
+ * the model shows the router's cone where the user chose a ramp (different wood past every stop: the ramp reaches 2 × the leg,
+ * the cone 0.433" on a 1/4" chamfer), and the next autosave erases the choice. So a v78 file must be refused by a v77 build.
  */
-export const CURRENT_VERSION = 77;
+export const CURRENT_VERSION = 78;
 
 export class DocumentError extends Error {
   /**
@@ -1396,6 +1401,9 @@ function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dim
     if (kind === 'thumbnail' || kind === 'chamfer' ? p.fillet !== undefined : !(finite(p.fillet) && p.fillet >= 0)) continue;
     if (kind === 'bead' && !((p.fillet as number) > 0)) continue;
     if (typeof r !== 'object' || r === null) continue;
+    // fu 893 (ramp stops spec D7, schema 78): `runout` is 'ramp' on a chamfer whose run has a station end; else malformed.
+    if (p.runout !== undefined && (p.runout !== 'ramp' || kind !== 'chamfer' || 'loop' in r)) continue;
+    const ramp = p.runout === 'ramp' ? { runout: 'ramp' as const } : {};
     const leg = kind === 'chamfer' && p.depth !== undefined && p.depth !== p.size ? { depth: p.depth as number } : {};
     const fields = { kind, size: p.size, ...(kind === 'thumbnail' ? { depth: p.depth as number } : kind === 'chamfer' ? leg : { fillet: p.fillet as number }) };
     const sym = !profileAsymmetric(fields);
@@ -1409,9 +1417,10 @@ function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dim
     const e = endOf(r.end);
     if (!s || !e) continue;
     if ('through' in s && 'through' in e && s.through === e.through) continue;   // one end out through each end face
+    if (p.runout !== undefined && 'through' in s && 'through' in e) continue;   // fu 893: a ramp needs a station end
     out.push({
       id: takeId(p.id, seen), face: p.face as CutFrom, ...fields, facing,
-      run: canonicalRun(dims, p.face as CutFrom, { start: s, end: e }),
+      run: canonicalRun(dims, p.face as CutFrom, { start: s, end: e }), ...ramp,
     });
   }
   return out;

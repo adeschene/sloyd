@@ -90,6 +90,7 @@ export function sectors(r: number): number {
 export function runoutPieces(board: Pick<Board, Dimension>, c: ViewCurve): { planes: Half[]; onArc: boolean[]; edge: ([number, number] | null)[]; runout: 'lo' | 'hi' }[] {
   const span = spanOf(c);
   if (!span || (!span.stopLo && !span.stopHi)) return [];
+  if (span.ramp !== undefined) return rampPieces(board, c, span.ramp);
   const f = sectionFrame(board, c);
   const sec = profileSection(board, c);
   const outlineEdge = (p: P2, q: P2) => outlineRun(sec.pts, p, q);
@@ -146,6 +147,46 @@ export function runoutPieces(board: Pick<Board, Dimension>, c: ViewCurve): { pla
         out.push({ planes: [...wedge, ...planes], onArc: [false, false, ...edges.map((e) => e.arc)],
           edge: [null, null, ...edges.map((e) => e.index)], runout: end });
       }
+    }
+  }
+  return out;
+}
+
+/**
+ * A ramp-stopped chamfer's ramps (fu 893, ramp stops spec D2, D4): beyond each stop by x in [0, L] the waste is the section
+ * scaled toward the arris (s, t) = (0, 0) by (1 − x/L). Each convex piece of the section (the chamfer's one triangle) is a
+ * convex cone: its edges with ns·s + nt·t + c·(1 − x/L) >= 0, and the stop plane x >= 0 — a tetrahedron, convex (inv 48).
+ * Every plane is a plain cut: no arc, no section-edge name, so the ramp creases against the chamfer and the part's faces and
+ * takes a flat normal. Tagged with its end only for the piece type.
+ */
+function rampPieces(board: Pick<Board, Dimension>, c: ViewCurve, L: number): { planes: Half[]; onArc: boolean[]; edge: ([number, number] | null)[]; runout: 'lo' | 'hi' }[] {
+  const span = spanOf(c)!;
+  const f = sectionFrame(board, c);
+  const sec = profileSection(board, c);
+  const lift = (nk: number, nu: number, nv: number, d: number): Half => {
+    const N: V3 = [0, 0, 0];
+    N[f.k] = nk; N[f.iu] = nu; N[f.iv] = nv;
+    const l = Math.hypot(nk, nu, nv);
+    return { n: [N[0] / l, N[1] / l, N[2] / l], d: d / l };
+  };
+  const out: { planes: Half[]; onArc: boolean[]; edge: ([number, number] | null)[]; runout: 'lo' | 'hi' }[] = [];
+  const ends: ('lo' | 'hi')[] = [...(span.stopLo ? ['lo' as const] : []), ...(span.stopHi ? ['hi' as const] : [])];
+  for (const end of ends) {
+    const fwd = end === 'lo' ? -1 : 1;
+    const station = end === 'lo' ? span.lo : span.hi;
+    for (const { pts } of convexPieces(sec.pts, sec.arc)) {
+      const planes: Half[] = [lift(fwd, 0, 0, -fwd * station)];   // x = fwd·(x_k − station) >= 0
+      pts.forEach((p, i) => {
+        const q = pts[(i + 1) % pts.length]!;
+        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (l < 1e-14) return;
+        const ns = -(q[1] - p[1]) / l, nt = (q[0] - p[0]) / l;
+        const k0 = -(ns * p[0] + nt * p[1]);
+        // ns·s + nt·t + k0·(1 − x/L) with s = uOut·(uEdge − x_iu), t = vIn·(x_iv − vFace), x = fwd·(x_k − station).
+        planes.push(lift(-k0 * fwd / L, -ns * f.uOut, nt * f.vIn,
+          k0 + ns * f.uOut * f.uEdge - nt * f.vIn * f.vFace + (k0 * fwd * station) / L));
+      });
+      out.push({ planes, onArc: planes.map(() => false), edge: planes.map(() => null), runout: end });
     }
   }
   return out;
@@ -243,13 +284,24 @@ export function profileWasteTester(board: Pick<Board, Dimension>, c: ViewCurve):
     const run = p[f.k];
     const beyond = span && run < span.lo && axes.lo ? axes.lo : span && run > span.hi && axes.hi ? axes.hi : null;
     if (!beyond) return inPolygonClosed(pts, [s, t]);
+    if (span!.ramp !== undefined) return inRamp(pts, s, t, Math.abs(run - beyond.run), span!.ramp);
     const rho = Math.hypot(run - beyond.run, p[f.iu] - beyond.u);
     return inPolygonClosed(pts, [rho - BEARING, t]);
   };
 }
 
+/** Ramp stops (fu 893, D2), from the definition: x past the stop, (s, t) in the section scaled by (1 − x/L) toward the arris
+ *  (closed; at x = L only the arris itself). */
+function inRamp(pts: readonly P2[], s: number, t: number, x: number, L: number): boolean {
+  const k = 1 - x / L;
+  if (k <= 1e-12) return Math.abs(s) <= CURVE_EPS && Math.abs(t) <= CURVE_EPS && x <= L + CURVE_EPS;
+  return inPolygonClosed(pts as P2[], [s / k, t / k]);
+}
+
 /** The reach of a stop's run-out along the run: BEARING plus the section's widest s (P14). */
 export function runoutReach(board: Pick<Board, Dimension>, c: ViewCurve): number {
+  const ramp = spanOf(c)?.ramp;
+  if (ramp !== undefined) return ramp;   // fu 893 (D4): a ramp reaches its length past the stop
   return BEARING + Math.max(...profileSection(board, c).pts.map((q) => q[0]));
 }
 
@@ -267,6 +319,8 @@ export function profileAirTester(board: Pick<Board, Dimension>, c: ViewCurve): (
     const t = f.vIn * (p[f.iv] - f.vFace);
     const run = p[f.k];
     const beyond = span && run < span.lo && axes.lo ? axes.lo : span && run > span.hi && axes.hi ? axes.hi : null;
+    // fu 893 (D4): a ramp is plain cut faces only (a chamfer's section has no arc), so its air is its waste.
+    if (beyond && span!.ramp !== undefined) return inRamp(pts, s, t, Math.abs(run - beyond.run), span!.ramp);
     const q: P2 = beyond ? [Math.hypot(run - beyond.run, p[f.iu] - beyond.u) - BEARING, t] : [s, t];
     if (!inPolygonClosed(pts, q)) return false;
     return !pts.some((a, i) => arc[i] && distToSegment(q, a, pts[(i + 1) % pts.length]!) <= CURVE_EPS);

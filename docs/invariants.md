@@ -2029,6 +2029,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     store a shoulder or a "between the shoulders" marker, and never widen `worldOf` to a `start`-bearing curve.** A corner with a
     `start` never collapses (R11): four Rounded corners on a part tenoned at one end (two at the shoulder, two at the plain end),
     or at both ends, are separate lines, never "Round all four corners".
+    **A chamfer's RAMP stops (fu 893, schema 78, spec `2026-12-20-sloyd-ramp-stops-design.md`) are `ProfileCut.runout: 'ramp'`,
+    carried into the view ONLY by `profileSpan` as `CurveSpan.ramp` (the length L = 2 × the larger leg, derived, never stored).**
+    Beyond each station by x in [0, L] the waste is the section scaled toward the arris by (1 − x/L): one convex tetrahedron per
+    stop (inv 48), its planes untagged (a plain cut: it creases and takes a flat normal). Every reader of a span that applies a
+    run-out branches on `ramp` beside `square`: `runoutPieces`, `profileWasteTester` (the oracle), `profileAirTester`,
+    `runoutReach` (= L). Chamfer only, on a run with a station end (the loader DROPS any other; the store's add and update
+    normalise through `keptRunout`; the Profiles row carries the stored key through every rebuilt edit). On a swept-shaped or
+    two-side run it is the AUTHORING fault `ramp-swept` (decided on the shape in `profileFaults`, never in a straight or phase-1
+    judgement, so a ramp never changes a stop's fallback; a stored one is noted, the swept stop builds the router's, and a
+    fallen-back one's view span carries no ramp). `runout` is in `PROFILE_FIELDS` (inv 40) and `curveValues` appends `,ramp:L`.
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

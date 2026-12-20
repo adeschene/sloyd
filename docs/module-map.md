@@ -1202,7 +1202,9 @@ src/
 │   │                     arris, an overlong leg or a swept side), ProfileEdge/PROFILE_EDGES (8: long edges and ends, never through
 │   │                     the thickness), profileCurve (THE writer), profileFields (THE reader: rewrite + exact sameCurve; a thumbnail with
 │   │                     depth = size reads as a Roundover), profileAsymmetric (symmetric kinds stored at facing 'v'), defaultProfile
-│   │                     (scaled per axis), DEFAULT_PROFILE_EDGE; the stored form (schema 18): PROFILE_FIELDS, profileValues/sameProfile/
+│   │                     (scaled per axis), DEFAULT_PROFILE_EDGE; fu 893: keptRunout (a chamfer's `runout: 'ramp'` kept only on a run with a
+│   │                     station end; the store's add/update and the Profiles row normalise through it), profileSpan's `ramp`, the
+│   │                     `ramp-swept` fault; the stored form (schema 18): PROFILE_FIELDS, profileValues/sameProfile/
 │   │                     copyProfile, endToEnd, profileToFields/profileFromFields (v is always thickness: face = vFrom, side = u at
 │   │                     uFrom, facing v ↔ 'face'), profileAsCurve (THE profile → geometry step), profileOf (the migration's reader),
 │   │                     mirrorProfile (flag flips; a station run swaps on every mirror), geometryBoard (THE geometry view: curves then
@@ -1280,7 +1282,9 @@ src/
 │   │                     exact on every sector ray, so no step at the station), profileWasteContains/profileWasteTester (the closed
 │   │                     oracle), profileAirTester (stockProbe's open form, P3), runoutNormal(s) (smooth shading), runoutReach (P14);
 │   │                     b2: StopFrame ({at, F, N, end}: the station's MODEL chord, Q12), stopAxis (`at − BEARING·N`), stopRunoutPieces (a2's
-│   │                     inscribed sectors in that frame; a2's functions untouched), stopRunoutNormals (the revolved normal about stopAxis)
+│   │                     inscribed sectors in that frame; a2's functions untouched), stopRunoutNormals (the revolved normal about stopAxis);
+│   │                     fu 893 ramp stops: a span's `ramp` (L) branches runoutPieces (rampPieces: the section scaled to the arris, one
+│   │                     tetrahedron per stop, untagged planes), the waste and air testers (inRamp) and runoutReach (= L)
 │   ├── curveText.ts      curveLine/curveLines (THE bench lines; four equal corners collapse; four equal unfaulted profiles on one face
 │   │                     collapse — a stopped profile never; profileName, filletWords), curveFaultText, profileFaultText / profileFaultNote
 │   │                     (THE fault words) (→ units); b1: sweptLine (`<name> all round <face>`, `, round the corner(s)`, `, top on the

@@ -116,6 +116,8 @@ export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
   'runs-off': 'Runs off the part — reduce the size first.',
   'too-tight': 'Too tight for the curve — reduce the size first.',
   'chamfer-full': CHAMFER_FULL_REFUSAL,
+  // fu 893 (ramp stops spec D3, D8)
+  'ramp-swept': 'A ramp stop needs a straight edge — use Routed stops on a shaped edge.',
 };
 
 /** Each stored profile's fault kinds as JUDGED (`profileFaults`, swept where swept-shaped — never the view's straight
@@ -180,6 +182,8 @@ export function curveEditRefusal(f: ProfileFault, p: ProfileCut): string {
     // A curve edit that straightens the side under a following End to end chamfer (C4; copy review fu 897, I-1): the remedy
     // aimed at the chamfer, as the other cases aim theirs — never the row's "add it under Angles".
     case 'chamfer-full': return `${w[0]!.toUpperCase()}${w.slice(1)} would run the whole length of a straight edge — stop it short of an end first.`;
+    // fu 893: a curve edit that shapes the side under a ramp-stopped chamfer.
+    case 'ramp-swept': return `${w[0]!.toUpperCase()}${w.slice(1)} has ramp stops, which need a straight edge — set its Stops to Routed first.`;
   }
 }
 

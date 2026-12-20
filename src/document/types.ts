@@ -269,6 +269,9 @@ export interface ProfileCut {
   /** asymmetric kinds: the profile's top on the broad face or on the side face; symmetric kinds: always 'face' */
   facing: 'face' | 'edge';
   run: ProfileRun;
+  /** fu 893 (ramp stops spec D1, schema 78): a chamfer's stops are hand-cut RAMPS, the section scaled down to the arris
+   *  beyond each station (`rampLength`). Only on a chamfer whose run has a station end; absent: the router's run-out. */
+  runout?: 'ramp';
 }
 
 /**
