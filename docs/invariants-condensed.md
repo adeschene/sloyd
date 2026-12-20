@@ -325,7 +325,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they
     are each other's inverse** (box-joint-free is byte for byte as before). The recogniser reads SHAPE.
     **One layout per corner, exact complements to 1e-9**; compare PLANNED parameters, never recognised ones. **The write-back
-    is `writeBackParts` (`keepWorld`), never `mapWorld`; its link post-condition refuses a split link.** Every refusal before `edit()`; ONE undo entry. **Joinery leaves the size and place of any box-jointed part alone; Refine keeps box-jointed parts
+    is `writeBackParts` (`keepWorld`), never `mapWorld`; its link post-condition refuses a split link.** Every refusal before `edit()`; ONE undo entry. **Joinery leaves the size and place of any box-jointed part alone, and CHOOSES a box joint only through THE planner (fu 488: `boxTrial` adds `box-joint` at end-into-face sites the planner joints, never at a `jointed` part or a definition copy; `buildBoxes` writes it after `applyJoints`; no sizes from the model); Refine keeps box-jointed parts
     and ASSEMBLIES whole; finger sets are claimed BEFORE the gate**; a joined Refine fixes every
     NEW site touching a kept part as BUTT and **(c)** returns the design UNJOINED when the
     re-join would change a kept part (`changedKept`; one not box-jointed or dovetailed may have joinery POCKETS re-cut). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a

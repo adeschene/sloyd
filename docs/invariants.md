@@ -3005,6 +3005,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       a part stays allowed unless it reaches a finger set's zone (fu 662, as a dovetailed part's, inv 62: `intoCornerJoints`, a PROBE
       pocket judged by the store's own `fingerCutInZone`, so a set's own cuts and a groove running through the end by the set's depth
       join), skipped or its unit refused with the same sentence; a half-lap notch likewise. A skipped site is never a loss of the fingers.
+    - **Joinery may CHOOSE a box joint, only through THE planner (fu 488, 2026-12-20).** `box-joint` is a joinery kind with no
+      sizes (`boxAuto`: the thinnest part's `defaultFingerWidth`, `swap: false`). It is ADDED to a site's `allowed` by
+      `narrowSites`' last step, `boxTrial` (`generate/joints/alreadyJoined.ts`), at END-INTO-FACE sites only, where `boxJointPlan`
+      joints that site's pair (the candidates planned TOGETHER, a pair offered when it is one of the plan's corners; each alone on a
+      refusal), never where either part is `jointed` (`recipes.ts`, the left-alone predicate above) or a definition copy; never a
+      ruled-out entry. `applyJoints` skips a chosen box joint; `buildBoxes` (`generate/joints/boxBuild.ts`) writes it through
+      `boxJointPlan` + `applyBoxJoints` after `applyJoints`, before the loose build: together when the plan's corners are EXACTLY the
+      chosen pairs (the planner has no `only`), else per site; a refusal leaves the site butt with a note and a repair line, never a
+      violation (inv 41). No finger layout is decided anywhere else. A joined Refine keeps such parts as it keeps hand-made ones
+      (fu 1130: one that also took a joinery pocket comes back unjoined, the (c) guard; ask first).
     - **Refine keeps box-jointed parts and box-jointed ASSEMBLIES whole** (`keepsExactly`, `keptParts`; inv 56): the part (root) or
       the whole assembly, its definition (every part, jointed or not) and every placement, comes back exactly as stored,
       FIRST, before the load gate (so the first-wins repairs, invs 33 and 8, keep the user's names); a model loose part or
