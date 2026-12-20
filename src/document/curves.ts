@@ -36,8 +36,10 @@ const FIELD_TEXT: { [K in keyof typeof CURVE_FIELDS]: (v: CurveCut[K]) => string
 
 /** VIEW-ONLY (P18): a stopped profile's extent along `through` in the geometry view; never stored, never validated.
  *  `square` (round tenons spec §7): every stop is a plain wall square to `through` — a tenon's shoulder — with NO router
- *  run-out; past a stop is wood. Absent on every profile's span, so their values and geometry are as before. */
-export interface CurveSpan { lo: number; hi: number; stopLo: boolean; stopHi: boolean; square?: true }
+ *  run-out; past a stop is wood. Absent on every profile's span, so their values and geometry are as before.
+ *  `ramp` (fu 893, ramp stops spec D4): a chamfer's stops are hand-cut ramps of this length (inches) along `through`, the
+ *  section scaled down to the arris beyond each stop (`runout.ts`); set only by `profileSpan`. Absent: the router's run-out. */
+export interface CurveSpan { lo: number; hi: number; stopLo: boolean; stopHi: boolean; square?: true; ramp?: number }
 export type ViewCurve = CurveCut & { span?: CurveSpan };
 export const spanOf = (c: Omit<CurveCut, 'id'>): CurveSpan | undefined => (c as ViewCurve).span;
 /** A view curve whose stops are square walls with no run-out (`CurveSpan.square`: a round tenon's waste). Every reader of a
@@ -49,7 +51,7 @@ export const squareSpan = (c: Omit<CurveCut, 'id'>): boolean => spanOf(c)?.squar
 export function curveValues(c: Omit<CurveCut, 'id'>): string {
   const base = CURVE_KEYS.map((k) => (FIELD_TEXT[k] as (v: unknown) => string)(c[k])).join('|');
   const span = spanOf(c);
-  return span ? `${base}|span:${num(span.lo)},${num(span.hi)},${span.stopLo ? 1 : 0},${span.stopHi ? 1 : 0}${span.square ? ',square' : ''}` : base;
+  return span ? `${base}|span:${num(span.lo)},${num(span.hi)},${span.stopLo ? 1 : 0},${span.stopHi ? 1 : 0}${span.square ? ',square' : ''}${span.ramp !== undefined ? `,ramp:${num(span.ramp)}` : ''}` : base;
 }
 
 /** Exact equality on every CURVE_FIELDS field (stored values, invariant 18). */

@@ -39,6 +39,8 @@ export function profileFaultText(f: ProfileFault): string {
     case 'runs-off': return 'it runs off the part';
     case 'too-tight': return 'it is too tight for the curve';
     case 'chamfer-full': return 'runs the whole length of a straight edge, the same cut as an Angles chamfer';
+    // fu 893 (ramp stops spec D3, D8): a stored ramp on a shaped edge, which builds the router's run-out there.
+    case 'ramp-swept': return 'has ramp stops, which need a straight edge';
   }
 }
 
@@ -53,6 +55,8 @@ export function runsStraightNote(kind: ProfileFault['kind']): string {
     case 'runs-off': case 'stop-off': return 'Runs straight: it would run off the part if it followed the curve.';
     // Never a cause: chamfer-full is decided on the shape, so a swept-shaped run (the only kind that falls back) never has it.
     case 'chamfer-full': return RUNS_STRAIGHT_NOTE;
+    // Never a cause either: decided on the shape, never by the swept judgement's fit.
+    case 'ramp-swept': return RUNS_STRAIGHT_NOTE;
   }
 }
 /**
@@ -70,6 +74,7 @@ export function profileFaultNote(f: ProfileFault): string {
     case 'runs-off': return `${cap(t)} at this size.`;
     // C4: not a size's doing (a station never becomes through), so no clause.
     case 'chamfer-full': return `${cap(t)}.`;
+    case 'ramp-swept': return `${cap(t)}.`;
   }
 }
 
@@ -87,8 +92,10 @@ function spanWords(c: CurveCut, units: Units): string {
   if (!span) return '';
   const lo = span.stopLo ? formatLength(span.lo, units) : `the ${c.through} min end`;
   const hi = span.stopHi ? formatLength(span.hi, units) : `the ${c.through} max end`;
-  return `, from ${lo} to ${hi} (stopped)`;
+  return `, from ${lo} to ${hi} ${stoppedWord(span.ramp !== undefined)}`;
 }
+/** fu 893 (ramp stops spec D8): the stopped run's closing words, THE one home: a ramp-stopped chamfer says so. */
+const stoppedWord = (ramp: boolean) => (ramp ? '(stopped, ramped)' : '(stopped)');
 
 /** A profile's short words (spec §4): THE one home, read by the bench line and the Plans key. */
 type ProfileWords = Pick<ProfileFields, 'kind' | 'size' | 'depth' | 'fillet'>;
@@ -217,7 +224,7 @@ export function stopWords(view: Pick<Board, Dimension>, p: ProfileCut, units: Un
   const one = (e: ProfileEnd) => ('through' in e ? `the ${rd(e)} ${e.through} ${endWord(rd(e))}` : formatLength(endPos(view, e), units));
   if (oneSide(p.run)) {
     const [lo, hi] = endPos(view, start) <= endPos(view, end) ? [start, end] : [end, start];
-    return `, from ${one(lo)} to ${one(hi)} (stopped)`;
+    return `, from ${one(lo)} to ${one(hi)} ${stoppedWord(p.runout === 'ramp')}`;
   }
   const at = (e: ProfileEnd) => `${sideName(e.side)} at ${'through' in e ? `its ${rd(e)} ${e.through} ${endWord(rd(e))}` : formatLength(endPos(view, e), units)}`;
   const i = sideIndex(start.side), j = sideIndex(end.side);

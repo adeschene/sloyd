@@ -162,7 +162,7 @@ export function defaultProfile(board: Pick<Board, Dimension>, kind: ProfileKind,
 
 /** Every ProfileCut field but `id`, compared exactly (invariant 40's table, checked against the type). */
 export const PROFILE_FIELDS = {
-  face: true, kind: true, size: true, depth: true, fillet: true, facing: true, run: true,
+  face: true, kind: true, size: true, depth: true, fillet: true, facing: true, run: true, runout: true,
 } as const satisfies Record<Exclude<keyof ProfileCut, 'id'>, true>;
 export const PROFILE_KEYS = Object.keys(PROFILE_FIELDS) as (keyof typeof PROFILE_FIELDS)[];
 const pnum = (n: number) => (Object.is(n, -0) ? '-0' : String(n));
@@ -170,10 +170,12 @@ const endText = (e: ProfileEnd) => `${e.side.across}:${e.side.from}:${'through' 
 
 /** One profile's comparable value, exact, in PROFILE_KEYS order (a shape's grouping signature reads it). */
 export function profileValues(p: Omit<ProfileCut, 'id'>): string {
-  return PROFILE_KEYS.map((k) => {
-    if (k === 'run') return 'loop' in p.run ? 'loop' : `${endText(p.run.start)}>${endText(p.run.end)}`;
+  // fu 893: `runout` is appended only when present, so every profile without one keeps its value byte for byte.
+  return PROFILE_KEYS.flatMap((k) => {
+    if (k === 'run') return ['loop' in p.run ? 'loop' : `${endText(p.run.start)}>${endText(p.run.end)}`];
     const v = p[k];
-    return v === undefined ? '-' : typeof v === 'number' ? pnum(v) : v;
+    if (k === 'runout') return v === undefined ? [] : [`runout:${v}`];
+    return [v === undefined ? '-' : typeof v === 'number' ? pnum(v) : v];
   }).join('|');
 }
 type Idless = Omit<ProfileCut, 'id'> & { id?: string };
@@ -326,14 +328,39 @@ export function profileSpan(board: Pick<Board, Dimension>, p: ProfileCut): Curve
   const a = endPos(board, p.run.start);
   const b = endPos(board, p.run.end);
   const [lo, hi] = a <= b ? [p.run.start, p.run.end] : [p.run.end, p.run.start];
-  return { lo: Math.min(a, b), hi: Math.max(a, b), stopLo: !('through' in lo), stopHi: !('through' in hi) };
+  const ramp = p.kind === 'chamfer' && p.runout === 'ramp' ? { ramp: rampLength(p) } : {};
+  return { lo: Math.min(a, b), hi: Math.max(a, b), stopLo: !('through' in lo), stopHi: !('through' in hi), ...ramp };
+}
+
+/** A ramp stop's length along the run (ramp stops spec D2): twice the chamfer's larger leg, derived, never stored. */
+function rampLength(p: Pick<ProfileCut, 'size' | 'depth'>): number {
+  return 2 * Math.max(p.size, p.depth ?? p.size);
+}
+
+/** A run with at least one station end (a stop): the only run a ramp may stand on (ramp stops spec D7). */
+const hasStation = (run: ProfileCut['run']): boolean => !('loop' in run) && (!('through' in run.start) || !('through' in run.end));
+
+/**
+ * `p` with `runout` kept only where it is legal (ramp stops spec D7): a chamfer whose run has a station end. The store's
+ * add and update normalise through it, so an edit to End to end, All round or another kind drops the key; the loader drops a
+ * profile that breaks it (`runoutLegal`).
+ */
+export function keptRunout<T extends Omit<ProfileCut, 'id'>>(p: T): T {
+  // A key set to undefined (the row's Routed) is dropped too, so no stored profile ever holds it.
+  if (p.runout === undefined ? !('runout' in p) : runoutLegal(p)) return p;
+  const { runout: _r, ...rest } = p;
+  return rest as T;
+}
+/** The loader's and the store's one test (D7): `runout` is 'ramp', on a chamfer, on a run with a station end. */
+function runoutLegal(p: Pick<ProfileCut, 'kind' | 'run'> & { runout?: unknown }): boolean {
+  return p.runout === undefined || (p.runout === 'ramp' && p.kind === 'chamfer' && hasStation(p.run));
 }
 
 /** `chamfer-full` (stopped chamfers spec C4) is an AUTHORING fault only: a chamfer End to end on a STRAIGHT side is an
  *  Angles chamfer's wood, so authoring refuses it (an ADDED fault) and a stored one is noted; it never changes a build — it
  *  is decided on the SHAPE (`isSwept`), so a swept-shaped run never has it and no fallback (`fallsBack`, `stopFallsBack`)
  *  or swept build (`builtSwept`) ever reads it, and a view curve builds whatever its faults. */
-export type ProfileFault = { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' };
+export type ProfileFault = { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' };
 /** A one-side run's extent along its side, End to end included ([0, L]); null for a run chunk a2 does not build. */
 function extentOf(board: Pick<Board, Dimension>, p: ProfileCut): [number, number] | null {
   if (!oneSide(p.run)) return null;
@@ -547,6 +574,9 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
   // C4: decided on the SHAPE, never on `swept` (false on every straight judgement), so it is the same whatever `straight`
   // is — a swept-shaped run never has it, and `fallsBack`'s straight judgement cannot gain it.
   if (p.kind === 'chamfer' && endToEnd(p.run) && !isSwept(stored, p)) out.push({ kind: 'chamfer-full' });
+  // fu 893 (ramp stops spec D3): a ramp is built on a STRAIGHT one-side run only (`profileSpan`); on a swept-shaped run, or
+  // one with ends on two sides, it is an authoring fault (decided on the SHAPE, as C4), and the stop builds the router's.
+  if (p.runout === 'ramp' && (!oneSide(p.run) || isSwept(stored, p))) out.push({ kind: 'ramp-swept' });
   let outline: FaceOutline | null | undefined;
   let mine: Map<number, [number, number]> | null | undefined;
   for (const q of board.profiles) {
