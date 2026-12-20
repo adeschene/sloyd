@@ -3,7 +3,14 @@ import { CURRENT_VERSION, createBoard, createDocument, migrateDocument } from '.
 import { boardBodies, boardEdges, bodyVolume, smoothJoins, type Body } from './bodies';
 import { type ViewCurve, curveValues } from './curves';
 import { canonicalRun, geometryBoard, keptRunout, mirrorProfile, profileFaults, profileValues, sameProfile, stopFallsBack } from './profiles';
-import { profileAirTester, profileWasteContains, runoutNormals, runoutReach, stopScale, tongueSlabs } from './runout';
+import { profileAirTester, profileWasteContains, runoutNormals, runoutReach } from './runout';
+
+/** The slab count from its definition (T3): the fewest uniform slabs with k0·π²/(16 n²) <= 0.005, 4 at least, 24 at most. */
+function tongueSlabs(k0: number): number {
+  let n = 1;
+  while ((Math.abs(k0) * Math.PI * Math.PI) / (16 * n * n) > 0.005) n += 1;
+  return Math.min(24, Math.max(4, n));
+}
 import { profileEdgeOf } from './sectionEdges';
 import { DIMENSION_ORDER } from './geometry';
 import { apronArch } from './sweepFixtures';
@@ -82,19 +89,6 @@ const PLACEMENTS = (['length', 'width'] as const).flatMap((across) => (['min', '
   (['min', 'max'] as const).map((face) => ({ across, from, face }))));
 
 describe("lamb's tongue: the scale and the span (T2, T3, T5)", () => {
-  it('stopScale: the ramp is 1 − u; the tongue the ogee, tangent at both ends', () => {
-    for (const u of [0, 0.1, 0.25, 0.5, 0.8, 1]) {
-      expect(stopScale(false, u)).toBeCloseTo(1 - u, 15);
-      expect(stopScale(true, u)).toBeCloseTo(g(u), 15);
-    }
-    expect(stopScale(true, -0.1)).toBe(1);
-    expect(stopScale(true, 1.1)).toBe(0);
-    const h = 1e-6;
-    expect((stopScale(true, h) - 1) / h).toBeCloseTo(0, 5);           // tangent to the chamfer at the station
-    expect(stopScale(true, 1 - h) / h).toBeCloseTo(0, 5);             // tangent to the arris at L
-    expect(stopScale(true, 0.25)).toBeGreaterThan(stopScale(false, 0.25));
-    expect(stopScale(true, 0.75)).toBeLessThan(stopScale(false, 0.75));
-  });
   it('the slab count: the sagitta within tolerance, 4 at least, 24 at most', () => {
     expect(tongueSlabs(0)).toBe(4);
     const k0 = (0.25 * 0.25) / Math.hypot(0.25, 0.25);

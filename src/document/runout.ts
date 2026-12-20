@@ -157,7 +157,7 @@ export function runoutPieces(board: Pick<Board, Dimension>, c: ViewCurve): { pla
  * 1 − u (fu 893 D2); a lamb's tongue's the ogee (1 + cos πu) / 2, tangent to the chamfer at u = 0 and to the arris at u = 1.
  * 1 before the station, 0 past L.
  */
-export function stopScale(tongue: boolean, u: number): number {
+function stopScale(tongue: boolean, u: number): number {
   if (u <= 0) return 1;
   if (u >= 1) return 0;
   return tongue ? (1 + Math.cos(Math.PI * u)) / 2 : 1 - u;
@@ -166,7 +166,7 @@ export function stopScale(tongue: boolean, u: number): number {
 /** A lamb's tongue's slabs (lamb's tongue spec T3): the fewest uniform slabs whose chord sagitta of the scaled surface,
  *  k0·π²/(16 n²) (k0 the arris's distance from the chamfer face), is within CURVE_TOLERANCE; 4 at least, CURVE_SEGMENTS_MAX at
  *  most. */
-export function tongueSlabs(k0: number): number {
+function tongueSlabs(k0: number): number {
   const n = Math.ceil(Math.PI * Math.sqrt(Math.abs(k0) / (16 * CURVE_TOLERANCE)) - 1e-9);
   return Math.min(CURVE_SEGMENTS_MAX, Math.max(4, n));
 }
