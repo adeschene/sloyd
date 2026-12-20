@@ -76,7 +76,8 @@ import { camPairRows } from '../document/camBolt';
 import { boltHardwarePlan, boltRelinkPlan, withBoltDeclarations } from '../document/boltHardware';
 import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, PROUD_LIMIT, materialKind } from '../document/types';
-import { PROJECT_PRICE_NO_MATERIAL, PROJECT_PRICE_REFUSED, priceableMaterial, projectPriceOf, validProjectPrice } from '../document/projectPrices';
+import { PROJECT_PRICE_NO_MATERIAL, PROJECT_PRICE_REFUSED, pieceSizeRefusal, priceableMaterial, sameSize, validProjectPrice } from '../document/projectPrices';
+import type { PieceSize, ProjectPrice } from '../document/types';
 import { copyHoleRow, hasSocketPin, headProblem, holeTouchesBox, openPlain, sameHoleRow, taperPlain, validPointAngle, validTaper } from '../document/holes';
 import { honouredHoles } from '../document/holeFaults';
 import { withinTiltBound } from '../document/holeTilt';
@@ -707,9 +708,10 @@ interface StoreState {
   setProud: (inches: number) => void;
   /**
    * fu 265 (project prices spec D4): set (or, with null, remove) the project's price for a material, one undo entry; refuses (a
-   * message, nothing written) what the loader would drop. An unchanged value writes nothing.
+   * message, nothing written) what the loader would drop. An unchanged value writes nothing. With `size` (fu 1136 (a), piece
+   * prices spec P4): the price per board of that size, the same rules; a size already priced keeps its stored size.
    */
-  setProjectPrice: (material: string, price: number | null) => string | null;
+  setProjectPrice: (material: string, price: number | null, size?: PieceSize) => string | null;
   replaceDocument: (doc: SloydDocument) => void;
   undo: () => void;
   redo: () => void;
@@ -3376,16 +3378,23 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => ({ ...doc, stock: { ...doc.stock, proud: inches } }));
     },
 
-    setProjectPrice: (material, price) => {
+    setProjectPrice: (material, price, size) => {
       const doc = get().doc;
       if (!priceableMaterial(material, doc.materials)) return PROJECT_PRICE_NO_MATERIAL;
+      const sizeRefusal = pieceSizeRefusal(material, size);
+      if (sizeRefusal !== null) return sizeRefusal;
       if (price !== null && !validProjectPrice(price)) return PROJECT_PRICE_REFUSED;
-      const now = projectPriceOf(doc.prices, material);
-      if ((price === null ? undefined : price) === now) return null;
+      // The entry this edit is about: the unsized one, or the one priced at the same size (P2).
+      const same = (p: ProjectPrice) => p.material === material
+        && (size === undefined ? p.size === undefined : p.size !== undefined && sameSize(p.size, size));
+      const now = doc.prices.find(same);
+      if ((price === null ? undefined : price) === now?.price) return null;
+      const at = now?.size ?? (size === undefined ? undefined : { thickness: size.thickness, width: size.width, length: size.length });
+      const entry: ProjectPrice | null = price === null ? null : at === undefined ? { material, price } : { material, size: at, price };
       edit((d) => ({
         ...d,
-        prices: price === null ? d.prices.filter((p) => p.material !== material)
-          : now === undefined ? [...d.prices, { material, price }] : d.prices.map((p) => (p.material === material ? { material, price } : p)),
+        prices: entry === null ? d.prices.filter((p) => !same(p))
+          : now === undefined ? [...d.prices, entry] : d.prices.map((p) => (same(p) ? entry : p)),
       }));
       return null;
     },

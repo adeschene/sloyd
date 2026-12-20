@@ -552,8 +552,13 @@ export type { Section, SectionAxis } from './section';
  * No step. Harm a v79 build would do: its `validateProfiles` DROPS the whole chamfer for any `runout` other than 'ramp', so the
  * project reopens with the chamfer gone and the next autosave erases it. So a v80 file must be refused by a v79 build. From 80 an
  * unknown `runout` STRING refuses the project (content-keyed, `refuseProfile`), so a later stop kind needs no bump.
+ * v81 (fu 1136 (a), piece prices spec P3): a `prices` entry may carry `size` (a solid's price per board of that size; malformed
+ * sizes, sized entries on a sheet good and later duplicates of a material and size DROPPED). No step. Harm a v80 build would do:
+ * its `validatePrices` ignores `size` and keeps the FIRST entry per material, so a sized price becomes that material's price per
+ * board foot (a per-board price billed per bd ft, silently) or shadows the real one, and the next autosave writes it back so. So a
+ * v81 file must be refused by a v80 build.
  */
-export const CURRENT_VERSION = 80;
+export const CURRENT_VERSION = 81;
 
 export class DocumentError extends Error {
   /**
