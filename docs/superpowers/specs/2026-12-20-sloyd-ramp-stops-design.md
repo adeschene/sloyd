@@ -1,7 +1,8 @@
 # Sloyd — ramp stops for stopped chamfers (design)
 
 Date: 2026-12-20. Follow-up 893 (a hand-cut stop for a stopped chamfer: a ramp, a lamb's tongue), NARROWED to the ramp.
-Status: Claude's pick under the user's "Choose another feature-sized follow-up and build it"; **every ruling below is
+Status: BUILT 2026-12-20 on branch `ramp-stop-893`, SCHEMA 78, NOT merged (owed: the user's merge-and-deploy, the look, the
+copy review fu 1135). Claude's pick under the user's "Choose another feature-sized follow-up and build it"; **every ruling below is
 *Claude's call*, recorded with its reason for the user's review** (memory: delegates decisions; record them).
 
 ## 1. Purpose
@@ -25,7 +26,8 @@ chamfer's full width at the stop to nothing at the arris. Sloyd cannot draw, cut
   an AUTHORING profile fault, `ramp-swept`, decided in `profileFaults` (inv 53's ONE decider): authoring refuses it as an
   added fault; a stored one (a later curve edit) is KEPT and noted, and builds the router's run-out (the swept builder
   `sweep.ts` is untouched). Reason: the swept stops' frames and pieces are a separate machine (b2); teaching it the ramp is
-  residue.
+  residue. *Amended (build):* where such a run FALLS BACK to straight (`stopFallsBack`), its straight view curve takes
+  `profileSpan`'s ramp, so the fallback builds the ramp; the fault note still shows (by reading `profileSpan`; unmeasured).
 - **D4 — The view carries it: `CurveSpan.ramp` (= L), set ONLY by `profileSpan`** for a chamfer with `runout: 'ramp'`. Every
   reader of a span that applies a run-out branches on it, beside `square`: `runoutPieces` (one convex piece per stop),
   `profileWasteTester`/`profileWasteContains` (the independent oracle), `profileAirTester`, `runoutReach` (= L, so the
@@ -41,7 +43,8 @@ chamfer's full width at the stop to nothing at the arris. Sloyd cannot draw, cut
 - **D7 — Loader:** `runout` other than `'ramp'`, on a kind other than chamfer, or on a run with no station end, is malformed:
   the profile is DROPPED (the depth-on-the-wrong-kind precedent). **Store:** `addProfiles`/`updateProfile` normalise first
   (`keptRunout`): an edit that makes the run End to end or changes the kind drops the key, so no build writes a malformed one.
-- **D8 — Words** (*Claude's call*, owed to a copy review): the Profiles row gains a `Stops` select, `Routed` | `Ramp`, shown
+- **D8 — Words** (*Claude's call*, owed to a copy review). *Amended (browser check):* the Plans key (`featureKeys.ts`) reads
+  `Chamfer 1/4", stopped, ramped` (it read `, stopped` alone, found on the Plans sheet). The Profiles row gains a `Stops` select, `Routed` | `Ramp`, shown
   for a chamfer whose run is Stopped; the profile line's stop words read `(stopped, ramped)` for a ramp; the fault
   `ramp-swept`: "has ramp stops, which need a straight edge" (refusal: "… a ramp stop needs a straight edge — use Routed
   stops on a shaped edge.").

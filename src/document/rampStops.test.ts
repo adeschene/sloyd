@@ -7,6 +7,8 @@ import { profileAirTester, profileWasteContains, runoutReach } from './runout';
 import { DIMENSION_ORDER } from './geometry';
 import { apronArch } from './sweepFixtures';
 import { profilesFor, sameWorldProfile, worldProfiles } from './profileWorld';
+import { partFeatures } from './featureKeys';
+import { IMPERIAL } from '../units/length';
 import { isSwept } from './profilePath';
 import type { V3 } from './angleCuts';
 import type { Board, CutFrom, ProfileCut, ProfileEnd } from './types';
@@ -82,6 +84,9 @@ describe('ramp stops: the oracle by literal points (D2)', () => {
     expect(stopped(spec({ depth: 0.375 })).c.span?.ramp).toBe(0.75);
     expect(stopped(spec({ size: 0.5, depth: 0.125 })).c.span?.ramp).toBe(1);
     expect(stopped(spec({ ramp: false })).c.span).not.toHaveProperty('ramp');
+    // Only a chamfer's span ramps (D1), even for a hand-built roundover carrying the key past the loader and the store.
+    const round = part([{ ...profile({ length: L, width: W, thickness: T }, spec()), kind: 'roundover', fillet: 0 }]);
+    expect((geometryBoard(round).curves.at(-1) as ViewCurve).span).not.toHaveProperty('ramp');
   });
   it('past the stop the section shrinks to the arris over 1/2"', () => {
     // Top face (z = 0.75), width max side (y = 10), stops at x = 3 and 27.
@@ -99,6 +104,9 @@ describe('ramp stops: the oracle by literal points (D2)', () => {
   });
   it('the reach is L (holes and feature regions read it), and the air is the waste (a chamfer has no arc)', () => {
     expect(runoutReach(b, c)).toBe(0.5);
+    // Unequal legs tell the ramp (2 × 3/8") from the router (1/4" bearing + 1/4" reach) apart.
+    const u = stopped(spec({ depth: 0.375 }));
+    expect(runoutReach(u.b, u.c)).toBe(0.75);
     const air = profileAirTester(b, c);
     for (let i = 0; i < 500; i += 1) {
       const [a, d, e] = r3(i + 1);
@@ -221,6 +229,7 @@ describe('ramp stops: identity, faults, normalising, loading (D3, D5, D6, D7)', 
     expect(load([{ ...r, kind: 'roundover', fillet: 0 }]).profiles).toHaveLength(0);
     expect(load([profile(dims, spec({ lo: null, hi: null }))]).profiles).toHaveLength(0);
     expect(load([profile(dims, spec({ ramp: false }))]).profiles[0]).not.toHaveProperty('runout');
+    expect(load([{ ...r, run: { loop: true } }]).profiles).toHaveLength(0);
   });
   it('D9: the design form has no ramp; an echoed ramp chamfer converts Routed but matches its original, which Refine keeps', () => {
     const { b } = stopped(spec());
@@ -231,5 +240,10 @@ describe('ramp stops: identity, faults, normalising, loading (D3, D5, D6, D7)', 
     expect(r.profiles[0]).not.toHaveProperty('runout');
     // restoreProfiles (generated.ts) swaps a converted entry for the first original with the same world form, kept as it was.
     expect(sameWorldProfile(b.profiles[0]!, r.profiles[0]!, b)).toBe(true);
+  });
+  it('D8: the Plans key says ramped, so a ramped and a routed chamfer never share a letter', () => {
+    const text = (b: Board) => JSON.stringify(partFeatures(b, IMPERIAL));
+    expect(text(stopped(spec()).b)).toContain('Chamfer 1/4\\", stopped, ramped');
+    expect(text(stopped(spec({ ramp: false })).b)).not.toContain('ramped');
   });
 });

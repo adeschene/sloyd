@@ -268,6 +268,10 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     what Refine carries is decided once on the ORIGINAL (`carriedFeatures`).
     **`chamfer-full`** is an AUTHORING fault of `profileFaults`; it never changes what builds.
     **`shoulders.ts` is the ONE shoulder home; a Bow or corner reads between the shoulders only on an exact landing, else literally; every Bow write takes the run (`bowOnRun`); a Radius edit keeps a corner's `start`; a corner with a `start` never collapses.** **PROHIBITION: `curves.ts` never imports `shoulders.ts` or `curvePlace.ts`**. **PROHIBITION: never store a shoulder or a "between the shoulders" marker, and never widen `worldOf` to a `start`-bearing curve.**
+    A chamfer's RAMP stops (fu 893, schema 78): `runout: 'ramp'`, into the view only by `profileSpan` as `CurveSpan.ramp`
+    (L = 2 × the larger leg); every run-out reader branches on it beside `square`; chamfer with a station end only; on a
+    swept run the authoring fault `ramp-swept`.
+
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band
     adds nothing.** Authoring refuses an ADDED fault; a later one is KEPT. **Generate and Refine AUTHOR bands

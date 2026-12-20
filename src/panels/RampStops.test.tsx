@@ -70,4 +70,11 @@ describe('the Stops select (fu 893)', () => {
     useStore.getState().addProfiles('leg', [ok]);
     expect((useStore.getState().doc.boards[0] as Board).profiles[1]!.runout).toBe('ramp');
   });
+  it('the store normalises an updated profile too: End to end drops the ramp (D7)', () => {
+    useStore.getState().replaceDocument({ ...createDocument('T'), boards: [leg([chamfer({ runout: 'ramp' })])] });
+    const { id: _c, ...cur } = chamfer({ runout: 'ramp' });
+    useStore.getState().updateProfile('leg', 'p1', { ...cur, run: { start: { side, through: 'min' }, end: { side: { ...side }, through: 'max' } } });
+    expect('through' in (stored().run as { start: object }).start).toBe(true);
+    expect('runout' in stored()).toBe(false);
+  });
 });
