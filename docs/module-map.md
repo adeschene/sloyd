@@ -1858,8 +1858,8 @@ src/
 │                     pairs (the planner has no `only`), else per site in site order on the running doc; the plans' notes, then
 │                     `<enter> → <receive>: left as a butt — <reason>.` per refusal (`skippedBox`: repair feedback, never a violation).
 │                     alreadyJoined.ts `boxTrial` (fu 488 D2, last in `narrowSites`): ADDS `box-joint` before `butt` at an end-into-face
-│                     site the planner joints alone at its one corner; never at a `jointed` part (recipes.ts, the left-alone predicate)
-│                     or a definition copy; no ruled-out entry. `boxAuto` is the trial's and the build's options.
+│                     site whose pair the planner joints: the candidates TOGETHER (a corner of the plan), alone on a refusal; never at a
+│                     `jointed` part (recipes.ts, the left-alone predicate) or a definition copy; no ruled-out entry. `boxAuto` is the trial's and the build's options.
 │                     looseBuild.ts `buildLoose(tree, flat, sites, choices)` (fu 905 r2 D4, inv 41, 71): after the box write-back, the
 │                     chosen sites planned TOGETHER through looseTenonPlan + applyLooseTenons (links as they stand), `strays` (a part no
 │                     chosen site names; a NEW mortise whose mouth lies on an unchosen contact's face; `extra`) escalated by `planSet` /

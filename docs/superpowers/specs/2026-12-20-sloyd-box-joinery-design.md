@@ -22,8 +22,12 @@ is the ONE decider of layout; a width the model guesses is a refusal or a misfit
 `box-joint`; no new property.
 
 **D2. Offered by trial, ADDED (not narrowed) (Claude's call).** `allowedFor`/`findSites` are unchanged. In
-`narrowSites`, after the loose trial, `boxTrial` adds `box-joint` (before `butt`) at an `end-into-face` site
-when THE planner joins that site's two parts alone on the original document (one corner, the pair itself), unless
+`narrowSites`, after the loose trial, `boxTrial` adds `box-joint` (before `butt`) at an `end-into-face` site (only:
+the planner would also joint a face-against-edge corner, a side standing flush on a bottom's edge) when THE planner
+joints that site's pair on the original document: every candidate's parts planned TOGETHER first, a candidate offered
+when its pair is one of the plan's corners; on a refusal, each candidate planned ALONE (exactly its one corner).
+Together first because a linked drawer's Shapes refuse a corner planned without their mates (found by review: alone,
+a linked drawer was offered nothing; pinned), and it is one planner call (~2 ms on a 20-part chest). Never
 either part is one joinery leaves alone (`recipes.ts` `jointed`: box joints, dovetails, tenons, mortises, slots, kerfs;
 so never at a loose-tenoned or face-biscuited site either) or a definition copy (`definitionCopy`, as the loose trial: a
 write-back would follow into the other placement). The `jointed` gate was found by the joined-Refine pin (`run.test.ts`,
@@ -63,6 +67,10 @@ a woodworking rule would put a second decider beside the planner (inv 61); not d
 
 ## Residue
 
+- Three of a linked drawer's four corners chosen: the build's together plan joints the fourth too (a stray), and each
+  corner alone refuses for its link, so all are left butt with the planner's sentence (no unlink fallback).
+- A joined Refine of a box-jointed drawer whose sides also took the bottom's dado comes back unjoined (fu 1130; inv 61's
+  (c) guard, not this round's code).
 - A second Add joinery on a design whose corners are partly box-jointed offers no box joint at the parts already
   jointed (`jointed`, as every other kind): finishing a half-jointed drawer is Box joint the corners' job.
 
