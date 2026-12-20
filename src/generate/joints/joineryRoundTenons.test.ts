@@ -14,7 +14,8 @@ import { gateUnjoin, sameJoined } from './unjoin';
 import { changedKept } from './fingerClaim';
 import { runJoinery } from '../run';
 import { repairDocument } from './repair';
-import { enteringShelves, joinedStretcheredPosts, pegRail, stretcheredPosts } from './roundTenonJoineryFixtures';
+import { enteringShelves, joinedStretcheredPosts, pegRail, postWithOuterBatten, stretcheredPosts } from './roundTenonJoineryFixtures';
+import { migrateDocument } from '../../document/document';
 
 /*
  * fu 460: joinery, Repair and a joined Refine no longer refuse a round tenon; they rule kinds out per site instead
@@ -129,6 +130,52 @@ describe('D4: every seated tenon stays seated', () => {
       expect(n).toBe(plinth ? 13 : 9);
     });
   }
+});
+
+describe('D4: the moving kinds and the loose tenon (measured, pinned)', () => {
+  it('a half-lap that would move a socket holder away from its rung is refused by the move guard; the seats kept', () => {
+    const flat = flatDocument(postWithOuterBatten());
+    const sites = featureAllowed(flat, findSites(flat)).sites;
+    expect(sites.map((s) => [s.kind, nameOf(flat, s.enter), nameOf(flat, s.receive), s.allowed])).toEqual([['crossing', 'Post a', 'Batten', ['half-lap', 'butt']]]);
+    const res = applyJoints(flat, sites, [{ site: sites[0]!.id, joint: 'half-lap' }]);
+    // The rung's box reaches into each socket (its tenons), so ANY move of a socket holder meets it.
+    expect(res.skipped).toEqual([{ site: 1, reason: 'moving Post a would drive it into Stretcher' }]);
+    expect(seats(res.doc)).toEqual(seats(flat));
+    expect(seats(flat)).toHaveLength(2);
+  });
+
+  const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  /** runJoinery answering loose-tenon at every site it is sent. */
+  const looseEverywhere = async (doc: SloydDocument) => {
+    let sent = '';
+    const complete = vi.fn(async (req: { messages: { text: string }[] }) => {
+      sent = req.messages[0]!.text;
+      const ids = [...sent.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));
+      return { json: { joints: ids.map((site) => ({ site, joint: 'loose-tenon' })) }, assistantTurn: {}, usage };
+    });
+    const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
+    const out = await runJoinery(client, doc, new AbortController().signal, () => {});
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    return { sent, out };
+  };
+  const faults = (flat: FlatDocument) => flat.boards.flatMap((b) => tenonsOf(b).flatMap((t) => tenonFaults(b, t)));
+
+  it('a loose tenon is never planned at a tenon\'s end or zone (the planner reads it as already joined): S joins at its plain end, S2 and Q stay butt', async () => {
+    const e = await looseEverywhere(enteringShelves());
+    expect(e.sent).toContain('S → T');
+    expect(e.sent).not.toContain('S2 → U');
+    expect(e.out.result.applied.filter((a) => a.joint !== 'butt')).toEqual([{ site: 1, joint: 'loose-tenon' }]);
+    expect(faults(flatDocument(e.out.result.doc))).toEqual([]);
+    // Q straddling P's shoulder (x 7.6–8.35; the zone starts at 8) as well as inside it.
+    const straddle = (d: SloydDocument) => migrateDocument({ ...d, boards: d.boards.map((b) => (b.name === 'Q' ? { ...b, position: [7.6, b.position[1], b.position[2]] as [number, number, number] } : b)) });
+    for (const doc of [pegRail(), straddle(pegRail())]) {
+      const p = await looseEverywhere(doc);
+      expect(p.sent).not.toContain('Q → P');
+      expect(p.out.result.applied.filter((a) => a.joint !== 'butt')).toEqual([{ site: 2, joint: 'loose-tenon' }]);
+      expect(p.out.notes).toEqual(["Q → P: left as a butt — P's round tenons are in the way of every joint."]);
+      expect(faults(flatDocument(p.out.result.doc))).toEqual([]);
+    }
+  });
 });
 
 describe('D5 and D6: the read-back and the kept-part guard see a round tenon', () => {

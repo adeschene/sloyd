@@ -45,6 +45,18 @@ export function stretcheredPosts(plinth = false): SloydDocument {
   return migrateDocument({ ...doc, boards: [...boards, sp.rung, rail, slat, ...extra] });
 }
 
+/** Two plumb posts turned 90° (1-1/2" along X, 3" along Z) with Add stretcher's rung, and a BATTEN lapped across Post a's
+ *  OUTER (-X) face: a crossing site whose half-lap would move Post a, the rung's socket holder, AWAY from the rung. */
+export function postWithOuterBatten(): SloydDocument {
+  const post = (id: string, x: number) => createBoard({ id, name: `Post ${id}`, length: 30, width: 3, thickness: 1.5, posture: 'upright', rotation: 90, position: [x, 0, 0] });
+  const doc = migrateDocument({ ...createDocument('Batten'), boards: [post('a', 0), post('b', 20)] });
+  const sp = stretcherPlan(doc, ['a', 'b'], { height: 8, size: 1, diameter: 5 / 8 });
+  if (typeof sp === 'string') throw new Error(sp);
+  const boards = doc.boards.map((b) => { const e = sp.legs.find((l) => l.id === b.id); return e ? { ...b, holes: e.holes } : b; });
+  const batten = createBoard({ name: 'Batten', length: 12, width: 3, thickness: 1.5, posture: 'on-edge', rotation: 90, position: [-1.5, 15, -4] });
+  return migrateDocument({ ...doc, boards: [...boards, sp.rung, batten] });
+}
+
 /** `stretcheredPosts()` JOINED: the rail mortise-and-tenoned into both posts (shortest tenon), every other site butt. */
 export function joinedStretcheredPosts(): FlatDocument {
   const flat = flatDocument(stretcheredPosts());

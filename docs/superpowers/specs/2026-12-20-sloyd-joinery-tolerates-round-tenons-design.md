@@ -1,6 +1,6 @@
 # Joinery tolerates round tenons (fu 460) — design
 
-Date: 2026-12-20. Status: BUILDING (branch `round-tenon-joinery-460`).
+Date: 2026-12-20. Status: BUILT 2026-12-20 (branch `round-tenon-joinery-460`); browser check 4/4 (`docs/browser-verification-round-tenon-joinery.md`).
 Follows fu 905 round 1's and fu 970's pattern (`2026-12-08-sloyd-joinery-tolerates-slots-design.md`), as fu 460's own note asks.
 
 ## Intent
@@ -47,11 +47,16 @@ judged by `tenonFaults`, a new cut meeting `tenonZone`, the part's size/position
 - **Entering** (a flat shelf with a tenon at one end butting a case side with its other end; a second with the tenon at
   the butting end): mortise and tenon and dado GROW the tenoned part (moving its tenon; at the tenon's end, faulting it). → D2.
 - **Loose tenon**: `looseTenonPlan` already skips Q's contact ("already joined": the tenon reads as a joint on that face)
-  and joins R's; with the tenon removed, both join (control). Safe by accident; pinned, not changed.
+  and joins R's; with the tenon removed, both join (control). Measured further (final review): `runJoinery` answering
+  loose-tenon everywhere joins S at its plain end and never sends S2 (whose butting end IS its tenon) nor Q, inside the zone
+  or straddling the shoulder; no tenon faults. Safe by the planner's own rule; pinned, not changed.
 - **Stretchered posts** (two plumb posts, Add stretcher's rung and bores, a rail between the posts' tops, a slat onto the
   rung; and the same on a plinth so the posts themselves enter): every kind at every site leaves both seats seated
   (`tenonJoints` identical), including the posts GROWN into the plinth (their bores re-anchor with the resize). The rung
   makes no site with either post. → D4 needs no code.
+- **Moving kinds on a socket holder** (final review): a batten lapped across a post's OUTER face (the half-lap would move the post
+  AWAY from its rung) is refused by the existing move guard, `moving Post a would drive it into Stretcher`: the rung's box includes
+  its tenons, so it reaches into each socket and any move of a socket holder meets it. Seats kept; pinned.
 - **Read-back gate**: `sameJoined` does not compare `tenons` (read). No read-back path changes a tenon today (D2
   forbids the growth `readJoints` would undo), so D5 is DEFENSIVE, as fu 970 D5 was for rect tenons.
 
@@ -85,9 +90,10 @@ A hit rules the whole kind out at the site, as every feature rule does.
 
 ### D4. The socket partner (Claude's call: no code)
 
-Measured: no recipe unseats a seated tenon (a grown socket holder's bores re-anchor; a rung makes no site). Pinned by a test
-that every kind at every site of the stretchered-posts fixtures keeps `tenonJoints` identical, so a future recipe that
-moves a socket holder without its bores fails loudly.
+Measured: no recipe unseats a seated tenon (a grown socket holder's bores re-anchor; a rung makes no site; a move of a socket
+holder is refused by the move guard, the rung's box reaching into the socket). Pinned by tests that every kind at every site of
+the stretchered-posts fixtures keeps `tenonJoints` identical and that the outer-batten half-lap is refused, so a future recipe
+that moves a socket holder without its bores fails loudly.
 
 ### D5. Read-back sees the tenon
 

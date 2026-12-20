@@ -843,9 +843,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     cut there faults the tenon, `tenonFaults`' `meets-feature`), read off the part as `flatDocument` gave it, moved by the running shift;
     word `round tenons` (`PLURAL`, verb `are`). **No pocket meets a tenon's zone.** **(D4) Seats:** no recipe unseats a seated tenon
     (measured: a grown socket holder's bores re-anchor with `resizeEnd`; a rung's box stops at its shoulders, so it makes no site with
-    its legs); pinned per kind and site (`joineryRoundTenons.test.ts`), so a recipe that moves a socket holder without its bores fails.
-    A loose tenon at a contact inside a tenon's zone is skipped by `looseTenonPlan` already ("already joined"; pinned in the spec's
-    measurement, unchanged). **(D5)** `sameJoined` also compares `tenons` (`sameStoredFeatures`; defensive: no read-back path changes
+    its legs; a MOVE of a socket holder (a half-lap, a rabbet panel) is refused by the existing move guard, `moving <part> would drive
+    it into <rung>`, since the rung's box includes its tenons and so reaches into each socket); pinned per kind and site
+    (`joineryRoundTenons.test.ts`), so a recipe that moves a socket holder without its bores fails. A loose tenon is never planned
+    at a tenon's end or zone: `looseTenonPlan` reads the tenon as a joint already on that face ("already joined"; measured and
+    pinned, unchanged). **(D5)** `sameJoined` also compares `tenons` (`sameStoredFeatures`; defensive: no read-back path changes
     one today). **(D6)** `changedKept`'s `featuresKey` includes `tenons`, and `run.ts`' `guardedKept` adds every round-tenoned
     kept root part (`hasTenons`; not `keptWhole`, which also decides which assemblies are kept), so a re-join that changed one comes
     back unjoined.
