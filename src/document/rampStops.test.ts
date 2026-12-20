@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CURRENT_VERSION, createBoard, createDocument, migrateDocument } from './document';
 import { boardBodies, boardEdges, bodyVolume, type Body } from './bodies';
 import { type ViewCurve, curveValues } from './curves';
-import { canonicalRun, geometryBoard, keptRunout, mirrorProfile, profileFaults, profileValues, sameProfile } from './profiles';
+import { canonicalRun, geometryBoard, keptRunout, mirrorProfile, profileFaults, profileValues, sameProfile, stopFallsBack } from './profiles';
 import { profileAirTester, profileWasteContains, runoutReach } from './runout';
 import { DIMENSION_ORDER } from './geometry';
 import { apronArch } from './sweepFixtures';
@@ -216,6 +216,14 @@ describe('ramp stops: identity, faults, normalising, loading (D3, D5, D6, D7)', 
     };
     expect(onArch(true)).toContain('ramp-swept');
     expect(onArch(false)).not.toContain('ramp-swept');
+  });
+  it('D3: a ramp on an arch the bit follows stays swept (the router\'s run-out): the fault never forces a fallback', () => {
+    const p = profile({ length: 30, width: 5, thickness: 0.75 }, spec({ across: 'width', from: 'min', lo: 5, hi: 5 }));
+    const a: Board = { ...apronArch, profiles: [p] };
+    expect(stopFallsBack(a, p)).toBe(false);
+    const v = geometryBoard(a);
+    expect(v.profiles).toHaveLength(1);
+    expect(v.curves.some((c) => (c as ViewCurve).span?.ramp !== undefined)).toBe(false);
   });
   const load = (profiles: object[], version = CURRENT_VERSION): Board => {
     const raw = { ...createDocument('T'), version, boards: [{ ...createBoard({ id: 'b1', name: 'Leg', length: L, width: W, thickness: T }), profiles }] };

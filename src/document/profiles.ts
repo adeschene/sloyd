@@ -576,7 +576,9 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
   if (p.kind === 'chamfer' && endToEnd(p.run) && !isSwept(stored, p)) out.push({ kind: 'chamfer-full' });
   // fu 893 (ramp stops spec D3): a ramp is built on a STRAIGHT one-side run only (`profileSpan`); on a swept-shaped run, or
   // one with ends on two sides, it is an authoring fault (decided on the SHAPE, as C4), and the stop builds the router's.
-  if (p.runout === 'ramp' && (!oneSide(p.run) || isSwept(stored, p))) out.push({ kind: 'ramp-swept' });
+  // Never in a straight judgement nor in phase 1 (as C4: `fallsBack`/`stopFallsBack` must not gain it), so a ramp never
+  // changes whether a stop falls back to straight.
+  if (!straight && !phase1 && p.runout === 'ramp' && (!oneSide(p.run) || isSwept(stored, p))) out.push({ kind: 'ramp-swept' });
   let outline: FaceOutline | null | undefined;
   let mine: Map<number, [number, number]> | null | undefined;
   for (const q of board.profiles) {
@@ -749,7 +751,8 @@ export function profileView<T extends Pick<Board, Dimension | 'curves'> & { prof
   if (hit) return hit as T;
   const dims = b as T & { profiles: readonly ProfileCut[] };
   const asCurve = (p: ProfileCut, fallback: boolean): ViewCurve => {
-    const span = profileSpan(dims, p);
+    // fu 893 (D3): a swept-shaped stop that falls back builds the router's run-out, never a ramp (`ramp-swept` on its shape).
+    const span = profileSpan(dims, fallback && p.runout !== undefined ? { ...p, runout: undefined } : p);
     const c: ViewCurve = { ...profileAsCurve(p), ...(span ? { span } : {}) };
     viewSources.set(c, { board: dims, profile: p, straight: true, fallback });
     return c;
