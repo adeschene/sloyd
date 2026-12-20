@@ -1,5 +1,7 @@
 import { createBoard, createDocument, buildCutList } from './document';
-import type { Board, FlatDocument } from './types';
+import type { Board, FlatDocument, HardwareType } from './types';
+import { BAND_SIDES, BUILT_IN_BAND } from './bandModel';
+import type { HardwareTotal } from './hardware';
 import { buildPurchase, defaultShop, mergeShop, validateShop, type MaterialBuying, type ShopSettings } from './purchase';
 
 // fu 270: the shop's currency. Helpers copied from purchase.surfacing.test.ts (never import a test file).
@@ -25,6 +27,36 @@ describe('Buying prints the shop currency (fu 270)', () => {
     expect(gbp.entries[0]!.lines[0]).toBe(usd.entries[0]!.lines[0]!.replace('$', '£'));
     expect(gbp.totalLabel).toBe(usd.totalLabel.replace('$', '£'));
     expect(gbp.total).toBe(usd.total);
+  });
+});
+
+describe('every priced line of Buying takes the currency (fu 270)', () => {
+  const euros = (s: ShopSettings): ShopSettings => ({ ...s, currency: 'EUR' });
+  it('by the piece', () => {
+    const s = shopIn();
+    const shop = { ...s, materials: { ...s.materials, walnut: { mode: 'piece' as const, stock: [{ id: 's0', thickness: 0.75, width: 8, length: 96, price: 30 }] } } };
+    const d = docOf([walnut('a')]);
+    expect(buildPurchase(d, buildCutList(d), euros(shop)).entries[0]!.lines[0]).toMatch(/ · €30\.00$/);
+  });
+  it('by the sheet', () => {
+    const s = shopIn();
+    const shop = { ...s, materials: { ...s.materials, plywood: { mode: 'sheet' as const, pricePerSheet: 50 } } };
+    const d = docOf([createBoard({ id: 'p', name: 'p', material: 'plywood', length: 30, width: 12, thickness: 0.75 })]);
+    expect(buildPurchase(d, buildCutList(d), euros(shop)).entries[0]!.lines[0]).toMatch(/ · €50\.00$/);
+  });
+  it('band tape', () => {
+    const tape = { ...BUILT_IN_BAND, pricePerFoot: 0.3 };
+    const shelf = { ...createBoard({ id: 'a', name: 'a', length: 30, width: 12, thickness: 0.75, material: 'plywood' }), bands: BAND_SIDES.map((side) => ({ side, type: tape.id })) };
+    const d = { ...createDocument('T'), boards: [shelf], bandTypes: [tape] } as FlatDocument;
+    expect(buildPurchase(d, buildCutList(d), euros(shopIn())).banding!.lines).toEqual(['Iron-on veneer, 7/8" wide: buy 8′ · €2.40']);
+  });
+  it('hardware', () => {
+    const hinge: HardwareType = { id: 'h', name: 'Euro hinge', packSize: 1, pricePerPack: 4.5 };
+    const hw: HardwareTotal[] = [{ type: hinge, total: 8, uses: [] }];
+    const d = docOf([]);
+    const p = buildPurchase(d, buildCutList(d), euros(shopIn()), hw);
+    expect(p.hardware!.lines).toEqual(['Euro hinge: buy 8 · €36.00']);
+    expect(p.totalLabel).toBe('Estimated materials: €36.00');
   });
 });
 
@@ -61,7 +93,8 @@ describe('mergeShop — currency follows fu 1033 (fu 270)', () => {
     expect(mergeShop(fresh, shopIn('GBP'), new Set(), false, true).currency).toBe('GBP');
     expect(mergeShop(fresh, shopIn('GBP'), new Set(), false, false).currency).toBe('CAD');
     expect(mergeShop(fresh, shopIn('GBP'), new Set()).currency).toBe('CAD');
-    // Changed back to dollars: stored as nothing.
+    // Changed back to dollars: stored as nothing, whichever way dollars arrive.
     expect('currency' in mergeShop(fresh, shopIn(), new Set(), false, true)).toBe(false);
+    expect('currency' in mergeShop(fresh, shopIn('USD'), new Set(), false, true)).toBe(false);
   });
 });
