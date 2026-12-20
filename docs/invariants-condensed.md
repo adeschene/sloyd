@@ -210,7 +210,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     - A `lean` or feature-list key present as `undefined` REMOVES it (never stored).
 47. **Exploded is read-only.** `explode > 0`: `edit()`, `undo` and `redo` are the gate (a saved-view write via `editViews`
     the one exception); actions with side effects outside `edit()` refuse at entry (`readOnly()`); `setTool` refuses all but
-    Select; `setExplode` is the one writer. The UI lock is `EditLock`'s disabled `<fieldset>` around EDITING regions only; the
+    Select; `setExplode` is the one writer; the mode (`explodeMode`, fu 257) is view state, one writer `setExplodeMode`, never in a
+    saved view, passed by every reader to `explodeOffsets`. The UI lock is `EditLock`'s disabled `<fieldset>` around EDITING regions only; the
     explode offset is a render-time translation, never written back. **Drawings:** `drawView` takes lines from `partGeometry(b).edges`
     and `holeDrawingTagged`, occluders from the HOLE-FREE `worldBodies` (ONE exception, a head's inner ring: the full text); ONE facing test (`EDGE_ON`). Non-curved drawings
     are byte-for-byte unchanged (`drawingIdentity`).

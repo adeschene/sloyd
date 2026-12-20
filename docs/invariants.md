@@ -1123,7 +1123,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     gate; **a saved-view write (`saveView`, `updateView`, `renameView`, `deleteView`) is the one document write allowed while exploded; it goes through
     `editViews` (`edit`'s `viewsOnly`) and touches only `views`; undo and redo stay refused while exploded;** any action with side effects outside `edit()` also refuses at entry (`readOnly()`: re-key, Group,
     Ungroup, guide and board deletes (`removeGuides` included, fu 591), `moveGuideLine` (a line's typed coordinates), `addBoard`); `setTool` refuses all but Select; `renameItem` returns the
-    stored name. `setExplode` is the one writer, and leaving 0 goes only through `setTool('select')`. **`setExplode` above 0 clears
+    stored name. `setExplode` is the one writer, and leaving 0 goes only through `setTool('select')`. How the parts move apart is
+    `explodeMode` (`'centre'`, the default, or `'joints'`, fu 257): view state with ONE writer, `setExplodeMode`, never in the
+    document, undo or a saved view; every reader passes it to `explodeOffsets`, whose cache keys on `mode|amount`. **`setExplode` above 0 clears
     the guide selection** (selectable guides spec §7): guides are not drawn or picked while exploded (`GuidePicker` mounts with
     `GuideMarkers`/`GuideLines` under `showGuides && explode === 0`) and the Guides list's eyes sit inside `EditLock`. The
     UI lock is a `<fieldset class="edit-lock" disabled>` with `display: contents` (layout-transparent), placed by `EditLock`
