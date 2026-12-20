@@ -161,24 +161,38 @@ export function boxAuto(doc: SloydDocument, flat: FlatDocument, parts: readonly 
 
 /**
  * The box joint TRIAL (fu 488 D2): `box-joint` is ADDED (before `butt`) at an end-into-face site when THE planner (`boxJointPlan`,
- * inv 61) joints that site's two parts alone, on the original document, at exactly their one corner. Never where either part is
- * one joinery leaves alone (`jointed`: box joints, dovetails, tenons, mortises, slots, kerfs, so never at a site already
- * loose-tenoned or face-biscuited either; its size and place are kept, and a joined Refine's kept parts come back byte for
- * byte, inv 61), nor where either is a DEFINITION COPY (`definitionCopy`, as the loose trial: the write-back would follow into
- * another placement). Never a ruled-out entry (a kind not offered is not news).
- * The finder (`allowedFor`) never offers the kind, so a project with no corner keeps `sites` as it is (the same array).
+ * inv 61) joints that site's two parts at their corner, on the original document. Never where either part is one joinery leaves
+ * alone (`jointed`: box joints, dovetails, tenons, mortises, slots, kerfs, so never at a site already loose-tenoned or
+ * face-biscuited either; its size and place are kept, and a joined Refine's kept parts come back byte for byte, inv 61), nor where
+ * either is a DEFINITION COPY (`definitionCopy`, as the loose trial: the write-back would follow into another placement).
+ *
+ * The candidates' parts are planned TOGETHER first (one call; linked Shapes, which refuse a corner planned without their mates, are
+ * jointed whole), and a candidate is offered when its pair is one of the plan's corners. On a refusal, each candidate is planned
+ * ALONE (its two parts, exactly their one corner). Never a ruled-out entry (a kind not offered is not news). The finder
+ * (`allowedFor`) never offers the kind, so a project with no corner keeps `sites` as it is (the same array).
  */
 function boxTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[]): Site[] {
-  let added = false;
-  const out = sites.map((s) => {
-    if (s.kind !== 'end-into-face') return s;
+  const candidates = sites.filter((s) => {
+    if (s.kind !== 'end-into-face') return false;
     const [E, R] = [flat.boards[s.enter]!, flat.boards[s.receive]!];
-    if (jointed(E) || jointed(R)) return s;
-    if ([s.enter, s.receive].some((i) => definitionCopy(doc, flat.boards, flat.boards[i]!))) return s;
-    const plan = boxJointPlan(doc, [E.id, R.id], boxAuto(doc, flat, [s.enter, s.receive]));
-    if (typeof plan === 'string' || plan.corners.length !== 1) return s;
-    added = true;
-    return { ...s, allowed: [...s.allowed.filter((k) => k !== 'butt'), 'box-joint' as const, 'butt' as const] };
+    if (jointed(E) || jointed(R)) return false;
+    return ![s.enter, s.receive].some((i) => definitionCopy(doc, flat.boards, flat.boards[i]!));
   });
-  return added ? out : sites;
+  if (candidates.length === 0) return sites;
+  const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const pairOf = (s: Site) => key(flat.boards[s.enter]!.id, flat.boards[s.receive]!.id);
+  const offer = new Set<number>();
+  const parts = [...new Set(candidates.flatMap((s) => [s.enter, s.receive]))];
+  const together = boxJointPlan(doc, parts.map((i) => flat.boards[i]!.id), boxAuto(doc, flat, parts));
+  if (typeof together !== 'string') {
+    const corners = new Set(together.corners.map((c) => key(c.a, c.b)));
+    for (const s of candidates) if (corners.has(pairOf(s))) offer.add(s.id);
+  } else {
+    for (const s of candidates) {
+      const plan = boxJointPlan(doc, [flat.boards[s.enter]!.id, flat.boards[s.receive]!.id], boxAuto(doc, flat, [s.enter, s.receive]));
+      if (typeof plan !== 'string' && plan.corners.length === 1) offer.add(s.id);
+    }
+  }
+  if (offer.size === 0) return sites;
+  return sites.map((s) => (offer.has(s.id) ? { ...s, allowed: [...s.allowed.filter((k) => k !== 'butt'), 'box-joint' as const, 'butt' as const] } : s));
 }

@@ -3,6 +3,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoard, createDocument, flatDocument, migrateDocument } from '../../document/document';
 import type { Board, Definition, SloydDocument } from '../../document/document';
+import { sharedOf } from '../../document/document';
+import type { Shape, ShapedBoard } from '../../document/types';
 import { applyBoxJoints, boxJointPlan, fingerSets } from '../../document/boxJoints';
 import { worldParts } from '../../document/tree';
 import type { LlmClient, LlmResult } from '../../llm/types';
@@ -72,6 +74,15 @@ describe('the trial adds box-joint where THE planner joins the corner (D2)', () 
     expect(planner).toHaveBeenCalled();
   });
 
+  it('a divider between front and back is no corner: the together plan offers the four corners only', () => {
+    const divider = createBoard({ id: 'd', name: 'Divider', posture: 'on-edge', rotation: 90, length: ID, width: 3, thickness: T, position: [6.25, 0, T] });
+    const doc = docOf([...drawer().boards, divider]);
+    const flat = flatDocument(doc);
+    const out = narrowSites(doc, flat, findSites(flat));
+    expect(out.sites.filter((s) => s.allowed.includes('box-joint')).map((s) => label(doc, s))).toEqual(ALL);
+    expect(out.sites.filter((s) => label(doc, s).startsWith('Divider')).length).toBeGreaterThan(0);
+  });
+
   it('a part joinery leaves alone is never offered it: the front corners box-jointed already, the back corners are not', () => {
     const doc0 = drawer();
     const plan = boxJointPlan(doc0, ['f', 'l', 'r'], { width: 0.5, swap: false });
@@ -97,12 +108,41 @@ describe('the trial adds box-joint where THE planner joins the corner (D2)', () 
     expect(offered(placed(1))).toBe(4);
   });
 
-  it('a corner the planner refuses is not offered', () => {
+  it('a corner the planner refuses is not offered (the together plan refuses, so each is planned alone)', () => {
     state.refuse = (ids) => (ids.includes('b') ? 'Back is in the way.' : null);
     const doc = drawer();
     const flat = flatDocument(doc);
     const out = narrowSites(doc, flat, findSites(flat));
     expect(out.sites.filter((s) => s.allowed.includes('box-joint')).map((s) => label(doc, s))).toEqual(['Front → Left', 'Front → Right']);
+  });
+});
+
+/** The drawer with its sides one Shape (the right mirrored, as Mirror makes it) and its front and back another. */
+const linkedDrawer = () => {
+  const parts = drawer().boards;
+  const by = (id: string) => parts.find((b) => b.id === id)!;
+  const sides: Shape = { id: 's1', ...sharedOf(by('l')) };
+  const ends: Shape = { id: 's2', ...sharedOf(by('f')) };
+  const user = (b: Board, shape: string, mirrored = false): ShapedBoard =>
+    ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape, ...(mirrored ? { mirrored: true as const } : {}) });
+  return migrateDocument({ ...createDocument('Linked drawer'), shapes: [sides, ends],
+    boards: [user(by('f'), 's2'), user(by('b'), 's2'), user(by('l'), 's1'), user(by('r'), 's1', true)] as Board[] }) as SloydDocument;
+};
+
+describe('a LINKED drawer (sides one Shape, front and back another)', () => {
+  it('offers box-joint at all four corners', () => {
+    const doc = linkedDrawer();
+    const flat = flatDocument(doc);
+    const out = narrowSites(doc, flat, findSites(flat));
+    expect(out.sites.map((s) => [label(doc, s), s.allowed.includes('box-joint')])).toEqual(ALL.map((l) => [l, true]));
+  });
+
+  it('builds all four, the Shapes kept whole', async () => {
+    const out = await run(answering(linkedDrawer(), () => true), linkedDrawer());
+    if (!('result' in out)) throw new Error('no result');
+    expect(bySite(out.result.applied)).toEqual(['box-joint', 'box-joint', 'box-joint', 'box-joint']);
+    expect(Object.fromEntries(setsOf(out.result.doc))).toEqual({ Front: 2, Back: 2, Left: 2, Right: 2 });
+    expect(out.result.doc.shapes).toHaveLength(2);
   });
 });
 
@@ -140,8 +180,8 @@ describe('runJoinery builds chosen box joints (D3, D5)', () => {
   it('a corner the planner refuses at build is left butt with a note naming its reason (no violation, so no repair round)', async () => {
     const c = answering(drawer(), () => true);
     let calls = 0;
-    // Offered by the trial (four alone calls), then the build: the together plan and Back → Right alone refuse.
-    state.refuse = (ids) => (calls++ >= 4 && ids.includes('b') && ids.includes('r') ? 'Right has a hole in the way.' : null);
+    // Offered by the trial (one together call), then the build: the together plan and Back → Right alone refuse.
+    state.refuse = (ids) => (calls++ >= 1 && ids.includes('b') && ids.includes('r') ? 'Right has a hole in the way.' : null);
     const out = await run(c, drawer());
     if (!('result' in out)) throw new Error('no result');
     expect(bySite(out.result.applied)).toEqual(['box-joint', 'box-joint', 'box-joint', 'butt']);
@@ -152,7 +192,7 @@ describe('runJoinery builds chosen box joints (D3, D5)', () => {
   it('a drawer nobody box-joints: the planner is not called past the trial, and the run is as before', async () => {
     const out = await run(answering(drawer(), () => false), drawer());
     if (!('result' in out)) throw new Error('no result');
-    expect(planner).toHaveBeenCalledTimes(4);
+    expect(planner).toHaveBeenCalledTimes(1); // the trial's one together plan
     expect(bySite(out.result.applied)).toEqual(['butt', 'butt', 'butt', 'butt']);
   });
 });
