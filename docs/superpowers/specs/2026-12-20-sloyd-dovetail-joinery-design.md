@@ -56,6 +56,10 @@ on purpose.
 - A drawer whose front and back are one Shape UNTURNED (both at rotation 0) is offered box joints but no dovetail: THE planner
   refuses (their pins would face opposite Shape faces). Turned 180° (a real outside-face link), all four corners are offered
   and built (both pinned).
+- A joined Refine of a joinery-dovetailed drawer whose sides also took the bottom's groove is expected to come back unjoined
+  (fu 1130, widened; inv 62's keep through `changedKept`; unmeasured).
+- After this round, Add joinery picks dovetails (not fu 488's box joints) at a drawer's corners wherever both are offered: D6 on
+  purpose; box joints remain where only they are offered (a linked, unturned front and back; browser row 6).
 - A linked corner whose together plan refuses is planned alone and may refuse for a link reason: left butt with the planner's
   sentence (as fu 488).
 
