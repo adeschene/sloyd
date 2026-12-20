@@ -60,9 +60,10 @@ describe('the trial adds box-joint where THE planner joins the corner (D2)', () 
     const doc = drawer();
     const flat = flatDocument(doc);
     const out = narrowSites(doc, flat, findSites(flat));
-    expect(out.sites.map((s) => [label(doc, s), s.allowed.slice(-2)])).toEqual(ALL.map((l) => [l, ['box-joint', 'butt']]));
+    // fu 501 D2 adds dovetail after it, before butt.
+    expect(out.sites.map((s) => [label(doc, s), s.allowed.slice(-3)])).toEqual(ALL.map((l) => [l, ['box-joint', 'dovetail', 'butt']]));
     expect(out.ruledOut).toEqual([]);
-    expect(siteMessage(flat, out.sites)).toContain('+Z with inset 0.25–0.25), box-joint, butt.');
+    expect(siteMessage(flat, out.sites)).toContain('+Z with inset 0.25–0.25), box-joint, dovetail, butt.');
   });
 
   it('a shelf housed mid-height is no corner: nothing added, the sites as the finder made them', () => {
@@ -212,8 +213,9 @@ describe('runJoinery builds chosen box joints (D3, D5)', () => {
 describe('the prompt (D6)', () => {
   it('carries the box-joint line after loose-tenon and the rule of thumb', () => {
     const line = "- box-joint: interlocking square fingers cut in both parts at a corner where their ends meet; the entering part grows to the receiving part's outside face. No sizes: the program sizes it.";
-    expect(JOINERY_PROMPT).toContain(`No sizes: the program sizes it.\n${line}\n- butt:`);
-    expect(JOINERY_PROMPT).toContain('Drawer, box and chest corners take box joints where box-joint is offered.');
+    // fu 501 D6: the dovetail line follows it, and the drawer rule of thumb names both.
+    expect(JOINERY_PROMPT).toContain(`No sizes: the program sizes it.\n${line}\n- dovetail:`);
+    expect(JOINERY_PROMPT).toContain('Drawer, box and chest corners take dovetails where dovetail is offered, or box joints where only box-joint is.');
   });
 });
 

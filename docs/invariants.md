@@ -3007,10 +3007,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       join), skipped or its unit refused with the same sentence; a half-lap notch likewise. A skipped site is never a loss of the fingers.
     - **Joinery may CHOOSE a box joint, only through THE planner (fu 488, 2026-12-20).** `box-joint` is a joinery kind with no
       sizes (`boxAuto`: the thinnest part's `defaultFingerWidth`, `swap: false`). It is ADDED to a site's `allowed` by
-      `narrowSites`' last step, `boxTrial` (`generate/joints/alreadyJoined.ts`), at END-INTO-FACE sites only, where `boxJointPlan`
+      `narrowSites`' last step, `boxTrial` (`generate/joints/alreadyJoined.ts`; since fu 501 the ONE `cornerTrial` with `BOX`), at END-INTO-FACE sites only, where `boxJointPlan`
       joints that site's pair (the candidates planned TOGETHER, a pair offered when it is one of the plan's corners; each alone on a
       refusal), never where either part is `jointed` (`recipes.ts`, the left-alone predicate above) or a definition copy; never a
-      ruled-out entry. `applyJoints` skips a chosen box joint; `buildBoxes` (`generate/joints/boxBuild.ts`) writes it through
+      ruled-out entry. `applyJoints` skips a chosen box joint; `buildBoxes` (`generate/joints/boxBuild.ts`; since fu 501 the ONE `buildCorners`, `cornerBuild.ts`, with `BOX`) writes it through
       `boxJointPlan` + `applyBoxJoints` after `applyJoints`, before the loose build: together when the plan's corners are EXACTLY the
       chosen pairs (the planner has no `only`), else per site; a refusal leaves the site butt with a note and a repair line, never a
       violation (inv 41). No finger layout is decided anywhere else. A joined Refine keeps such parts as it keeps hand-made ones
@@ -3461,6 +3461,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       returns the design UNJOINED with `Joinery would have changed <name>, which Refine keeps as it is for its dovetails, so the
       design comes back unjoined.` **Repair never changes a dovetailed part** (`changedDovetailed`: a result that would refuses the
       whole repair). Generate never authors a dovetail; the design schema and `toWireDesign` are byte for byte the same.
+    - **Joinery may CHOOSE a dovetail, only through THE planner (fu 501, 2026-12-20), exactly as a box joint (inv 61, fu 488).**
+      `dovetail` is a joinery kind with no sizes: THROUGH corners with Dovetail the corners' defaults (`DOVETAIL_AUTO`,
+      `generate/joints/cornerKinds.ts`: slope `DEFAULT_DOVETAIL_SLOPE` 1:8, Auto count, `swap: false` so `dovetailCornerStyle`'s run
+      rank picks the tails side, a drawer's sides). The ONE corner trial (`cornerTrial`, `alreadyJoined.ts`, run for `BOX` then
+      `DOVETAIL`) ADDS it after `box-joint`, before `butt`, at END-INTO-FACE sites `dovetailPlan` dovetails (together first, each alone on
+      a refusal), never at a `jointed` part or a definition copy, never a ruled-out entry. `applyJoints` skips it; the ONE corner build
+      (`buildCorners`, `cornerBuild.ts`) writes it through `dovetailPlan` + `applyDovetails` after the box joints (whose corners
+      `partedBoxCorner` keeps), before the loose build; a refusal is a butt with a note and a repair line, never a violation (inv 41).
+      Half-blind and lipped corners are never chosen (residue of fu 501). No dovetail layout is decided anywhere else.
     - **The cut list** prints one line per STORED dovetail (`dovetailLine`, `dovetailText.ts`, after the finger-set lines and before
       the square-tenon lines; a faulted one still printed), and on the TAIL part's row only, beside its diagrams, the bench drawings
       (`dovetailBenches`, `dovetailBench.ts`: one pair per distinct fault-free tails layout, two equal ends one pair noted `both

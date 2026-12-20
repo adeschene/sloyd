@@ -21,7 +21,8 @@ import { findSites, jointKey } from './joints/sites';
 import { FEATURE_CHECK_FAILED, keptClear, runOutClear } from './joints/featureZones';
 import { narrowSites } from './joints/alreadyJoined';
 import { buildLoose } from './joints/looseBuild';
-import { buildBoxes } from './joints/boxBuild';
+import { buildCorners } from './joints/cornerBuild';
+import { BOX, DOVETAIL } from './joints/cornerKinds';
 import type { RuledOut } from './joints/featureZones';
 import { alreadyBiscuitedLine, alreadyLooseLine, ruledOutLine } from '../document/ruledOutText';
 import { joineryRefusal, jointFaults } from './joints/tapers';
@@ -573,19 +574,22 @@ export async function runJoinery(
     const tree = migrateDocument(writeBackFlat(doc, flat.boards, worldParts(joined.doc)));
     // The chosen loose tenons (fu 905 r2 D4), through THE planner on the written tree, after the box joints. The checks read the
     // result WITH them; a run that joins none keeps today's flat check, byte for byte.
-    // The chosen box joints (fu 488 D3), through Box joint the corners' planner, first: the loose build then plans around them.
-    const boxes = buildBoxes(tree, flat, sites, choices);
-    const loose = buildLoose(boxes.doc, flat, sites, choices);
+    // The chosen box joints (fu 488 D3), through Box joint the corners' planner, first; then the chosen dovetails (fu 501 D3), whose
+    // planner keeps a box-joint corner it would part (fu 503); the loose build then plans around both.
+    const boxes = buildCorners(BOX, tree, flat, sites, choices);
+    const dovetails = buildCorners(DOVETAIL, boxes.doc, flat, sites, choices);
+    const loose = buildLoose(dovetails.doc, flat, sites, choices);
     const raw = checkDesign(loose.doc === tree ? flatDocument(joined.doc) : flatDocument(loose.doc), limits);
     const violations = introduced(raw);
     const looseApplied = [
       ...boxes.joined.map((site) => ({ site, joint: 'box-joint' as const })), ...boxes.skipped.map(({ site }) => ({ site, joint: 'butt' as const })),
+      ...dovetails.joined.map((site) => ({ site, joint: 'dovetail' as const })), ...dovetails.skipped.map(({ site }) => ({ site, joint: 'butt' as const })),
       ...loose.joined.map((site) => ({ site, joint: 'loose-tenon' as const })), ...loose.skipped.map(({ site }) => ({ site, joint: 'butt' as const })),
     ].sort((x, y) => x.site - y.site);
     const result = { ...joined, doc: loose.doc, applied: [...joined.applied, ...looseApplied] };
     const kept = joined.applied.filter((a) => a.joint !== 'butt' && fixed.has(a.site)).length;
-    // A skipped loose tenon or box joint is a note and repair feedback (`skippedLoose`, `skippedBox`), never a violation (inv 41: never counted toward "fewest").
-    return { doc: loose.doc, violations, result, notes: [...summary, ...notes, ...boxes.notes, ...loose.notes], preexisting: [...preexisting, ...raw.filter(also)], kept, chosen: open.length, skippedLoose: loose.skipped, skippedBox: boxes.skipped };
+    // A skipped loose tenon, box joint or dovetail is a note and repair feedback (`skippedLoose`, `skippedBox`, `skippedDovetail`), never a violation (inv 41: never counted toward "fewest").
+    return { doc: loose.doc, violations, result, notes: [...summary, ...notes, ...boxes.notes, ...dovetails.notes, ...loose.notes], preexisting: [...preexisting, ...raw.filter(also)], kept, chosen: open.length, skippedLoose: loose.skipped, skippedBox: boxes.skipped, skippedDovetail: dovetails.skipped };
   };
   if (open.length === 0) return { ...build(merge([]), []), usage: ZERO_USAGE };
   try {
@@ -597,7 +601,7 @@ export async function runJoinery(
         if (res.json === null) return { value: null, feedback: jointsUnusableMessage(res.unusable ?? 'unparseable') };
         const { choices, notes } = parseChoices(res.json, open, flat);
         const value = build(merge(choices), notes);
-        return { value, feedback: jointsRepairMessage(value.violations, value.skippedLoose, value.skippedBox) };
+        return { value, feedback: jointsRepairMessage(value.violations, value.skippedLoose, value.skippedBox, value.skippedDovetail) };
       },
     }, signal, onProgress, { keepBestOnError: true });
   } catch (e) {

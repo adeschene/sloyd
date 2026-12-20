@@ -133,7 +133,6 @@
  "document/dovetailModel.ts:DovetailLayout",
  "document/dovetailText.ts:DovetailedLayout",
  "document/dovetails.ts:DovetailOptions",
- "document/dovetails.ts:DovetailPlan",
  "document/dovetails.ts:LipEdgesOption",
  "document/dovetails.ts:autoLap",
  "document/dovetails.ts:autoLip",
