@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import { defaultShop, type ShopSettings } from '../document/purchase';
-import { PROJECT_PRICE_NO_SIZE } from '../document/projectPrices';
 import { CutList } from './CutList';
 
 // fu 1136 (a) (piece prices spec P4, P5): the per-board fields and the store's one writer.
@@ -12,6 +11,8 @@ const shop = (): ShopSettings => {
   const s = defaultShop();
   return { ...s, materials: { ...s.materials, walnut: { mode: 'piece', stock: [narrow, wide] } } };
 };
+// The refusal's words (module-private in projectPrices.ts: the store reads it through pieceSizeRefusal).
+const PROJECT_PRICE_NO_SIZE = 'Only a solid bought by the piece has a price per board.';
 const load = () => useStore.getState().replaceDocument({
   ...createDocument('T'), boards: [createBoard({ id: 'a', name: 'Top', material: 'walnut', length: 48, width: 6, thickness: 0.75 })],
 });

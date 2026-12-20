@@ -62,7 +62,7 @@ export function validatePrices(raw: unknown, known: ReadonlySet<string>): Projec
 export const PROJECT_PRICE_REFUSED = 'Price must be a number or empty.';
 export const PROJECT_PRICE_NO_MATERIAL = 'This project has no such material to price.';
 /** A sized price on a sheet good, or a size that is not one (P4; draft words; no field offers either). */
-export const PROJECT_PRICE_NO_SIZE = 'Only a solid bought by the piece has a price per board.';
+const PROJECT_PRICE_NO_SIZE = 'Only a solid bought by the piece has a price per board.';
 
 /** The project's (unsized) price for `material`, or undefined. */
 export function projectPriceOf(prices: readonly ProjectPrice[] | undefined, material: string): number | undefined {
