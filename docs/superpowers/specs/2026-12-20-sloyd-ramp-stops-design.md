@@ -26,8 +26,11 @@ chamfer's full width at the stop to nothing at the arris. Sloyd cannot draw, cut
   an AUTHORING profile fault, `ramp-swept`, decided in `profileFaults` (inv 53's ONE decider): authoring refuses it as an
   added fault; a stored one (a later curve edit) is KEPT and noted, and builds the router's run-out (the swept builder
   `sweep.ts` is untouched). Reason: the swept stops' frames and pieces are a separate machine (b2); teaching it the ramp is
-  residue. *Amended (build):* where such a run FALLS BACK to straight (`stopFallsBack`), its straight view curve takes
-  `profileSpan`'s ramp, so the fallback builds the ramp; the fault note still shows (by reading `profileSpan`; unmeasured).
+  residue. *Amended (build, measured):* `ramp-swept` is judged only in the authoring judgement (never the straight one nor
+  `stopFallsBack`'s phase 1, as C4's `chamfer-full`), so a ramp never changes whether a stop falls back: on a tight arch
+  the routed and the ramp stop both fall back (first draft: the ramp's fault blocked the fallback, building the stop swept
+  and `too-tight`); a fallen-back ramp stop's view span carries no `ramp`, so it builds the router's run-out, its view
+  faults a2's; the stored profile keeps `ramp-swept` for the row (`profilesFinal.test.ts`).
 - **D4 — The view carries it: `CurveSpan.ramp` (= L), set ONLY by `profileSpan`** for a chamfer with `runout: 'ramp'`. Every
   reader of a span that applies a run-out branches on it, beside `square`: `runoutPieces` (one convex piece per stop),
   `profileWasteTester`/`profileWasteContains` (the independent oracle), `profileAirTester`, `runoutReach` (= L, so the

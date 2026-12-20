@@ -2036,8 +2036,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     run-out branches on `ramp` beside `square`: `runoutPieces`, `profileWasteTester` (the oracle), `profileAirTester`,
     `runoutReach` (= L). Chamfer only, on a run with a station end (the loader DROPS any other; the store's add and update
     normalise through `keptRunout`; the Profiles row carries the stored key through every rebuilt edit). On a swept-shaped or
-    two-side run it is the AUTHORING fault `ramp-swept` (decided on the shape in `profileFaults`; a stored one is noted and the
-    swept stop builds the router's). `runout` is in `PROFILE_FIELDS` (inv 40) and `curveValues` appends `,ramp:L`.
+    two-side run it is the AUTHORING fault `ramp-swept` (decided on the shape in `profileFaults`, never in a straight or phase-1
+    judgement, so a ramp never changes a stop's fallback; a stored one is noted, the swept stop builds the router's, and a
+    fallen-back one's view span carries no ramp). `runout` is in `PROFILE_FIELDS` (inv 40) and `curveValues` appends `,ramp:L`.
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;
