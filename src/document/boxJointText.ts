@@ -28,9 +28,9 @@ export {
 
 /** A part jointed at ends of two different dimensions (no three-way corners, spec §3.1; wording for copy review). */
 export const boxThreeWay = (part: string) => `${part} would be box-jointed on two different edges — that isn't supported yet.`;
-/** A corner shorter than five fingers of the width (`H < 4w`, spec §3.3). */
+/** A corner shorter than four fingers of the width (`H < 3¼w`: three, a sliver under `w/4` merged; spec §3.3, fu 489). */
 export const boxTooShort = (a: string, b: string, width: number, units: Units) =>
-  `${a} and ${b} are too narrow for five ${formatLength(width, units)} fingers — try narrower fingers.`;
+  `${a} and ${b} are too narrow for four ${formatLength(width, units)} fingers — try narrower fingers.`;
 /** An uneven corner whose layout has an EVEN count (uneven corners spec §4.2, the user's ruling 2026-11-01: `hi`, the
  *  taller part, is notched at both edges of the shared span, so `N` must be odd), with the suggested width `suggested`, the
  *  nearest grid width below the typed one that gives an odd count (copy reviewed, fu 653). */

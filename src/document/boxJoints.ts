@@ -36,7 +36,7 @@ import { EPS } from './tolerance';
  */
 
 
-/** One corner's fingers along the shared span (spec, Amended 2026-10-27: equal fingers): `count` (≥ 5, odd or even)
+/** One corner's fingers along the shared span (spec, Amended 2026-10-27: equal fingers): `count` (≥ 4, odd or even; fu 489)
  *  segments over `length` (`H`), every one exactly `width` except at most ONE, the odd finger, `odd` wide; `odd === width`
  *  when there is none. Which end of the span the odd one sits at is the caller's (`segment`'s `oddEnd`). */
 export interface FingerLayout { count: number; width: number; odd: number; length: number }
@@ -47,7 +47,7 @@ export interface FingerLayout { count: number; width: number; odd: number; lengt
  * one `w`. `r < w/4`: `k` fingers, the odd one `w + r` (the sliver merged into its neighbour). Else `k + 1` fingers, the
  * odd one `r`. The odd finger is always `H − (N − 1)·w`, computed directly. The `w/4` bound is judged to 1e-9 too (an `r`
  * within 1e-9 of `w/4` is `w/4`, which is not a sliver), so a metric span meant as exactly a quarter finger over does not
- * fall either side by float noise. Null when `w <= 0` or `N < 5` (fewer read as a tenon); the caller words it.
+ * fall either side by float noise. Null when `w <= 0` or `N < 4` (fu 489: three read as a tenon, and its one-notch partner as a slot, part-locally); the caller words it.
  */
 export function fingerLayout(H: number, w: number): FingerLayout | null {
   if (!(w > 0) || !(H > 0)) return null;
@@ -55,7 +55,7 @@ export function fingerLayout(H: number, w: number): FingerLayout | null {
   if ((k + 1) * w - H <= EPS) k += 1;
   const r = H - k * w;
   const count = r <= EPS ? k : r < w / 4 - EPS ? k : k + 1;
-  if (count < 5) return null;
+  if (count < 4) return null;
   return { count, width: w, odd: r <= EPS ? w : H - (count - 1) * w, length: H };
 }
 
@@ -109,7 +109,7 @@ export function notchCuts(
  * exact complements (the caller confirms it: `stretchPlan`'s pairing post-condition). Ids: the set's own, counted from `idsFrom`
  * (the stored board's J min, read through the mirror flag by the caller); an added notch takes `<the id farthest from it>~<n>`;
  * the cuts are returned in that order too, so the result is a pure function of the part (the preview and the action, and every
- * occurrence of one storage, agree). `'short'` when the new layout has fewer than five fingers; `'even'` when a set read over a
+ * occurrence of one storage, agree). `'short'` when the new layout has fewer than four fingers (fu 489); `'even'` when a set read over a
  * `span` (an uneven corner's taller part, notched at both edges) would get an even count.
  */
 export function relaidFingerCuts(set: FingerSet, length: number, start: CutFrom, idsFrom: CutFrom = 'min'): Cut[] | 'short' | 'even' {
@@ -191,7 +191,7 @@ export function fingerSets(board: Board): FingerSet[] {
  * as a thickness-face pocket (`refaceFromEnd`), and it must still be seen. The stock-removing cuts whose clipped region
  * is open at that end face of `dim` and spans the whole thickness must ALL reach one depth into `dim` (a different one
  * means no set). Read along the other face dimension, those notches and the fingers between them alternate across all
- * of it in `N ≥ 5` segments (spec, Amended 2026-10-27): every segment the same width `w`, except at most ONE END segment,
+ * of it in `N ≥ 4` segments (spec, Amended 2026-10-27; fu 489): every segment the same width `w`, except at most ONE END segment,
  * which may be any width in `(0, 1.25w)` (a width within 1e-9 of `w` is `w`, one within 1e-9 of `1.25w` is not under it).
  * Two differing end segments are not a set. `N` may be even (a finger at one edge, a notch at the other).
  *
@@ -296,13 +296,13 @@ export function peeledSetAt(board: Board, dim: Dimension, end: CutFrom): FingerS
   return at && peeled(dim, end, at);
 }
 
-/** Today's rule over one run of segments (`[lo, hi, isNotch]`, in order, `length` long): `N ≥ 5`, every inner segment the
+/** Today's rule over one run of segments (`[lo, hi, isNotch]`, in order, `length` long): `N ≥ 4` (fu 489), every inner segment the
  *  same width, at most ONE end segment differing and that one in `(0, 1.25w)`. Null when they are no set. */
 function readSegments(
   segs: [number, number, boolean][], length: number,
 ): Pick<FingerSet, 'layout' | 'fingerAtMin' | 'oddEnd'> | null {
   const N = segs.length;
-  if (N < 5) return null;
+  if (N < 4) return null;
   const len = (s: [number, number, boolean]) => s[1] - s[0];
   const width = len(segs[1]);
   if (segs.slice(1, N - 1).some((s) => Math.abs(len(s) - width) > EPS)) return null;

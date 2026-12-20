@@ -12,7 +12,7 @@ import type { CutFrom } from './types';
  *
  * The oracle is built from the INPUTS (the layout's count, width, odd and odd end, and the margins), never through the
  * recogniser: the full segment sequence `[below?, the planned segments…, above?]` is finger-shaped when it meets today's
- * end-segment rule (every inner segment exactly `w`, at most one end segment differing, that one in `(0, 1.25w)`, `N ≥ 5`),
+ * end-segment rule (every inner segment exactly `w`, at most one end segment differing, that one in `(0, 1.25w)`, `N ≥ 4` since fu 489),
  * and then pass 1's reading applies; otherwise pass 2's (controller ruling, 2026-11-01: the brief's narrower predicate
  * missed the odd segment sitting at Hi's flush board edge with the other margin exactly `w`).
  */

@@ -40,7 +40,7 @@ export function branchOf(widths: number[], w: number, below: number, above: numb
   const N = full.length;
   const inner = full.slice(1, N - 1).every((s) => Math.abs(s - w) <= EPS);
   const off = [full[0], full[N - 1]].filter((s) => Math.abs(s - w) > EPS);
-  const shaped = N >= 5 && inner && off.length <= 1 && off.every((s) => s > 0 && s < 1.25 * w - EPS);
+  const shaped = N >= 4 && inner && off.length <= 1 && off.every((s) => s > 0 && s < 1.25 * w - EPS);
   return { branch: shaped ? 'pass 1' : 'pass 2', full };
 }
 

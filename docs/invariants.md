@@ -2898,8 +2898,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (an `H` within 1e-9 of a multiple counts as that multiple), `r = H − k·w`; `r ≤ 1e-9`: `N = k`, every finger exactly `w`
       (`odd === width`); `r < w/4` (judged to 1e-9: an `r` within 1e-9 of `w/4` is `w/4`, not a sliver): `N = k`, the odd finger `w + r`
       (the sliver merged into its neighbour); else `N = k + 1`, the odd finger `r`. The odd finger is always `H − (N − 1)·w`, computed
-      directly. `N` may be even on an EVEN corner (an uneven corner needs an odd `N`: the Uneven clause below). Null when `w` is not more than zero or `N < 5`. **At least five fingers**: three read as a tenon to
-      `findTenons` (`boxJoints.test.ts` pins that a three-segment set IS claimed as one, so the floor cannot be mutated away silently).
+      directly. `N` may be even on an EVEN corner (an uneven corner needs an odd `N`: the Uneven clause below). Null when `w` is not more than zero or `N < 4`. **At least four fingers** (five until fu 489, 2026-12-19): three read as a tenon to
+      `findTenons` (`boxJoints.test.ts` pins that a three-segment set IS claimed as one, so the floor cannot be mutated away silently), and the
+      reading is PART-LOCAL, so a floor of three would re-read every saved equal-thirds tenon and centred open slot as box joints (pinned:
+      both read as no set). Four carries neither: each part of a four-finger corner leaves TWO rectangles of wood at its end.
       (The symmetric layout and its tie rule, spec difference 4, are gone: no tie arises.) `segment(l, k, oddEnd)` is computed
       directly from `w`, `odd` and `H`, never as a running sum, from the part-local J min with the odd segment at `oddEnd` (with no
       odd finger one formula, so both ends give the same bytes). A part with a finger at J's min is notched at EVEN `k`, the other at
@@ -2938,7 +2940,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       corners, so a four-corner drawer reads `(4×)`. An unpaired end keys alone; dovetail corners keep two tags.
     - **The recogniser reads SHAPE, never stored fields** (`fingerSets(board)`, `fingerSetAt`): per length/width end, the
       stock-removing cuts open at that end and spanning the thickness, all the same depth, sorted along `P` with no overlap or gap,
-      `N ≥ 5` alternating segments, every one the same width `w` (1e-9) except at most ONE END segment, any width in `(0, 1.25w)`
+      `N ≥ 4` (fu 489) alternating segments, every one the same width `w` (1e-9) except at most ONE END segment, any width in `(0, 1.25w)`
       (to 1e-9; two differing end segments are no set to this first pass; the second pass, the Uneven clause below, may still read the
       set inside them). It reports `fingerAtMin` (J's min segment carries a finger) and `oddEnd`
       (`'min' | 'max' | null`, null when every segment is `w`, and then `odd === width`), never anything world-relative. Re-stored notches (a resize
@@ -3188,7 +3190,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `kind.restored`, never by proximity** (a back set in from the ends on purpose carries no joint cut for a thicker back).
     **A stretch re-lays a set through the layout (fu 547 residue, 2026-12-19; inv 64):** `relaidFingerCuts(set, length, start, idsFrom)` is the
     ONE re-lay: `fingerLayout` over the new J length at the set's own width, `notchCuts` with its depth, end and span start; the odd finger
-    kept at its end, the other end's state kept; ids counted from `idsFrom` (the stored J min); `'short'` under five fingers, `'even'` for a
+    kept at its end, the other end's state kept; ids counted from `idsFrom` (the stored J min); `'short'` under four fingers (fu 489), `'even'` for a
     span-read set. Nothing else in `stretchPart` lays out fingers.
 
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE
@@ -3895,7 +3897,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       width, depth, end and span start kept; the odd finger at its end, full fingers from the other, that end's finger-or-notch state kept,
       no odd finger: from J's world max; ids the set's own counted from the STORED J min, read through the mirror flag, an added notch
       `<id>~<n>`; the new notches take the LIST place of the set's first cut), its cuts out of the `stretchCut` pass; one wholly on one
-      side follows its side; refused: a part jointed on both dims or a shrink not inside the span (`boxJointsAcross`), under five fingers
+      side follows its side; refused: a part jointed on both dims or a shrink not inside the span (`boxJointsAcross`), under four fingers (fu 489)
       (`boxJointsTooShort`), an even count on a span-read (uneven) set (`boxJointsOdd`). `stretchPlan`, after the copies and links
       post-conditions, keeps THE pairing: every `fingerCorners` corner holding a grown part before pairs after with the same partner
       (`boxJointMateStays` when the mate did not grow and is not selected, else `boxJointsAcross`), and an unpaired along-J set refuses

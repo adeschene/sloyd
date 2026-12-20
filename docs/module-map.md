@@ -258,7 +258,7 @@ src/
 │   │                     parts, one diameter, boreAlongAxis, facing, mouths within TOUCH), dowelJoints (every pair of parts with TWO or more pairs,
 │   │                     world order, each row used once, first match wins; only parts whose partBounds come within TOUCH); dowelJoints.test.ts
 │   ├── boxJoints.ts      Box joints (dovetails chunk 1, inv 61), THE layout, THE recogniser and THE planner, pure, no → units edge (a TYPE-only
-│   │                     `Units`): fingerLayout (equal fingers `w`, ONE odd finger `odd`, a sliver under w/4 merged; null when N < 5),
+│   │                     `Units`): fingerLayout (equal fingers `w`, ONE odd finger `odd`, a sliver under w/4 merged; null when N < 4, fu 489),
 │   │                     segment (direct from the start edge, the odd one at `oddEnd`, never a running sum), notchCuts (full-thickness
 │   │                     notches, `along` asserted), relaidFingerCuts (fu 547 residue: a set re-laid over a stretched J length, the stretch's ONE
 │   │                     layout use, ids from the stored J min), fingerSets / fingerSetAt (SHAPE only; FingerSet nests `layout`, reports `fingerAtMin`

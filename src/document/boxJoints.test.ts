@@ -47,9 +47,12 @@ describe('fingerLayout (spec, Amended 2026-10-27: equal fingers)', () => {
     expect(fingerLayout(4.125, 0.5)).toEqual({ count: 9, width: 0.5, odd: 0.125, length: 4.125 });
   });
 
-  it('at least five fingers', () => {
-    expect(fingerLayout(2, 0.5)).toBeNull();
-    expect(fingerLayout(2.1, 0.5)).toBeNull(); // 4 fingers, the sliver merged
+  it('at least four fingers (fu 489: three would read as a tenon)', () => {
+    expect(fingerLayout(1.5, 0.5)).toBeNull(); // 3 fingers
+    expect(fingerLayout(1.6, 0.5)).toBeNull(); // 3 fingers, the sliver merged
+    expect(fingerLayout(2, 0.5)).toEqual({ count: 4, width: 0.5, odd: 0.5, length: 2 });
+    expect(fingerLayout(2.1, 0.5)).toEqual({ count: 4, width: 0.5, odd: 2.1 - 3 * 0.5, length: 2.1 }); // the sliver merged
+    expect(fingerLayout(1.625, 0.5)).toEqual({ count: 4, width: 0.5, odd: 0.125, length: 1.625 }); // exactly w/4 over three
     expect(fingerLayout(2.5, 0.5)).toEqual({ count: 5, width: 0.5, odd: 0.5, length: 2.5 });
   });
 
@@ -105,7 +108,7 @@ function planned(l: FingerLayout, fingerAtMin: boolean, oddEnd: CutFrom, dim: Di
 }
 
 /** Odd counts and even, with and without an odd finger, a merged sliver, metric. */
-const CASES: [number, number][] = [[3, 0.5], [4.75, 0.5], [4.25, 0.5], [4.1, 0.5], [6, 0.75], [4, 0.5], [100 / 25.4, 6 / 25.4]];
+const CASES: [number, number][] = [[2, 0.5], [1.75, 0.5], [2.1, 0.5], [3, 0.5], [4.75, 0.5], [4.25, 0.5], [4.1, 0.5], [6, 0.75], [4, 0.5], [100 / 25.4, 6 / 25.4]];
 const EVERY = CASES.flatMap(([H, w]) => [true, false].flatMap((fingerAtMin) => (['min', 'max'] as const).flatMap((oddEnd) =>
   (['length', 'width'] as const).flatMap((dim) => (['min', 'max'] as const).map((end) => ({ H, w, fingerAtMin, oddEnd, dim, end }))))));
 /** What the recogniser reports for the odd finger's end: null when every finger is `w`. */
@@ -216,9 +219,10 @@ describe('fingerSets (spec §5.1): the round trip', () => {
       const sets = fingerSets(createBoard({ length: 20, width: 3, thickness: 0.5, cuts }));
       expect(sets.map((s) => [s.layout, s.fingerAtMin, s.oddEnd])).toEqual([[{ count: 6, width: 0.5, odd: 0.5, length: 3 }, false, null]]);
     });
-    it('four segments are not a set', () => {
+    it('four segments are a set (fu 489: the floor is four)', () => {
       const cuts = [cut('a', 0, 0.5), cut('b', 1, 0.5)];
-      expect(fingerSets(createBoard({ length: 20, width: 2, thickness: 0.5, cuts }))).toEqual([]);
+      const sets = fingerSets(createBoard({ length: 20, width: 2, thickness: 0.5, cuts }));
+      expect(sets.map((s) => [s.layout, s.fingerAtMin, s.oddEnd])).toEqual([[{ count: 4, width: 0.5, odd: 0.5, length: 2 }, false, null]]);
     });
     it('three segments (two edge notches: the tenon shape) are not a set', () => {
       const three: FingerLayout = { count: 3, width: 0.5, odd: 0.5, length: 1.5 };
@@ -252,13 +256,13 @@ describe('fingerSets (spec §5.1): the round trip', () => {
     });
 });
 
-describe('findTenons never claims a finger set (spec §3.3, why five)', () => {
+describe('findTenons never claims a finger set (spec §3.3, why four: fu 489)', () => {
   it.each(EVERY)('$H at $w, finger at min $fingerAtMin, odd at $oddEnd, $dim $end', ({ H, w, fingerAtMin, oddEnd, dim, end }) => {
     const { board } = planned(fingerLayout(H, w)!, fingerAtMin, oddEnd, dim, end, 0.5, 20);
     expect(findTenons(board)).toEqual([]);
   });
 
-  it('a hand-built three-segment set IS claimed by findTenons: why the minimum is five', () => {
+  it('a hand-built three-segment set IS claimed by findTenons: why the minimum is four', () => {
     const three: FingerLayout = { count: 3, width: 0.5, odd: 0.5, length: 1.5 };
     const cuts = notchCuts(three, false, 'max', 'length', 'min', 'width', 0.5, ['a', 'b']);
     const board = createBoard({ length: 20, width: 1.5, thickness: 0.5, cuts });
@@ -267,6 +271,22 @@ describe('findTenons never claims a finger set (spec §3.3, why five)', () => {
 
   it('the layout refuses three fingers at 1.5 by 1/2', () => {
     expect(fingerLayout(1.5, 0.5)).toBeNull();
+  });
+
+  // Fu 489 (four-finger corners design, measured): a part's reading is part-local, so a three-segment floor would re-read
+  // these two ordinary shapes, in every saved project, as box joints. Pinned so a later floor change meets them.
+  it('an equal-thirds tenon (two edge notches through the thickness) stays a tenon, never a finger set', () => {
+    const cut = (id: string, offset: number): Cut => ({ id, face: 'length', from: 'max', across: 'thickness', offset, width: 1, depth: 1, stopMin: 0, stopMax: 0 });
+    const rail = createBoard({ length: 10, width: 3, thickness: 0.75, cuts: [cut('a', 0), cut('b', 2)] });
+    expect(fingerSetAt(rail, 'length', 'max')).toBeNull();
+    expect(fingerSets(rail)).toEqual([]);
+    expect(findTenons(rail).map((t) => t.cutIds)).toEqual([['a', 'b']]);
+  });
+
+  it('a centred open slot (one notch, equal thirds) is never a finger set', () => {
+    const slot: Cut = { id: 's', face: 'length', from: 'max', across: 'thickness', offset: 1, width: 1, depth: 1, stopMin: 0, stopMax: 0 };
+    const rail = createBoard({ length: 10, width: 3, thickness: 0.75, cuts: [slot] });
+    expect(fingerSets(rail)).toEqual([]);
   });
 
   it('three fingers would read as a tenon, which is why the layout refuses them', () => {
@@ -1019,8 +1039,36 @@ describe('boxJointPlan: refusals (each leaves the document unchanged)', () => {
       'Front would be box-jointed on two different edges — that isn\'t supported yet.');
   });
 
-  it('too short for five fingers (H = 1.9, w = 1/2)', () => {
-    refuses(docOf(drawerParts('butt', { h: 1.9 })), DRAWER_IDS, 'Front and Side left are too narrow for five 1/2" fingers — try narrower fingers.');
+  it('too short for four fingers (H = 1.6, w = 1/2: three, the sliver merged)', () => {
+    refuses(docOf(drawerParts('butt', { h: 1.6 })), DRAWER_IDS, 'Front and Side left are too narrow for four 1/2" fingers — try narrower fingers.');
+  });
+
+  it('an UNEVEN corner laid out at four: the odd-count refusal with a suggested width, not "too narrow" (fu 489 moved the boundary)', () => {
+    // The uneven drawer's parts unjointed: the Front 1/2" taller above and below a 2" shared span; 1/2" fingers lay out 4 (even).
+    const front = createBoard({ id: 'f', name: 'Front', posture: 'on-edge', rotation: 0, length: 12, width: 3, thickness: T, position: [T, -0.5, 0] });
+    const [, b, l, r] = drawerParts('butt', { h: 2 });
+    const doc = docOf([front, b!, l!, r!]);
+    const out = boxJointPlan(doc, DRAWER_IDS, { width: 0.5, swap: false });
+    expect(out).toMatch(/^Front and Side left need an odd number of fingers, so Front can hold Side left's fingers at both edges; try 7\/16" fingers\.$/);
+  });
+
+  it.each([[2, 0.5, 0.5], [1.9, 0.5, 0.4], [1.75, 0.5, 0.25]])('four fingers (fu 489): H %s at %s plans every corner, complementary, no tenon read (odd %s)', (h, w, odd) => {
+    const doc = docOf(drawerParts('butt', { h }));
+    const plan = ok(boxJointPlan(doc, DRAWER_IDS, { width: w, swap: false }));
+    expect(plan.corners).toHaveLength(4);
+    for (const c of plan.corners) {
+      expect(c.layout.count).toBe(4);
+      expect(Math.abs(c.layout.odd - odd)).toBeLessThanOrEqual(EPS);
+    }
+    const out = applyBoxJoints(doc, plan);
+    for (const [a, b] of [['f', 'l'], ['f', 'r'], ['b', 'l'], ['b', 'r']] as const) expectComplementary(out, a, b);
+    for (const id of DRAWER_IDS) {
+      const p = part(out, id);
+      expect(fingerSets(p).map((s) => s.layout.count)).toEqual([4, 4]);
+      expect(findTenons(p)).toEqual([]);
+    }
+    const rows = buildCutList(flatDocument(out)).groups.flatMap((g) => g.rows).flatMap((r) => r.setup);
+    expect(rows.filter((s) => s.startsWith('Box joint — 4 fingers'))).toHaveLength(4);
   });
 
   describe('plain stock only (spec §3.5)', () => {
@@ -1222,7 +1270,7 @@ describe('uneven: the recogniser (uneven-corners spec §4.3)', () => {
   });
 
   it('pass 2 reads nothing when what is left is no set', () => {
-    // Three left (notch, finger, notch): fewer than five (plain 1 each side, 2w, so today's reading is no set either).
+    // Three left (notch, finger, notch): fewer than four, the floor since fu 489 (plain 1 each side, 2w, so today's reading is no set either).
     expect(read(3.5, [cut('a', 1, 0.5), cut('b', 2, 0.5)])).toEqual([]);
     // An odd segment INSIDE what is left (a 1/4 finger between full ones): no set by today's rule.
     expect(read(3.75, [cut('a', 0.5, 0.5), cut('b', 1.25, 0.5), cut('c', 2.25, 0.5)])).toEqual([]);

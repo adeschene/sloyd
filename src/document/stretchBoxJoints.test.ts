@@ -90,8 +90,13 @@ describe('stretchPlan: a box-jointed drawer heightened along J (fu 547 residue)'
     ok(stretchPlan(doc, IDS, 1, 62.5, 3));
     expect(refusal(stretchPlan(doc, IDS, 1, 62.5625, 3))).toMatch(/too many cuts/);
   });
-  it('shrunk below five fingers: refused, the first grown part named', () => {
-    expect(refusal(stretchPlan(boxJointedDrawer(), IDS, 1, 2, 1))).toBe(boxJointsTooShort('Front'));
+  it('shrunk below four fingers: refused, the first grown part named (fu 489)', () => {
+    expect(refusal(stretchPlan(boxJointedDrawer(), IDS, 1, 1.5, 1))).toBe(boxJointsTooShort('Front'));
+  });
+  it('shrunk to four fingers: plans, every corner still paired (fu 489)', () => {
+    const p = ok(stretchPlan(boxJointedDrawer(), IDS, 1, 2, 1));
+    expect(corners(p.doc)).toBe(4);
+    expect(fingerSets(part(p.doc, 'f')).map((s) => s.layout.count)).toEqual([4, 4]);
   });
 
   it('a mate left out: refused naming the part and its mate', () => {
@@ -163,6 +168,10 @@ describe('stretchPlan: an uneven box-jointed drawer heightened along J (fu 547 r
   });
   it('grown by one finger: an even count, refused', () => {
     expect(refusal(stretchPlan(unevenBoxDrawer(), IDS, 1, 7, 2))).toBe(boxJointsOdd('Front'));
+  });
+  it('shrunk to four fingers over the span: the even-count refusal, no longer too short (fu 489 moved the boundary); to three: too short', () => {
+    expect(refusal(stretchPlan(unevenBoxDrawer(), IDS, 1, 3 + 1, 2))).toBe(boxJointsOdd('Front'));
+    expect(refusal(stretchPlan(unevenBoxDrawer(), IDS, 1, 2.25 + 1, 2))).toBe(boxJointsTooShort('Front'));
   });
   it('a line in the Front\'s plain wood below the sides: the Front grows there, its sets follow, the rest move; every corner pairs', () => {
     const doc = unevenBoxDrawer();
