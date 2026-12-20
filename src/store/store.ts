@@ -26,6 +26,7 @@ import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type LooseApronO
 import { falseFrontFace, falseFrontPlan, type FalseFrontOptions } from '../document/falseFront';
 import { STRETCHER_NOT_A_STRETCHER, STRETCHER_SIZE_POSITIVE } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerSets } from '../document/boxJoints';
+import { applyBoxPins, boxPinPlan } from '../document/boxPins';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
 import { applyDovetails, dovetailCutRefusal, dovetailPartners, dovetailPlan } from '../document/dovetails';
 import { addedJointHit, jointZones, mortiseZoneHit } from '../document/jointOverlap';
@@ -1010,6 +1011,13 @@ interface StoreState {
    * stale id.
    */
   boxJointCorners: (ids: string[], width: number, swap: boolean) => string | null;
+  /**
+   * Pin the corners (fu 490, pinned box joints spec D7) among world parts `ids`: as `boxJointCorners` — `boxPinPlan` decides
+   * every refusal before `edit()` (its sentence returned), ONE `edit` writes the plan (`applyBoxPins`, through the write-back,
+   * inv 46), held points re-judged (inv 24). Null on success; null and nothing done while exploded (inv 47) or gesturing, and for
+   * a stale id.
+   */
+  pinBoxCorners: (ids: string[], diameter: number) => string | null;
   /**
    * Spline the miters (splined miters spec §7) among world parts `ids`: as `boxJointCorners` — `splinePlan` decides every
    * refusal before `edit()` (its sentence returned), ONE `edit` writes the plan (`applySplines`, through the write-back, inv
@@ -4448,6 +4456,19 @@ export const useStore = create<StoreState>((set, get) => {
       if (typeof plan === 'string') return plan;
       edit((doc) => applyBoxJoints(doc, plan));
       // Inv 24: ends moved and notches were cut; judged on the written document, not on the plan's keys.
+      judgeHeld();
+      return null;
+    },
+
+    pinBoxCorners: (ids, diameter) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = boxPinPlan(doc0, ids, diameter);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applyBoxPins(doc, plan));
+      // Inv 24: bores were added (a held point on a hole rim may be gone); judged on the written document.
       judgeHeld();
       return null;
     },

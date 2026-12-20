@@ -9,6 +9,8 @@ import { sharedOutsideSelection } from '../document/biscuits';
 import { boxJointMisfits, boxJointOrphans, defaultFingerWidth, boxJointPlan, fingerSets } from '../document/boxJoints';
 import { BOX_BUTTON, BOX_FIELD_WIDTH, BOX_HEADING, BOX_SWAP, boxJointMisfitNote, boxJointOrphanNote } from '../document/boxJointText';
 import { DimensionField } from './DimensionField';
+import { boxPinPlan, defaultPinDiameter } from '../document/boxPins';
+import { BOX_PIN_BUTTON, BOX_PIN_FIELD } from '../document/boxPinText';
 
 /**
  * The Box joints section (box-joints spec §4), in the multi-selection panel when two or more parts are selected (the
@@ -50,6 +52,40 @@ export function BoxJointsSection({ ids }: { ids: string[] }) {
         {BOX_SWAP}
       </label>
       <button className="add-cut" disabled={refused} onClick={run}>{BOX_BUTTON}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {notes.map((n, i) => <p key={i} className="link-note">{n}</p>)}
+      <BoxPinsRow ids={ids} thinnest={thinnest} />
+    </>
+  );
+}
+
+/**
+ * Pin the corners (fu 490, pinned box joints spec D7), under Box joint the corners: Pin diameter defaults through
+ * `defaultPinDiameter` of the thinnest selected part until one is typed; the refusal is the store's (`pinBoxCorners`, over the
+ * ONE planner), shown verbatim; on success the planner's own notes, as the section above (same document object, same tick).
+ */
+function BoxPinsRow({ ids, thinnest }: { ids: string[]; thinnest: number }) {
+  const units = useStore((s) => s.doc.units);
+  const pinBoxCorners = useStore((s) => s.pinBoxCorners);
+  const [typed, setTyped] = useState<number | null>(null);
+  const [error, setError] = useDocBound<string | null>(null);
+  const [notes, setNotes] = useDocBound<readonly string[]>(NO_NOTES);
+  const [refused, setRefused] = useState(false);
+  const diameter = typed ?? defaultPinDiameter(thinnest, units);
+  const run = () => {
+    const before = useStore.getState().doc;
+    const plan = boxPinPlan(before, ids, diameter);
+    const r = pinBoxCorners(ids, diameter);
+    setError(r);
+    setNotes(r === null && typeof plan !== 'string' && useStore.getState().doc !== before ? plan.notes : []);
+  };
+  return (
+    <>
+      <div className="field-grid">
+        <DimensionField label={BOX_PIN_FIELD} value={diameter} units={units}
+          onCommit={(v) => { setTyped(v); setError(null); setNotes([]); }} onErrorChange={setRefused} />
+      </div>
+      <button className="add-cut" disabled={refused} onClick={run}>{BOX_PIN_BUTTON}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
       {notes.map((n, i) => <p key={i} className="link-note">{n}</p>)}
     </>
