@@ -10315,4 +10315,7 @@ whose depth down the wall reaches the floor. No bump: a probe on master showed t
 roundover (reach = depth); an asymmetric chamfer killed it. The advisor's close-out asked whether a mirror keeps the run's face and the recess's face
 equal (M1 ties two flags): it does (`mirrorFeaturesAlong` flips both); pinned along each dimension, red with the profile's
 flip removed. 24 tests, full suite at `3b6d31aa` 867 files / 22744 + 3 todo;
-browser 11/11. BUILT on `pocket-mouth-profiles`, NOT merged.
+browser 11/11.
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `163fc75f`, `index-TQ9K7LMj.js` (CSS
+unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
