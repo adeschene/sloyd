@@ -60,6 +60,8 @@ export function profileFaultText(f: ProfileFault): string {
     case 'past-floor': return 'it reaches the floor, leaving no wall below it';
     // fu 1156 (d) (opening runs meet spec R3).
     case 'meets-opening': return 'its band runs into another opening';
+    // fu 1166 (a), (b).
+    case 'meets-profile': return 'its band runs into another profile';
     case 'stop-off': return 'a stop runs off the part';
     case 'overlap': return 'it overlaps another profile on this edge';
     case 'runs-off': return 'it runs off the part';
@@ -83,6 +85,8 @@ export function runsStraightNote(kind: ProfileFault['kind']): string {
   switch (kind) {
     case 'too-tight': return RUNS_STRAIGHT_NOTE;
     case 'overlap': return 'Runs straight: it would overlap another profile if it followed the curve.';
+    // fu 1166 (b): a stop that would run into the band round an opening only by following (`harmFaults`).
+    case 'meets-profile': return 'Runs straight: it would run into another profile if it followed the curve.';
     case 'runs-off': case 'stop-off': return 'Runs straight: it would run off the part if it followed the curve.';
     // Never a cause: a run round an opening is never one-side, so it never falls back.
     case 'no-opening': case 'square-opening': case 'past-floor': case 'meets-opening': return RUNS_STRAIGHT_NOTE;
@@ -115,7 +119,7 @@ export function profileFaultNote(f: ProfileFault): string {
     // fu 1156 (a) (M2): the depth's own edit.
     case 'past-floor': return `${cap(t)}.`;
     // fu 1156 (d) (R3): either opening's edit, never a size's alone.
-    case 'meets-opening': return `${cap(t)}.`;
+    case 'meets-opening': case 'meets-profile': return `${cap(t)}.`;
   }
 }
 
