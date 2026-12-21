@@ -10141,3 +10141,16 @@ sized price as the price per bd ft.
 The browser check found a gap the unit tests had not. A browser with unpriced pine stock bought a 1×6, and fu 273's note said a
 1×4 would hold the parts (no price set), but there was no field to price the 1×4. The fields now include the smaller unpriced
 sizes that note names. Pricing the 1×4 then switched the purchase to it. 12 mutants, all red.
+
+## fu 257 — explode along joints (2026-12-20, branch `explode-joints-257`)
+
+Claude's pick under "Choose another feature-sized follow-up and build it". The exploded view gains an opt-in `Along joints`
+mode: each recognised joint (round and rect tenons, loose tenons, dowels, box joints, dovetails) gives its two parts an
+engagement axis, a part moves away from its partner along it, and a part's directions are summed so opposite pulls cancel.
+On a mortise-and-tenon stool the aprons hold their ring and the legs slide off diagonally, which is how a drawing of the joinery
+reads; the radial explode scattered the aprons up and away. Assemblies still move as units, and the radial mode stays the
+default so saved views and earlier sheets are unchanged. No schema change.
+
+Two test gaps closed by mutation: the dowel and loose-tenon tests read the reach off the part under test, so a mutant that
+moved nothing passed (r = 0 matched [r, 0, 0]); both now require r > 1. The browser check found that a page-side import of the
+store after a hot reload is a second copy (it read "Untitled"); the check drove the UI instead.

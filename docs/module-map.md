@@ -387,7 +387,7 @@ src/
 │   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): dovetailMisfits
 │   │                     (fu 514: THE misfit decider, world parts in, `DovetailMisfit[]` out; the planner's pairing with the kind, less
 │   │                     touchingNeighbours, one restored-thickness retry, `pastPartner`; inv 62's misfit clause; its corner walk is the
-│   │                     private `storedCorners`, shared with dovetailPartners); fu 503 (mixed corner joints): the kind's endRefusal refuses an
+│   │                     `storedCorners` (exported for `explode.ts`'s along-joints mode, fu 257), shared with dovetailPartners); fu 503 (mixed corner joints): the kind's endRefusal refuses an
 │   │                     end holding a finger set (R1) and a J face a lipped corner moves on a part with one (R3), its crossDimRefusal a part
 │   │                     box-jointed on another dimension (R2), its crossJoints a part's finger sets (the move-out's D4.3), and dovetailPlan's post-condition `partedBoxCorner` (fingerCorners before and
 │   │                     after the written plan) refuses a plan that would part a box-joint corner; dovetailPartners (fu 504: the set Remove takes, the
@@ -1699,7 +1699,7 @@ src/
 │   │                     finger set's edges by zone (`jointZones`/`zoneTag`: `dovetailTagZone` — `dovetailZone` narrowed to the span for an uneven entry —, `fingerSetZone` (narrowed to a span set's span); each J strip, dovetailJStrips, under
 │   │                     dovetailJRabbetSource's tag), after angle cut and band, never an
 │   │                     edge on another stock-removing cut's clipped region (a through groove stays the groove's; a set's own `cutIds` excepted)
-│   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted), EXPLODE_SPREAD/INNER
+│   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted; mode 'joints': a jointed part's own term along its joints, jointDirections, fu 257), EXPLODE_SPREAD/INNER, ExplodeMode
 │   ├── sectionView.ts    section views on the Plans sheet (fu 256): sectionViewOf (flipped = the proper opposite view), markedView,
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
 │   │                     caps differ; boxes first), plugHatches (fu 1100 (j): a plug's hatch, its part's at the other angle; the

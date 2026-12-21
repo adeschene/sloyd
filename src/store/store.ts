@@ -78,6 +78,7 @@ import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, PROUD_LIMIT, materialKind } from '../document/types';
 import { PROJECT_PRICE_NO_MATERIAL, PROJECT_PRICE_REFUSED, pieceSizeRefusal, priceableMaterial, sameSize, validProjectPrice } from '../document/projectPrices';
 import type { PieceSize, ProjectPrice } from '../document/types';
+import type { ExplodeMode } from '../document/explode';
 import { copyHoleRow, hasSocketPin, headProblem, holeTouchesBox, openPlain, sameHoleRow, taperPlain, validPointAngle, validTaper } from '../document/holes';
 import { honouredHoles } from '../document/holeFaults';
 import { withinTiltBound } from '../document/holeTilt';
@@ -585,6 +586,11 @@ interface StoreState {
    */
   explode: number;
   setExplode: (amount: number) => void;
+  /** How the exploded view moves the parts apart (fu 257, explode along joints spec E1): `'centre'` (the default) or
+   *  `'joints'`. View state like `explode`: not in the document, undo, autosave or a saved view; a new document keeps it (a
+   *  preference, not a property of the piece). `setExplodeMode` is its ONE writer. */
+  explodeMode: ExplodeMode;
+  setExplodeMode: (mode: ExplodeMode) => void;
   /** The browser's remembered joint-hardware prices (fu 1032): view state like `explode`, not in the document, undo, autosave or
    *  `restore`'s clear list. `edit()` reads it to fill a new marked, unpriced type (`withRememberedHardware`). */
   rememberedHardware: HardwareType[];
@@ -2546,6 +2552,8 @@ export const useStore = create<StoreState>((set, get) => {
     hiddenIds: [],
     hiddenGuideIds: [],
     explode: 0,
+    explodeMode: 'centre',
+    setExplodeMode: (mode) => { if (mode === 'centre' || mode === 'joints') set({ explodeMode: mode }); },
     rememberedHardware: [],
     setRememberedHardware: (list) => set({ rememberedHardware: list }),
     section: null,

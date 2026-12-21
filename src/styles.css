@@ -1084,7 +1084,7 @@ select.input { cursor: pointer; }
 .plans-section { margin-top: 24px; }
 .plans-section h3 { margin: 0 0 8px; }
 .plans-figure-wrap { margin: 0; }
-.plans-explode, .plans-lines, .plans-views { display: flex; align-items: center; gap: 6px; }
+.plans-explode, .plans-along, .plans-lines, .plans-views { display: flex; align-items: center; gap: 6px; }
 /* Saved views on the sheet (fu 541): one picture per view, its name below; a figure never splits across a printed page. */
 .plans-view-shot { margin: 12px 0 0; break-inside: avoid; }
 .plans-view-shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); }

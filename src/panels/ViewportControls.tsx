@@ -76,6 +76,8 @@ export function ViewportControls({
   const explode = useStore((s) => s.explode);
   const units = useStore((s) => s.doc.units);
   const setExplode = useStore((s) => s.setExplode);
+  const explodeMode = useStore((s) => s.explodeMode);
+  const setExplodeMode = useStore((s) => s.setExplodeMode);
   const hasSelection = useStore((s) => s.selectedIds.length > 0);
   // fu 1126: the Move tool's refused commit, read only through its ONE reader.
   const moveNotice = useStore(shownMoveNotice);
@@ -93,8 +95,8 @@ export function ViewportControls({
     [docOn, hiddenOn],
   );
   const offsets = useMemo(
-    () => (docOn && explode > 0 ? explodeOffsets(docOn, explode * EXPLODE_SPREAD) : null),
-    [docOn, explode],
+    () => (docOn && explode > 0 ? explodeOffsets(docOn, explode * EXPLODE_SPREAD, explodeMode) : null),
+    [docOn, explode, explodeMode],
   );
   const spanOf = (axis: SectionAxis) => (shown ? sectionSpan(shown, offsets, axis) : null);
   const centre = (axis: SectionAxis) => { const sp = spanOf(axis); return sp ? (sp[0] + sp[1]) / 2 : null; };
@@ -102,7 +104,7 @@ export function ViewportControls({
     if (section) { setSection(null); return; }
     // Off, nothing is subscribed: read the store once, in the handler.
     const s = useStore.getState();
-    const offs = s.explode > 0 ? explodeOffsets(s.doc, s.explode * EXPLODE_SPREAD) : null;
+    const offs = s.explode > 0 ? explodeOffsets(s.doc, s.explode * EXPLODE_SPREAD, s.explodeMode) : null;
     const sp = sectionSpan(visibleBoards(worldParts(s.doc), s.hiddenIds), offs, 'front');
     if (sp) setSection({ axis: 'front', at: (sp[0] + sp[1]) / 2, flip: false });
   };
@@ -166,6 +168,9 @@ export function ViewportControls({
               onChange={(e) => setExplode(Number(e.target.value))} />
           </label>
           <span className="viewport-explode-value">{Math.round(explode * 100)}%</span>
+          {/* fu 257 (explode along joints spec E6): how the parts move apart; draft words. */}
+          <button aria-pressed={explodeMode === 'joints'} onClick={() => setExplodeMode(explodeMode === 'joints' ? 'centre' : 'joints')}
+            title="Explode along the joints: each jointed part slides off the way its joints come apart, instead of out from the centre">Along joints</button>
         </div>
         <button onClick={saveImage} disabled={saving}
           title="Save a PNG of the view, without the selection or tool markers">Save image</button>

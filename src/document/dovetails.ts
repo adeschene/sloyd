@@ -1083,7 +1083,7 @@ export function dovetailMisfits(boards: readonly Board[]): DovetailMisfit[] {
  * (`storedPair`). `parts` are the REAL parts (a restored end's twin mapped back). Faults are NOT filtered: the misfit decider skips
  * a faulted corner (one fault, one report), Remove follows one (`dovetailPartners`).
  */
-function storedCorners(boards: readonly Board[]): { pair: [Dovetail, Dovetail]; parts: [Board, Board]; restored: boolean }[] {
+export function storedCorners(boards: readonly Board[]): { pair: [Dovetail, Dovetail]; parts: [Board, Board]; restored: boolean }[] {
   const dovetailed = boards.filter((b) => dovetailsOf(b).length > 0);
   if (dovetailed.length < 2) return [];
   const kind = dovetailKind({ slope: 8, count: null, swap: false, joint: 'keep' });
