@@ -12,7 +12,7 @@ import { buildDepthField, type FaceCell } from './depthField';
 import { formatLengthBare, type Units } from '../units/length';
 import { angleCutsThatRemoveStock, keptHalfSpace, throughOf } from './angleCuts';
 import { angleLine } from './angleText';
-import { curveOutline, spanOf, squareSpan, twiceArea, uvDims } from './curves';
+import { curveOutline, jointSpan, recessView, spanOf, twiceArea, uvDims } from './curves';
 import { builtTenons, endCutOf, kerfTheta, shoulderAt, tenonSlope, tenonTip } from './roundTenons';
 import { builtRectTenons, hasHaunch, kerfBottomPlane, kerfSlabs, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { curveLineEntries } from './curveText';
@@ -914,7 +914,9 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   for (const p of board.profiles) ensure('thickness', p.face);
   // A round tenon's waste rides in the geometry view as view curves (round tenons spec §7): never drawn, lined or noted as a
   // curve here (it is not one to the user); the tenon draws itself below. Every curve loop reads THIS list.
-  const curves = board.curves.filter((c) => !squareSpan(c));
+  // fu 365 (recesses spec R13): a recess through its view, so it opens and is drawn in its OWN face's view only (its span stops
+  // at the other face: `reachesEnd`), never as a through opening seen from the far face.
+  const curves = board.curves.map((c) => recessView(board, c)).filter((c) => !jointSpan(c));
   for (const c of curves) {
     const side = sideOnly(c);
     if (side) { ensure(uvDims(c.through)[0], side); continue; }

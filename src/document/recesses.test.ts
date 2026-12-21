@@ -13,6 +13,7 @@ import { curvesCarried } from './curveWorld';
 import { snapPointsFor } from './snapPoints';
 import { stretchPlan } from './stretch';
 import { IMPERIAL } from '../units/length';
+import { buildDiagrams } from './diagram';
 import { unmatchedEdges } from './featuredJointFixtures';
 import { loop } from './sweepFixtures';
 
@@ -139,6 +140,19 @@ describe('the kind and words (spec R8, R11)', () => {
       'Recess 4" × 1", 1/4" deep in the thickness max face, centred 8" from the length min end and 3" in from the width min side: rout with a 1" straight bit between stops',
     ]);
     expect(JSON.stringify(partFeatures(lid(rec()), IMPERIAL))).toContain('Recess, 4\\" × 1\\", 1/4\\" deep');
+  });
+});
+
+describe('the part diagram (spec R13)', () => {
+  it.each(['max', 'min'] as const)('a recess in the %s face is drawn in that face\'s view only, with its line', (face) => {
+    const views = buildDiagrams(lid(rec(H, { face, depth: 0.25 })), IMPERIAL);
+    const drawn = views.filter((v) => v.curves.length > 0);
+    expect(drawn.map((v) => `${v.face}|${v.from}`)).toEqual([`thickness|${face}`]);
+    expect(views.some((v) => v.face === 'thickness' && v.from !== face && v.curves.length > 0)).toBe(false);
+  });
+  it('a through handhold is drawn in the min view, as before', () => {
+    const views = buildDiagrams(lid(handholdCurve(H)), IMPERIAL);
+    expect(views.filter((v) => v.curves.length > 0).map((v) => `${v.face}|${v.from}`)).toEqual(['thickness|min']);
   });
 });
 

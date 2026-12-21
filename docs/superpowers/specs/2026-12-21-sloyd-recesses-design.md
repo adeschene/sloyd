@@ -51,6 +51,10 @@ front, a recessed grip on a box lid: a slot with round ends routed to a depth fr
   (a max-face recess follows that face). A stretch along `through` (never the thickness: no part's thickness stretches; so a recess cut through the width or length, in an edge or an end) whose line passes through the recess is refused (the
   curve's `crosses` refusal); otherwise the stored curve is unchanged (it moves with its face or stays). Turns are placement.
 
+- **R13. The part diagram** (found in the browser: it drew a max-face recess hatched in the min face's view, as a through
+  opening). The diagram's curve list reads a recess through `recessView`: its span stops at the far face, so the stopped-profile
+  rule (`reachesEnd`) opens and draws it in its own face's view only.
+
 ## 4. Not this round (residue)
 
 A recess on any other curve form (a blind Arch or notch on a side is a curved rebate; a free-curve pocket); a stretch that
