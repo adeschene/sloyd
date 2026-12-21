@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import type { Board, CurveCut, ProfileCut } from '../document/document';
-import { cutoutCurve, curveFaults, handholdCurve } from '../document/curves';
+import { cutoutCurve, handholdCurve } from '../document/curves';
 import { Properties } from './Properties';
 
 // fu 1158 (a) (pocket floors spec F10): a recess's row has a Floor radius; 0 is flat (no key), past its bound refused.
