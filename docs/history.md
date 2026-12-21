@@ -10399,3 +10399,5 @@ preset to a quarter of the length (min end first), only when a profile is all th
 skipped the recheck of the slid place survived until a test blocked the min quarter too. The slid details ran past the
 panel's edge, so the Add curve menu's details now wrap. Two openings that overlap with no profile on either are not
 faulted at all (pre-existing, measured; residue 1166 (e)).
+
+Merged and deployed the same day on the user's "Yes, merge and deploy": merge `541f9f15`, `index-Bkz1qHtz.js` (CSS `index-D6NoN8X2.css`), no schema change; verified by curl only (sha256 local = in-network = edge, CSP, 200s, the old bundle 404).
