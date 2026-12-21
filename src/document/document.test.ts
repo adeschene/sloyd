@@ -1687,7 +1687,8 @@ describe('schema 17: curves (curves spec §2.3, §2.4, §6.1)', () => {
     expect(curvesOf(migrateDocument(at17([off])))).toEqual([off]);
   });
   it('an unknown segment type refuses the whole document, on a part and on a shape (spec §2.4)', () => {
-    const spline = { ...arch, segments: [{ type: 'spline', to: [27, 0], through: [[15, 2]] }, arch.segments[1]] };
+    // fu 364: `spline` is a known type since free curves; the unknown example is now a type no build reads.
+    const spline = { ...arch, segments: [{ type: 'bezier', to: [27, 0], through: [[15, 2]] }, arch.segments[1]] };
     expect(() => migrateDocument(at17([spline]))).toThrow(DocumentError);
     expect(() => migrateDocument(at17([spline]))).toThrow(/newer version of Sloyd/);
     const shaped = { id: 'b2', name: 'Apron 2', shape: 's1', position: [0, 0, 0], rotation: 0 };

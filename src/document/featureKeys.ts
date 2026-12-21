@@ -10,8 +10,8 @@ import { pointHonoured } from './holeFaults';
 import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
 import { angleCutRemovesNothing, chamferFields, deepestCorner, depthAt, keptHalfSpace, miterDegrees, taperFields } from './angleCuts';
-import { archFields, bowFields, cornerFields, localSegments, spanOf } from './curves';
-import { curveFaulted, curveLineEntries, filletWords, profileName, stopKeyWords, stoppedKey, sweptRun } from './curveText';
+import { archFields, bowFields, cornerFields, freeFields, spanOf } from './curves';
+import { curveFaulted, curveLineEntries, filletWords, segmentWords, profileName, stopKeyWords, stoppedKey, sweptRun } from './curveText';
 import { endToEnd, geometryBoard, profileFields, viewProfileFaults } from './profiles';
 import { BAND_SIDES, bandFaults, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
@@ -133,10 +133,10 @@ function curveText(c: CurveCut, b: Board, units: Units, collapsed: boolean): str
   if (bow) return `Bow ${f(bow.rise)} over ${f(bow.span)} (radius ${f(radiusOf(bow.span, bow.rise))})`;
   const corner = cornerFields(c);
   if (corner) return `${collapsed ? 'Four rounded corners' : 'Rounded corner'}, ${f(corner.radius)} radius`;
-  const segs = localSegments(b, c);
-  const arcs = segs.filter((s) => s.kind === 'arc').length;
-  const lines = segs.length - arcs;
-  return `Curve: ${arcs} arc${arcs === 1 ? '' : 's'} and ${lines} line${lines === 1 ? '' : 's'}`;
+  // fu 364 (free curves spec F6): a key carries no position, so each offset's station is from the curve's own start.
+  const free = freeFields(c);
+  if (free) return `Free curve, ${f(free.span)} span, offsets ${free.offsets.map((o) => `${f(o.depth)} at ${f(o.at - free.start)}`).join(', ')}`;
+  return `Curve: ${segmentWords(c)}`;
 }
 
 /** A swept profile's key (profile runs b1, Q7): `<name><fillet>, all round` / `…, round the corners`, or the straight

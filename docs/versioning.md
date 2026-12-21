@@ -124,7 +124,8 @@ in all. No planner adds more than an edit can (box-joint notches cost little, ab
 
 - **A bump exists for the refusal gate, not for upgrading** — absent fields default
   regardless. Argue *your* field's harm; don't inherit another bump's argument. A content-keyed
-  refusal (an unknown kind or segment type) needs no bump.
+  refusal (an unknown kind or segment type) needs no bump. (fu 364, 2026-12-21: the `spline` segment joined the known
+  types with no bump; a build before it REFUSES a project holding one, which is its whole rollback cost.)
 - **v8's and v12's steps are NOT idempotent** (they mirror): the `d.version < 8` and
   `d.version < 12` guards are all that stop a file being re-mirrored on every load.
 - **v10→v11 runs after validation**, guarded by `d.version < 11`, before `repairTree`,

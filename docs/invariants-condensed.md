@@ -275,6 +275,9 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     straight, the authoring fault `ramp-swept` where it is an arc (`PathEnd.onArc`, judged or built path); B1 stations keep the router's. A LAMB'S TONGUE (fu 1134 (a), schema 80): `runout: 'tongue'`, `CurveSpan.ramp`
     (3 × the leg) with `CurveSpan.tongue`; `stopScale` the ONE scale home; convex slabs whose chamfer faces carry their section
     edge (smooth joins, true normals); `tongue-swept` by the ramp's rule; an unknown `runout` string refuses the project.
+    A `spline` segment (fu 364) is built AS ITS CHORDS (`LocalSpline`, `splinePoints`): every exact reader reads them
+    straight; only joins inside one spline are smooth. `outlineDropped` is THE drop predicate: the loader drops on it, `curveFaults` names it `crosses-itself`. A Free curve: `freeFields`
+    reads, `freeCurve` writes. No profile or band follows a spline chord (`free-curve`).
 
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band

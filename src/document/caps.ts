@@ -2,7 +2,7 @@ import { DIMENSION_ORDER, MAX_MAGNITUDE } from './geometry';
 import { HOLE_COUNT_MAX } from './holes';
 import { ROOT_STORAGE_ID } from './treeEdit';
 import { cutRegion } from './cuts';
-import { CURVE_SEGMENTS_MAX, CURVE_SEGMENTS_STORED_MAX } from './curves';
+import { CURVE_SEGMENTS_MAX, CURVE_SEGMENTS_STORED_MAX, SPLINE_CHORDS_MAX } from './curves';
 import type { Board, Cut } from './types';
 
 /**
@@ -58,7 +58,7 @@ function cutGrid(b: Pick<Board, 'length' | 'width' | 'thickness'>, cuts: readonl
   return { cells, work: cells * cuts.length };
 }
 
-/** A part's curve chords, at most: an arc as `CURVE_SEGMENTS_MAX`, any other segment as one. Reads raw curves; Generate
+/** A part's curve chords, at most: an arc as `CURVE_SEGMENTS_MAX`, a spline as `SPLINE_CHORDS_MAX` (fu 364), any other segment as one. Reads raw curves; Generate
  *  and Refine ask it of a converted part's curves before any body is built (`convertPart`). */
 export function curveChords(curves: readonly unknown[]): number {
   let n = 0;
@@ -66,7 +66,7 @@ export function curveChords(curves: readonly unknown[]): number {
     const segs = obj(c) && Array.isArray(c.segments) ? c.segments : [];
     // The loader drops a curve with no segments or more than it stores, so it costs nothing (`validateCurves`).
     if (segs.length === 0 || segs.length > CURVE_SEGMENTS_STORED_MAX) continue;
-    for (const s of segs) n += obj(s) && s.type === 'arc' ? CURVE_SEGMENTS_MAX : 1;
+    for (const s of segs) n += obj(s) && s.type === 'arc' ? CURVE_SEGMENTS_MAX : obj(s) && s.type === 'spline' ? SPLINE_CHORDS_MAX : 1;
   }
   return n;
 }

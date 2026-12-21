@@ -212,7 +212,10 @@ export interface HoleRow {
 export type CurveSegment =
   | { type: 'line'; to: [number, number] }
   | { type: 'arc'; to: [number, number]; side: 'left' | 'right'; rise: number; radius?: never }
-  | { type: 'arc'; to: [number, number]; side: 'left' | 'right'; radius: number; rise?: never };
+  | { type: 'arc'; to: [number, number]; side: 'left' | 'right'; radius: number; rise?: never }
+  /** fu 364 (free curves spec F1): the natural cubic spline, parametrised by chord length, through the previous point, each
+   *  `through` point in order, and `to` (a batten bent through them). 1–SPLINE_THROUGH_MAX points; built as its chords (F2). */
+  | { type: 'spline'; to: [number, number]; through: [number, number][] };
 
 /**
  * A cut clean through one dimension of a part along a curved outline (curves spec §2): the WASTE is the region the

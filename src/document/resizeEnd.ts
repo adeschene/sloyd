@@ -205,6 +205,8 @@ export function rebaseCurves(b: Board, d: Dimension, end: CutFrom, amount: numbe
     const segments = c.segments.map((g) => {
       const to: [number, number] = [g.to[0] + s, g.to[1] + q];
       let out = { ...g, to } as typeof g;
+      // fu 364 (free curves spec F9): a spline's through points move with it.
+      if (g.type === 'spline') out = { ...g, to, through: g.through.map((p) => [p[0] + s, p[1] + q] as [number, number]) };
       if (g.type === 'arc') {
         const old = chord(was, g.to) / 2;
         const half = chord(at, to) / 2;

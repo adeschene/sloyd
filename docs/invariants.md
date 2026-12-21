@@ -2054,6 +2054,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     carry their section-edge index, so a2's smooth-pair rule joins the slabs to each other and to the band (no facet line, inv 16),
     and `runoutNormals().lineNormals` gives the true surface's normal. On a swept run the ramp's rule holds (fu 1134 (b)): built on a straight stop chord, `tongue-swept` on an arc one.
     `curveValues` appends `,tongue` after `,ramp:L`. From schema 80 an unknown `runout` STRING refuses the project (`refuseProfile`).
+    **A SPLINE segment (fu 364, spec `2026-12-21-sloyd-free-curves-design.md`) is built AS ITS CHORDS:** `localSegments` emits a
+    stored `{ type: 'spline', to, through }` as consecutive `LocalSpline` pieces (`splinePoints`: the natural cubic through the
+    previous point, `through` and `to`, chord-length parametrised, each knot exact, each chord's sagitta within `CURVE_TOLERANCE`,
+    at most `SPLINE_CHORDS_MAX`), and every exact reader (distances, hits, waste, clip and split, faults, holes, joinery) reads
+    them as straight pieces, so what is judged is what is built; only a join INSIDE one spline is smooth (`curveOutline.smooth`,
+    no edge line, inv 16; shading interpolates the neighbours' normals). An outline the loader DROPS (a crossing, a fold onto a
+    point, no area) is decided by ONE predicate, `outlineDropped`: the loader drops on it and `curveFaults` reports it, alone, as
+    `crosses-itself` for a curve holding a spline, so no writer stores what a load would lose. The Free curve kind is read only by `freeFields`
+    and written only by `freeCurve`. No profile or band follows a spline chord (`free-curve`; `OutlineChord.spline`).
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

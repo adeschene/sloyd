@@ -10175,3 +10175,17 @@ Two findings came out of the work:
   straight. A stop 0.01" short of the arch now pins it. The positional `endStops` fix has
   no red test, and none is possible: a wrong value at a non-stop end can't be observed. A through end's cap lies off the part,
   and a B1 station's lies inside its cutter's air (no difference in 20,000 points). 15 mutants red, those two survive by design.
+
+## 2026-12-21 — free curves (fu 364 narrowed), BUILT
+
+Claude's pick under "Choose another feature-sized follow-up and build it". The curves spec had planned for it since
+schema 17: a new segment type is refused by every older build, so it needs no bump. Measured first: about eight branches on
+the stored type and fifteen on the local kind; every binary "arc or else line" site became right by construction once a
+spline was emitted as its own straight chords (`LocalSpline`), and the sites where "line" meant "a straight side" (the clip
+plan's boundary test, profile paths, bands, snap marks, words) were taken one by one. The advisor's review before the panel
+caught the crossing check reading only each segment's start (an arc in the outline would be judged on its chord) and the
+decider/loader split: a natural spline overshoots between close, uneven offsets, the loader drops a crossing outline, so
+`crosses-itself` became a fault every writer is refused. The Free curve row: Start moves the curve whole, Span stretches the
+stations, so no edit orphans an offset. In the browser the first refusal said "reduce the Depth" where raising it was the
+cure; the remedy for a Free curve now names the offsets. Two hand-worked spline values pin the solver (the first could not
+catch an elimination error: one interior knot never runs the loop). 18 mutants red.

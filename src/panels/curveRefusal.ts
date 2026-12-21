@@ -2,7 +2,7 @@ import {
   bowFields, archFields, cornerFields, curveFaults, holeFaults, uvDims, deriveCurveKind, CURVE_EPS, profileFields,
 } from '../document/document';
 import type { Board, CurveCut, Dimension } from '../document/document';
-import { runsOffEdges } from '../document/curves';
+import { freeFields, runsOffEdges } from '../document/curves';
 import { bandFaults, bandFaultText, bandOn, sideIndex } from '../document/banding';
 import type { BandType } from '../document/types';
 import { profileAsCurve, profileFaults } from '../document/profiles';
@@ -17,7 +17,9 @@ import { mortiseIntoCurveText } from '../document/rectTenonText';
 import { curveWord, distinctFaults, edgeName, faultKey } from '../document/holeText';
 
 export type Draft = Omit<CurveCut, 'id'>;
-export type Control = 'Rise' | 'Span' | 'Radius' | 'Start' | 'Size' | 'Reach' | 'Depth' | 'Fillet' | 'Quirk';
+export type Control = 'Rise' | 'Span' | 'Radius' | 'Start' | 'Size' | 'Reach' | 'Depth' | 'Fillet' | 'Quirk' | 'Offsets';
+/** The remedy a refusal names: a free curve's offsets have no one direction to move (fu 364: raising a depth can be the cure). */
+const remedy = (c: Control) => (c === 'Offsets' ? 'change the offsets' : `reduce the ${c}`);
 
 /** The dimension a cut-through crosses, for the refusal's words: an Arch's or Bow's depth dimension (the in-face one
  *  that is not `along`); otherwise the smaller of u and v. */
@@ -91,16 +93,19 @@ export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, co
   const added = curveFaults(board, next)
     .map((f) => (f.kind === 'runs-off' ? (newEdge ? { kind: 'runs-off' as const, edge: newEdge } : undefined) : had.has(f.kind) ? undefined : f))
     .find((f) => f !== undefined);
-  if (added?.kind === 'cuts-through') return `Removes more than the ${cutDim(board, next)} — reduce the ${control ?? 'Rise'} first.`;
+  if (added?.kind === 'cuts-through') return `Removes more than the ${cutDim(board, next)} — ${remedy(control ?? (freeFields(next) ? 'Offsets' : 'Rise'))} first.`;
+  // fu 364 (free curves spec F4): a free curve whose batten would cross itself.
+  if (added?.kind === 'crosses-itself') return 'The curve would cross itself — change the offsets first.';
   if (added) {
     // A select change (no control) names the field that sizes this kind: a Bow has no Span (its Rise), a corner its
     // Radius (finding 3).
     const prof = profileFields(next) ?? (curve && profileFields(curve));
     const sizer: Control = control ?? (prof ? (prof.kind === 'ogee' ? 'Size' : prof.kind === 'thumbnail' || prof.kind === 'chamfer' ? 'Reach' : 'Radius')
-      : bowFields(next, board) || (curve && bowFields(curve, board)) ? 'Rise' : cornerFields(next) || (curve && cornerFields(curve)) ? 'Radius' : 'Span');
+      : bowFields(next, board) || (curve && bowFields(curve, board)) ? 'Rise' : cornerFields(next) || (curve && cornerFields(curve)) ? 'Radius'
+        : freeFields(next) || (curve && freeFields(curve)) ? 'Offsets' : 'Span');
     return sizer === 'Radius'
       ? `A radius can't run past ${edgeName(added.edge!)} — reduce it first.`
-      : `Runs past ${edgeName(added.edge!)} — reduce the ${sizer} first.`;
+      : `Runs past ${edgeName(added.edge!)} — ${remedy(sizer)} first.`;
   }
   const post: Board = after ?? { ...board, curves: board.curves.map((c) => (c.id === curve!.id ? { ...next, id: curve!.id } : c)) };
   return holeRefusal(board, post);
@@ -120,6 +125,8 @@ export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
   'ramp-swept': 'A ramp stop needs a straight edge — use Routed stops where a stop falls on a curve.',
   // fu 1134 (a) (lamb's tongue spec T6, T8)
   'tongue-swept': "A lamb's tongue needs a straight edge — use Routed stops where a stop falls on a curve.",
+  // fu 364 (free curves spec F5)
+  'free-curve': "A profile can't follow a free curve yet — keep it off that edge.",
 };
 
 /** Each stored profile's fault kinds as JUDGED (`profileFaults`, swept where swept-shaped — never the view's straight
@@ -188,6 +195,8 @@ export function curveEditRefusal(f: ProfileFault, p: ProfileCut): string {
     case 'ramp-swept': return `${w[0]!.toUpperCase()}${w.slice(1)} has a ramp stop on a curve, which needs a straight edge — set its Stops to Routed first.`;
     // fu 1134 (a): a lamb's tongue the same.
     case 'tongue-swept': return `${w[0]!.toUpperCase()}${w.slice(1)} has a lamb's tongue stop on a curve, which needs a straight edge — set its Stops to Routed first.`;
+    // fu 364 (F5): a free curve put under a profile that would follow it.
+    case 'free-curve': return `${w[0]!.toUpperCase()}${w.slice(1)} can't follow a free curve yet — move it off that edge first.`;
   }
 }
 

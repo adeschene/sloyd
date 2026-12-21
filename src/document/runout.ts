@@ -445,7 +445,7 @@ export function sectionArcs(board: Pick<Board, Dimension>, c: ViewCurve, pts: re
   const edgeArc: (number | null)[] = [];
   let at = 0;
   for (const seg of localSegments(board, c)) {
-    if (seg.kind === 'line') { at += 1; edgeArc.push(null); continue; }
+    if (seg.kind !== 'arc') { at += 1; edgeArc.push(null); continue; }   // a profile's section holds no spline (fu 364)
     const n = arcChords(seg, CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
     const chords: [P2, P2][] = [];
     for (let k = 0; k < n; k += 1) { chords.push([pts[at + k]!, pts[(at + k + 1) % pts.length]!]); edgeArc.push(arcs.length); }

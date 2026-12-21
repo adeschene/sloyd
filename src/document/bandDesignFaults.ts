@@ -13,6 +13,8 @@ const PHRASE: Record<BandFaultKind, string> = {
   'no-side': 'is on a side that is cut away',
   'too-thick': 'is thicker than the part allows',
   'tape-narrow': 'is narrower than the part is thick',
+  // fu 364: never reached from a design (the design form has no free curve, F10); named for completeness.
+  'free-curve': "can't follow a free curve",
 };
 
 /**

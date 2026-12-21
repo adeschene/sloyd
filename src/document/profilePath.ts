@@ -17,7 +17,7 @@ type PathBoard = Pick<Board, Dimension | 'curves'> & { profiles?: readonly Profi
 /** One chord of the face outline, board-local (u = length, v = width), CCW looking at the max face. `curve`: the
  *  through-thickness curve whose chord chain it belongs to; `arc`: the TRUE arc it is a chord of — centre, radius, and
  *  whether it is concave (the arc bows into the wood: an arch, a notch) or convex (a rounded corner, a bow). */
-export interface OutlineChord { a: P2; b: P2; curve?: string; arc?: { c: P2; r: number; concave: boolean } }
+export interface OutlineChord { a: P2; b: P2; curve?: string; arc?: { c: P2; r: number; concave: boolean }; /** fu 364: a free curve's chord. */ spline?: true }
 /** A closed loop, CCW: chord i ends where chord i + 1 starts. */
 export interface FaceOutline { chords: OutlineChord[] }
 /** A side's stretch: the chord index range [from, to] (inclusive, may wrap), and how each end ends — at a sharp corner
@@ -107,7 +107,8 @@ export function faceOutline(board: Pick<Board, Dimension | 'curves'>): FaceOutli
   return frozen;
 }
 
-type Meta = { curve: string; arc?: { c: P2; r: number; concave: boolean } };
+/** `spline` (fu 364, free curves spec F5): the chord is one of a free curve's; no profile or band follows it. */
+type Meta = { curve: string; arc?: { c: P2; r: number; concave: boolean }; spline?: true };
 
 function buildOutline(board: Pick<Board, Dimension | 'curves'>): FaceOutline | null {
   const L = board.length, W = board.width, P = 2 * (L + W);
@@ -129,7 +130,7 @@ function buildOutline(board: Pick<Board, Dimension | 'curves'>): FaceOutline | n
     const segs = localSegments(board, c);
     const segOf: number[] = [];
     segs.forEach((s, i) => {
-      const n = s.kind === 'line' ? 1 : arcChords(s, CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
+      const n = s.kind === 'arc' ? arcChords(s, CURVE_TOLERANCE, CURVE_SEGMENTS_MAX) : 1;
       for (let k = 0; k < n; k += 1) segOf.push(i);
     });
     if (segOf.length !== o.pts.length) throw new Error('faceOutline: chord count disagrees with curveOutline');
@@ -149,7 +150,7 @@ function buildOutline(board: Pick<Board, Dimension | 'curves'>): FaceOutline | n
     for (let i = first; !onB[i]; i = (i + 1) % m) {
       chain.push(o.pts[i]!);
       const s = segs[segOf[i]!]!;
-      meta.push(s.kind === 'arc' ? { curve: c.id, arc: { c: s.centre, r: s.radius, concave: bowsInto(segs, s) === 'wood' } } : { curve: c.id });
+      meta.push(s.kind === 'arc' ? { curve: c.id, arc: { c: s.centre, r: s.radius, concave: bowsInto(segs, s) === 'wood' } } : s.kind === 'spline' ? { curve: c.id, spline: true } : { curve: c.id });
       if (onB[(i + 1) % m]) chain.push(o.pts[(i + 1) % m]!);
     }
     if (chain.some((p) => p[0] < -EPS || p[0] > L + EPS || p[1] < -EPS || p[1] > W + EPS)) return null;

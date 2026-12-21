@@ -7,7 +7,7 @@ import {
 } from '../document/document';
 import type { Board, CurveCut, CurveKindChoice, CutFrom, Dimension } from '../document/document';
 import { curveFaultText, curveLine } from '../document/curveText';
-import { mirrorCurveCut } from '../document/curves';
+import { FREE_OFFSETS_MAX, defaultFree, freeCurve, freeFields, mirrorCurveCut, type FreeFields } from '../document/curves';
 import { bowOnRun, bowPlace, cornerOnRun, curveAsOnRun, defaultBowOnRun, defaultCornerOnRun, defaultCornersOnRun } from '../document/curvePlace';
 import { clearPlacement, jointDims } from '../document/jointOverlap';
 import { endWord } from '../document/holeText';
@@ -26,10 +26,37 @@ const otherDim = (through: Dimension, d: Dimension): Dimension => uvDims(through
 /** The Kind select's options (fu 367); "Rounded corners" is four curves, a menu item only. */
 const KIND_OPTIONS: { value: CurveKindChoice; label: string }[] = [
   { value: 'arch', label: 'Arch' }, { value: 'notch', label: 'Half-round notch' }, { value: 'bow', label: 'Bow' }, { value: 'corner', label: 'Rounded corner' },
+  { value: 'free', label: 'Free curve' },
 ];
 
 /** A Through change keeps `along` unless it is the new through, which takes the old through's place. */
 const reseat = (along: Dimension, from: Dimension, to: Dimension): Dimension => (along === to ? from : along);
+
+/** fu 364 (free curves spec F3): an offsets edit's own refusal, before any fault — each station strictly inside the span and
+ *  past the one before (the stored form's reader, `freeFields`, takes nothing else), each depth more than zero. */
+function freeOffsetsRefusal(fr: FreeFields): string | null {
+  let last = fr.start;
+  for (const o of fr.offsets) {
+    if (!(o.depth > 0)) return 'An offset needs some depth — set it more than zero.';
+    if (!(o.at > last)) return o.at <= fr.start ? 'An offset must be past the Start — move it along first.' : 'Offsets go in order along the curve — move it past the one before.';
+    last = o.at;
+  }
+  return last < fr.start + fr.span ? null : 'An offset must be short of the curve\'s end — move it back first.';
+}
+/** Start moves the whole curve (its offsets with it); Span stretches the stations from the Start, depths kept (F3). */
+const freeStart = (fr: FreeFields, start: number): FreeFields => ({ ...fr, start, offsets: fr.offsets.map((o) => ({ ...o, at: o.at + start - fr.start })) });
+const freeSpan = (fr: FreeFields, span: number): FreeFields => ({ ...fr, span, offsets: fr.offsets.map((o) => ({ ...o, at: fr.start + ((o.at - fr.start) * span) / fr.span })) });
+/** A new offset in the widest gap (the span's ends count as depth 0), at its middle, its depth the mean of its neighbours'. */
+function withOffset(fr: FreeFields): FreeFields {
+  const pts = [{ at: fr.start, depth: 0 }, ...fr.offsets, { at: fr.start + fr.span, depth: 0 }];
+  let k = 0;
+  for (let i = 1; i + 1 < pts.length; i += 1) if (pts[i + 1]!.at - pts[i]!.at > pts[k + 1]!.at - pts[k]!.at) k = i;
+  const a = pts[k]!, b = pts[k + 1]!;
+  const depth = a.depth > 0 && b.depth > 0 ? (a.depth + b.depth) / 2 : Math.max(a.depth, b.depth) / 2;
+  const offsets = [...fr.offsets];
+  offsets.splice(k, 0, { at: (a.at + b.at) / 2, depth });
+  return { ...fr, offsets };
+}
 
 function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   const units = useStore((s) => s.doc.units);
@@ -61,6 +88,9 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   const arch = archFields(curve);
   const bow = arch ? null : bowFields(curve, board);
   const corner = arch || bow ? null : cornerFields(curve);
+  const free = arch || bow || corner ? null : freeFields(curve);
+  /** An offsets edit: its own refusal first (F3), then the curve's. */
+  const freeField = (next: FreeFields, control: Control): string | undefined => freeOffsetsRefusal(next) ?? field(freeCurve(next), control);
   const kind = deriveCurveKind(curve, board);
   // fu 367: a kind change keeps the curve's placement and id and takes the new kind's preset sizes (`curveAs`). An option
   // whose result would be refused is disabled and its label says why (presets minors 2: the refusal's own words, up to its
@@ -100,7 +130,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
       </select>
     </div>
   );
-  const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : 'Curve cut';
+  const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : free ? 'Free curve' : 'Curve cut';
 
   const throughSelect = (onThrough: (to: Dimension) => void) => (
     <div className="field">
@@ -179,6 +209,40 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
       </div>
     );
   }
+  else if (free) {
+    const edge = otherDim(curve.through, free.along);
+    const setOffset = (i: number, o: { at?: number; depth?: number }) => ({ ...free, offsets: free.offsets.map((x, k) => (k === i ? { ...x, ...o } : x)) });
+    fields = (
+      <>
+        <div className="field-grid field-grid-2">
+          {kindSelect}
+          {throughSelect((to) => set(freeCurve({ ...free, through: to, along: reseat(free.along, curve.through, to) })))}
+          {sideSelect(edge, free.side, (side) => set(freeCurve({ ...free, side })))}
+          <div className="field">
+            <label htmlFor={`curve-from-${curve.id}`}>From</label>
+            <select id={`curve-from-${curve.id}`} className="input" value={free.from} onChange={(e) => set(freeCurve({ ...free, from: e.target.value as CutFrom }))}>
+              {(['min', 'max'] as const).map((s) => <option key={s} value={s}>{`${cap(free.along)} ${s} ${endWord(free.along)}`}</option>)}
+            </select>
+          </div>
+          <DimensionField label="Start" value={free.start} min={0} units={units} onCommit={(start) => freeField(freeStart(free, start), 'Start')} />
+          <DimensionField label="Span" value={free.span} units={units} onCommit={(span) => freeField(freeSpan(free, span), 'Span')} />
+        </div>
+        <p className="field-note">Offsets: each station from the {free.along} {free.from} {endWord(free.along)}, and how far in from the edge the curve passes there.</p>
+        {free.offsets.map((o, i) => (
+          <div className="field-grid field-grid-2 free-offset" key={i}>
+            <DimensionField label={`At ${i + 1}`} value={o.at} units={units} onCommit={(at) => freeField(setOffset(i, { at }), 'Offsets')} />
+            <DimensionField label={`Depth ${i + 1}`} value={o.depth} units={units} onCommit={(depth) => freeField(setOffset(i, { depth }), 'Offsets')} />
+            {free.offsets.length > 1 && (
+              <button type="button" className="link-button" aria-label={`Remove offset ${i + 1}`} onClick={() => set(freeCurve({ ...free, offsets: free.offsets.filter((_, k) => k !== i) }))}>Remove offset</button>
+            )}
+          </div>
+        ))}
+        {free.offsets.length < FREE_OFFSETS_MAX && (
+          <button type="button" className="link-button" onClick={() => set(freeCurve(withOffset(free)))}>+ Add offset</button>
+        )}
+      </>
+    );
+  }
   return (
     <div className="cut" data-kind={kind ?? 'curve'}>
       <div className="cut-head">
@@ -235,12 +299,15 @@ export function Curves({ board }: { board: Board }) {
     const bowDetail = bowFits && bowPlace(bowFits, board) === 'shoulders' ? 'The width min side bowed between the shoulders' : 'The whole width min side bowed';
     const corner = placed(one(defaultCornerOnRun(board)));
     const corners = placed(defaultCornersOnRun(board));
+    const freeC = placed(one(defaultFree(board)));
     return [
       ...(fits(arch) ? [{ label: 'Arch', detail: 'An arch along the width min side', run: () => setError(addCurves(board.id, arch)) }] : []),
       ...(fits(notch) ? [{ label: 'Half-round notch', detail: `A half circle ${formatLength(2, units)} wide, centred`, run: () => setError(addCurves(board.id, notch)) }] : []),
       ...(fits(bow) ? [{ label: 'Bow', detail: bowDetail, run: () => setError(addCurves(board.id, bow)) }] : []),
       ...(fits(corner) ? [{ label: 'Rounded corner', detail: 'One corner', run: () => setError(addCurves(board.id, corner)) }] : []),
       ...(fits(corners) ? [{ label: 'Rounded corners', detail: 'All four corners', run: () => setError(addCurves(board.id, corners)) }] : []),
+      // fu 364 (free curves spec F3): the Arch's place and span, through offsets.
+      ...(fits(freeC) ? [{ label: 'Free curve', detail: 'A curve through offsets along the width min side', run: () => setError(addCurves(board.id, freeC)) }] : []),
     ];
   }, [board, units, addCurves, bandTypes]);
   const shown = board.curves;

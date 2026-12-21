@@ -4,7 +4,7 @@ import {
   HOLE_EPS, holeBottom, holeInStock, holePieces, pieceRole, holePrism, stockChecks, holeRing, holeRowValues, curveValues, holeTouches, holeTouchesBox, isSheetGood, minusPrism, ringInside, spanToWorldOffset, tiltedHole, toWorldOffset,
   wholeBoard, arcChords, curveOutline, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, localSegments, SMOOTH_EPS, unionLoops, uvDims,
 } from '../document/document';
-import type { Board, Body, BodyFace, CurveCut, Hole, LocalArc, P2, Plane, Region, Span, StockChecks, V3 } from '../document/document';
+import type { Board, Body, BodyFace, CurveCut, Hole, P2, Plane, Region, Span, StockChecks, V3 } from '../document/document';
 import type { BandType } from '../document/types';
 import { pluggedEnds, type PluggedEnds } from '../document/holeFaults';
 
@@ -601,8 +601,7 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
         return;
       }
       if (!arc) { out.nor.push3(n[0], n[1], n[2]); return; }
-      const ru = p[arc.iu]! - arc.arc.centre[0];
-      const rv = p[arc.iv]! - arc.arc.centre[1];
+      const [ru, rv] = arc.radial([p[arc.iu]!, p[arc.iv]!]);
       const l = Math.hypot(ru, rv);
       const s = (ru * f.n[arc.iu]! + rv * f.n[arc.iv]!) < 0 ? -1 / l : 1 / l;
       const local: V3 = [0, 0, 0];
@@ -916,7 +915,7 @@ function chainLoops(segments: [V3, V3][], canon: (p: V3) => V3): V3[][] | null {
 }
 
 /** One arc chord of a curve, in board-local (u, v), with the arc it is a chord of and the u/v dimension indices. */
-interface Chord { a: P2; b: P2; arc: LocalArc; iu: number; iv: number }
+interface Chord { a: P2; b: P2; iu: number; iv: number; radial: (p: P2) => P2 }
 
 /**
  * Every curve's arc chords (curves spec §3.4), by curve id — the outline's own chord points (curveOutline), so a chord
@@ -937,10 +936,31 @@ function chordsOfCurve(board: Board, c: CurveCut): Chord[] {
   let at = 0;
   // The outline lists each segment's start, then (for an arc) its interior chord points: an arc's chords are the
   // outline edges at..at + n - 1 (curvePlan's walk).
-  for (const s of localSegments(board, c)) {
+  const segs = localSegments(board, c);
+  // fu 364 (free curves spec F8): a spline chord's normal is interpolated between its ends' normals, each the mean of the two
+  // chords that meet there (one spline's own; at the spline's end, the chord's own), so its faces shade as one surface.
+  const unitN = (s: { a: P2; b: P2 }): P2 => { const l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); return [-(s.b[1] - s.a[1]) / l, (s.b[0] - s.a[0]) / l]; };
+  for (let i = 0; i < segs.length; i += 1) {
+    const s = segs[i]!;
     if (s.kind === 'line') { at += 1; continue; }
+    if (s.kind === 'spline') {
+      const own = unitN(s);
+      const prev = s.k > 0 ? unitN(segs[i - 1]!) : own;
+      const next = s.k < s.n - 1 ? unitN(segs[i + 1]!) : own;
+      const na: P2 = [own[0] + prev[0], own[1] + prev[1]], nb: P2 = [own[0] + next[0], own[1] + next[1]];
+      const a = o.pts[at]!, b = o.pts[(at + 1) % o.pts.length]!;
+      const du = b[0] - a[0], dv = b[1] - a[1], len2 = du * du + dv * dv;
+      const radial = (p: P2): P2 => {
+        const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * du + (p[1] - a[1]) * dv) / len2));
+        return [na[0] + t * (nb[0] - na[0]), na[1] + t * (nb[1] - na[1])];
+      };
+      chords.push({ a, b, iu, iv, radial });
+      at += 1;
+      continue;
+    }
     const n = arcChords(s, CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
-    for (let k = 0; k < n; k += 1) chords.push({ a: o.pts[at + k]!, b: o.pts[(at + k + 1) % o.pts.length]!, arc: s, iu, iv });
+    const radial = (p: P2): P2 => [p[0] - s.centre[0], p[1] - s.centre[1]];
+    for (let k = 0; k < n; k += 1) chords.push({ a: o.pts[at + k]!, b: o.pts[(at + k + 1) % o.pts.length]!, iu, iv, radial });
     at += n;
   }
   return chords;
