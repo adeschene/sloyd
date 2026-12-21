@@ -286,7 +286,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     by `cutoutFits` (row = reader = loader); with `recess`, a pocket.
     A profile round an opening (fu 1150 (b)): run `{ around }`, `openingCurve` THE predicate (else `no-opening`, kept; a gone
     curve dropped); its path's `cover` is empty, so readers take the path's chords, never the outer loop; a copy minting curve ids
-    re-keys `around` (`copyBoard`, `alignedTo`).
+    re-keys `around` (`copyBoard`, `alignedTo`). Round a recess's or pocket's mouth (fu 1156 (a)) only on its own face; the
+    opening is a `restPieces` piece, the pocket carved after (`recessView`); depth down the wall < the recess's (`past-floor`).
 
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band

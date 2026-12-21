@@ -40,4 +40,13 @@ describe('a profile round an opening through Duplicate (fu 1150 (b))', () => {
     const back = load(s().doc).boards[1] as Board;
     expect(back.profiles).toHaveLength(2);
   });
+  it('a run round a pocket (fu 1156 (a)) follows the copy\'s pocket too, unfaulted', () => {
+    const b = panel();
+    setup({ ...createDocument('T'), boards: [{ ...b, curves: [{ ...b.curves[0]!, recess: { face: 'max', depth: 0.375 } }, b.curves[1]!] }] });
+    s().duplicateBoards(['a']);
+    const copy = s().doc.boards[1] as Board;
+    expect(copy.profiles[0]!.run).toEqual({ around: copy.curves[0]!.id });
+    const v = geometryBoard(copy);
+    expect(profileFaults(v, v.profiles[0]!)).toEqual([]);
+  });
 });

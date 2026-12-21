@@ -10299,3 +10299,20 @@ nine mutations red, full suite at `4ea3c731` 865 files / 22722 + 3 todo; browser
 
 **MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `76252d2d`, `index-CrIrMzjE.js` (CSS
 unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
+
+## Profiles round a pocket's mouth (fu 1156 (a), 1152 (d) narrowed) — 2026-12-21
+
+Claude's pick: the opening round's own residue (a), which 1152 (d) asked for from the recess side. The question was where the
+floor comes from: the swept intersection runs before the curves loop, and round an opening the rest of the face was the
+outline minus the wave, with the opening itself left as air. Giving the opening's region back as one more `restPieces` piece
+made it wood right through, and the curves loop then carves the pocket by `recessView` exactly as on a plain pocket, so no
+new body kind. The oracle is a volume identity: the wood the run removes round a pocket equals what it removes round the same
+through opening, and the part stays watertight, on both faces, for cut-outs and handholds.
+
+`openingCurve` now takes the profile's face (a pocket is open on its own face only), and a new fault, `past-floor`, keeps a run
+whose depth down the wall reaches the floor. No bump: a probe on master showed the old loader keeps such a run and faults it
+`no-opening`, keeping the pocket. Mutation testing left one survivor: reading the reach instead of the depth, invisible on a
+roundover (reach = depth); an asymmetric chamfer killed it. The advisor's close-out asked whether a mirror keeps the run's face and the recess's face
+equal (M1 ties two flags): it does (`mirrorFeaturesAlong` flips both); pinned along each dimension, red with the profile's
+flip removed. 24 tests, full suite at `3b6d31aa` 867 files / 22744 + 3 todo;
+browser 11/11. BUILT on `pocket-mouth-profiles`, NOT merged.
