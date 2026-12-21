@@ -177,6 +177,14 @@ describe('free curves (fu 364): load, mirror, resize, kind change', () => {
     expect(dropped).toBeGreaterThan(20);
     expect(kept).toBeGreaterThan(200);
   });
+  it('two offsets within CURVE_EPS of each other fold the batten onto a point: crosses-itself, dropped on load', () => {
+    const fold = freeCurve({ ...F, offsets: [{ at: 9, depth: 1 }, { at: 9 + 1e-10, depth: 1 }, { at: 21, depth: 0.75 }] });
+    expect(curveFaults(dims, fold)).toEqual([{ kind: 'crosses-itself' }]);
+    expect(load(part(fold)).curves).toEqual([]);
+    // A hair more than CURVE_EPS apart: kept (the panel's own refusal needs only order).
+    const near = freeCurve({ ...F, offsets: [{ at: 9, depth: 1 }, { at: 9 + 1e-6, depth: 1 }, { at: 21, depth: 0.75 }] });
+    expect(curveFaults(dims, near).map((f) => f.kind)).not.toContain('crosses-itself');
+  });
   it('the loader drops a malformed spline and keeps the rest of the part', () => {
     const bad = (through: unknown) => ({ ...freeCurve(F), segments: [{ type: 'spline', to: [27, 0], through }, { type: 'line', to: [3, 0] }] }) as never;
     for (const t of [[], [[9]], [[9, NaN]], 'x', Array.from({ length: 15 }, (_, i) => [4 + i, 1]), [[3, 0]]]) {

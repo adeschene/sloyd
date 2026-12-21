@@ -31,7 +31,8 @@ segments, and every build from schema 17 refuses a segment type it does not know
   and the shape is reflection-equivariant (the spline's construction commutes with a reflection).
 - **F2. The spline IS its chords.** `localSegments` emits a spline as consecutive straight pieces of a new local kind
   `'spline'` (`a`, `b`, `segment`), the curve sampled so each chord's sagitta is within `CURVE_TOLERANCE` (0.005"),
-  at most `SPLINE_CHORDS_MAX` chords. Every reader of the true outline (waste tests, distances, hits, faults, holes, joinery)
+  at most `SPLINE_CHORDS_MAX` chords (over the cap each span takes its share of `max − n`, then at least one, so the sum never
+  passes it: measured 97 before that budget). Every reader of the true outline (waste tests, distances, hits, faults, holes, joinery)
   reads those chords exactly, so what is judged is what is built. A join inside one spline is SMOOTH (no edge line, inv 16;
   smooth shading); its chords are flagged like an arc's in `curveOutline.arcEdge` (a curved surface, not a flat side).
 - **F3. The Free curve.** A curve kind `Free curve` on a side, placed as an Arch is (Through, Side, From, Start, Span) plus
@@ -47,8 +48,13 @@ segments, and every build from schema 17 refuses a segment type it does not know
   <edge> — change the offsets first."): raising a depth can be the cure (measured: 1/2" at 21" after 2-1/4" at 15" dips
   past the edge).
 - **F4. Faults.** The existing two (`runs-off`, `cuts-through`) on the chords — a batten that swings out past the edge
-  between offsets runs off it — plus `crosses-itself` (two non-adjacent chords of the outline cross), which a Free curve's
-  increasing stations make rare but not impossible.
+  between offsets runs off it — plus `crosses-itself`. As built (the advisor's close-out review): ONE predicate,
+  `outlineDropped` (two consecutive spline points within `CURVE_EPS`, no area, or two non-adjacent chords crossing, on the
+  built outline in the min frame), is what the loader drops on and what `curveFaults` reports, ALONE, as `crosses-itself` for
+  a curve holding a spline. So no writer can store what a load would lose; pinned by a 1,200-curve sweep across From, Side and
+  Along. A batten that dips below its own edge crosses its closing line, so that common overshoot reads `crosses-itself`.
+- **F4b. Holes and joinery.** Judged on the chords as on any outline: `holeFaults` and the joint readers have no
+  arc-specific branch (measured by grep before building), so no refusal was needed (the advisor's condition, closed).
 - **F5. Profiles and bands do not follow a free curve (v1).** An edge profile or band whose side runs along a spline chord
   is refused with its own fault (`free-curve`). *Why:* a swept profile needs exact offsets of its path (arcs have them in
   closed form); a faceted sweep would show facets. Residue. As built: a swept-judgement fault, so every authoring path
@@ -82,4 +88,5 @@ offsets in the viewport; Generate/Refine authoring one; a fairness check (curvat
 - The spline is pinned by two values worked by hand (a single offset; three, so the elimination runs).
 - 18 mutants red (smooth flags, crossing, rebase, loader, snap marks, profile and band faults, caps, the offsets refusal,
   Start and Span, the solver's sign, the parametrisation, shading normals, the knot flag, the copy).
-- Full suite at `cd91142d`: 855 files, 22551 passed + 3 todo; build clean.
+- 22 mutants red in all (the 18 above; the shared predicate skipped by the decider; its near-equal rule; the chord budget).
+- Full suite: see the round's record in `docs/follow-ups.md` fu 364 (run at the final commit).

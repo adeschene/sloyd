@@ -2059,8 +2059,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     previous point, `through` and `to`, chord-length parametrised, each knot exact, each chord's sagitta within `CURVE_TOLERANCE`,
     at most `SPLINE_CHORDS_MAX`), and every exact reader (distances, hits, waste, clip and split, faults, holes, joinery) reads
     them as straight pieces, so what is judged is what is built; only a join INSIDE one spline is smooth (`curveOutline.smooth`,
-    no edge line, inv 16; shading interpolates the neighbours' normals). A crossing outline is the fault `crosses-itself`
-    (judged on `curveOutline`'s points, as the loader judges, which DROPS one). The Free curve kind is read only by `freeFields`
+    no edge line, inv 16; shading interpolates the neighbours' normals). An outline the loader DROPS (a crossing, a fold onto a
+    point, no area) is decided by ONE predicate, `outlineDropped`: the loader drops on it and `curveFaults` reports it, alone, as
+    `crosses-itself` for a curve holding a spline, so no writer stores what a load would lose. The Free curve kind is read only by `freeFields`
     and written only by `freeCurve`. No profile or band follows a spline chord (`free-curve`; `OutlineChord.spline`).
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
