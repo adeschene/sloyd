@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `541f9f15` (master: merge of `opening-runs-1156cd`: fu 1156 (c), (d), profiles round openings that meet), bundle `index-Bkz1qHtz.js`, CSS `index-D6NoN8X2.css`, SCHEMA 85** (2026-12-21; `docs/rounds.md`).
-- **Rollback:** to `9d9d0d8a` or `f1607f08` free (no schema change). Past `f1607f08` NOT free: any earlier build REFUSES every project saved at 85 (nearest `7e42db30`/`19e53851`, `index-DFzVE1bp.js`, schema 84): export first. Each older schema boundary strands more: `docs/rounds.md`'s rollback table.
+- **Production: `f7b453a5` (master: merge of `explode-every-joint-1142`: fu 1142 (a), explode along every joint), bundle `index-CALHJBzC.js`, CSS `index-D6NoN8X2.css`, SCHEMA 85** (2026-12-21; `docs/rounds.md`).
+- **Rollback:** to `541f9f15`, `9d9d0d8a` or `f1607f08` free (no schema change). Past `f1607f08` NOT free: any earlier build REFUSES every project saved at 85 (nearest `7e42db30`/`19e53851`, `index-DFzVE1bp.js`, schema 84): export first. Each older schema boundary strands more: `docs/rounds.md`'s rollback table.
 - **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1169). Every closure, with its residue and review numbers: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
