@@ -2083,6 +2083,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `cutoutFits` is THE bound (a radius above zero, each straight side longer than `CURVE_EPS`) shared by the row and the reader,
     so the loader never drops what the row stored. With `recess` it is a POCKET; the loader keeps a recess only on a handhold's
     or a cut-out's form.
+    A PROFILE ROUND AN OPENING (fu 1150 (b), no schema change): a run `{ around: <curve id> }` round a handhold's or a cut-out's
+    mouth. `openingCurve` (`profilePath.ts`) is THE predicate for what it may run round (a curve through the thickness, no
+    recess, a handhold or cut-out form, no curve fault); a run whose curve fails it is KEPT and faulted `no-opening`, one whose
+    curve is gone is DROPPED on load. Its path is the opening's own chords (wound with the wood on the left), with an EMPTY
+    `cover` and `opening` set: every path reader takes the chords from the path, never from `faceOutline`'s outer loop through
+    `cover` (`sweptEdges.ts` read the cover and crashed the viewport on the first add). Every copy that mints fresh curve ids
+    carries `around` to the copy's id (Duplicate and Copy in a row: `copyBoard`; `alignedTo` re-keys across parts); the tree's
+    own copies keep ids. The rest of the face is `restPieces` (the outline's convex pieces minus the convex wave), so bodies stay
+    convex (inv 48).
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

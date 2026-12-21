@@ -1,6 +1,6 @@
 # Sloyd — profiles round an opening (fu 1150 (b), with 1154 (g); narrowed)
 
-Date: 2026-12-21. Status: BUILT on branch `opening-profiles` (not merged; `6b6c188f`, browser 7/7 after one fix, full suite green). Claude's pick under "choose a feature-sized task …
+Date: 2026-12-21. Status: BUILT on branch `opening-profiles` (not merged; `4ea3c731`, browser 13/13 after two fixes, full suite green). Claude's pick under "choose a feature-sized task …
 use your best judgement … build it"; every ruling below (O1–O13) is Claude's call under that standing instruction, recorded with
 its reason. The look and the words are owed to the user.
 

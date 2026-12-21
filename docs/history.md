@@ -10292,5 +10292,7 @@ the opening under a profile.
 
 The browser check crashed the viewport on the first add: `sweptEdges.ts`' smooth-edge rule read each chord's normal off the
 outer outline through `cover`, empty round an opening. No unit test had asked for a part's edge lines. Fixed to read the path's
-own chords; a test now asks for `edges` on both faces (red without the fix). 27 tests, nine mutations red, full suite at
-`6b6c188f` 864 files / 22721 + 3 todo; browser 7/7. BUILT, not merged.
+own chords; a test now asks for `edges` on both faces (red without the fix). The advisor's close-out then asked which copies
+mint fresh curve ids: Duplicate (and Copy in a row) did, and left the copy's run naming the source's curve, so the copy's
+roundover faulted and the next load dropped it; `copyBoard` now re-keys `around` (a store test, red without it). 28 tests,
+nine mutations red, full suite at `4ea3c731` 865 files / 22722 + 3 todo; browser 13/13. BUILT, not merged.
