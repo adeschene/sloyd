@@ -1,6 +1,6 @@
 # Sloyd — compound curves (fu 366, narrowed)
 
-Date: 2026-12-21. Status: BUILDING on branch `compound-curves-366`. Claude's pick under "choose a feature-sized task or a set
+Date: 2026-12-21. Status: BUILT on branch `compound-curves-366` (NOT merged, NOT deployed: that waits for the user's word). Claude's pick under "choose a feature-sized task or a set
 of related follow-ups to work on, use your best judgement when it comes to questions, and build it"; every ruling below
 (C1–C8) is Claude's call under that standing "use your best judgement", recorded with its reason. The look is owed to the
 user's eye.
@@ -43,15 +43,23 @@ So nothing in the geometry needs fixing: the round is the authoring and the word
 - **C3. Which kinds.** Arch, notch and Free curve. Not a Bow (it refits to the run between shoulders, fu 417: its twin's
   run is another edge's), not a Rounded corner (a corner through the thickness only; a through-length one is a profile),
   not a profile. *Why:* those three are the shapes a pattern is; the others place themselves.
-- **C4. Refusal.** The twin is judged as an Add is: the curve's own faults (`refusalFor` with no stored curve), then a hole
-  it would put into the waste, then a profile, band or mortise fault it would add, then the store's own joint refusal
-  (`addCurves`). A refusal shows on the row in those words; nothing is stored. A thinner other dimension (a 3 × 2 leg)
-  traces as long as the twin fits it.
-- **C5. Shown once.** The button is hidden while the part holds the twin exactly (`tracedTwin`), and the row notes
-  `Traced on <edge> too.` instead. *Why:* a second trace would stack an identical curve.
+- **C4. Withheld, then refused.** A trace whose OWN curve faults (`curveFaults` on this part) is WITHHELD: no button (the
+  Add presets' rule, "withheld, not added and refused"; a thin apron's Arch or Free curve can never trace onto its 3/4"
+  thickness). *Amended after the advisor's close-out review:* first built as a button refused on every click there. Judged
+  once per stored part and curve (memoised). On the click the twin is judged as an Add is: the curve's own faults
+  (`refusalFor` with no stored curve), a hole it would put into the waste, then a profile, band or mortise fault it would
+  add (`traceRefusal`; a mortise pinned), then the store's own joint refusal (`addCurves`). A refusal shows on the row in
+  those words; nothing is stored. A thinner other dimension (a 3 × 2 leg) traces as long as the twin fits it.
+- **C5. Shown once, on either diagonal.** The button is hidden while the part holds the twin exactly (`tracedTwin`), and
+  the row notes `Traced on <edge> too.` (the twin's OWN edge) instead. `tracedTwin` matches either diagonal: the trace as
+  written, or the same trace on the other side. *Why:* a leg mirrored along a cross dimension flips one curve's side and not
+  its twin's (inv 44), so its pair sits on the other diagonal, still meeting at one corner; matching only the first lost the
+  pair and offered a trace onto a face that already holds the other pattern (the advisor's close-out review, measured
+  before fixing). The trace as written is preferred when both exist.
 - **C6. Words.** A curve and its exact twin, both unfaulted, collapse to ONE bench line (the four-corners precedent, ruling Q6,
   in `curveLineEntries`), printed where the first stands, its `ids` naming both: the first curve's line, then
-  `; traced on <edge> too`. The part's FIRST such line adds the shop order:
+  `; traced on <edge> too` (the twin's own edge). Profile and span view curves are skipped (defensive: none reads as an Arch
+  or Free curve, measured). The part's FIRST such line adds the shop order:
   ` (a compound curve: saw one face, tape the offcuts back on, saw the other)`. A faulted curve keeps its own line.
 - **C7. No schema change.** Nothing new is stored: the twin is an ordinary curve every build since schema 17 (arcs) or
   fu 364 (splines) reads. Rollback is free.

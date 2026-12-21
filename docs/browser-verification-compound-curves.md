@@ -12,4 +12,7 @@ on the width sides, loaded through the store), LEFT in place.
 | 4 | Cut list: two lines, `Free curve on the width min side, … ; traced on the thickness min side too (a compound curve: saw one face, tape the offcuts back on, saw the other)` and `Free curve on the width max side, … ; traced on the thickness max side too`; both face diagrams list them | PASS |
 | 5 | Plans: the exploded view and both face views draw the leg cleanly; keys A and B (each traced pair shares a key) | PASS |
 
+| 6 | (after the close-out fix `330eec27`, reloaded) A duplicate, `fu 366 check: mirrored cabriole leg` (the copy's curves mirrored along the width through the store): every row reads `Traced on <edge> too.` with the twin's own side (`thickness min`, `thickness max`, `width max`, `width min`), no `Trace on` button; the cut list's two lines collapse, `Free curve on the width max side, … ; traced on the thickness min side too (a compound curve: …)` and `Free curve on the width min side, … ; traced on the thickness max side too` | PASS |
+| 7 | `fu 364 check: free curve apron` (30 × 5 × 3/4, opened read-only): its Free curve row shows no `Trace on` button (the twin would cut through the 3/4" thickness: withheld) | PASS |
+
 No console errors.

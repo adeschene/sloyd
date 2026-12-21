@@ -2065,7 +2065,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     and written only by `freeCurve`. No profile or band follows a spline chord (`free-curve`; `OutlineChord.spline`).
     A TRACE on the next face (fu 366, compound curves spec C1–C6) — an Arch's, notch's or Free curve's twin reflected across the
     plane where the part's two cross dimensions swap — is written only by `tracedCurve` (through the kinds' own writers) and found
-    only by `tracedTwin` (exact, `sameCurve`); it is an ordinary curve, never a link. A traced pair, both unfaulted, is ONE bench
+    only by `tracedTwin` (exact, `sameCurve`, on either diagonal: a mirrored leg's pair sits on the other); it is an ordinary
+    curve, never a link. A trace that would fault on its part is withheld (no button), never offered and refused. A traced pair, both unfaulted, is ONE bench
     line, collapsed only in `curveLineEntries`.
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
