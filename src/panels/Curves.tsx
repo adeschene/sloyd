@@ -7,7 +7,7 @@ import {
 } from '../document/document';
 import type { Board, CurveCut, CurveKindChoice, CutFrom, Dimension } from '../document/document';
 import { curveFaultText, curveLine } from '../document/curveText';
-import { FREE_OFFSETS_MAX, defaultFree, freeCurve, freeFields, mirrorCurveCut, tracedCurve, tracedTwin, type FreeFields } from '../document/curves';
+import { FREE_OFFSETS_MAX, defaultFree, defaultHandhold, freeCurve, freeFields, handholdCurve, handholdFields, mirrorCurveCut, tracedCurve, tracedTwin, type FreeFields, type HandholdFields } from '../document/curves';
 import { bowOnRun, bowPlace, cornerOnRun, curveAsOnRun, defaultBowOnRun, defaultCornerOnRun, defaultCornersOnRun } from '../document/curvePlace';
 import { clearPlacement, jointDims } from '../document/jointOverlap';
 import { edgeName, endWord } from '../document/holeText';
@@ -90,6 +90,12 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   const bow = arch ? null : bowFields(curve, board);
   const corner = arch || bow ? null : cornerFields(curve);
   const free = arch || bow || corner ? null : freeFields(curve);
+  const hold = arch || bow || corner || free ? null : handholdFields(curve);
+  /** fu 1146 (b) (handholds spec H4): a handhold edit's own refusal first (longer than wide; the field itself refuses a width
+   *  of zero), then the curve's. */
+  const holdField = (next: HandholdFields, control: Control): string | undefined =>
+    (!(next.length > next.width) ? 'A handhold is longer than it is wide — make the Slot length more than the Slot width first.' : null)
+    ?? field(handholdCurve(next), control);
   /** An offsets edit: its own refusal first (F3), then the curve's. */
   const freeField = (next: FreeFields, control: Control): string | undefined => freeOffsetsRefusal(next) ?? field(freeCurve(next), control);
   const kind = deriveCurveKind(curve, board);
@@ -142,7 +148,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   }, [board, curve]);
   const twinFields = twin ? archFields(twin) ?? freeFields(twin) : null;
   const traceEdge = edgeName({ dim: curve.through, side: twinFields?.side ?? shaped?.side ?? 'min' });
-  const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : free ? 'Free curve' : 'Curve cut';
+  const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : free ? 'Free curve' : hold ? 'Handhold' : 'Curve cut';
 
   const throughSelect = (onThrough: (to: Dimension) => void) => (
     <div className="field">
@@ -255,6 +261,34 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
       </>
     );
   }
+  else if (hold) {
+    const edge = otherDim(curve.through, hold.along);
+    // A select change names Inset as its control, so a select that runs it off the part says "move it in".
+    const setHold = (next: HandholdFields) => { const r = holdField(next, 'Inset'); if (r) setError(r); };
+    note = `Round ends, ${f(hold.width / 2)} radius. The centre is measured from the ${hold.along} ${hold.from} ${endWord(hold.along)} and the ${edge} ${hold.side} ${endWord(edge)}.`;
+    fields = (
+      <div className="field-grid field-grid-2">
+        {throughSelect((to) => setHold({ ...hold, through: to, along: reseat(hold.along, curve.through, to) }))}
+        <div className="field">
+          <label htmlFor={`curve-along-${curve.id}`}>Along</label>
+          <select id={`curve-along-${curve.id}`} className="input" value={hold.along} onChange={(e) => setHold({ ...hold, along: e.target.value as Dimension })}>
+            {uvDims(curve.through).map((d) => <option key={d} value={d}>{cap(d)}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={`curve-from-${curve.id}`}>From</label>
+          <select id={`curve-from-${curve.id}`} className="input" value={hold.from} onChange={(e) => setHold({ ...hold, from: e.target.value as CutFrom })}>
+            {(['min', 'max'] as const).map((s) => <option key={s} value={s}>{`${cap(hold.along)} ${s} ${endWord(hold.along)}`}</option>)}
+          </select>
+        </div>
+        {sideSelect(edge, hold.side, (side) => setHold({ ...hold, side }))}
+        <DimensionField label="Centre" value={hold.at} min={0} units={units} onCommit={(at) => holdField({ ...hold, at }, 'Centre')} />
+        <DimensionField label="Inset" value={hold.inset} min={0} units={units} onCommit={(inset) => holdField({ ...hold, inset }, 'Inset')} />
+        <DimensionField label="Slot length" value={hold.length} units={units} onCommit={(length) => holdField({ ...hold, length }, 'Slot length')} />
+        <DimensionField label="Slot width" value={hold.width} units={units} onCommit={(width) => holdField({ ...hold, width }, 'Slot width')} />
+      </div>
+    );
+  }
   return (
     <div className="cut" data-kind={kind ?? 'curve'}>
       <div className="cut-head">
@@ -315,6 +349,8 @@ export function Curves({ board }: { board: Board }) {
     const corner = placed(one(defaultCornerOnRun(board)));
     const corners = placed(defaultCornersOnRun(board));
     const freeC = placed(one(defaultFree(board)));
+    const holdC = one(defaultHandhold(board));
+    const holdF = holdC ? handholdFields(holdC[0]!) : null;
     return [
       ...(fits(arch) ? [{ label: 'Arch', detail: 'An arch along the width min side', run: () => setError(addCurves(board.id, arch)) }] : []),
       ...(fits(notch) ? [{ label: 'Half-round notch', detail: `A half circle ${formatLength(2, units)} wide, centred`, run: () => setError(addCurves(board.id, notch)) }] : []),
@@ -323,6 +359,8 @@ export function Curves({ board }: { board: Board }) {
       ...(fits(corners) ? [{ label: 'Rounded corners', detail: 'All four corners', run: () => setError(addCurves(board.id, corners)) }] : []),
       // fu 364 (free curves spec F3): the Arch's place and span, through offsets.
       ...(fits(freeC) ? [{ label: 'Free curve', detail: 'A curve through offsets along the width min side', run: () => setError(addCurves(board.id, freeC)) }] : []),
+      // fu 1146 (b) (handholds spec H5): a slot with round ends, centred on the face, through the thickness.
+      ...(fits(holdC) && holdF ? [{ label: 'Handhold', detail: `A ${formatLength(holdF.length, units)} × ${formatLength(holdF.width, units)} slot through the thickness, centred`, run: () => setError(addCurves(board.id, holdC)) }] : []),
     ];
   }, [board, units, addCurves, bandTypes]);
   const shown = board.curves;

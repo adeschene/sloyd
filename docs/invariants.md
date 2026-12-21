@@ -2068,6 +2068,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     only by `tracedTwin` (exact, `sameCurve`, on either diagonal: a mirrored leg's pair sits on the other); it is an ordinary
     curve, never a link. A trace that would fault on its part is withheld (no button), never offered and refused. A traced pair, both unfaulted, is ONE bench
     line, collapsed only in `curveLineEntries`.
+    A HANDHOLD (fu 1146 (b), handholds spec H1–H10) — a slot with round ends cut right through a part, an INNER loop — is the
+    stored form `[line, arc, line, arc]` with its arcs half circles bowing OUTWARD; it is written only by `handholdCurve` and read
+    only by `handholdFields` (the writer's exact form, else null). The winding is the trap: arcs bowing inward build a rectangle
+    with two half-round bites and NO fault, so no other code builds the loop. It has no side placement: no Kind select, no
+    conversion to or from a side curve, no design form (a part holding one is carried).
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

@@ -10,7 +10,7 @@ import { pointHonoured } from './holeFaults';
 import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
 import { angleCutRemovesNothing, chamferFields, deepestCorner, depthAt, keptHalfSpace, miterDegrees, taperFields } from './angleCuts';
-import { archFields, bowFields, cornerFields, freeFields, spanOf } from './curves';
+import { archFields, bowFields, cornerFields, freeFields, handholdFields, spanOf } from './curves';
 import { curveFaulted, curveLineEntries, filletWords, segmentWords, profileName, stopKeyWords, stoppedKey, sweptRun } from './curveText';
 import { endToEnd, geometryBoard, profileFields, viewProfileFaults } from './profiles';
 import { BAND_SIDES, bandFaults, sameSide } from './banding';
@@ -136,6 +136,9 @@ function curveText(c: CurveCut, b: Board, units: Units, collapsed: boolean): str
   // fu 364 (free curves spec F6): a key carries no position, so each offset's station is from the curve's own start.
   const free = freeFields(c);
   if (free) return `Free curve, ${f(free.span)} span, offsets ${free.offsets.map((o) => `${f(o.depth)} at ${f(o.at - free.start)}`).join(', ')}`;
+  // fu 1146 (b) (handholds spec H6): a key carries no position.
+  const hold = handholdFields(c);
+  if (hold) return `Handhold, ${f(hold.length)} × ${f(hold.width)}`;
   return `Curve: ${segmentWords(c)}`;
 }
 

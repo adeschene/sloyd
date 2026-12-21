@@ -279,6 +279,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     straight; only joins inside one spline are smooth. `outlineDropped` is THE drop predicate: the loader drops on it, `curveFaults` names it `crosses-itself`. A Free curve: `freeFields`
     reads, `freeCurve` writes. No profile or band follows a spline chord (`free-curve`). A trace on the next face (fu 366): `tracedCurve`
     writes, `tracedTwin` finds (either diagonal); an ordinary curve, never a link; a traced unfaulted pair is ONE line (`curveLineEntries`).
+    A handhold (fu 1146 (b), an inner loop): `handholdCurve` writes (arcs bow OUTWARD; inward builds bites with no fault),
+    `handholdFields` reads; no Kind select, no design form.
 
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band
