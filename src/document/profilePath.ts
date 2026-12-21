@@ -216,7 +216,17 @@ export function openingCurve(board: Pick<Board, Dimension | 'curves'>, id: strin
   const c = board.curves.find((x) => x.id === id);
   if (!c || c.through !== 'thickness' || (c.recess !== undefined && c.recess.face !== face)) return null;
   if (!handholdFields(c) && !cutoutFields(c)) return null;
+  // fu 1154 (a) (square corners spec S7): a bearing cannot follow a sharp inside corner, so a square one is no opening to run round.
+  if (cutoutFields(c)?.radius === 0) return null;
   return curveFaults(board, c).length === 0 ? c : null;
+}
+
+/** fu 1154 (a) (square corners spec S7): the opening a run `around` names would be one (`openingCurve`) but for its SQUARE
+ *  corners: the cause `profileFaults` names (`square-opening`) instead of `no-opening`. */
+export function squareOpening(board: Pick<Board, Dimension | 'curves'>, id: string, face: CutFrom): boolean {
+  const c = board.curves.find((x) => x.id === id);
+  if (!c || c.through !== 'thickness' || (c.recess !== undefined && c.recess.face !== face)) return false;
+  return cutoutFields(c)?.radius === 0 && curveFaults(board, c).length === 0;
 }
 
 /** fu 1150 (b) (spec O7): the opening a run `around` names, as the words call it: `handhold` or `cut-out` by the curve's

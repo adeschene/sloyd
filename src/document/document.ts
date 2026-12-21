@@ -568,8 +568,12 @@ export type { Section, SectionAxis } from './section';
  * DROPS THE CURVE, as a malformed recess). No step. Harm a v83 build would do: its `validateCurveCuts` rebuilds the recess as
  * { face, depth }, so a rounded floor is cut FLAT, silently, and the next autosave writes it back so. So a v84 file must be
  * refused by a v83 build.
+ * v85 (fu 1154 (a), square corners spec S8): a cut-out's form may have SQUARE corners (four lines, `cutoutFields` radius 0),
+ * and so may a pocket. No step. Harm a v84 build would do: its `cutoutFields` reads no four-line loop, so its
+ * `validateCurveCuts` DROPS a square pocket's whole curve, silently, and the next autosave writes the part without it (a through
+ * one it keeps as a plain curve). So a v85 file must be refused by a v84 build.
  */
-export const CURRENT_VERSION = 84;
+export const CURRENT_VERSION = 85;
 
 export class DocumentError extends Error {
   /**

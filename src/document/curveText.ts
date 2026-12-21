@@ -54,6 +54,8 @@ export function profileFaultText(f: ProfileFault): string {
   switch (f.kind) {
     // fu 1150 (b) (opening profiles spec O6).
     case 'no-opening': return 'the opening it runs round is not open on this face';
+    // fu 1154 (a) (square corners spec S7).
+    case 'square-opening': return 'the opening it runs round has square corners, which a bearing cannot follow';
     // fu 1156 (a) (pocket-mouth spec M2).
     case 'past-floor': return 'it reaches the floor, leaving no wall below it';
     case 'stop-off': return 'a stop runs off the part';
@@ -81,7 +83,7 @@ export function runsStraightNote(kind: ProfileFault['kind']): string {
     case 'overlap': return 'Runs straight: it would overlap another profile if it followed the curve.';
     case 'runs-off': case 'stop-off': return 'Runs straight: it would run off the part if it followed the curve.';
     // Never a cause: a run round an opening is never one-side, so it never falls back.
-    case 'no-opening': case 'past-floor': return RUNS_STRAIGHT_NOTE;
+    case 'no-opening': case 'square-opening': case 'past-floor': return RUNS_STRAIGHT_NOTE;
     // Never a cause: chamfer-full is decided on the shape, so a swept-shaped run (the only kind that falls back) never has it.
     case 'chamfer-full': return RUNS_STRAIGHT_NOTE;
     // Never a cause either: decided on the shape, never by the swept judgement's fit.
@@ -107,7 +109,7 @@ export function profileFaultNote(f: ProfileFault): string {
     case 'chamfer-full': return `${cap(t)}.`;
     case 'ramp-swept': case 'tongue-swept': case 'free-curve': return `${cap(t)}.`;
     // fu 1150 (b) (O6): the opening's own edit, never a size's.
-    case 'no-opening': return `${cap(t)}.`;
+    case 'no-opening': case 'square-opening': return `${cap(t)}.`;
     // fu 1156 (a) (M2): the depth's own edit.
     case 'past-floor': return `${cap(t)}.`;
   }
@@ -236,6 +238,10 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
   if (cut) {
     const edge = edgeName({ dim: other(c.through, cut.along), side: cut.side });
     const centre = `centred ${f(cut.at)} from the ${cut.along} ${cut.from} ${endWord(cut.along)} and ${f(cut.inset)} in from ${edge}`;
+    // fu 1154 (a) (square corners spec S5): square corners are routed (or sawn) and then chopped or pared square.
+    if (cut.radius === 0) return c.recess
+      ? `Pocket ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep in the ${c.through} ${c.recess.face} face${floorWords(c.recess, f)}, square corners, ${centre}: rout with a straight bit, then chop the corners square`
+      : `Cut-out ${f(cut.length)} × ${f(cut.width)}, square corners${through}, ${centre}: bore inside the waste, saw to the lines, pare the corners square`;
     if (c.recess) return `Pocket ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep in the ${c.through} ${c.recess.face} face${floorWords(c.recess, f)}, ${f(cut.radius)} corners, ${centre}: rout with ${c.recess.floor === undefined ? `a straight bit no wider than ${f(2 * cut.radius)}` : floorBit(c.recess.floor, Math.min(cut.width, cut.length), f)}`;
     return `Cut-out ${f(cut.length)} × ${f(cut.width)}, ${f(cut.radius)} corners${through}, ${centre}: bore each corner with a ${f(2 * cut.radius)} bit, saw between`;
   }

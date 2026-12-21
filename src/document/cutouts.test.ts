@@ -52,7 +52,9 @@ describe('the writer, on every through and along (spec C1; the winding fails sil
 describe('the reader and its bound (spec C2, C5)', () => {
   it('cutoutFits: a radius above zero, every straight side longer than CURVE_EPS', () => {
     expect(cutoutFits(F)).toBe(true);
-    expect(cutoutFits({ ...F, radius: 0 })).toBe(false);
+    // fu 1154 (a) (square corners spec S2): exactly 0 is square corners; a sliver above it is refused.
+    expect(cutoutFits({ ...F, radius: 0 })).toBe(true);
+    expect(cutoutFits({ ...F, radius: CURVE_EPS / 2 })).toBe(false);
     expect(cutoutFits({ ...F, radius: 1 })).toBe(false);
     expect(cutoutFits({ ...F, radius: 1 - CURVE_EPS / 4 })).toBe(false);
     expect(cutoutFits({ ...F, radius: 1 - 2 * CURVE_EPS })).toBe(true);
@@ -74,7 +76,7 @@ describe('the reader and its bound (spec C2, C5)', () => {
 
 describe('the loader (spec C9)', () => {
   it('the version is 83; a cut-out and a pocket are kept', () => {
-    expect(CURRENT_VERSION).toBe(84);   // fu 1158 (a): 84 (a round floor)
+    expect(CURRENT_VERSION).toBe(85);   // fu 1158 (a): 84 (a round floor)
     expect(cutoutFields(load(part(cutoutCurve(F))).curves[0]!)).toEqual(F);
     expect(load(part(pocket())).curves[0]!.recess).toEqual(P);
   });

@@ -132,6 +132,8 @@ const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is a
 export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
   // fu 1150 (b) (opening profiles spec O6): never an Add's own (the Add menu offers only openings), but kept whole.
   'no-opening': 'Runs round an opening that is not open on this face — pick a handhold, cut-out or pocket open on this face first.',
+  // fu 1154 (a) (square corners spec S7): never an Add's own (the Add menu withholds a square opening), but kept whole.
+  'square-opening': 'Runs round an opening with square corners, which a bearing cannot follow — give it rounded corners first.',
   // fu 1156 (a) (pocket-mouth spec M2).
   'past-floor': 'Reaches the floor, leaving no wall below it — make it shallower first.',
   'stop-off': 'A stop runs off the part — move it first.',
@@ -208,6 +210,8 @@ export function curveEditRefusal(f: ProfileFault, p: ProfileCut): string {
     case 'stop-off': return `A stop on ${w} runs off the part — move it first.`;
     // fu 1150 (b) (O6): deleting the opening, recessing it or turning it into another form under a profile round it.
     case 'no-opening': return `${w[0]!.toUpperCase()}${w.slice(1)} runs round this opening — remove ${w} first.`;
+    // fu 1154 (a) (square corners spec S7): squaring the corners of an opening a profile runs round.
+    case 'square-opening': return `${w[0]!.toUpperCase()}${w.slice(1)} runs round this opening, and a bearing cannot follow square corners — remove ${w} first.`;
     // fu 1156 (a) (M2): a shallower recess or pocket under a profile round its mouth.
     case 'past-floor': return `${w[0]!.toUpperCase()}${w.slice(1)} would reach the floor — reduce ${w} first.`;
     // A curve edit that straightens the side under a following End to end chamfer (C4; copy review fu 897, I-1): the remedy

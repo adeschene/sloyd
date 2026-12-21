@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../store/store';
 import {
@@ -117,6 +117,9 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   // A Rounded corner is a corner row only through the thickness; through the length or width it is a Roundover (Profiles).
   const kindOptions = KIND_OPTIONS.filter((o) => o.value !== 'corner' || curve.through === 'thickness');
   const [kindFocused, setKindFocused] = useState(false);
+  // fu 1154 (d) (square corners spec S4): the corner radius a cut-out had when the Ends select left Rounded corners, so coming
+  // back takes it again. The row's memory, never the document's.
+  const lastRadius = useRef<number | null>(null);
   const [judged, setJudged] = useState<{ curve: CurveCut; board: Board; reasons: Partial<Record<CurveKindChoice, string>> } | null>(null);
   useEffect(() => {
     if (!kindFocused || !choice || (judged && judged.curve === curve && judged.board === board)) return;
@@ -284,15 +287,26 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
     // A select change names Inset as its control, so a select that runs it off the part says "move it in".
     const setHold = (next: CutoutFields) => { const r = write(next, 'Inset'); if (r) setError(r); };
     const centreNote = `The centre is measured from the ${o.along} ${o.from} ${endWord(o.along)} and the ${edge} ${o.side} ${endWord(edge)}.`;
-    note = hold ? `Round ends, ${f(o.width / 2)} radius. ${centreNote}` : `Corners ${f(o.radius)} radius. ${centreNote}`;
-    // Round ends → rounded corners keeps every number and takes a quarter of the shorter side, at most 1/4"; back again drops
-    // the radius, and a handhold must be longer than it is wide.
-    const setEnds = (ends: string) => {
-      const r = ends === 'corners'
-        ? cutField({ ...o, radius: Math.min(0.25, Math.min(o.length, o.width) / 4) }, 'Corner radius')
-        : !(o.length > o.width)
-          ? 'Round ends need the Opening length to be more than the Opening width — change it first.'
-          : holdField((({ radius: _r, ...h }) => h)(o), 'Slot width');
+    const square = cut?.radius === 0;
+    note = hold ? `Round ends, ${f(o.width / 2)} radius. ${centreNote}` : square ? `Square corners. ${centreNote}` : `Corners ${f(o.radius)} radius. ${centreNote}`;
+    const ends = hold ? 'round' : square ? 'square' : 'corners';
+    // Round ends or square corners → rounded corners keeps every number and takes the radius the row last had (fu 1154 (d)) when
+    // it still fits, else a quarter of the shorter side, at most 1/4"; → round ends drops the radius, and a handhold must be
+    // longer than it is wide; → square corners (fu 1154 (a), spec S3, S6) keeps every number, and a round floor refuses it.
+    const setEnds = (next: string) => {
+      if (next === ends) return;
+      if (ends === 'corners') lastRadius.current = o.radius;
+      const quarter = Math.min(0.25, Math.min(o.length, o.width) / 4);
+      const kept = lastRadius.current;
+      const r = next === 'corners'
+        ? cutField({ ...o, radius: kept !== null && cutoutFits({ ...o, radius: kept }) ? kept : quarter }, 'Corner radius')
+        : next === 'square'
+          ? (curve.recess?.floor !== undefined
+            ? 'A round floor needs rounded corners — set the Floor radius to 0 first.'
+            : cutField({ ...o, radius: 0 }, 'Inset'))
+          : !(o.length > o.width)
+            ? 'Round ends need the Opening length to be more than the Opening width — change it first.'
+            : holdField((({ radius: _r, ...h }) => h)(o), 'Slot width');
       if (r) setError(r);
     };
     fields = (
@@ -315,12 +329,13 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
         <DimensionField label="Inset" value={o.inset} min={0} units={units} onCommit={(inset) => write({ ...o, inset }, 'Inset')} />
         <DimensionField label={lenLabel} value={o.length} units={units} onCommit={(length) => write({ ...o, length }, lenLabel)} />
         <DimensionField label={widLabel} value={o.width} units={units} onCommit={(width) => write({ ...o, width }, widLabel)} />
-        {cut && <DimensionField label="Corner radius" value={o.radius} units={units} onCommit={(radius) => write({ ...o, radius }, 'Corner radius')} />}
+        {cut && !square && <DimensionField label="Corner radius" value={o.radius} units={units} onCommit={(radius) => write({ ...o, radius }, 'Corner radius')} />}
         <div className="field">
           <label htmlFor={`curve-ends-${curve.id}`}>Ends</label>
-          <select id={`curve-ends-${curve.id}`} className="input" value={hold ? 'round' : 'corners'} onChange={(e) => setEnds(e.target.value)}>
+          <select id={`curve-ends-${curve.id}`} className="input" value={ends} onChange={(e) => setEnds(e.target.value)}>
             <option value="round">Round</option>
             <option value="corners">Rounded corners</option>
+            <option value="square">Square corners</option>
           </select>
         </div>
         {/* fu 365 (recesses spec R9): right through, or a recess routed to a depth from one face. */}
@@ -347,7 +362,8 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
         )}
         {curve.recess && <DimensionField label="Depth" value={curve.recess.depth} units={units} onCommit={(depth) => write(o, 'Depth', { ...curve.recess!, depth })} />}
         {/* fu 1158 (a) (pocket floors spec F10): the floor's radius; 0 is a flat floor (no key stored). */}
-        {curve.recess && <DimensionField label="Floor radius" value={curve.recess.floor ?? 0} min={0} units={units} onCommit={(floor) => {
+        {/* fu 1154 (a) (spec S6): a square pocket takes no round floor, so it shows no Floor radius (a stored one faults). */}
+        {curve.recess && (!square || curve.recess.floor !== undefined) && <DimensionField label="Floor radius" value={curve.recess.floor ?? 0} min={0} units={units} onCommit={(floor) => {
           const { floor: _f, ...flat } = curve.recess!;
           return write(o, 'Floor radius', floor > 0 ? { ...flat, floor } : flat);
         }} />}
