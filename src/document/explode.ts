@@ -1,4 +1,4 @@
-import type { Board, Dimension, SloydDocument } from './types';
+import type { Board, CutFrom, Dimension, SloydDocument } from './types';
 import type { Vec3 } from './frames';
 import { containerAt, flatDocument, parentPath, worldParts } from './tree';
 import { partBounds } from './worldBounds';
@@ -9,6 +9,13 @@ import { looseTenonJoints } from './looseTenons';
 import { dowelMouth, dowelPairings } from './dowelJoints';
 import { fingerCorners } from './boxJoints';
 import { storedCorners } from './dovetails';
+import { biscuitJoints, splineJoints } from './splines';
+import { keyJoints } from './keyedMiters';
+import { miterSlotsOf, slotFace, type SlotFace } from './miterSlots';
+import { miterKeysOf } from './miterKeys';
+import { biscuitSlotsOf, faceSlotFace } from './biscuitSlots';
+import { camJointEnds } from './camJoint';
+import { housedDirections, housings, type WayOut } from './housings';
 
 /** Slider 0..1 → amount (spec §3). Callers apply it; tuned by eye with the user. */
 export const EXPLODE_SPREAD = 1;
@@ -38,6 +45,12 @@ const unit = (a: Vec3): Vec3 => { const n = Math.hypot(a[0], a[1], a[2]); return
 const ORIGIN = { length: 0, width: 0, thickness: 0 };
 /** A part's local dimension as a world axis (unit; a turn, posture and lean all read through `toWorld`). */
 const axisOf = (b: Board, dim: Dimension): Vec3 => unit(sub(toWorld(b, { ...ORIGIN, [dim]: 1 }), toWorld(b, ORIGIN)));
+/** A slot face's inward normal (into the part's wood) as a world direction. */
+const normalOf = (b: Board, f: SlotFace): Vec3 => {
+  const at = (p: readonly number[]) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  return unit(sub(at([f.o[0] + f.n[0], f.o[1] + f.n[1], f.o[2] + f.n[2]]), at(f.o)));
+};
+const worldDir = (w: WayOut): Vec3 => { const v: Vec3 = [0, 0, 0]; v[w.k] = w.sign; return v; };
 const centreOf = (b: Board): Vec3 => {
   const r = partBounds(b);
   return [(r.min[0] + r.max[0]) / 2, (r.min[1] + r.max[1]) / 2, (r.min[2] + r.max[2]) / 2];
@@ -51,8 +64,12 @@ const centreOf = (b: Board): Vec3 => {
  * (spec E3), so each part moves AWAY from what it is joined to; an axis square to that line gives nothing. Directions alike to
  * 1e-6 count once, so a part joined twice the same way moves once that way, and opposite ones cancel: an apron tenoned into
  * two legs stays, and the legs move out. A part in the map but with no directions (all cancelled, or square) is still
- * JOINTED: it keeps its place in its assembly. Recognised: round tenons, rect tenons, loose tenons and Dominos, dowels, box
- * joints, dovetails. Not (spec §4): splines, biscuits, keys, cams, pins.
+ * JOINTED: it keeps its place in its assembly.
+ *
+ * Fu 1142 (explode every joint spec, X1–X7): where the joint itself says which way is off, the sense is ITS, not the centres': a
+ * splined, biscuited or keyed miter and a face biscuit move each part along its own glue face's inward normal; a cam lock moves
+ * the locked part back from its end. Then the HOUSINGS (`housings.ts`: dados, grooves, rabbets, laps, cut tenons) of every pair
+ * no named joint joins. Pins add nothing: a pin is a bore through a joint already here.
  */
 function jointDirections(doc: SloydDocument): ReadonlyMap<string, readonly Vec3[]> {
   const hit = jointCache.get(doc);
@@ -61,17 +78,33 @@ function jointDirections(doc: SloydDocument): ReadonlyMap<string, readonly Vec3[
   const boards = flat.boards;
   const out = new Map<string, Vec3[]>();
   const index = new Map(boards.map((b, i) => [b.id, i] as const));
+  const claimed = new Set<string>();
+  const pairKey = (i: number, j: number) => `${Math.min(i, j)}|${Math.max(i, j)}`;
+  const listOf = (i: number) => {
+    const id = boards[i]!.id;
+    const list = out.get(id) ?? [];
+    out.set(id, list);
+    return list;
+  };
+  const alike = (a: Vec3, b: Vec3) => dot(a, b) > 1 - 1e-6;
+  const push = (i: number, dir: Vec3) => { const list = listOf(i); if (!list.some((v) => alike(v, dir))) list.push(dir); };
+  /** Each part off its own glue face, along the face's inward normal. */
+  const offFaces = (i: number, fi: SlotFace | null, j: number, fj: SlotFace | null) => {
+    if (!fi || !fj) return;
+    claimed.add(pairKey(i, j));
+    push(i, normalOf(boards[i]!, fi));
+    push(j, normalOf(boards[j]!, fj));
+  };
   const add = (i: number, j: number, axisI: Vec3, axisJ: Vec3) => {
+    claimed.add(pairKey(i, j));
     const bi = boards[i]!;
     const bj = boards[j]!;
     const d = sub(centreOf(bi), centreOf(bj));
-    for (const [b, axis, sign] of [[bi, axisI, 1], [bj, axisJ, -1]] as const) {
-      const list = out.get(b.id) ?? [];
-      out.set(b.id, list);
+    for (const [n, axis, sign] of [[i, axisI, 1], [j, axisJ, -1]] as const) {
+      listOf(n);
       const s = sign * dot(d, axis);
       if (Math.abs(s) < 1e-6) continue;
-      const dir: Vec3 = s > 0 ? axis : [-axis[0], -axis[1], -axis[2]];
-      if (!list.some((v) => dot(v, dir) > 1 - 1e-6)) list.push(dir);
+      push(n, s > 0 ? axis : [-axis[0], -axis[1], -axis[2]]);
     }
   };
   for (const j of tenonJoints(flat)) {
@@ -104,8 +137,55 @@ function jointDirections(doc: SloydDocument): ReadonlyMap<string, readonly Vec3[
     if (i === undefined || j === undefined || i === j) continue;
     add(i, j, axisOf(boards[j]!, d1.dim), axisOf(boards[i]!, d0.dim));
   }
+  const miterFace = (i: number, id: string, on: (b: Board) => readonly { id: string; end: CutFrom }[]) => {
+    const s = on(boards[i]!).find((x) => x.id === id);
+    return s ? slotFace(boards[i]!, s.end) : null;
+  };
+  for (const j of splineJoints(flat)) for (const p of j.pairs) offFaces(j.a, miterFace(j.a, p.sa, miterSlotsOf), j.b, miterFace(j.b, p.sb, miterSlotsOf));
+  for (const j of keyJoints(flat)) for (const p of j.pairs) offFaces(j.a, miterFace(j.a, p.ka, miterKeysOf), j.b, miterFace(j.b, p.kb, miterKeysOf));
+  const buttFace = (i: number, id: string) => {
+    const s = biscuitSlotsOf(boards[i]!).find((x) => x.id === id);
+    return s ? faceSlotFace(boards[i]!, s) : null;
+  };
+  for (const j of biscuitJoints(flat)) {
+    for (const p of j.pairs) {
+      if (p.kind === 'face') offFaces(j.a, buttFace(j.a, p.sa), j.b, buttFace(j.b, p.sb));
+      else offFaces(j.a, miterFace(j.a, p.sa, miterSlotsOf), j.b, miterFace(j.b, p.sb, miterSlotsOf));
+    }
+  }
+  for (const c of camJointEnds(flat)) {
+    const [i, j] = [index.get(c.a)!, index.get(c.b)!];
+    claimed.add(pairKey(i, j));
+    push(i, worldDir({ k: c.k, sign: c.side === 1 ? -1 : 1 }));
+    push(j, worldDir({ k: c.k, sign: c.side }));
+  }
+  // Last, the pairs no named joint joins (spec X5, X6).
+  const housed = new Map<number, { ways: WayOut[]; away: Vec3 }[]>();
+  for (const h of housings(boards, (a, b) => claimed.has(pairKey(a, b)))) {
+    const d = sub(centreOf(boards[h.a]!), centreOf(boards[h.b]!));
+    const back = h.ways.map((w): WayOut => ({ k: w.k, sign: w.sign === 1 ? -1 : 1 }));
+    for (const [i, ways, away] of [[h.a, h.ways, d], [h.b, back, sub([0, 0, 0], d)]] as const) {
+      housed.set(i, [...(housed.get(i) ?? []), { ways, away }]);
+    }
+  }
+  for (const [i, its] of housed) {
+    const list = listOf(i);
+    for (const w of housedDirections(its, (x) => list.some((v) => alike(v, worldDir(x))))) push(i, worldDir(w));
+  }
   jointCache.set(doc, out);
   return out;
+}
+
+/**
+ * A part's directions summed (E4), held so that no joint opens by more than one reach along its own direction (spec X7): pulls
+ * nearly alike (a staked seat off four splayed legs) would otherwise add up to several. Square pulls and a frame's two miters
+ * never pass 1, so they stand as summed.
+ */
+function pullOf(dirs: readonly Vec3[]): Vec3 {
+  const s: Vec3 = [0, 0, 0];
+  for (const v of dirs) for (let k = 0; k < 3; k++) s[k] += v[k]!;
+  const most = Math.max(1, ...dirs.map((v) => dot(s, v)));
+  return [s[0] / most, s[1] / most, s[2] / most];
 }
 
 /** ['', 'A', 'A/B', 'A/B/p'] for occurrence 'A/B/p'. */
@@ -127,7 +207,7 @@ function chainOf(id: string): string[] {
  * this, a piece wrapped in a single assembly exploded at INNER spread — its first term is zero.
  *
  * `mode` `'joints'` (fu 257, explode along joints spec E5): the same, but a JOINTED part's own term (its offset from its
- * container's centre) is replaced by its joint directions' sum (`jointDirections`) × `EXPLODE_ALONG` × the piece's largest
+ * container's centre) is replaced by its joint directions' sum (`jointDirections`, `pullOf`) × `EXPLODE_ALONG` × the piece's largest
  * extent, at that term's weight. Assemblies still move out as units; an unjointed part keeps its radial term; the floor lift
  * is the same. Cached per (document, mode, amount).
  */
@@ -185,7 +265,8 @@ export function explodeOffsets(doc: SloydDocument, amount: number, mode: Explode
       if (branching(chain[i - 1]!)) branched = true;
       if (dirs && i === chain.length - 1) {
         // The part's own term, along its joints (spec E5).
-        for (const v of dirs) for (let k = 0; k < 3; k++) off[k] += w * reach * v[k]!;
+        const pull = pullOf(dirs);
+        for (let k = 0; k < 3; k++) off[k] += w * reach * pull[k]!;
         continue;
       }
       const c1 = centre(chain[i]!);
