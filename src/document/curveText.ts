@@ -58,6 +58,8 @@ export function profileFaultText(f: ProfileFault): string {
     case 'square-opening': return 'the opening it runs round has square corners, which a bearing cannot follow';
     // fu 1156 (a) (pocket-mouth spec M2).
     case 'past-floor': return 'it reaches the floor, leaving no wall below it';
+    // fu 1156 (d) (opening runs meet spec R3).
+    case 'meets-opening': return 'its band runs into another opening';
     case 'stop-off': return 'a stop runs off the part';
     case 'overlap': return 'it overlaps another profile on this edge';
     case 'runs-off': return 'it runs off the part';
@@ -83,7 +85,7 @@ export function runsStraightNote(kind: ProfileFault['kind']): string {
     case 'overlap': return 'Runs straight: it would overlap another profile if it followed the curve.';
     case 'runs-off': case 'stop-off': return 'Runs straight: it would run off the part if it followed the curve.';
     // Never a cause: a run round an opening is never one-side, so it never falls back.
-    case 'no-opening': case 'square-opening': case 'past-floor': return RUNS_STRAIGHT_NOTE;
+    case 'no-opening': case 'square-opening': case 'past-floor': case 'meets-opening': return RUNS_STRAIGHT_NOTE;
     // Never a cause: chamfer-full is decided on the shape, so a swept-shaped run (the only kind that falls back) never has it.
     case 'chamfer-full': return RUNS_STRAIGHT_NOTE;
     // Never a cause either: decided on the shape, never by the swept judgement's fit.
@@ -112,6 +114,8 @@ export function profileFaultNote(f: ProfileFault): string {
     case 'no-opening': case 'square-opening': return `${cap(t)}.`;
     // fu 1156 (a) (M2): the depth's own edit.
     case 'past-floor': return `${cap(t)}.`;
+    // fu 1156 (d) (R3): either opening's edit, never a size's alone.
+    case 'meets-opening': return `${cap(t)}.`;
   }
 }
 

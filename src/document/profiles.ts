@@ -1,7 +1,7 @@
 import type { AngleCut, Board, CurveCut, CurveSegment, CutFrom, Dimension, Dovetail, ProfileCut, ProfileEnd, ProfileKind, ProfileRun, ProfileSide, RoundTenon } from './types';
 import { builtTenons, tenonViewCurves } from './roundTenons';
 import { builtDovetails, dovetailViewCurves } from './dovetails';
-import { curveFaults, distToSegment, inPolygonClosed, sameCurve, spanOf, uvDims, CURVE_EPS, type CurveSpan, type ViewCurve } from './curves';
+import { curveFaults, curveOutline, distToSegment, inPolygonClosed, sameCurve, spanOf, uvDims, CURVE_EPS, type CurveSpan, type ViewCurve } from './curves';
 import { faceOutline, isSwept, openingCurve, profilePath, squareOpening, sideStretch, stationPoint, throughConsistent, type FaceOutline, type OutlineChord, type Opts as PathOpts } from './profilePath';
 import { BEARING } from './runout';
 import { pathSkeleton, planChain } from './skeleton';
@@ -387,7 +387,7 @@ function runoutLegal(p: Pick<ProfileCut, 'kind' | 'run'> & { runout?: unknown })
  *  Angles chamfer's wood, so authoring refuses it (an ADDED fault) and a stored one is noted; it never changes a build — it
  *  is decided on the SHAPE (`isSwept`), so a swept-shaped run never has it and no fallback (`fallsBack`, `stopFallsBack`)
  *  or swept build (`builtSwept`) ever reads it, and a view curve builds whatever its faults. */
-export type ProfileFault = { kind: 'no-opening' } | { kind: 'square-opening' } | { kind: 'past-floor' } | { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
+export type ProfileFault = { kind: 'no-opening' } | { kind: 'square-opening' } | { kind: 'past-floor' } | { kind: 'meets-opening' } | { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
 /** A one-side run's extent along its side, End to end included ([0, L]); null for a run chunk a2 does not build. */
 function extentOf(board: Pick<Board, Dimension>, p: ProfileCut): [number, number] | null {
   if (!oneSide(p.run)) return null;
@@ -596,6 +596,8 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
     const waveOut = 'around' in p.run && !!chain && !bandInside(stored, chain, bandReach(keptSection(stored, p)));
     const runsOff = (!path && !stopOff) || (!!judged && !chain) || waveOut || reach > Math.min(board.length, board.width) / 2 || depth > board.thickness;
     if (runsOff) out.push({ kind: 'runs-off' });
+    // fu 1156 (d) (opening runs meet spec R2): nor may it reach ANOTHER opening open on this face (its wood there is air).
+    if ('around' in p.run && !!chain && bandMeets(stored, chain, bandReach(keptSection(stored, p)), p.run.around, p.face)) out.push({ kind: 'meets-opening' });
     // R10/B5 on the PATH's arcs only (Q15); b2 (the Task 2 review, I2): a stop never silently builds nothing — a path whose
     // judged or built path is null (the zone moved both ends onto one vertex) is too tight.
     const arcTight = !!path && path.chords.some((c) => c.arc && (c.arc.concave ? c.arc.r < BEARING : c.arc.r < reach));
@@ -627,6 +629,12 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
   let mine: Map<number, [number, number]> | null | undefined;
   for (const q of board.profiles) {
     if (q === p || q.id === p.id || q.face !== p.face) continue;
+    // fu 1156 (c) (opening runs meet spec R1): two runs round ONE opening on one face fight for the same wood, as two on one
+    // outer edge do. Runs round different openings are never compared (their paths are never the outer outline either).
+    if ('around' in p.run && 'around' in q.run) {
+      if (p.run.around === q.run.around) out.push({ kind: 'overlap', other: q.id });
+      continue;
+    }
     // Q10: a fallen-back stop is read straight (never in phase 1, where the fallbacks are being decided).
     const qSwept = isSwept(stored, q) && !without?.has(q) && (phase1 || !stopFallsBack(board, q));
     if (!swept && !qSwept) {
@@ -659,6 +667,24 @@ function bandInside(board: Pick<Board, Dimension | 'curves'>, chain: NonNullable
   if (!outline || !sk) return false;
   const pts = outline.chords.map((c) => c.a);
   return sk.wave.every((q) => inPolygonClosed(pts, q) && outline.chords.every((c) => distToSegment(q, c.a, c.b) > CURVE_EPS));
+}
+/** fu 1156 (d) (opening runs meet spec R2): whether a run's front at `reach` (round the opening `around`) reaches another
+ *  opening open on `face`: every other through-thickness curve wholly inside the face (an inner loop; an outer one is in the
+ *  outline `bandInside` judges) and every recess open on `face`. Touching is meeting. Both outlines are convex chords (a
+ *  cut-out's, a handhold's, and the front of either), and the front encloses its own opening, which the other never enters: so
+ *  they meet exactly when a vertex of one lies in or on the other (an edge crossing with no such vertex would need the other
+ *  to pass right through the front, and so through the opening). */
+function bandMeets(board: Pick<Board, Dimension | 'curves'>, chain: NonNullable<ReturnType<typeof planChain>>, reach: number, around: string, face: CutFrom): boolean {
+  const sk = pathSkeleton(chain.chords, true, reach);
+  if (!sk) return false;
+  const L = board.length, W = board.width;
+  for (const c of board.curves) {
+    if (c.id === around || c.through !== 'thickness' || (c.recess && c.recess.face !== face)) continue;
+    const pts = curveOutline(board, c).pts;
+    if (!pts.every((q) => q[0] > CURVE_EPS && q[0] < L - CURVE_EPS && q[1] > CURVE_EPS && q[1] < W - CURVE_EPS)) continue;
+    if (pts.some((q) => inPolygonClosed(sk.wave, q)) || sk.wave.some((q) => inPolygonClosed(pts, q))) return true;
+  }
+  return false;
 }
 function skeletonFits(board: object, chain: NonNullable<ReturnType<typeof planChain>>, reach: number): boolean {
   let m = skeletonMemo.get(board);
