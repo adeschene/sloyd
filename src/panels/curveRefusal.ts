@@ -136,6 +136,8 @@ export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
   'square-opening': 'Runs round an opening with square corners, which a bearing cannot follow — give it rounded corners first.',
   // fu 1156 (a) (pocket-mouth spec M2).
   'past-floor': 'Reaches the floor, leaving no wall below it — make it shallower first.',
+  // fu 1156 (d) (opening runs meet spec R3).
+  'meets-opening': 'Runs into another opening — reduce the size first.',
   'stop-off': 'A stop runs off the part — move it first.',
   overlap: 'Overlaps another profile on this edge — move it first.',
   'runs-off': 'Runs off the part — reduce the size first.',
@@ -214,6 +216,8 @@ export function curveEditRefusal(f: ProfileFault, p: ProfileCut): string {
     case 'square-opening': return `${w[0]!.toUpperCase()}${w.slice(1)} runs round this opening, and a bearing cannot follow square corners — remove ${w} first.`;
     // fu 1156 (a) (M2): a shallower recess or pocket under a profile round its mouth.
     case 'past-floor': return `${w[0]!.toUpperCase()}${w.slice(1)} would reach the floor — reduce ${w} first.`;
+    // fu 1156 (d) (R3): an opening moved, grown or added into the band, or the opening under the run moved toward another.
+    case 'meets-opening': return `${w[0]!.toUpperCase()}${w.slice(1)} would run into another opening — reduce ${w} first.`;
     // A curve edit that straightens the side under a following End to end chamfer (C4; copy review fu 897, I-1): the remedy
     // aimed at the chamfer, as the other cases aim theirs — never the row's "add it under Angles".
     case 'chamfer-full': return `${w[0]!.toUpperCase()}${w.slice(1)} would run the whole length of a straight edge — stop it short of an end first.`;

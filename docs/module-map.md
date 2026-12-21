@@ -1221,7 +1221,11 @@ src/
 │   │                     part), harmFaults (what its following ADDS to another profile, against b1's all-straight baseline; part of its swept
 │   │                     judgement), fallbackCause (the cause from the judgement that DECIDED the fallback), skeletonFits (memoised on chain
 │   │                     content); the decision order: stops first, then every other judgement (phase 2) reads a fallen-back stop as straight;
-│   │                     stop-off before runs-off; a two-side run never falls back
+│   │                     stop-off before runs-off; a two-side run never falls back;
+│   │                     fu 1156 (c), (d) (opening runs meet spec R1, R2): two `{ around }` runs round ONE opening on one face are an
+│   │                     `overlap` (runs round different openings are never compared, the chord path skipped); `meets-opening` when the
+│   │                     band at the built reach (`bandReach(keptSection)`) reaches another opening open on the face (`bandMeets`: every
+│   │                     other inner loop through the thickness and every recess open on that face, closed containment both ways; touching meets)
 │   ├── profilePath.ts    THE place a run becomes a path (b1, spec §3.3): faceOutline (the rectangle with the through-thickness curves' chord
 │   │                     chains spliced in, each chord carrying its curve id and true arc), sideStretch (a side's chords; ends 'sharp' or
 │   │                     'arc'), profilePath (the path at the TANGENT POINT: every fault and decision reads it; ends through / station /
@@ -2162,6 +2166,9 @@ src/
 │                     Add menu's preset test and Stop it's, a sentence or null); b1: profileRefusal / profileFaultsBefore / curveEditRefusal — a curve edit
 │                     that ADDS a profile fault is refused naming the profile, `Too tight for the roundover — reduce the roundover first.`;
 │                     b2: an added stop-off reads `A stop on the roundover runs off the part — move it first.`);
+│                     fu 1156 (d) (opening runs meet R6): an opening preset (Handhold, Recess, Cut-out, Pocket) whose centred default is
+│                     stopped ONLY by a profile slides to a quarter of its length (min end first) and its detail says where; the Add curve
+│                     menu's details wrap (styles.css `.add-curve`); openingPresetsSlide.test.tsx;
 │                     Curves skips profiles and offers Rounded corner through the thickness only; joints on featured parts: Curves' and
 │                     Profiles' `updateCurve` / `updateProfile` refusals reach the row alert or the typed field's own error (inv 5);
 │                     Profiles (the Profiles section: "+ Add profile ▾" — a preset takes the FIRST edge its default fits, DEFAULT_PROFILE_EDGE first,
