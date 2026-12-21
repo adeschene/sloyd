@@ -11,8 +11,8 @@
 Newest first; update with every deploy (CLAUDE.md keeps only the nearest refusing boundary). Runbook: `DEPLOYMENT.local.md`.
 
 | Roll back to | Bundle | Schema | Cost |
-| `1bee1cc3` (fu 1166 (a) + (b), profile bands that meet; merge of `opening-bands-1166`; DEPLOYED 2026-12-21) | `index-DeVrn9Yf.js` (CSS `index-D6NoN8X2.css`) | 85 | no schema change: rollback to `f7b453a5` free |
-| `f7b453a5` (fu 1142 (a), explode along every joint; merge of `explode-every-joint-1142`; DEPLOYED 2026-12-21) | `index-CALHJBzC.js` (CSS `index-D6NoN8X2.css`) | 85 | current; no schema change: rollback to `541f9f15` free |
+| `1bee1cc3` (fu 1166 (a) + (b), profile bands that meet; merge of `opening-bands-1166`; DEPLOYED 2026-12-21) | `index-DeVrn9Yf.js` (CSS `index-D6NoN8X2.css`) | 85 | current; no schema change: rollback to `f7b453a5` free |
+| `f7b453a5` (fu 1142 (a), explode along every joint; merge of `explode-every-joint-1142`; DEPLOYED 2026-12-21) | `index-CALHJBzC.js` (CSS `index-D6NoN8X2.css`) | 85 | no schema change: rollback to `541f9f15` free |
 | `541f9f15` (fu 1156 (c) + (d), profiles round openings that meet; merge of `opening-runs-1156cd`; DEPLOYED 2026-12-21) | `index-Bkz1qHtz.js` (CSS `index-D6NoN8X2.css`) | 85 | no schema change: rollback to `9d9d0d8a` free |
 | `9d9d0d8a` (fu 1154 (e) + 1150 (f) + 1152 (e) narrowed, dimensioned openings on the part diagram; merge of `opening-dims-1154e`; DEPLOYED 2026-12-21) | `index-iWinVyBt.js` (CSS `index-C6JtDS78.css`) | 85 | no schema change: rollback to `f1607f08` free |
 | `f1607f08` (fu 1154 (a) + (d), square corners on cut-outs and pockets; merge of `square-corners-1154a`; DEPLOYED 2026-12-21) | `index-BiSnwKa1.js` (CSS `index-C6JtDS78.css`) | 85 | **SCHEMA BOUNDARY: every earlier build REFUSES every project saved at 85 (export first)**; an 84 build would otherwise drop a square pocket, silently |
