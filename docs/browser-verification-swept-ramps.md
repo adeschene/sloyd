@@ -16,4 +16,5 @@ stored Routed; the Stops select was changed through the panel.
 Owed to the user's eye: the look of the ramps and tongues on both projects (the corner top is left on Lamb's tongue, the apron
 on Ramp). The words go to the copy review fu 1145.
 
-Gates at `8c1713ec`: full suite (worktree) 852 files / 22512 + 3 todo, all passing; `npm run build` clean (`index-DesHZJD9.js`).
+Gates at `321853fa` (after the close-out's S6 fix, which touches only fallen-back runs, none in these projects): full suite (worktree)
+853 files / 22520 + 3 todo, all passing; `npm run build` clean (`index-BrcBxUZd.js`).
