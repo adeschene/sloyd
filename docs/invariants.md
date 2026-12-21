@@ -2104,12 +2104,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     is KEPT and faulted `past-floor` (builds nothing).
     RUNS ROUND OPENINGS THAT MEET (fu 1156 (c), (d), no schema change): two `{ around }` runs round ONE opening on one face
     are an `overlap` (each names the other; opposite faces are not; runs round different openings are never compared through
-    the chord path, which shares no chord between them). A run whose band, at the BUILT reach (`bandReach(keptSection)`),
+    the chord path, which shares no chord between them; their bands are, below). A run whose band, at the BUILT reach (`bandReach(keptSection)`),
     reaches ANOTHER opening open on its face (every other inner loop through the thickness, every recess open on that face;
     closed containment both ways, so touching meets: no wall) is KEPT and faulted `meets-opening` (builds nothing); the ONE
     test is `bandMeets` (profiles.ts). Convex band pieces against convex openings need no edge-crossing test: the band's wave
     holds the opening's corner or the opening holds the wave's. Every writer refuses what it would add (`profileAddRefusal`,
     `profileRefusal`, `curveEditRefusal`); an opening preset stopped only by a profile slides to a quarter (Curves, R6).
+    BANDS THAT MEET (fu 1166 (a), (b), no schema change): a run round an opening whose front, at the profile's own reach
+    (`openingFront`), overlaps the front of a run round ANOTHER opening on its face (`convexOverlap`; both are faulted), or comes
+    nearer than an outer edge profile's reach to the outline that profile covers (`nearCover` over `coverage`, read straight
+    where the profile falls back to straight), is KEPT and faulted `meets-profile` (builds nothing). Touching is allowed: a
+    ridge is left, no wood is cut twice. The OUTER profile is never faulted for it, so no edge profile's judgement depends on a
+    run round an opening, but for `harmFaults`: a stop that would meet the band only by FOLLOWING its curve runs straight.
     A ROUND FLOOR (fu 1158 (a), schema 84): a recess's `floor` (radius r) turns its walls into its floor on a quarter round
     (a core-box or bowl-and-tray bit). `recessView` carries it on the span (`CurveSpan.floor`); `floorPieces` (bodies.ts) is
     the ONE place it becomes geometry: each `splitPieces` cell stays ONE convex piece, every wall plane joined by that plane

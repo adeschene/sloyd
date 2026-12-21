@@ -291,6 +291,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     opening is a `restPieces` piece, the pocket carved after (`recessView`); depth down the wall < the recess's (`past-floor`).
     Two runs round ONE opening on one face overlap (fu 1156 (c)); a band (at the built reach) reaching another opening open
     on its face, touching included, is `meets-opening`, kept, builds nothing; `bandMeets` the ONE test (fu 1156 (d)).
+    A band round an opening running into ANOTHER profile's band on its face (round another opening, or on the outer edge) is
+    `meets-profile` (touching allowed), kept, builds nothing; the outer edge profile is never faulted for it (fu 1166 (a), (b)).
     A round floor (`recess.floor`, fu 1158 (a)): ONE convex piece of tilted planes per cell, only through `floorPieces`;
     faces tagged `cove`, drawn only at the mouth (`covePair`), never a profile's joins; bound `floorBound` (`floor-too-big`, kept).
 
