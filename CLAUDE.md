@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `7e42db30` (master: merge of `pocket-floors`: fu 1158 (a) + 1152 (d), rounded pocket floors; deployed at `19e53851`, a test-import fix-up), bundle `index-DFzVE1bp.js`, CSS `index-C6JtDS78.css`, SCHEMA 84** (2026-12-21; `docs/rounds.md`).
-- **Rollback:** NOT free: any earlier build REFUSES every project saved at 84 (nearest `163fc75f`, `index-TQ9K7LMj.js`, schema 83): export first. From 83, `163fc75f` → `76252d2d` → `2e3986cb` free; each older schema boundary strands more (83 `2e3986cb`, 82 `556a142d`, 81 `b3fb849f`, 80 `7138e138`, …): `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1161 from the 2026-12-20/21 rounds). Latest closures: 1158 (a) + 1152 (d) (rounded pocket floors) 2026-12-21, merge `7e42db30`, SCHEMA 84 (residue 1160, review 1161 owed); 1156 (a) (profiles round a pocket's mouth) 2026-12-21, merge `163fc75f`, no schema change. Every closure: `docs/rounds.md`.
+- **Production: `f1607f08` (master: merge of `square-corners-1154a`: fu 1154 (a) + (d), square corners on cut-outs and pockets), bundle `index-BiSnwKa1.js`, CSS `index-C6JtDS78.css`, SCHEMA 85** (2026-12-21; `docs/rounds.md`).
+- **Rollback:** NOT free: any earlier build REFUSES every project saved at 85 (nearest `7e42db30`/`19e53851`, `index-DFzVE1bp.js`, schema 84): export first. Each older schema boundary strands more (84 `7e42db30`; from 83, `163fc75f` → `76252d2d` → `2e3986cb` free; 83 `2e3986cb`, 82 `556a142d`, 81 `b3fb849f`, 80 `7138e138`, …): `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1163 from the 2026-12-20/21 rounds). Latest closures: 1154 (a) + (d) (square corners) 2026-12-21, merge `f1607f08`, SCHEMA 85 (residue 1162, review 1163 owed); 1158 (a) + 1152 (d) (rounded pocket floors) 2026-12-21, merge `7e42db30`, SCHEMA 84 (residue 1160, review 1161 owed). Every closure: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
