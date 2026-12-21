@@ -1,6 +1,6 @@
 # Sloyd — ramp and lamb's tongue stops on swept runs (fu 1134 (b))
 
-Date: 2026-12-21. Status: BUILT on branch `swept-ramps-1134b`, not merged, not deployed. Claude's pick under "Choose another
+Date: 2026-12-21. Status: BUILT on branch `swept-ramps-1134b`; MERGED and DEPLOYED 2026-12-21 in `810a1739` (`index-BrcBxUZd.js`, no schema change; status corrected in the 2026-12-21 docs audit). Claude's pick under "Choose another
 feature-sized follow-up and build it"; every ruling (S1–S8) is Claude's call under the user's standing "use your best
 judgement", recorded with its reason.
 

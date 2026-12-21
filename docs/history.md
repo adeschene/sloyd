@@ -10240,3 +10240,38 @@ watertight and exact; no other curve's Kind select offers Handhold. All four pin
 
 **MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `b3fb849f`, `index-CAY0qZkS.js` (CSS
 unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
+
+## Curved recesses (fu 365, narrowed) — 2026-12-21
+
+Claude's pick under "Choose another feature-sized follow-up and build it": fu 365's last open piece, blind curved recesses,
+narrowed to the handhold's slot routed to a depth from one face. Measured on master first: a stadium as a square span built a
+blind pocket exactly (71.0559 against 71.0537 in³, watertight), but master's loader kept the curve and dropped the unknown
+`face`/`depth`, so an older build would cut the recess RIGHT THROUGH, silently: the harm that made it SCHEMA 82. The stored
+form is `recess: { face, depth }` on a handhold form; `recessView` is the one place it becomes a square span marked `recess`, and
+the readers that skipped joint waste (`squareSpan`) now skip `jointSpan` instead, so holes, snaps and the diagram see the pocket.
+
+The browser found what the tests had not: the part diagram drew a max-face recess hatched in the min face's view as a through
+opening (R13, fixed and pinned). The close-out found two more: a schema bump moves about 150 version-pinned tests one step (done
+as the 81 bump had), and a mirror across a recess's through dimension had to be pinned on a reachable case (no posture puts the
+thickness across a mirror, so the test is a width recess). 24 mutants red; full suite at `90863660` 861 files / 22644 + 3 todo;
+browser 9/9.
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `556a142d`, `index-Uypgx0J2.js` (CSS
+unchanged), SCHEMA 82 (the first rollback cost since 81); sha256 local = in-network = edge, edge CSP intact, old bundle 404
+in-network. Curl only.
+
+## Cut-outs and pockets (fu 1150 (c), narrowed) — 2026-12-21
+
+Claude's pick: the handhold's residue "rectangular and round-cornered cut-outs", with fu 1152 (a)'s pocket. A rounded
+rectangle (four lines, four quarter arcs stored by `radius`) already built exactly on master with the handhold's winding, and
+again the other winding built less wood with no fault, so the writer (`cutoutCurve`) was measured on all six through/along pairs
+before anything depended on it, and its reader (`cutoutFields`) shares one bound (`cutoutFits`) with the row, so the loader never
+drops what the row stored. Master's loader dropped a recessed one whole (a recess was kept only on a handhold): SCHEMA 83.
+
+Authoring went into the handhold row rather than a second one: an Ends select (Round / Rounded corners) and a Corner radius,
+the title naming which of four it is (Handhold, Recess, Cut-out, Pocket). The advisor's close-out found the Add presets'
+withholding untested (deleting either gate passed); pinned with the recess round's hole cases. 19 mutants red; full suite at
+`6569e075` 863 files / 22692 + 3 todo; browser 9/9.
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `2e3986cb`, `index-srb7JnoK.js` (CSS
+unchanged), SCHEMA 83; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
