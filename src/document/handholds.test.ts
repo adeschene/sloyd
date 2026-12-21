@@ -12,6 +12,8 @@ import { partFeatures } from './featureKeys';
 import { curvesCarried } from './curveWorld';
 import { IMPERIAL } from '../units/length';
 import { unmatchedEdges } from './featuredJointFixtures';
+import { stretchPlan } from './stretch';
+import { loop } from './sweepFixtures';
 
 // fu 1146 (b), narrowed (handholds spec): a 4" x 1" handhold centred on a 16 x 6 x 3/4 tote end.
 const H: HandholdFields = { through: 'thickness', along: 'length', from: 'min', side: 'min', at: 8, inset: 3, length: 4, width: 1 };
@@ -102,5 +104,32 @@ describe('the preset (spec H5)', () => {
   });
   it('none where it cannot be longer than it is wide', () => {
     expect(defaultHandhold(createBoard({ id: 'e', length: 1, width: 6, thickness: 0.75 }))).toBeNull();
+  });
+});
+
+describe('turns, stretches and an eased outer edge (spec H7: measured, not assumed)', () => {
+  const docOf = (b: Board) => ({ ...createDocument('T'), boards: [b] });
+  it.each([0, 90, 180, 270] as const)('a part turned %d° keeps its handhold: a turn is placement, the stored curve is untouched', (deg) => {
+    const b = { ...end(handholdCurve(H)), rotation: deg } as Board;
+    expect(handholdFields(b.curves[0]!)).toEqual(H);
+    expect(Math.abs(volume(b) - (16 * 6 - opening(H)) * 0.75)).toBeLessThan(0.01);
+    expect(unmatchedEdges(b).unmatched).toBe(0);
+  });
+  it('a stretch with its line before the opening moves the handhold +δ exactly, still a handhold', () => {
+    const p = stretchPlan(docOf(end(handholdCurve(H))), ['e'], 0, 20, 2);
+    if (!p || 'refused' in p) throw new Error(JSON.stringify(p));
+    const after = p.doc.boards[0] as Board;
+    expect(handholdFields(after.curves[0]!)).toEqual({ ...H, at: 12 });
+    expect(curveLines(after, IMPERIAL)[0]).toMatch(/^Handhold 4" × 1", centred 12" from the length min end/);
+  });
+  it('a stretch with its line through the opening is refused (an arc cannot stretch)', () => {
+    const p = stretchPlan(docOf(end(handholdCurve(H))), ['e'], 0, 20, 8);
+    expect(p && 'refused' in p ? p.refused : p).toMatch(/curve/);
+  });
+  it('a roundover all round and a handhold: watertight, and the opening takes exactly its own wood from the eased part', () => {
+    const eased = end(null, { profiles: [loop('p1')] });
+    const both = end(handholdCurve(H), { profiles: [loop('p1')] });
+    expect(unmatchedEdges(both).unmatched).toBe(0);
+    expect(Math.abs(volume(both) - (volume(eased) - opening(H) * 0.75))).toBeLessThan(0.01);
   });
 });

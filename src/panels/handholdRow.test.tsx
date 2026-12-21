@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
-import { handholdCurve, handholdFields, type HandholdFields } from '../document/curves';
+import { archCurve, handholdCurve, handholdFields, type HandholdFields } from '../document/curves';
 import type { Board, HoleRow } from '../document/document';
 import { Properties } from './Properties';
 
@@ -73,5 +73,11 @@ describe('the Handhold row', () => {
     await user.click(screen.getByRole('button', { name: '+ Add curve' }));
     expect(screen.queryByRole('button', { name: /^Handhold/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^Free curve/ })).toBeInTheDocument();
+  });
+  it("another curve's Kind select never offers Handhold (spec H3)", () => {
+    open(end({ curves: [{ ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 10, rise: 1 }), id: 'a' }] }));
+    const opts = Array.from((screen.getByLabelText('Kind') as HTMLSelectElement).options).map((o) => o.textContent);
+    expect(opts.length).toBeGreaterThan(2);
+    expect(opts.join('|')).not.toMatch(/handhold/i);
   });
 });

@@ -51,8 +51,11 @@ so an inner loop is storable today, but nothing writes one, its row is the bench
 - **H6. Words.** The bench line: `Handhold <length> × <width>[, cut through the <dim>], centred <at> from the <along> <from>
   end and <inset> in from the <dim> <side> side: bore each end with a <width> bit, saw between` (a tape and a square, then the
   shop order). The Plans key: `Handhold, <length> × <width>`. A hole into it: `runs into the handhold`.
-- **H7. Mirrors, turns, resize, stretch.** Flag flips (inv 44) as every curve; a resize keeps the stored offsets from the
-  flagged ends; Stretch moves it as any curve (a line through it refused as today). Nothing new.
+- **H7. Mirrors, turns, resize, stretch** (measured at close-out, each pinned in `handholds.test.ts`). A mirror is a flag flip (inv 44):
+  the same wood, watertight, still a handhold on each axis. A Turn (the part's or an assembly's) is placement: the stored curve is
+  untouched. A stretch whose line misses the opening moves the whole loop +δ exactly (`rebaseCurves`), still a handhold; one
+  through it is refused (`stretchPart`'s `crosses`: an arc cannot stretch). A roundover all round with a handhold is
+  watertight and the opening takes exactly its own wood from the eased part. Nothing new was needed.
 - **H8. Generate and Refine.** No design form (fu 322): a part holding one is carried (`worldOf` null, `curvesCarried`).
 - **H9. No schema change** (§2).
 - **H10. Not this round (residue).** A minimum wall between the opening and an edge; a roundover or chamfer around the
