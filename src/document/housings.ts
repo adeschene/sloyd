@@ -15,8 +15,14 @@ export interface WayOut { k: 0 | 1 | 2; sign: 1 | -1 }
 /** Part `a` housed with part `b` (indices into the boards given, `a < b`): the ways `a` comes out; `b` comes out the other way. */
 interface Housing { a: number; b: number; ways: WayOut[] }
 
-/** A way out leads AWAY from the partner when the parts' centres stand apart along it by at least this share of what would clear
- *  their boxes (1: just clear; 0: level centres). */
+/**
+ * Of several ways out, those a reader expects (spec X5): a SHORT one, clear within `SHORT` times the shortest way's travel (a
+ * panel lifts out of its rabbets in its own thickness), or one leading AWAY, the parts' centres already apart along it by `AWAY` of
+ * what would clear their boxes (a lapped rail drawn off its stile). A shelf in stopped dados fails both toward the open back: a
+ * foot of travel against a quarter inch, its centre level with the side's. Each carries slack (`TOUCH`, 1e-6), so a common size
+ * landing exactly on a limit reads alike at every one of a part's housings, float noise or not.
+ */
+const SHORT = 4;
 const AWAY = 0.5;
 
 interface Box { min: number[]; max: number[] }
@@ -30,6 +36,9 @@ const hull = (ps: readonly Box[]): Box => ({
 /** How far apart the parts' centres stand along a way out, as a share of what would clear their boxes; negative: toward it. */
 const apart = (p: Box, q: Box, w: WayOut) =>
   (w.sign * (centre(p, w.k) - centre(q, w.k)) * 2) / (p.max[w.k]! - p.min[w.k]! + q.max[w.k]! - q.min[w.k]!);
+
+/** How far `p` travels along a way out before its box is clear of `q`'s. */
+const travel = (p: Box, q: Box, w: WayOut) => (w.sign === 1 ? q.max[w.k]! - p.min[w.k]! : p.max[w.k]! - q.min[w.k]!);
 
 /** The ways `ps` slides clear of `qs`, or null when the two are not housed. */
 function waysOut(ps: readonly Box[], qs: readonly Box[], P: Box, Q: Box): WayOut[] | null {
@@ -53,9 +62,8 @@ function waysOut(ps: readonly Box[], qs: readonly Box[], P: Box, Q: Box): WayOut
   const oneWay = open.filter((w) => !open.some((o) => o.k === w.k && o.sign !== w.sign));
   const ways = oneWay.length > 0 ? oneWay : open;
   if (ways.length <= 1) return ways;
-  const away = ways.filter((w) => apart(P, Q, w) >= AWAY);
-  if (away.length > 0) return away;
-  return [ways.reduce((x, y) => (apart(P, Q, y) > apart(P, Q, x) ? y : x))];
+  const shortest = Math.min(...ways.map((w) => travel(P, Q, w)));
+  return ways.filter((w) => travel(P, Q, w) <= SHORT * shortest + TOUCH || apart(P, Q, w) >= AWAY - 1e-6);
 }
 
 /**

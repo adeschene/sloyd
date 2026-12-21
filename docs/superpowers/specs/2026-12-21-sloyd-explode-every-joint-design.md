@@ -30,9 +30,11 @@ set of related follow-ups to work on, use your best judgement when it comes to q
   interpenetrate past `TOUCH` on all three axes, no two solids do, and some two solids touch. The ways OUT are the six world
   directions along which one part's solids, swept, never meet the other's.
   - An axis open BOTH ways is the joint's run (a through dado's length) and is dropped while another way out remains.
-  - With several left, only those leading AWAY count: the parts' centres apart, along it, by at least half of what would
-    clear their boxes (`AWAY` 0.5); none does, the one that does most. (A shelf in stopped dados is open at the back, but
-    its centre is level with the sides': not a way out a reader expects.)
+  - With several left, a way counts when it is SHORT (clear within `SHORT` 4 × the shortest way's travel) or leads AWAY (the
+    parts' centres apart, along it, by at least `AWAY` 0.5 of what would clear their boxes). A shelf in stopped dados is open at
+    the back, but that is a foot of travel against a quarter inch, and its centre is level with the sides'. *Amended 2026-12-21
+    (final review):* AWAY alone was the first rule; a panel in a frame's rabbets passes it only up to a third of the frame's
+    thickness (1/4" in 3/4" exactly on it), so 3/8" and 1/2" panels stayed put. Measured, fixed, pinned at five sizes.
 - **X6. Which way out a part takes.** Named joints and housings with one way out speak first. A housing one of those
   directions already serves adds nothing. The rest look for ONE direction open in all of them (a case back in four
   rabbets: straight off the back; a rabbeted top: up); with none, each gives its own best, so a drawer bottom in grooves stays.

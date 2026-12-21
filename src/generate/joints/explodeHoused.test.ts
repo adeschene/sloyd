@@ -125,6 +125,20 @@ describe('hand-cut housings', () => {
     noOverlap(d);
     expect(housings(worldParts(d), () => false)).toEqual([{ a: 0, b: 1, ways: [{ k: 0, sign: -1 }] }]);
   });
+  it.each([
+    ['1/4" in 3/4"', 0.75, 0.25, 0], ['3/8" in 3/4"', 0.75, 0.375, 0], ['1/2" in 3/4"', 0.75, 0.5, 0],
+    ['6 mm in 18 mm, off the grid', 18 / 25.4, 6 / 25.4, 0.1], ['1/2" in 3/4", off the grid', 0.75, 0.5, 1 / 3],
+  ])('a panel rabbeted into a frame on four sides comes straight off the back, however thick: %s', (_n, T, t, o) => {
+    const [W, H, w, r] = [16, 20, 2, 0.375];
+    let d = design(['L', [o, o, o], [w, H, T]], ['R', [o + W - w, o, o], [w, H, T]], ['Top', [o + w, o + H - w, o], [W - 2 * w, w, T]],
+      ['Low', [o + w, o, o], [W - 2 * w, w, T]], ['Panel', [o + w - r, o + w - r, o], [W - 2 * w + 2 * r, H - 2 * w + 2 * r, t]]);
+    const pocket: [[number, number, number], [number, number, number]] = [[o + w - r, o + w - r, o], [o + W - w + r, o + H - w + r, o + t]];
+    for (const n of ['L', 'R', 'Top', 'Low']) d = carve(d, n, ...pocket);
+    noOverlap(d);
+    const m = moves(d, 'Panel');
+    expect(m['Panel']).toEqual([0, 0, -1]);
+    expect([m['L'], m['R'], m['Top']]).toEqual([[-1, 0, 0], [1, 0, 0], [0, 1, 0]]);
+  });
   it('a frame lapped at its corners pulls apart in its own plane', () => {
     const w = 2;
     let d = design(['L', [0, 0, 0], [w, 20, 1]], ['R', [14, 0, 0], [w, 20, 1]], ['T', [0, 20 - w, 0], [16, w, 1]], ['B', [0, 0, 0], [16, w, 1]]);
@@ -158,10 +172,12 @@ describe('X6: which way out a part takes', () => {
     expect(housings(worldParts(d), none)[0]!.ways).toHaveLength(2);
     expect(moves(d, 'Side')).toEqual({ Side: [-1, 0, 0], Back: [1, 0, 0] });
   });
-  it('a strip in a step, level with it every way: the way its centre stands off most', () => {
+  it('a strip in a step, open two ways: the way its centre stands off most', () => {
     const d = carve(design(['Step', [0, 0, 0], [10, 2, 2]], ['Strip', [0, 1, 0.5], [10, 1, 1.5]]), 'Step', [0, 1, 0.5], [10, 2, 2]);
     noOverlap(d);
-    expect(housings(worldParts(d), none)).toEqual([{ a: 0, b: 1, ways: [{ k: 1, sign: -1 }] }]);
+    expect(housings(worldParts(d), none)[0]!.ways).toHaveLength(2);
+    const m = moves(d, 'Step');
+    expect(m['Strip']!.map((v, k) => v - m['Step']![k]!)).toEqual([0, 2, 0]);
   });
 });
 
