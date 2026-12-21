@@ -27,7 +27,7 @@ import { withBiscuitSlots } from './biscuitSlots';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
-import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, SPLINE_THROUGH_MAX, halfCircleSlack, handholdFields, outlineDropped } from './curves';
+import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, SPLINE_THROUGH_MAX, cutoutFields, halfCircleSlack, handholdFields, outlineDropped } from './curves';
 import { mirrorCutAlong } from './mirrorCut';
 import { dropUnresolved, repairTree } from './treeRepair';
 import { positionAxisOf, horizontalOf } from './geometry';
@@ -561,8 +561,11 @@ export type { Section, SectionAxis } from './section';
  * a malformed one, or one on any form but a handhold's, DROPS THE CURVE). No step. Harm a v81 build would do: its
  * `validateCurveCuts` keeps the curve and drops the unknown key, so the recess is cut RIGHT THROUGH the part, silently, and the
  * next autosave writes it back so. So a v82 file must be refused by a v81 build.
+ * v83 (fu 1150 (c), cut-outs spec C9): a recess may also sit on a cut-out's form (a rounded rectangle, `cutoutFields`): a
+ * POCKET. No step. Harm a v82 build would do: its `validateCurveCuts` keeps a recess only on a handhold's form, so it DROPS a
+ * pocket's whole curve, silently, and the next autosave writes the part without it. So a v83 file must be refused by a v82 build.
  */
-export const CURRENT_VERSION = 82;
+export const CURRENT_VERSION = 83;
 
 export class DocumentError extends Error {
   /**
@@ -1346,12 +1349,13 @@ function validateCurveCuts(raw: unknown, seen: Set<string> = new Set()): CurveCu
     // (fu 364: `curveFaults` reports the same for a curve holding a spline, so no writer stores what this drops).
     if (outlineDropped({ through: c.through as Dimension, start: [c.start[0], c.start[1]], segments })) continue;
     const curve: CurveCut = { id: '', through: c.through as Dimension, uFrom: c.uFrom as CutFrom, vFrom: c.vFrom as CutFrom, start: [c.start[0], c.start[1]], segments };
-    // fu 365 (recesses spec R2): a malformed recess, or one on any form but a handhold's, drops the WHOLE curve — dropping the
+    // fu 365 (recesses spec R2): a malformed recess, or one on any form but a handhold's or a cut-out's, drops the WHOLE curve — dropping the
     // field alone would cut it through. A recess as deep as the part is well-formed: kept, faulted (`too-deep`).
     if (c.recess !== undefined) {
       const r = c.recess as Record<string, unknown> | null;
       if (typeof r !== 'object' || r === null || !VALID_FROMS.includes(r.face as CutFrom) || !finite(r.depth) || r.depth <= 0) continue;
-      if (!handholdFields(curve)) continue;
+      // fu 1150 (c) (cut-outs spec C9): a cut-out's form takes a recess too (a pocket).
+      if (!handholdFields(curve) && !cutoutFields(curve)) continue;
       curve.recess = { face: r.face as CutFrom, depth: r.depth };
     }
     out.push({ ...curve, id: takeId(c.id, seen) });

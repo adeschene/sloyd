@@ -7,7 +7,7 @@ import {
 } from '../document/document';
 import type { Board, CurveCut, CurveKindChoice, CutFrom, Dimension } from '../document/document';
 import { curveFaultText, curveLine } from '../document/curveText';
-import { FREE_OFFSETS_MAX, defaultFree, defaultHandhold, defaultRecess, freeCurve, freeFields, handholdCurve, handholdFields, mirrorCurveCut, tracedCurve, tracedTwin, type FreeFields, type HandholdFields } from '../document/curves';
+import { FREE_OFFSETS_MAX, defaultFree, defaultCutout, defaultHandhold, defaultPocket, defaultRecess, cutoutCurve, cutoutFields, cutoutFits, freeCurve, freeFields, handholdCurve, handholdFields, mirrorCurveCut, tracedCurve, tracedTwin, type CutoutFields, type FreeFields, type HandholdFields } from '../document/curves';
 import { bowOnRun, bowPlace, cornerOnRun, curveAsOnRun, defaultBowOnRun, defaultCornerOnRun, defaultCornersOnRun } from '../document/curvePlace';
 import { clearPlacement, jointDims } from '../document/jointOverlap';
 import { edgeName, endWord, faceOptionText } from '../document/holeText';
@@ -91,12 +91,20 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   const corner = arch || bow ? null : cornerFields(curve);
   const free = arch || bow || corner ? null : freeFields(curve);
   const hold = arch || bow || corner || free ? null : handholdFields(curve);
+  const cut = arch || bow || corner || free || hold ? null : cutoutFields(curve);
   /** fu 1146 (b) (handholds spec H4): a handhold edit's own refusal first (longer than wide; the field itself refuses a width
    *  of zero), then the curve's. */
   const holdField = (next: HandholdFields, control: Control, recess: CurveCut['recess'] | null = curve.recess ?? null): string | undefined =>
     (!(next.length > next.width) ? 'A handhold is longer than it is wide — make the Slot length more than the Slot width first.' : null)
     // fu 365 (recesses spec R9): every edit keeps the recess (or the Cut select's new one); absent, it runs through.
     ?? field({ ...handholdCurve(next), ...(recess ? { recess } : {}) }, control);
+  /** fu 1150 (c) (cut-outs spec C5): a cut-out edit's own refusal first (corners that meet), then the curve's; the recess kept as
+   *  the handhold's. `cutoutFits` is the reader's own bound, so nothing accepted here is dropped on load. */
+  const cutField = (next: CutoutFields, control: Control, recess: CurveCut['recess'] | null = curve.recess ?? null): string | undefined =>
+    (!cutoutFits(next) ? (control === 'Corner radius'
+      ? `The corners meet — make the Corner radius less than half the Opening ${next.width <= next.length ? 'width' : 'length'} first.`
+      : 'The corners meet — reduce the Corner radius first.') : null)
+    ?? field({ ...cutoutCurve(next), ...(recess ? { recess } : {}) }, control);
   /** An offsets edit: its own refusal first (F3), then the curve's. */
   const freeField = (next: FreeFields, control: Control): string | undefined => freeOffsetsRefusal(next) ?? field(freeCurve(next), control);
   const kind = deriveCurveKind(curve, board);
@@ -149,7 +157,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   }, [board, curve]);
   const twinFields = twin ? archFields(twin) ?? freeFields(twin) : null;
   const traceEdge = edgeName({ dim: curve.through, side: twinFields?.side ?? shaped?.side ?? 'min' });
-  const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : free ? 'Free curve' : hold ? (curve.recess ? 'Recess' : 'Handhold') : 'Curve cut';
+  const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : free ? 'Free curve' : hold ? (curve.recess ? 'Recess' : 'Handhold') : cut ? (curve.recess ? 'Pocket' : 'Cut-out') : 'Curve cut';
 
   const throughSelect = (onThrough: (to: Dimension) => void) => (
     <div className="field">
@@ -262,36 +270,64 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
       </>
     );
   }
-  else if (hold) {
-    const edge = otherDim(curve.through, hold.along);
+  else if (hold || cut) {
+    // fu 1150 (c) (cut-outs spec C4): ONE row for the openings — a handhold (round ends) or a cut-out (rounded corners), each
+    // through or recessed. `o` is the opening's fields; a handhold's radius is its ends', never written.
+    const o: CutoutFields = hold ? { ...hold, radius: hold.width / 2 } : cut!;
+    const write = (next: CutoutFields, control: Control, recess: CurveCut['recess'] | null = curve.recess ?? null): string | undefined => {
+      if (cut) return cutField(next, control, recess);
+      const { radius: _r, ...h } = next;
+      return holdField(h, control, recess);
+    };
+    const lenLabel: Control = hold ? 'Slot length' : 'Opening length', widLabel: Control = hold ? 'Slot width' : 'Opening width';
+    const edge = otherDim(curve.through, o.along);
     // A select change names Inset as its control, so a select that runs it off the part says "move it in".
-    const setHold = (next: HandholdFields) => { const r = holdField(next, 'Inset'); if (r) setError(r); };
-    note = `Round ends, ${f(hold.width / 2)} radius. The centre is measured from the ${hold.along} ${hold.from} ${endWord(hold.along)} and the ${edge} ${hold.side} ${endWord(edge)}.`;
+    const setHold = (next: CutoutFields) => { const r = write(next, 'Inset'); if (r) setError(r); };
+    const centreNote = `The centre is measured from the ${o.along} ${o.from} ${endWord(o.along)} and the ${edge} ${o.side} ${endWord(edge)}.`;
+    note = hold ? `Round ends, ${f(o.width / 2)} radius. ${centreNote}` : `Corners ${f(o.radius)} radius. ${centreNote}`;
+    // Round ends → rounded corners keeps every number and takes a quarter of the shorter side, at most 1/4"; back again drops
+    // the radius, and a handhold must be longer than it is wide.
+    const setEnds = (ends: string) => {
+      const r = ends === 'corners'
+        ? cutField({ ...o, radius: Math.min(0.25, Math.min(o.length, o.width) / 4) }, 'Corner radius')
+        : !(o.length > o.width)
+          ? 'Round ends need the Opening length to be more than the Opening width — change it first.'
+          : holdField((({ radius: _r, ...h }) => h)(o), 'Slot width');
+      if (r) setError(r);
+    };
     fields = (
       <div className="field-grid field-grid-2">
-        {throughSelect((to) => setHold({ ...hold, through: to, along: reseat(hold.along, curve.through, to) }))}
+        {throughSelect((to) => setHold({ ...o, through: to, along: reseat(o.along, curve.through, to) }))}
         <div className="field">
           <label htmlFor={`curve-along-${curve.id}`}>Along</label>
-          <select id={`curve-along-${curve.id}`} className="input" value={hold.along} onChange={(e) => setHold({ ...hold, along: e.target.value as Dimension })}>
+          <select id={`curve-along-${curve.id}`} className="input" value={o.along} onChange={(e) => setHold({ ...o, along: e.target.value as Dimension })}>
             {uvDims(curve.through).map((d) => <option key={d} value={d}>{cap(d)}</option>)}
           </select>
         </div>
         <div className="field">
           <label htmlFor={`curve-from-${curve.id}`}>From</label>
-          <select id={`curve-from-${curve.id}`} className="input" value={hold.from} onChange={(e) => setHold({ ...hold, from: e.target.value as CutFrom })}>
-            {(['min', 'max'] as const).map((s) => <option key={s} value={s}>{`${cap(hold.along)} ${s} ${endWord(hold.along)}`}</option>)}
+          <select id={`curve-from-${curve.id}`} className="input" value={o.from} onChange={(e) => setHold({ ...o, from: e.target.value as CutFrom })}>
+            {(['min', 'max'] as const).map((s) => <option key={s} value={s}>{`${cap(o.along)} ${s} ${endWord(o.along)}`}</option>)}
           </select>
         </div>
-        {sideSelect(edge, hold.side, (side) => setHold({ ...hold, side }))}
-        <DimensionField label="Centre" value={hold.at} min={0} units={units} onCommit={(at) => holdField({ ...hold, at }, 'Centre')} />
-        <DimensionField label="Inset" value={hold.inset} min={0} units={units} onCommit={(inset) => holdField({ ...hold, inset }, 'Inset')} />
-        <DimensionField label="Slot length" value={hold.length} units={units} onCommit={(length) => holdField({ ...hold, length }, 'Slot length')} />
-        <DimensionField label="Slot width" value={hold.width} units={units} onCommit={(width) => holdField({ ...hold, width }, 'Slot width')} />
+        {sideSelect(edge, o.side, (side) => setHold({ ...o, side }))}
+        <DimensionField label="Centre" value={o.at} min={0} units={units} onCommit={(at) => write({ ...o, at }, 'Centre')} />
+        <DimensionField label="Inset" value={o.inset} min={0} units={units} onCommit={(inset) => write({ ...o, inset }, 'Inset')} />
+        <DimensionField label={lenLabel} value={o.length} units={units} onCommit={(length) => write({ ...o, length }, lenLabel)} />
+        <DimensionField label={widLabel} value={o.width} units={units} onCommit={(width) => write({ ...o, width }, widLabel)} />
+        {cut && <DimensionField label="Corner radius" value={o.radius} units={units} onCommit={(radius) => write({ ...o, radius }, 'Corner radius')} />}
+        <div className="field">
+          <label htmlFor={`curve-ends-${curve.id}`}>Ends</label>
+          <select id={`curve-ends-${curve.id}`} className="input" value={hold ? 'round' : 'corners'} onChange={(e) => setEnds(e.target.value)}>
+            <option value="round">Round</option>
+            <option value="corners">Rounded corners</option>
+          </select>
+        </div>
         {/* fu 365 (recesses spec R9): right through, or a recess routed to a depth from one face. */}
         <div className="field">
           <label htmlFor={`curve-cut-${curve.id}`}>Cut</label>
           <select id={`curve-cut-${curve.id}`} className="input" value={curve.recess ? 'recess' : 'through'} onChange={(e) => {
-            const r = holdField(hold, 'Depth', e.target.value === 'recess' ? { face: 'max', depth: Math.min(0.25, board[curve.through] / 3) } : null);
+            const r = write(o, 'Depth', e.target.value === 'recess' ? { face: 'max', depth: Math.min(0.25, board[curve.through] / 3) } : null);
             if (r) setError(r);
           }}>
             <option value="through">Right through</option>
@@ -302,14 +338,14 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
           <div className="field">
             <label htmlFor={`curve-face-${curve.id}`}>Face</label>
             <select id={`curve-face-${curve.id}`} className="input" value={curve.recess.face} onChange={(e) => {
-              const r = holdField(hold, 'Depth', { ...curve.recess!, face: e.target.value as CutFrom });
+              const r = write(o, 'Depth', { ...curve.recess!, face: e.target.value as CutFrom });
               if (r) setError(r);
             }}>
               {(['min', 'max'] as const).map((s) => <option key={s} value={s}>{faceOptionText(curve.through, s)}</option>)}
             </select>
           </div>
         )}
-        {curve.recess && <DimensionField label="Depth" value={curve.recess.depth} units={units} onCommit={(depth) => holdField(hold, 'Depth', { ...curve.recess!, depth })} />}
+        {curve.recess && <DimensionField label="Depth" value={curve.recess.depth} units={units} onCommit={(depth) => write(o, 'Depth', { ...curve.recess!, depth })} />}
       </div>
     );
   }
@@ -376,6 +412,9 @@ export function Curves({ board }: { board: Board }) {
     const holdC = one(defaultHandhold(board));
     const holdF = holdC ? handholdFields(holdC[0]!) : null;
     const recC = one(defaultRecess(board));
+    const cutC = one(defaultCutout(board));
+    const cutF = cutC ? cutoutFields(cutC[0]!) : null;
+    const pocC = one(defaultPocket(board));
     return [
       ...(fits(arch) ? [{ label: 'Arch', detail: 'An arch along the width min side', run: () => setError(addCurves(board.id, arch)) }] : []),
       ...(fits(notch) ? [{ label: 'Half-round notch', detail: `A half circle ${formatLength(2, units)} wide, centred`, run: () => setError(addCurves(board.id, notch)) }] : []),
@@ -388,6 +427,9 @@ export function Curves({ board }: { board: Board }) {
       ...(fits(holdC) && holdF ? [{ label: 'Handhold', detail: `A ${formatLength(holdF.length, units)} × ${formatLength(holdF.width, units)} slot through the thickness, centred`, run: () => setError(addCurves(board.id, holdC)) }] : []),
       // fu 365 (recesses spec R10): the same slot routed to a depth in the thickness max face.
       ...(fits(recC) && holdF && recC ? [{ label: 'Recess', detail: `A ${formatLength(holdF.length, units)} × ${formatLength(holdF.width, units)} recess, ${formatLength(recC[0]!.recess!.depth, units)} deep in the thickness max face, centred`, run: () => setError(addCurves(board.id, recC)) }] : []),
+      // fu 1150 (c) (cut-outs spec C6): a rounded rectangle through the thickness, centred; and the same routed to a depth.
+      ...(fits(cutC) && cutF ? [{ label: 'Cut-out', detail: `A ${formatLength(cutF.length, units)} × ${formatLength(cutF.width, units)} opening through the thickness, ${formatLength(cutF.radius, units)} corners, centred`, run: () => setError(addCurves(board.id, cutC)) }] : []),
+      ...(fits(pocC) && cutF && pocC ? [{ label: 'Pocket', detail: `A ${formatLength(cutF.length, units)} × ${formatLength(cutF.width, units)} pocket, ${formatLength(pocC[0]!.recess!.depth, units)} deep in the thickness max face, centred`, run: () => setError(addCurves(board.id, pocC)) }] : []),
     ];
   }, [board, units, addCurves, bandTypes]);
   const shown = board.curves;

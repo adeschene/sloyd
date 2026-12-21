@@ -20,12 +20,12 @@ const loadR = (r: object) => (migrateDocument(raw({ holes: [{ ...ROW, ...r }] })
 
 describe('schema 76 (fu 1106)', () => {
   it('is the current version; a 75 file loads unchanged, a 78 file is refused', () => {
-    expect(CURRENT_VERSION).toBe(82);
+    expect(CURRENT_VERSION).toBe(83);
     const v75 = migrateDocument(raw({ tenons: [{ ...TENON, ...TPIN }], holes: [{ ...ROW, ...RPIN }] }, 75));
-    expect(v75.version).toBe(82);
+    expect(v75.version).toBe(83);
     expect((v75.boards[0] as Board).tenons).toEqual([{ ...TENON, ...TPIN }]);
     expect((v75.boards[0] as Board).holes).toEqual([{ ...ROW, ...RPIN }]);
-    expect(() => migrateDocument(raw({}, 83))).toThrow(/newer version of Sloyd/i);
+    expect(() => migrateDocument(raw({}, 84))).toThrow(/newer version of Sloyd/i);
   });
 });
 

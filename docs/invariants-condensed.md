@@ -282,6 +282,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     A handhold (fu 1146 (b), an inner loop): `handholdCurve` writes (arcs bow OUTWARD; inward builds bites with no fault),
     `handholdFields` reads; no Kind select, no design form. A recess (fu 365, schema 82): a handhold form with `recess` {face, depth};
     `recessView` is THE geometry view (bodies, holes, snaps, diagram); those readers skip `jointSpan`, never `squareSpan`.
+    A cut-out (fu 1150 (c), schema 83): a rounded rectangle written only by `cutoutCurve`, read only by `cutoutFields`, bound
+    by `cutoutFits` (row = reader = loader); with `recess`, a pocket.
 
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band

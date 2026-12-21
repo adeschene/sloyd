@@ -17,7 +17,7 @@ import { mortiseIntoCurveText } from '../document/rectTenonText';
 import { curveWord, distinctFaults, edgeName, faultKey } from '../document/holeText';
 
 export type Draft = Omit<CurveCut, 'id'>;
-export type Control = 'Rise' | 'Span' | 'Radius' | 'Start' | 'Size' | 'Reach' | 'Depth' | 'Fillet' | 'Quirk' | 'Offsets' | 'Slot length' | 'Slot width' | 'Centre' | 'Inset';
+export type Control = 'Rise' | 'Span' | 'Radius' | 'Start' | 'Size' | 'Reach' | 'Depth' | 'Fillet' | 'Quirk' | 'Offsets' | 'Slot length' | 'Slot width' | 'Opening length' | 'Opening width' | 'Corner radius' | 'Centre' | 'Inset';
 /** The remedy a refusal names: a free curve's offsets have no one direction to move (fu 364: raising a depth can be the cure). */
 const remedy = (c: Control) => (c === 'Offsets' ? 'change the offsets' : c === 'Centre' || c === 'Inset' ? 'move it in' : `reduce the ${c}`);
 

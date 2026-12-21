@@ -2,7 +2,7 @@ import type { Board, CurveCut, Dimension, ProfileCut, ProfileEnd, ProfileSide } 
 import { formatLength, type Units } from '../units/length';
 import { edgeName, endWord } from './holeText';
 import {
-  archFields, bowFields, cornerFields, curveFaults, freeFields, handholdFields, spanOf, squareSpan, tracedTwin, uvDims, type CurveFault,
+  archFields, bowFields, cornerFields, curveFaults, cutoutFields, freeFields, handholdFields, spanOf, squareSpan, tracedTwin, uvDims, type CurveFault,
 } from './curves';
 import { endPos, endToEnd, geometryBoard, oneSide, profileAsymmetric, profileFields, profileToFields, runDim, viewProfileFaults, type ProfileFault, type ProfileFields } from './profiles';
 import { faceOutline, sideStretch } from './profilePath';
@@ -210,6 +210,15 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
   if (hold) {
     const edge = edgeName({ dim: other(c.through, hold.along), side: hold.side });
     return `Handhold ${f(hold.length)} × ${f(hold.width)}${through}, centred ${f(hold.at)} from the ${hold.along} ${hold.from} ${endWord(hold.along)} and ${f(hold.inset)} in from ${edge}: bore each end with a ${f(hold.width)} bit, saw between`;
+  }
+  // fu 1150 (c) (cut-outs spec C7): a cut-out (bored at each corner, sawn between) or a pocket (routed with a bit that fits its
+  // corners), its size, its corners and its centre as a handhold's.
+  const cut = cutoutFields(c);
+  if (cut) {
+    const edge = edgeName({ dim: other(c.through, cut.along), side: cut.side });
+    const centre = `centred ${f(cut.at)} from the ${cut.along} ${cut.from} ${endWord(cut.along)} and ${f(cut.inset)} in from ${edge}`;
+    if (c.recess) return `Pocket ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep in the ${c.through} ${c.recess.face} face, ${f(cut.radius)} corners, ${centre}: rout with a straight bit no wider than ${f(2 * cut.radius)}`;
+    return `Cut-out ${f(cut.length)} × ${f(cut.width)}, ${f(cut.radius)} corners${through}, ${centre}: bore each corner with a ${f(2 * cut.radius)} bit, saw between`;
   }
   return `Curve cut through the ${c.through}: ${segmentWords(c)}`;
 }

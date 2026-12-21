@@ -40,7 +40,7 @@ describe('the stored form (spec R1, R2)', () => {
     expect(sameCurve(rec(), rec())).toBe(true);
   });
   it('the version is 82 and the loader keeps a recess', () => {
-    expect(CURRENT_VERSION).toBe(82);
+    expect(CURRENT_VERSION).toBe(83);
     const doc = migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('T'), boards: [lid(rec())] })));
     expect((doc.boards[0] as Board).curves[0]!.recess).toEqual(R);
   });

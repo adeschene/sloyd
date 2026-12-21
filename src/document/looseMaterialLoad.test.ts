@@ -30,12 +30,12 @@ describe('schema 47: Mortise.material (fu 900)', () => {
     const over = { boards: [part({ mortises: [mort({ domino: '5x30' })] })] };
     const a = migrateDocument(raw(over, 46));
     expect(a.version).toBe(CURRENT_VERSION);
-    expect(CURRENT_VERSION).toBe(82);
+    expect(CURRENT_VERSION).toBe(83);
     expect(JSON.stringify(a)).toBe(JSON.stringify(migrateDocument(raw(over, 47))));
     expect('material' in mortisesOf(a)[0]!).toBe(false);
   });
   it('a v54 file is refused', () => {
-    expect(() => migrateDocument(raw({}, 83))).toThrow(DocumentError);
+    expect(() => migrateDocument(raw({}, 84))).toThrow(DocumentError);
   });
   it("mortiseValues is unchanged without material (master's string) and differs with it", () => {
     const m = { face: 'width', from: 'min', along: 'length', alongFrom: 'min', station: 1, acrossFrom: 'min', inset: 0.5, long: 1.2, short: 0.3, depth: 0.8, domino: '5x30' } as Omit<Mortise, 'id'>;

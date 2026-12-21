@@ -10,7 +10,7 @@ import { pointHonoured } from './holeFaults';
 import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
 import { angleCutRemovesNothing, chamferFields, deepestCorner, depthAt, keptHalfSpace, miterDegrees, taperFields } from './angleCuts';
-import { archFields, bowFields, cornerFields, freeFields, handholdFields, spanOf } from './curves';
+import { archFields, bowFields, cornerFields, cutoutFields, freeFields, handholdFields, spanOf } from './curves';
 import { curveFaulted, curveLineEntries, filletWords, segmentWords, profileName, stopKeyWords, stoppedKey, sweptRun } from './curveText';
 import { endToEnd, geometryBoard, profileFields, viewProfileFaults } from './profiles';
 import { BAND_SIDES, bandFaults, sameSide } from './banding';
@@ -140,6 +140,10 @@ function curveText(c: CurveCut, b: Board, units: Units, collapsed: boolean): str
   const hold = handholdFields(c);
   if (hold && c.recess) return `Recess, ${f(hold.length)} × ${f(hold.width)}, ${f(c.recess.depth)} deep`;
   if (hold) return `Handhold, ${f(hold.length)} × ${f(hold.width)}`;
+  // fu 1150 (c) (cut-outs spec C7).
+  const cut = cutoutFields(c);
+  if (cut && c.recess) return `Pocket, ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep`;
+  if (cut) return `Cut-out, ${f(cut.length)} × ${f(cut.width)}`;
   return `Curve: ${segmentWords(c)}`;
 }
 
