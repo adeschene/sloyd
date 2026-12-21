@@ -60,7 +60,7 @@ describe('pointed bottoms: the stored point and the mark', () => {
 
   it('a pointed row differs from its flat twin', () => expect(sameHoleRow(row({ point: true }), row())).toBe(false));
 
-  it('this build writes 66 (62 was fu 334; 63 fu 1081, brad points; 64 fu 573)', () => expect(CURRENT_VERSION).toBe(81));
+  it('this build writes 66 (62 was fu 334; 63 fu 1081, brad points; 64 fu 573)', () => expect(CURRENT_VERSION).toBe(82));
 });
 
 describe('pointed bottoms: load', () => {

@@ -9,9 +9,9 @@ const type = (over: object = {}) => ({ id: 'h1', name: '5/16" × 1" hex bolts', 
 const load = (types: unknown[]) => migrateDocument(raw(types)).hardwareTypes;
 
 describe('a bolt type declares its length (fu 1093, schema 66)', () => {
-  it('this build writes 66', () => expect(CURRENT_VERSION).toBe(81));
+  it('this build writes 66', () => expect(CURRENT_VERSION).toBe(82));
 
-  it('a 78 file is refused', () => expect(() => migrateDocument(raw([], 82))).toThrow(DocumentError));
+  it('a 78 file is refused', () => expect(() => migrateDocument(raw([], 83))).toThrow(DocumentError));
 
   it('keeps a valid declaration, both sizes', () => {
     expect(load([type({ bolt: { size: '5/16', length: 1 } })])).toEqual([type({ bolt: { size: '5/16', length: 1 } })]);
