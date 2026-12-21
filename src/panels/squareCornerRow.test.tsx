@@ -38,6 +38,13 @@ describe('Square corners (spec S3, S5)', () => {
     expect(screen.getByText(/^Cut-out 4" × 2", square corners, centred 8"/)).toBeInTheDocument();
     expect(screen.getByText('Cut-out', { selector: '.curve-label' })).toBeInTheDocument();
   });
+  it('typing 0 in Corner radius is the field\'s own refusal, not square corners (spec S3: the shape is the Ends choice)', async () => {
+    const user = userEvent.setup();
+    open(withCurve(cutoutCurve(F)));
+    await typeInto(user, 'Corner radius', '0');
+    expect(cutoutFields(stored())).toEqual(F);
+    expect(document.body.textContent).toMatch(/greater than zero/i);
+  });
   it('an Opening length edit keeps the corners square', async () => {
     const user = userEvent.setup();
     open(withCurve(cutoutCurve({ ...F, radius: 0 })));
