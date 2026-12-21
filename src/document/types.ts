@@ -235,7 +235,12 @@ export interface CurveCut {
    *  its floor flat; absent, it runs right through. Only on a handhold form (`handholdFields`) or, from schema 83 (fu 1150 (c)),
    *  a cut-out's (`cutoutFields`: a pocket); the geometry reads it only
    *  through `recessView`. */
-  recess?: { face: CutFrom; depth: number };
+  recess?: {
+    face: CutFrom; depth: number;
+    /** Schema 84 (fu 1158 (a), pocket floors spec F1): the floor's radius (a bowl-and-tray or core-box bit's), inches, > 0;
+     *  the wall turns into the floor on a quarter round of this radius. Absent: a flat floor, square walls (no key stored). */
+    floor?: number;
+  };
 }
 
 

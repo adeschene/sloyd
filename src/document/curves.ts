@@ -37,7 +37,8 @@ const FIELD_TEXT: { [K in keyof typeof CURVE_FIELDS]: (v: CurveCut[K]) => string
   through: (v) => v, uFrom: (v) => v, vFrom: (v) => v,
   start: (v) => `${num(v[0])},${num(v[1])}`,
   segments: (v) => v.map(segText).join(' '),
-  recess: (v) => (v ? `recess:${v.face},${num(v.depth)}` : ''),
+  // fu 1158 (a): the floor radius appended only when present, so every flat recess's value is byte for byte as before.
+  recess: (v) => (v ? `recess:${v.face},${num(v.depth)}${v.floor !== undefined ? `,floor:${num(v.floor)}` : ''}` : ''),
 };
 
 /** VIEW-ONLY (P18): a stopped profile's extent along `through` in the geometry view; never stored, never validated.
@@ -47,7 +48,9 @@ const FIELD_TEXT: { [K in keyof typeof CURVE_FIELDS]: (v: CurveCut[K]) => string
  *  section scaled down to the arris beyond each stop (`runout.ts`); set only by `profileSpan`. Absent: the router's run-out.
  *  `tongue` (fu 1134 (a), lamb's tongue spec T5): with `ramp`, the stops are LAMB'S TONGUES of that length — the scale an ogee,
  *  (1 + cos πu) / 2, not 1 − u; set only by `profileSpan`. Every ramp reader reads a tongue as a ramp; only the shape asks. */
-export interface CurveSpan { lo: number; hi: number; stopLo: boolean; stopHi: boolean; square?: true; ramp?: number; tongue?: true; recess?: true }
+export interface CurveSpan { lo: number; hi: number; stopLo: boolean; stopHi: boolean; square?: true; ramp?: number; tongue?: true; recess?: true;
+  /** fu 1158 (a) (pocket floors spec F3): a stored recess's floor radius; `bodies.ts` turns the walls into the floor on it. */
+  floor?: number }
 export type ViewCurve = CurveCut & { span?: CurveSpan };
 export const spanOf = (c: Omit<CurveCut, 'id'>): CurveSpan | undefined => (c as ViewCurve).span;
 /** A view curve whose stops are square walls with no run-out (`CurveSpan.square`: a round tenon's waste). Every reader of a
@@ -62,11 +65,21 @@ export const jointSpan = (c: Omit<CurveCut, 'id'>): boolean => squareSpan(c) && 
 export function recessView<C extends Omit<CurveCut, 'id'>>(board: Pick<Board, Dimension>, c: C): C & { span?: CurveSpan } {
   if (!c.recess) return c;
   const T = board[c.through];
-  const { face, depth } = c.recess;
+  const { face, depth, floor } = c.recess;
+  const fl = floor !== undefined ? { floor } : {};
   const span: CurveSpan = face === 'max'
-    ? { lo: T - depth, hi: T, stopLo: true, stopHi: false, square: true, recess: true }
-    : { lo: 0, hi: depth, stopLo: false, stopHi: true, square: true, recess: true };
+    ? { lo: T - depth, hi: T, stopLo: true, stopHi: false, square: true, recess: true, ...fl }
+    : { lo: 0, hi: depth, stopLo: false, stopHi: true, square: true, recess: true, ...fl };
   return { ...c, span };
+}
+
+/** fu 1158 (a) (pocket floors spec F2): the largest floor radius the plan's corners allow — a handhold's end radius, a cut-out's
+ *  corner radius; Infinity for any other form (which takes no recess). */
+export function floorBound(c: Omit<CurveCut, 'id'>): number {
+  const h = handholdFields(c);
+  if (h) return h.width / 2;
+  const k = cutoutFields(c);
+  return k ? k.radius : Infinity;
 }
 
 /** One curve's comparable value, exact, in CURVE_KEYS order (the cut list's grouping and geometryKey read it). A view
@@ -733,7 +746,7 @@ export function wasteOnSegment(segs: readonly LocalSeg[], a: P2, b: P2): number 
   return inside;
 }
 
-export type CurveFaultKind = 'runs-off' | 'cuts-through' | 'crosses-itself' | 'too-deep';
+export type CurveFaultKind = 'runs-off' | 'cuts-through' | 'crosses-itself' | 'too-deep' | 'floor-too-big';
 export interface CurveFault { kind: CurveFaultKind; edge?: { dim: Dimension; side: CutFrom } }
 
 /** The arc's points at 0°, 90°, 180°, 270° about its centre that lie on it: with its ends, its extremes in u and v. */
@@ -803,6 +816,9 @@ export function curveFaults(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id
   if (first) out.push({ kind: 'runs-off', edge: first });
   // fu 365 (recesses spec R5): a recess reaching the far face would cut through; kept, named.
   if (c.recess && c.recess.depth >= board[c.through] - CURVE_EPS) out.push({ kind: 'too-deep' });
+  // fu 1158 (a) (pocket floors spec F2): a floor radius past the depth, or tighter than the plan's corners (a handhold's ends, a
+  // cut-out's corners: no bit of that radius turns them), is kept and named; it builds as stored.
+  if (c.recess?.floor !== undefined && c.recess.floor > Math.min(c.recess.depth, floorBound(c)) + CURVE_EPS) out.push({ kind: 'floor-too-big' });
   // The boundary loop, parametrised from (0, 0) anticlockwise: the four sides as segments.
   const loop: [P2, P2][] = [[[0, 0], [U, 0]], [[U, 0], [U, V]], [[U, V], [0, V]], [[0, V], [0, 0]]];
   const samples: P2[] = [];

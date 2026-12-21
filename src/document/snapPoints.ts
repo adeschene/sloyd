@@ -423,7 +423,7 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
         // A stopped profile (P17): marks on an end face only where it runs out through that end; its arc ends sit on the stops.
         const sp = spanOf(c);
         const ts = sp
-          ? [...(sp.stopLo ? [] : [0]), ...(sp.stopHi ? [] : [board[c.through]]), ...(kind === 'corner' ? [...(sp.stopLo ? [sp.lo] : []), ...(sp.stopHi ? [sp.hi] : [])] : [])]
+          ? [...(sp.stopLo ? [] : [0]), ...(sp.stopHi ? [] : [board[c.through]]), ...(kind === 'corner' && sp.floor === undefined ? [...(sp.stopLo ? [sp.lo] : []), ...(sp.stopHi ? [sp.hi] : [])] : [])]
           : [0, board[c.through]];
         for (const t of ts) {
           const local = { [u]: q[0], [v]: q[1], [c.through]: t } as Point;

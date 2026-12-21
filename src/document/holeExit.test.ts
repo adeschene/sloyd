@@ -70,7 +70,7 @@ describe('schema 65 loader', () => {
     const b = { ...createBoard({ id: 'p', length: 30, width: 11.25, thickness: 0.75 }), holes: [{ id: 'h', ...row }] };
     return migrateDocument({ ...createDocument('T'), version, boards: [b] }).boards[0] as Board;
   };
-  it('the version is 66', () => expect(CURRENT_VERSION).toBe(83));
+  it('the version is 66', () => expect(CURRENT_VERSION).toBe(84));
   it('keeps a legal exit row exactly', () => {
     expect(load(RX).holes).toEqual([{ id: 'h', ...RX }]);
   });

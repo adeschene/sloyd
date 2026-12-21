@@ -346,6 +346,11 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
           </div>
         )}
         {curve.recess && <DimensionField label="Depth" value={curve.recess.depth} units={units} onCommit={(depth) => write(o, 'Depth', { ...curve.recess!, depth })} />}
+        {/* fu 1158 (a) (pocket floors spec F10): the floor's radius; 0 is a flat floor (no key stored). */}
+        {curve.recess && <DimensionField label="Floor radius" value={curve.recess.floor ?? 0} min={0} units={units} onCommit={(floor) => {
+          const { floor: _f, ...flat } = curve.recess!;
+          return write(o, 'Floor radius', floor > 0 ? { ...flat, floor } : flat);
+        }} />}
       </div>
     );
   }

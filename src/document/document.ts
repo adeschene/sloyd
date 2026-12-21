@@ -564,8 +564,12 @@ export type { Section, SectionAxis } from './section';
  * v83 (fu 1150 (c), cut-outs spec C9): a recess may also sit on a cut-out's form (a rounded rectangle, `cutoutFields`): a
  * POCKET. No step. Harm a v82 build would do: its `validateCurveCuts` keeps a recess only on a handhold's form, so it DROPS a
  * pocket's whole curve, silently, and the next autosave writes the part without it. So a v83 file must be refused by a v82 build.
+ * v84 (fu 1158 (a), pocket floors spec F1, F12): a recess may carry `floor` (its floor's radius, finite and > 0; a malformed one
+ * DROPS THE CURVE, as a malformed recess). No step. Harm a v83 build would do: its `validateCurveCuts` rebuilds the recess as
+ * { face, depth }, so a rounded floor is cut FLAT, silently, and the next autosave writes it back so. So a v84 file must be
+ * refused by a v83 build.
  */
-export const CURRENT_VERSION = 83;
+export const CURRENT_VERSION = 84;
 
 export class DocumentError extends Error {
   /**
@@ -1356,7 +1360,10 @@ function validateCurveCuts(raw: unknown, seen: Set<string> = new Set()): CurveCu
       if (typeof r !== 'object' || r === null || !VALID_FROMS.includes(r.face as CutFrom) || !finite(r.depth) || r.depth <= 0) continue;
       // fu 1150 (c) (cut-outs spec C9): a cut-out's form takes a recess too (a pocket).
       if (!handholdFields(curve) && !cutoutFields(curve)) continue;
-      curve.recess = { face: r.face as CutFrom, depth: r.depth };
+      // fu 1158 (a) (pocket floors spec F12): a floor radius kept when finite and positive; a malformed one drops the curve (a
+      // flat floor is not what was drawn). One past its bound is well-formed: kept, faulted (`floor-too-big`).
+      if (r.floor !== undefined && (!finite(r.floor) || r.floor <= 0)) continue;
+      curve.recess = { face: r.face as CutFrom, depth: r.depth, ...(r.floor !== undefined ? { floor: r.floor as number } : {}) };
     }
     out.push({ ...curve, id: takeId(c.id, seen) });
   }
