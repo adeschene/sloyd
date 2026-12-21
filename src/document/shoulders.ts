@@ -1,7 +1,7 @@
 import type { Board, CutFrom, Dimension } from './types';
 import { cutRegion, cutsThatRemoveStock, pocketCells } from './cuts';
 import { rectTenonAt } from './rectTenons';
-import { shoulderAt, tenonAt } from './roundTenons';
+import { innerShoulderAt, tenonAt } from './roundTenons';
 import { endCutOf } from './angleCuts';
 import { EPS } from './tolerance';
 
@@ -66,7 +66,8 @@ function cutShoulder(b: Board, d: Dimension, end: CutFrom, edge: CurveEdge): num
  *   into a tenon would fault it, so the shoulder holds on every edge. On a square end the
  *   shoulder is `length` of the tenon from the end. On an end with an angle cut the plane's foot on the edge is not
  *   well defined here, so (b) gives nothing (Claude's call, spec D1(b)'s "or null").
- * - (c) A round tenon (faulted or not), length ends only: `shoulderAt`.
+ * - (c) A round tenon (faulted or not), length ends only: `innerShoulderAt` (a sloped shoulder's innermost corner, fu 478, the station
+ *   its own fault zone starts from, so a run to the shoulder never enters it).
  *
  * Sources that both give a value and differ by more than 1e-9 give null. Otherwise the value is (a)'s, else (b)'s, else (c)'s.
  * A part with no cuts and no tenons returns null without allocating.
@@ -80,7 +81,7 @@ export function endShoulder(b: Board, d: Dimension, end: CutFrom, edge: CurveEdg
     const rt = rectTenonAt(b, end);
     if (rt && endCutOf(b, end) === null) found.push(end === 'min' ? rt.length : b.length - rt.length);
     const t = tenonAt(b, end);
-    if (t) found.push(shoulderAt(b, t));
+    if (t) found.push(innerShoulderAt(b, t));
   }
   if (found.length === 0) return null;
   if (found.some((x) => Math.abs(x - found[0]!) > EPS)) return null;

@@ -1,5 +1,5 @@
 import type { AngleCut, Board, CurveCut, CurveSegment, CutFrom, Dimension, Dovetail, ProfileCut, ProfileEnd, ProfileKind, ProfileRun, ProfileSide, RoundTenon } from './types';
-import { builtTenons, tenonViewCurves } from './roundTenons';
+import { buildsAsBodies, builtTenons, tenonViewCurves } from './roundTenons';
 import { builtDovetails, dovetailViewCurves } from './dovetails';
 import { curveFaults, curveOutline, distToSegment, inPolygonClosed, sameCurve, spanOf, uvDims, CURVE_EPS, type CurveSpan, type P2, type ViewCurve } from './curves';
 import { faceOutline, isSwept, openingCurve, profilePath, squareOpening, sideStretch, stationPoint, throughConsistent, type FaceOutline, type OutlineChord, type Opts as PathOpts } from './profilePath';
@@ -848,8 +848,8 @@ export function geometryBoard<T extends Pick<Board, Dimension | 'curves'> & { pr
   const board = b as unknown as Board;
   const extra = [
     // A TAPERED tenon (fu 449) is no view curve (one section along its span): `bodies.ts` builds it.
-    // A WEDGED tenon (fu 1099 (b)) too: a view curve carries no kerf (`bodyTenons`).
-    ...builtTenons(board).filter((t) => t.taper === undefined && t.wedges === undefined).flatMap((t) => tenonViewCurves(board, t)),
+    // A WEDGED tenon (fu 1099 (b)) too: a view curve carries no kerf; and a SLOPED shoulder (fu 478) (`buildsAsBodies`).
+    ...builtTenons(board).filter((t) => !buildsAsBodies(t)).flatMap((t) => tenonViewCurves(board, t)),
     ...builtDovetails(board).flatMap((d) => dovetailViewCurves(board, d)),
   ];
   const view = extra.length === 0 ? pv : { ...pv, curves: [...pv.curves, ...extra] } as T;

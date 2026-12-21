@@ -18,6 +18,7 @@ export const TENON_FIELDS = {
   end: true, diameter: true, length: true, depth: true, taper: true,
   wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeAngle: true, wedgeMaterial: true, wedgeFat: true,
   pinDiameter: true, pinAt: true, pinAcross: true, pinTurn: true, pinTilt: true,
+  slopeWidth: true, slopeThickness: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
@@ -128,15 +129,21 @@ export function withTenons<B extends Pick<Board, 'tenons'>>(b: B, ts: readonly R
   return { ...rest, tenons: [...ts].sort(byEnd) } as B;
 }
 
+/** `t` with one shoulder slope negated; the same object when it has none (never `-0`: a stored slope is never 0). */
+const negated = (t: RoundTenon, k: 'slopeWidth' | 'slopeThickness'): RoundTenon => (t[k] === undefined ? t : { ...t, [k]: -t[k] });
+
 /** Tenons reflected along dimension `d` (round tenons spec §3.1, inv 44): a FLAG FLIP, never arithmetic. Along the length
  *  each `end` swaps and the list is re-sorted, `min` first. Across the width or thickness a TURNED kerf (fu 1099 (h), spec §4)
  *  reverses its turn, `foldKerf(spread, -angle)` (which may flip the spread: width 45 becomes thickness 45); an unturned
  *  tenon keeps its object and, with none turned, the SAME array comes back. Its own inverse. */
 export function mirrorTenons(ts: RoundTenon[], d: Dimension): RoundTenon[] {
   // An oblique pin's tilt is toward the tip, which moves with the end: a length mirror keeps both angles (fu 1106, K3).
-  if (d === 'length') return ts.map((t): RoundTenon => ({ ...t, end: t.end === 'min' ? 'max' : 'min' })).sort(byEnd);
-  if (!ts.some((t) => t.wedgeAngle !== undefined || t.pinTurn !== undefined || t.pinTilt !== undefined)) return ts;
-  return ts.map((t): RoundTenon => {
+  // A sloped shoulder (fu 478, F5): the station reverses along the length, so both slopes negate; across, that one does.
+  if (d === 'length') return ts.map((t): RoundTenon => ({ ...negated(negated(t, 'slopeWidth'), 'slopeThickness'), end: t.end === 'min' ? 'max' : 'min' })).sort(byEnd);
+  const across = d === 'width' ? 'slopeWidth' : 'slopeThickness';
+  if (!ts.some((t) => t.wedgeAngle !== undefined || t.pinTurn !== undefined || t.pinTilt !== undefined || t[across] !== undefined)) return ts;
+  return ts.map((t0): RoundTenon => {
+    const t = negated(t0, across);
     let out = t;
     if (t.wedgeAngle !== undefined && t.wedgeSpread !== undefined) {
       const { wedgeAngle: _a, ...rest } = t;
@@ -208,16 +215,54 @@ export function shoulderAt(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<Roun
   return t.end === 'min' ? d + t.length : b.length - d - t.length;
 }
 
-/** The end slab from the shoulder to the end, over the full section. */
-export function tenonZone(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<RoundTenon, 'end' | 'length'>): Region {
+/** The steepest shoulder slope a tenon may store (fu 478, F1). */
+export const MAX_SHOULDER_SLOPE = 1.5;
+
+/** Whether a tenon's shoulder is SLOPED (fu 478): cut to a face that is not square to the length. */
+export function slopedShoulder(t: Pick<RoundTenon, 'slopeWidth' | 'slopeThickness'>): boolean {
+  return t.slopeWidth !== undefined || t.slopeThickness !== undefined;
+}
+
+type Shouldered = Pick<RoundTenon, 'end' | 'length' | 'slopeWidth' | 'slopeThickness'>;
+
+/** THE sloped shoulder's length station at section point (`w`, `th`) (fu 478, F2): `shoulderAt` where the axis crosses it. */
+export function shoulderStationAt(b: Pick<Board, Dimension | 'angleCuts'>, t: Shouldered, w: number, th: number): number {
   const s = shoulderAt(b, t);
+  return slopedShoulder(t) ? s + (t.slopeWidth ?? 0) * (w - b.width / 2) + (t.slopeThickness ?? 0) * (th - b.thickness / 2) : s;
+}
+
+/** How far a sloped shoulder strays from its centre station over the section's corners; 0 for a square one. */
+export function shoulderReach(b: Pick<Board, Dimension>, t: Pick<RoundTenon, 'slopeWidth' | 'slopeThickness'>): number {
+  return Math.abs(t.slopeWidth ?? 0) * b.width / 2 + Math.abs(t.slopeThickness ?? 0) * b.thickness / 2;
+}
+
+/** The shoulder's INNERMOST station over the section (F4): where the full stock surely ends; `shoulderAt` when square. */
+export function innerShoulderAt(b: Pick<Board, Dimension | 'angleCuts'>, t: Shouldered): number {
+  return shoulderAt(b, t) + (t.end === 'min' ? 1 : -1) * shoulderReach(b, t);
+}
+
+/** The shoulder's plane as half-spaces, `n·x + d ≥ 0` kept, board-local: `stock` the part's side, `back` the tenon's. */
+export function shoulderSides(b: Pick<Board, Dimension | 'angleCuts'>, t: Shouldered): { stock: { n: V3; d: number }; back: { n: V3; d: number } } {
+  const u = t.end === 'max' ? 1 : -1;
+  const s = shoulderAt(b, t);
+  if (!slopedShoulder(t)) return { stock: { n: [-u, 0, 0], d: u * s }, back: { n: [u, 0, 0], d: -u * s } };
+  const sw = t.slopeWidth ?? 0, st = t.slopeThickness ?? 0;
+  const m = Math.hypot(1, sw, st) * u;
+  const n: V3 = [-1 / m, sw / m, st / m];
+  const d = (s - sw * b.width / 2 - st * b.thickness / 2) / m;
+  return { stock: { n, d }, back: { n: [-n[0], -n[1], -n[2]], d: -d } };
+}
+
+/** The end slab from the shoulder (its innermost corner, when sloped) to the end, over the full section. */
+export function tenonZone(b: Pick<Board, Dimension | 'angleCuts'>, t: Shouldered): Region {
+  const s = innerShoulderAt(b, t);
   const [lo, hi] = t.end === 'min' ? [Math.min(0, s), Math.max(0, s)] : [Math.min(s, b.length), Math.max(s, b.length)];
   return { length: [lo, hi], width: [0, b.width], thickness: [0, b.thickness] };
 }
 
 export type TenonFeature = 'cut' | 'angle-cut' | 'hole' | 'curve' | 'profile' | 'band' | 'mortise';
 export interface TenonFault {
-  kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'meets-feature' | 'taper-closes' | 'wedges' | 'wedge-fat';
+  kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'shoulder-past-end' | 'meets-feature' | 'taper-closes' | 'wedges' | 'wedge-fat';
   feature?: TenonFeature;
 }
 
@@ -266,29 +311,32 @@ export function tenonFaults(b: Board, t: RoundTenon): TenonFault[] {
   if (t.taper !== undefined && tenonTip(t) < TENON_TIP_MIN - EPS) out.push({ kind: 'taper-closes' });
 
   const other = tenonAt(b, t.end === 'min' ? 'max' : 'min');
-  const mine = shoulderAt(b, t);
-  const far = other ? shoulderAt(b, other) : t.end === 'min' ? b.length : 0;
+  const mine = innerShoulderAt(b, t);
+  const far = other ? innerShoulderAt(b, other) : t.end === 'min' ? b.length : 0;
   if (t.end === 'min' ? mine >= far - EPS : mine <= far + EPS) out.push({ kind: 'too-long' });
 
   const endCut = endCutOf(b, t.end);
-  if (endCut && endCut !== 'other' && deepestDepth(b, t.end) >= centreDepth(b, t.end) + t.length - EPS) {
+  if (endCut && endCut !== 'other' && deepestDepth(b, t.end) >= centreDepth(b, t.end) + t.length - shoulderReach(b, t) - EPS) {
     out.push({ kind: 'cut-reaches-shoulder' });
+  } else if (slopedShoulder(t) && !endCut && shoulderReach(b, t) >= t.length - EPS) {
+    // Fu 478 (F4): on a square end a sloped shoulder's outermost corner must stop short of the end's face.
+    out.push({ kind: 'shoulder-past-end' });
   }
   for (const feature of featuresMeeting(b, tenonZone(b, t), t.end, endCut, t.diameter)) out.push({ kind: 'meets-feature', feature });
   // Fu 1099 (b) (wedged round tenons spec §4): the kerf must stop short of the shoulder and leave wood both sides at the tip (one
   // central kerf leaves `(tip − kerf)/2` each side: `kerf < tip` is the exact bound, the rect rule's "wood at both edges"); the
   // fat end is judged only on a kerf that fits (as a rect tenon's).
-  if (wedgeFault(t)) out.push({ kind: 'wedges' });
+  if (wedgeFault(t, shoulderReach(b, t))) out.push({ kind: 'wedges' });
   else if (t.wedgeFat !== undefined && t.wedgeKerf !== undefined && !(Number.isFinite(t.wedgeFat) && t.wedgeFat > t.wedgeKerf)) out.push({ kind: 'wedge-fat' });
   return out;
 }
 
 /** The `wedges` fault (spec §4). A tenon with none of the four keys has none. */
-function wedgeFault(t: RoundTenon): boolean {
+function wedgeFault(t: RoundTenon, reach: number): boolean {
   const { wedges: n, wedgeDepth: d, wedgeKerf: k, wedgeSpread: s } = t;
   if (n === undefined && d === undefined && k === undefined && s === undefined) return false;
   if (n !== 1 || (s !== 'width' && s !== 'thickness')) return true;
-  if (d === undefined || !Number.isFinite(d) || d <= 0 || d >= t.length - EPS) return true;
+  if (d === undefined || !Number.isFinite(d) || d <= 0 || d >= t.length - reach - EPS) return true;
   return k === undefined || !Number.isFinite(k) || k <= 0 || k >= tenonTip(t) - EPS;
 }
 
@@ -340,14 +388,21 @@ export function tenonTip(t: Pick<RoundTenon, 'diameter' | 'length' | 'taper'>): 
 
 /** A tenon's radius at length station `l` (fu 449): `diameter / 2` at the shoulder, narrowing toward the tip; constant when straight. */
 function tenonRadiusAt(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon, l: number): number {
-  return t.diameter / 2 - tenonSlope(t) * Math.abs(l - shoulderAt(b, t));
+  // Signed: past the centre station on the stock's side (a sloped shoulder's, fu 478) a cone runs wider.
+  return t.diameter / 2 - tenonSlope(t) * (t.end === 'max' ? 1 : -1) * (l - shoulderAt(b, t));
 }
 
 /** The built tenons `bodies.ts` builds as convex pieces (the cone's facets, `taperedTenonPlanes`), never as view curves: every
  *  TAPERED one (fu 449) and every WEDGED one (fu 1099 (b): a view curve has one section, so it carries no kerf; a straight
  *  wedged tenon is a cone of slope 0). Every reader of "built as bodies" asks this (fu 1099 (b) retired `taperedTenons`, whose readers all meant this). */
 export function bodyTenons(b: Board): readonly RoundTenon[] {
-  return builtTenons(b).filter((t) => t.taper !== undefined || t.wedges !== undefined);
+  return builtTenons(b).filter(buildsAsBodies);
+}
+
+/** Whether a tenon builds as convex pieces rather than view curves: tapered, wedged, or with a SLOPED shoulder (fu 478: a view
+ *  curve's stop is square). */
+export function buildsAsBodies(t: RoundTenon): boolean {
+  return t.taper !== undefined || t.wedges !== undefined || slopedShoulder(t);
 }
 
 /** Whether a board-local point lies on a built tenon's ROUND surface: past the shoulder (inside the zone) and at the
@@ -359,7 +414,7 @@ export function onTenonSurface(b: Board, p: { length: number; width: number; thi
 }
 
 function onSurfaceOf(b: Board, t: RoundTenon, p: { length: number; width: number; thickness: number }): boolean {
-  const s = shoulderAt(b, t);
+  const s = shoulderStationAt(b, t, p.width, p.thickness);
   const inZone = t.end === 'max' ? p.length >= s - EPS : p.length <= s + EPS;
   // A tapered tenon's (fu 449) at the station's radius: its facets are inscribed in the cone.
   return inZone && Math.abs(Math.hypot(p.width - b.width / 2, p.thickness - b.thickness / 2) - tenonRadiusAt(b, t, p.length)) <= EPS;
@@ -600,7 +655,15 @@ export function roundPinFaults(b: Board, t: RoundTenon): RoundPinFault[] {
       tipReach = Math.min(tipReach, k * (tipAt(b.width / 2 + sg * half * w[0]!, b.thickness / 2 + sg * half * w[1]!) - sh) - wall - at - rim);
     }
   }
-  if (a - lean - rim <= EPS || a >= tipReach - EPS || pastTip) out.push('leaves-tenon');
+  // A sloped shoulder (fu 478, F4) rises toward the tip along the pin's own line, over the tenon's radius, and across it over the wall.
+  let rise = 0;
+  if (slopedShoulder(t)) {
+    const p = tenonPinDir(t);
+    const pl = Math.hypot(p[1], p[2]);
+    const sw = t.slopeWidth ?? 0, st = t.slopeThickness ?? 0;
+    rise = half * Math.abs((sw * p[1] + st * p[2]) / pl) + rim * (Math.hypot(1, (st * p[1] - sw * p[2]) / pl) - 1);
+  }
+  if (a - lean - rim - rise <= EPS || a >= tipReach - EPS || pastTip) out.push('leaves-tenon');
   if (d >= diameterFrom(t, a + lean + rim) - EPS) out.push('too-wide');
   return out;
 }

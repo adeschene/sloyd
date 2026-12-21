@@ -507,11 +507,13 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           // tapered tenon's (fu 449) narrows from the shoulder's radius to its radius at that stop.
           const end = t.end === 'max' ? view.h : 0;
           const [lo, hi] = t.tip ?? [end, end];
-          const at = (x: number) => r - (t.taper ? t.taper.slope * Math.abs(x - t.shoulder) : 0);
+          const at = (x: number) => r - (t.taper ? t.taper.slope * (t.end === 'max' ? x - t.shoulder : t.shoulder - x) : 0);
+          // A sloped shoulder (fu 478): its line on the near face, and where each side leaves it.
+          const line = t.slope?.line ?? [t.shoulder, t.shoulder], start = t.slope?.start ?? [t.shoulder, t.shoulder];
           const lines: [number, number, number, number][] = [
-            [X(t.shoulder), Y(0), X(t.shoulder), Y(view.v)],
-            [X(t.shoulder), Y(view.v / 2 - r), X(lo), Y(view.v / 2 - at(lo))],
-            [X(t.shoulder), Y(view.v / 2 + r), X(hi), Y(view.v / 2 + at(hi))],
+            [X(line[0]), Y(0), X(line[1]), Y(view.v)],
+            [X(start[0]), Y(view.v / 2 - at(start[0])), X(lo), Y(view.v / 2 - at(lo))],
+            [X(start[1]), Y(view.v / 2 + at(start[1])), X(hi), Y(view.v / 2 + at(hi))],
           ];
           return (
             <g key={key}>

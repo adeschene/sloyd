@@ -3790,6 +3790,9 @@ export const useStore = create<StoreState>((set, get) => {
         ...(next.wedges !== undefined && next.wedgeFat !== undefined ? { wedgeFat: next.wedgeFat } : {}),
         // Fu 1099 (d): the pin group rides a field edit whole (spec R8); `setRoundPin` is its writer.
         ...tenonPinKeys(next),
+        // Fu 478 (F1): a sloped shoulder rides a field edit too; 0 or absent is square, no key.
+        ...(next.slopeWidth ? { slopeWidth: next.slopeWidth } : {}),
+        ...(next.slopeThickness ? { slopeThickness: next.slopeThickness } : {}),
       };
       if (sameTenon(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const replaced = (b: Board) => withTenons(b, tenonsOf(b).map((t) => (t.id === tenonId ? after : t)));

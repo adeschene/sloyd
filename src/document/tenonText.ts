@@ -62,6 +62,7 @@ export function tenonFaultText(f: TenonFault): string {
     case 'too-wide': return "A round tenon must be narrower than the part's section.";
     case 'too-long': return 'The tenons would meet — shorten one.';
     case 'cut-reaches-shoulder': return "The end's cut reaches the shoulder — lengthen the tenon.";
+    case 'shoulder-past-end': return 'The angled shoulder would run past the end — lengthen the tenon.';
     case 'meets-feature':
       return `The tenon would run into ${f.feature ? FEATURE_WORD[f.feature] : 'a feature'} — move it or remove it first.`;
     // Fu 449 (tapered sockets spec §8, approved words, in this copy's sentence form).
@@ -132,9 +133,19 @@ export function tenonDiameterText(t: Pick<RoundTenon, 'taper'>, v: number, units
   return formatLength(v, imperialAt(Math.max(units.precision, 64)));
 }
 
+/** A sloped shoulder's words (fu 478, F9): per section dimension the cut's angle off square and the edge the stock runs longer on;
+ *  empty when square. ` at its middle` says which point the distance before it was measured to. */
+export function shoulderSlopeWords(t: Pick<RoundTenon, 'end' | 'slopeWidth' | 'slopeThickness'>): string {
+  const u = t.end === 'max' ? 1 : -1;
+  const one = (d: 'width' | 'thickness', v: number | undefined) => (v === undefined ? []
+    : [`${taperAngleText(Math.abs(Math.atan(v) * 180 / Math.PI))} across the ${d} (longer at the ${d} ${u * v > 0 ? 'max' : 'min'} edge)`]);
+  const parts = [...one('width', t.slopeWidth), ...one('thickness', t.slopeThickness)];
+  return parts.length === 0 ? '' : ` at its middle, cut ${parts.join(' and ')}`;
+}
+
 export function tenonLine(b: Board, t: RoundTenon, units: Units): string {
   const s = shoulderFromFarEnd(b, t);
-  const base = `${tenonDiameterText(t, t.diameter, units)} round tenon, ${formatLength(t.length, units)} long${tenonTaperWords(t, units)}${tenonWedgeWords(t, units)}${tenonPinWords(t, units)} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
+  const base = `${tenonDiameterText(t, t.diameter, units)} round tenon, ${formatLength(t.length, units)} long${tenonTaperWords(t, units)}${tenonWedgeWords(t, units)}${tenonPinWords(t, units)} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end${shoulderSlopeWords(t)}`;
   // The pin's own faults (fu 1099 (d), spec R5) after the tenon's: never a tenon fault, but named on the same line.
   const faults = [...tenonFaults(b, t).map(tenonFaultText), ...roundPinFaults(b, t).map(roundPinFaultText)];
   if (faults.length === 0) return base;

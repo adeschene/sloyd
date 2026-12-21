@@ -9,7 +9,7 @@ import { catalogOf } from '../document/materials';
 import { floorToGrid } from '../document/stretchers';
 import { DRAWBORE_TEXT as DT, TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, drawborePinOption, pegSheetNote } from '../document/rectTenonText';
 import { materialKind } from '../document/types';
-import { ROUND_PIN_TEXT as PT, roundPinSideOption, roundPinText, roundWedgeAcrossGrainNote, shoulderFromFarEnd, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
+import { ROUND_PIN_TEXT as PT, roundPinSideOption, roundPinText, roundWedgeAcrossGrainNote, shoulderFromFarEnd, shoulderSlopeWords, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
 import { defaultRoundPin, roundPinView, suggestedRoundPin, type RoundPinSpec } from '../document/roundPinPlan';
 import { cap } from '../document/textCase';
@@ -226,7 +226,7 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
       {wedged && squareness !== null && (squareness.off <= 0.5
         ? <p className="field-note">{squareNoteText(squareness.receiver)}</p>
         : <div className="row"><button onClick={squareUp}>{squareButtonText(squareness.receiver)}</button></div>)}
-      <p className="field-note">{`Shoulder ${formatLength(shoulderFromFarEnd(board, tenon), units)} from the ${endWords(board, other(tenon.end)).phrase}`}</p>
+      <p className="field-note">{`Shoulder ${formatLength(shoulderFromFarEnd(board, tenon), units)} from the ${endWords(board, other(tenon.end)).phrase}${shoulderSlopeWords(tenon)}`}</p>
       {seatedIn !== null && <p className="field-note">{`Seated in ${seatedIn}'s socket.`}</p>}
       {seatedIn !== null && <RoundPin board={board} tenon={tenon} />}
       {/* Fu 1110 (d): a pin left on an unseated tenon is cleared here (the Pin block shows only on a seated one). */}

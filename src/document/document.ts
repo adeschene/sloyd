@@ -17,7 +17,7 @@ import { BUILT_IN_BAND, BUILT_IN_BAND_ID, BAND_KINDS, CORNER_RULES, canonicalBan
 import { canonicalHardware, HARDWARE_COUNT_MAX, PACK_SIZE_MAX, rememberedFor } from './hardwareModel';
 import { ANGLE_KINDS, deriveKind } from './angleCuts';
 import { HOLE_COUNT_MAX, headProblem, openPlain, taperPlain, validPointAngle, validTaper } from './holes';
-import { foldKerf, withTenons } from './roundTenons';
+import { foldKerf, MAX_SHOULDER_SLOPE, withTenons } from './roundTenons';
 import { withRectTenons } from './rectTenons';
 import { withMiterSlots } from './miterSlots';
 import { BISCUIT_SIZES } from './biscuitModel';
@@ -576,8 +576,12 @@ export type { Section, SectionAxis } from './section';
  * swing that is not finite, is 0, is past 45° or sits on an upright part is dropped, the part kept. Harm a v85 build would do: it
  * rebuilds a part field by field and drops `swing`, so every diagonal part snaps square to its frame, its joints come apart, and
  * the next autosave erases the angle. So a v86 file must be refused by a v85 build.
+ * v87 (fu 478, fitted shoulders spec F1): a round tenon's `slopeWidth` and `slopeThickness` (its shoulder cut to a leg's face; a
+ * malformed one DROPS THE TENON, as a pin group). No step. Harm a v86 build would do: its `validateTenons` rebuilds a tenon key by
+ * key and drops both, so a fitted rung's shoulders turn square and run into its legs, and the next autosave erases the cut. So a
+ * v87 file must be refused by a v86 build.
  */
-export const CURRENT_VERSION = 86;
+export const CURRENT_VERSION = 87;
 
 export class DocumentError extends Error {
   /**
@@ -996,6 +1000,9 @@ function validateTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<stri
     const angle = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
     if (t.pinTurn !== undefined && (pinKeys !== 3 || !angle(t.pinTurn) || !((t.pinTurn as number) > -45 && (t.pinTurn as number) <= 45))) continue;
     if (t.pinTilt !== undefined && (pinKeys !== 3 || !angle(t.pinTilt) || !(Math.abs(t.pinTilt as number) < 45))) continue;
+    // A sloped shoulder (fu 478, v87): each present slope finite and within ±1.5, else the TENON is dropped; a 0 loads with no key.
+    const slope = (v: unknown) => v === undefined || (angle(v) && Math.abs(v as number) <= MAX_SHOULDER_SLOPE);
+    if (!slope(t.slopeWidth) || !slope(t.slopeThickness)) continue;
     ends.add(t.end);
     out.push({
       id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length, ...(t.depth !== undefined ? { depth: t.depth as number } : {}), ...(t.taper !== undefined ? { taper: t.taper as number } : {}),
@@ -1005,6 +1012,7 @@ function validateTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<stri
       ...(pinKeys === 3 ? { pinDiameter: t.pinDiameter as number, pinAt: t.pinAt as number, pinAcross: t.pinAcross as 'width' | 'thickness',
         ...(t.pinTurn !== undefined && t.pinTurn !== 0 ? { pinTurn: t.pinTurn as number } : {}),
         ...(t.pinTilt !== undefined && t.pinTilt !== 0 ? { pinTilt: t.pinTilt as number } : {}) } : {}),
+      ...(t.slopeWidth ? { slopeWidth: t.slopeWidth as number } : {}), ...(t.slopeThickness ? { slopeThickness: t.slopeThickness as number } : {}),
     });
   }
   return out.length ? withTenons({} as Pick<Board, 'tenons'>, out).tenons : undefined;

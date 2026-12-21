@@ -1,5 +1,5 @@
 import type { Board, Dimension, Region, RoundTenon } from './types';
-import { bodyTenons, builtTenons, hasRoundPin, kerfTheta, shoulderAt, tenonSlope, tenonValues } from './roundTenons';
+import { bodyTenons, builtTenons, hasRoundPin, kerfTheta, shoulderAt, shoulderSides, tenonSlope, tenonValues } from './roundTenons';
 import { CUT_GEOMETRY_KEYS, pocketCells, pocketEdges, type Point, type Segment } from './cuts';
 import { withMates } from './camBolt';
 import { honouredHoles, openNotch } from './holeFaults';
@@ -362,15 +362,12 @@ function buildBodies(board: Board, opts?: { events?: boolean; skipKerf?: (tenonI
       });
     }
   }
-  // TAPERED round tenons (fu 449, tapered sockets spec §5), last as rect tenons are: each body split at the shoulder plane (square
-  // to the length at `shoulderAt`), the stock's side kept whole, the end's side intersected with the cone's facets
+  // TAPERED round tenons (fu 449, tapered sockets spec §5), last as rect tenons are: each body split at the shoulder plane
+  // (`shoulderSides`: square to the length at `shoulderAt`, or a SLOPED shoulder's own, fu 478), the stock's side kept whole, the end's side intersected with the cone's facets
   // (`taperedTenonPlanes`), so every piece stays convex and inside the stock box. A body wholly on the stock's side keeps its
   // object. A part with no tapered tenon never enters the loop.
   for (const t of board.tenons ? bodyTenons(board) : []) {
-    const u = t.end === 'max' ? 1 : -1;
-    const s = shoulderAt(board, t);
-    const stock = { n: [-u, 0, 0] as V3, d: u * s };
-    const back = { n: [u, 0, 0] as V3, d: -u * s };
+    const { stock, back } = shoulderSides(board, t);
     const tag = { ttenon: t.id };
     const facets = taperedTenonPlanes(board, t);
     bodies = bodies.flatMap((body) => {
