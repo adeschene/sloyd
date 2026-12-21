@@ -91,6 +91,18 @@ describe('S1: where a ramp stands', () => {
   });
 });
 
+describe('S1: the built path is judged too', () => {
+  it('a stop 0.01" short of the arch: straight where it is typed, moved onto the arch by the build\'s end-chord zone (Q13): the fault', () => {
+    const run = canonicalRun({ length: 30, width: 5, thickness: T }, 'max', { start: { side: { across: 'width', from: 'min' }, from: 'min', at: 2.99 }, end: { side: { across: 'width', from: 'min' }, from: 'max', at: 1 } });
+    const b: Board = { ...apronArch, profiles: [chamfer(run, 'ramp')] };
+    const p = b.profiles[0]!;
+    const onArc = (path: ReturnType<typeof profilePath>) => path!.ends!.map((e) => e.kind === 'stop' && e.onArc === true);
+    expect(onArc(profilePath(b, p))).toEqual([false, false]);
+    expect(onArc(profilePath(b, p, { build: true }))).toEqual([true, false]);
+    expect(profileFaults(b, p).map((f) => f.kind)).toContain('ramp-swept');
+  });
+});
+
 describe('S3, S4: the bodies and the probes against the definition', () => {
   for (const [name, make, stops] of [['the two-side top', top, TOP_STOPS], ['the arched apron', arch, ARCH_STOPS]] as const) {
     for (const kind of ['ramp', 'tongue'] as const) {
