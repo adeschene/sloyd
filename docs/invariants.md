@@ -2099,6 +2099,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `restPieces` piece (wood right through) and the curves loop then carves the pocket through `recessView`, as on a plain
     pocket; the run's depth DOWN THE WALL (`reachDepth(p)[1]`, never the reach) must be LESS than the recess's depth, else it
     is KEPT and faulted `past-floor` (builds nothing).
+    RUNS ROUND OPENINGS THAT MEET (fu 1156 (c), (d), no schema change): two `{ around }` runs round ONE opening on one face
+    are an `overlap` (each names the other; opposite faces are not; runs round different openings are never compared through
+    the chord path, which shares no chord between them). A run whose band, at the BUILT reach (`bandReach(keptSection)`),
+    reaches ANOTHER opening open on its face (every other inner loop through the thickness, every recess open on that face;
+    closed containment both ways, so touching meets: no wall) is KEPT and faulted `meets-opening` (builds nothing); the ONE
+    test is `bandMeets` (profiles.ts). Convex band pieces against convex openings need no edge-crossing test: the band's wave
+    holds the opening's corner or the opening holds the wave's. Every writer refuses what it would add (`profileAddRefusal`,
+    `profileRefusal`, `curveEditRefusal`); an opening preset stopped only by a profile slides to a quarter (Curves, R6).
     A ROUND FLOOR (fu 1158 (a), schema 84): a recess's `floor` (radius r) turns its walls into its floor on a quarter round
     (a core-box or bowl-and-tray bit). `recessView` carries it on the span (`CurveSpan.floor`); `floorPieces` (bodies.ts) is
     the ONE place it becomes geometry: each `splitPieces` cell stays ONE convex piece, every wall plane joined by that plane

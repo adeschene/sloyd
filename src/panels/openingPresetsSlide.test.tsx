@@ -18,7 +18,7 @@ const open = (b: Board) => {
   useStore.getState().selectBoard(b.id);
   render(<Properties />);
 };
-const added = () => (useStore.getState().doc.boards[0] as Board).curves[1]!;
+const added = (i = 1) => (useStore.getState().doc.boards[0] as Board).curves[i]!;
 
 describe('opening presets beside a profiled opening', () => {
   it('the Cut-out lands a quarter from the min end, and says so', async () => {
@@ -47,6 +47,17 @@ describe('opening presets beside a profiled opening', () => {
     await user.click(screen.getByRole('button', { name: '+ Add curve' }));
     await user.click(screen.getByRole('button', { name: /^Handhold/ }));
     expect(handholdFields(added())!.at).toBe(6);
+  });
+  it('the min quarter taken too, it slides to the max quarter (the first that fits, rechecked)', async () => {
+    const user = userEvent.setup();
+    const b = panel(24);
+    const second: ProfileCut = { ...round, id: 'q', run: { around: 'k' } } as ProfileCut;
+    open({ ...b, curves: [...b.curves, { ...cutoutCurve({ ...F, at: 6 }), id: 'k' }], profiles: [round, second] });
+    await user.click(screen.getByRole('button', { name: '+ Add curve' }));
+    const item = screen.getByRole('button', { name: /^Cut-out/ });
+    expect(item.textContent).toContain('18" from the length min end');
+    await user.click(item);
+    expect(cutoutFields(added(2))!.at).toBe(18);
   });
   it('with no profile the presets stay centred (unchanged)', async () => {
     const user = userEvent.setup();

@@ -289,6 +289,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     curve dropped); its path's `cover` is empty, so readers take the path's chords, never the outer loop; a copy minting curve ids
     re-keys `around` (`copyBoard`, `alignedTo`). Round a recess's or pocket's mouth (fu 1156 (a)) only on its own face; the
     opening is a `restPieces` piece, the pocket carved after (`recessView`); depth down the wall < the recess's (`past-floor`).
+    Two runs round ONE opening on one face overlap (fu 1156 (c)); a band (at the built reach) reaching another opening open
+    on its face, touching included, is `meets-opening`, kept, builds nothing; `bandMeets` the ONE test (fu 1156 (d)).
     A round floor (`recess.floor`, fu 1158 (a)): ONE convex piece of tilted planes per cell, only through `floorPieces`;
     faces tagged `cove`, drawn only at the mouth (`covePair`), never a profile's joins; bound `floorBound` (`floor-too-big`, kept).
 
