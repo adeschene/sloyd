@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import { cutoutCurve, cutoutFields, handholdCurve, handholdFields, type CutoutFields, type HandholdFields } from '../document/curves';
-import type { Board, CurveCut } from '../document/document';
+import type { Board, CurveCut, HoleRow } from '../document/document';
 import { Properties } from './Properties';
 
 /** fu 1150 (c) (cut-outs spec C4–C6): the Cut-out and Pocket presets and the opening row's Ends, Corner radius and labels. */
@@ -46,6 +46,24 @@ describe('the Cut-out and Pocket presets', () => {
     expect(cutoutFields(stored())).toEqual({ ...F, radius: 0.25 });
     expect(stored().recess).toEqual({ face: 'max', depth: 0.25 });
     expect(screen.getByText(/^Pocket 4" × 2", 1\/4" deep in the thickness max face/)).toBeInTheDocument();
+  });
+});
+
+describe('the presets are withheld over a hole their waste would take (spec C6)', () => {
+  const hole = (from: 'min' | 'max'): HoleRow => ({ id: 'r', face: 'thickness', from, diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 8, count: 1, pitch: 0, acrossFrom: 'min', inset: 3 } as HoleRow);
+  it('a hole from the max face: neither Cut-out nor Pocket is offered', async () => {
+    const user = userEvent.setup();
+    open(panel({ holes: [hole('max')] }));
+    await user.click(screen.getByRole('button', { name: '+ Add curve' }));
+    expect(screen.queryByRole('button', { name: /^Cut-out/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Pocket/ })).toBeNull();
+  });
+  it('a hole from the min face, short of the pocket\'s floor: Pocket is offered, Cut-out withheld', async () => {
+    const user = userEvent.setup();
+    open(panel({ holes: [hole('min')] }));
+    await user.click(screen.getByRole('button', { name: '+ Add curve' }));
+    expect(screen.getByRole('button', { name: /^Pocket/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Cut-out/ })).toBeNull();
   });
 });
 
