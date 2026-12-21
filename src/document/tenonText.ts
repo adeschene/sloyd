@@ -133,6 +133,9 @@ export function tenonDiameterText(t: Pick<RoundTenon, 'taper'>, v: number, units
   return formatLength(v, imperialAt(Math.max(units.precision, 64)));
 }
 
+/** Fu 478 (F11): squares a sloped shoulder by hand, on a part that is no stretcher. */
+export const SQUARE_THE_SHOULDER = 'Square the shoulder';
+
 /** A sloped shoulder's words (fu 478, F9): per section dimension the cut's angle off square and the edge the stock runs longer on;
  *  empty when square. ` at its middle` says which point the distance before it was measured to. */
 export function shoulderSlopeWords(t: Pick<RoundTenon, 'end' | 'slopeWidth' | 'slopeThickness'>): string {

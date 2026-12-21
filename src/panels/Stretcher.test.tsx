@@ -474,3 +474,46 @@ describe('the Stretcher section for two rails (H stretchers, fu 476)', () => {
     expect(heading()).toBeNull();
   });
 });
+
+describe('shoulders cut to the legs (fu 478, fitted shoulders spec F8, F11)', () => {
+  const post = (n: string, x: number, z: number) => createBoard({ id: n, name: n, posture: 'upright', length: 28, width: 1.75, thickness: 1.75, position: [x, 0, z] });
+  const pair = (z: number): SloydDocument => ({ ...createDocument(), boards: [post('A', 0, 0), post('D', 30, z)] });
+  const openRung = () => act(() => s().selectBoard(rungs()[0]!.id));
+
+  it('Add offers Square first; Cut to the legs adds a rung that reads so', async () => {
+    const user = userEvent.setup();
+    open(pair(12), 'A', 'D');
+    const pick = screen.getByLabelText('Shoulders') as HTMLSelectElement;
+    expect([pick.value, [...pick.options].map((o) => o.text)]).toEqual(['square', ['Square', 'Cut to the legs']]);
+    await user.selectOptions(pick, 'Cut to the legs');
+    await user.click(addButton());
+    expect(stretcherOf(world(), rungs()[0]!)!.fitted).toBe('flush');
+    openRung();
+    expect(screen.getByText(/^Between A and D, .* up · shoulders cut to the legs$/)).toBeInTheDocument();
+    expect((screen.getByLabelText('Shoulders') as HTMLSelectElement).value).toBe('fitted');
+    expect(screen.queryByRole('button', { name: 'Square the shoulder' })).toBeNull();
+    await user.selectOptions(screen.getByLabelText('Shoulders'), 'Square');
+    expect(stretcherOf(world(), rungs()[0]!)!.fitted).toBeUndefined();
+    expect(screen.getByText(/shoulder gap up to/)).toBeInTheDocument();
+  });
+  it('a rung between legs square to it has no Shoulders choice', () => {
+    open(pair(0));
+    act(() => { expect(s().addStretcher(['A', 'D'], 8, 1, 5 / 8)).toBeNull(); });
+    openRung();
+    expect(screen.getByText(/^Between A and D/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Shoulders')).toBeNull();
+  });
+  it('a rung whose leg is gone offers Square the shoulder', async () => {
+    const user = userEvent.setup();
+    open(pair(12));
+    act(() => { expect(s().addStretcher(['A', 'D'], 8, 1, 5 / 8, true)).toBeNull(); });
+    openRung();
+    act(() => { s().deleteBoard('D'); });
+    openRung();
+    const n = rungs()[0]!.tenons!.length;
+    const buttons = screen.getAllByRole('button', { name: 'Square the shoulder' });
+    expect(buttons).toHaveLength(n);
+    await user.click(buttons[0]!);
+    expect('slopeWidth' in rungs()[0]!.tenons![0]! || 'slopeThickness' in rungs()[0]!.tenons![0]!).toBe(false);
+  });
+});

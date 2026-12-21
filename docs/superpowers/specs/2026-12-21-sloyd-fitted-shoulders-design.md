@@ -46,6 +46,7 @@ woodworker pares it by eye. The shoulder that closes it is one flat cut: the pla
 - **F11. By hand.** The Round tenons row shows the slope in words with `Square the shoulder`, only on
   a tenon that is no found stretcher's (there the select re-fits, where a bare removal would run the shoulder into the leg).
 - **F12. Middle (H) rungs** are out: a rail is square and level, so its face is always square to the rung.
+
 ## Not in this round
 
 Aprons and rect tenons (their shoulders already follow the end's cut); a coped shoulder against a round leg (fu 477); Generate.

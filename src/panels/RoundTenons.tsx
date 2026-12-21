@@ -1,15 +1,15 @@
 import { useMemo, useEffect, useId, useState } from 'react';
 import { useStore } from '../store/store';
-import { displayNames, flatDocument, mm } from '../document/document';
+import { displayNames, flatDocument, mm, worldParts } from '../document/document';
 import type { Board, RoundTenon } from '../document/document';
-import { defaultTenon, hasRoundPin, tenonAt, tenonFaults } from '../document/roundTenons';
+import { defaultTenon, hasRoundPin, slopedShoulder, tenonAt, tenonFaults } from '../document/roundTenons';
 import { tenonJoints } from '../document/tenonJoints';
 import { kerfOffSquare, relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
 import { catalogOf } from '../document/materials';
-import { floorToGrid } from '../document/stretchers';
+import { floorToGrid, stretcherOf } from '../document/stretchers';
 import { DRAWBORE_TEXT as DT, TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, drawborePinOption, pegSheetNote } from '../document/rectTenonText';
 import { materialKind } from '../document/types';
-import { ROUND_PIN_TEXT as PT, roundPinSideOption, roundPinText, roundWedgeAcrossGrainNote, shoulderFromFarEnd, shoulderSlopeWords, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
+import { ROUND_PIN_TEXT as PT, roundPinSideOption, roundPinText, roundWedgeAcrossGrainNote, SQUARE_THE_SHOULDER, shoulderFromFarEnd, shoulderSlopeWords, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
 import { defaultRoundPin, roundPinView, suggestedRoundPin, type RoundPinSpec } from '../document/roundPinPlan';
 import { cap } from '../document/textCase';
@@ -178,6 +178,9 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
   // A fault the stored tenon already has (a later resize, or a feature added in its zone, caused it): KEPT, noted, and the
   // tenon builds nothing until it is fixed (spec §7) — this note is what says so.
   const kept = useMemo(() => tenonFaults(board, tenon), [board, tenon]);
+  // Fu 478 (fitted shoulders spec F11): a sloped shoulder on a part that is no stretcher now. On a stretcher the Shoulders select
+  // re-fits it instead: squaring it here would run it into the leg.
+  const loose = useMemo(() => slopedShoulder(tenon) && stretcherOf(worldParts(doc), board) === null, [doc, board, tenon]);
   return (
     <>
       <div className="field-grid field-grid-2">
@@ -233,6 +236,7 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
       {seatedIn === null && hasRoundPin(tenon) && (
         <div className="row"><button onClick={() => setPinError(attempt({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined }) ?? null)}>{PT.remove}</button></div>
       )}
+      {loose && <div className="row"><button onClick={() => setPinError(attempt({ slopeWidth: undefined, slopeThickness: undefined }) ?? null)}>{SQUARE_THE_SHOULDER}</button></div>}
       {pinError && <p className="field-error" role="alert">{pinError}</p>}
       {kept.length > 0 && (
         <p className="field-note" role="status">{tenonFaultText(kept[0]!)}{kept.length > 1 ? ` (and ${kept.length - 1} more)` : ''}</p>

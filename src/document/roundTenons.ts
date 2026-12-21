@@ -232,7 +232,7 @@ export function shoulderStationAt(b: Pick<Board, Dimension | 'angleCuts'>, t: Sh
 }
 
 /** How far a sloped shoulder strays from its centre station over the section's corners; 0 for a square one. */
-export function shoulderReach(b: Pick<Board, Dimension>, t: Pick<RoundTenon, 'slopeWidth' | 'slopeThickness'>): number {
+function shoulderReach(b: Pick<Board, Dimension>, t: Pick<RoundTenon, 'slopeWidth' | 'slopeThickness'>): number {
   return Math.abs(t.slopeWidth ?? 0) * b.width / 2 + Math.abs(t.slopeThickness ?? 0) * b.thickness / 2;
 }
 
