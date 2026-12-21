@@ -1715,7 +1715,10 @@ src/
 │   │                     finger set's edges by zone (`jointZones`/`zoneTag`: `dovetailTagZone` — `dovetailZone` narrowed to the span for an uneven entry —, `fingerSetZone` (narrowed to a span set's span); each J strip, dovetailJStrips, under
 │   │                     dovetailJRabbetSource's tag), after angle cut and band, never an
 │   │                     edge on another stock-removing cut's clipped region (a through groove stays the groove's; a set's own `cutIds` excepted)
-│   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted; mode 'joints': a jointed part's own term along its joints, jointDirections, fu 257), EXPLODE_SPREAD/INNER, ExplodeMode
+│   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted; mode 'joints': a jointed part's own term along its joints, jointDirections, fu 257; every named joint and the housings, near-alike pulls counted once, pullOf, fu 1142), EXPLODE_SPREAD/INNER, ExplodeMode
+│   ├── housings.ts       fu 1142 (explode every joint spec X5, X6): housings (two parts joined by plain rectangular cuts alone, told from
+│   │                     worldSolids: the ways one slides clear of the other), housedDirections (which way out a part takes). Read by
+│   │                     explode.ts ONLY; no check, no support. Tests: generate/joints/explodeHoused.test.ts, explodeEveryJoint.test.ts
 │   ├── sectionView.ts    section views on the Plans sheet (fu 256): sectionViewOf (flipped = the proper opposite view), markedView,
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
 │   │                     caps differ; boxes first), plugHatches (fu 1100 (j): a plug's hatch, its part's at the other angle; the

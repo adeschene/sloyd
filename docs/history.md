@@ -10401,3 +10401,20 @@ panel's edge, so the Add curve menu's details now wrap. Two openings that overla
 faulted at all (pre-existing, measured; residue 1166 (e)).
 
 Merged and deployed the same day on the user's "Yes, merge and deploy": merge `541f9f15`, `index-Bkz1qHtz.js` (CSS `index-D6NoN8X2.css`), no schema change; verified by curl only (sha256 local = in-network = edge, CSP, 200s, the old bundle 404).
+
+## Explode along every joint (fu 1142 (a)) — 2026-12-21
+
+Claude's pick under "choose a feature-sized task or a set of related follow-ups to work on, use your best judgement when it
+comes to questions, and build it". fu 1142 (a) listed splines, biscuits, keys, cams and pins. Measuring first found the larger
+gap nobody had recorded: a bookcase and a workbench joined by Add joinery exploded identically in both modes, because dados,
+rabbets, laps and joinery's tenons are plain rectangular cuts, which the along-joints mode read none of. It also found a
+staked stool's seat flying 27.5" on a 17.5" stool: four leg axes a few degrees apart passed the 1e-6 dedupe and summed.
+
+A cut's own `face` was the obvious direction and is wrong (a tenon's shoulder cuts face across the way it comes out), so a
+housing is told from the wood: which world directions slide one part's solids clear of the other's. A rabbet leaves two such
+ways and a stopped dado leaves the back open, so a part takes the way open in ALL its housings, and only ways that lead away
+from the partner count. Miters move square off the glue line, which in a closed frame sums to √2 reaches along the part; kept,
+since each glue line then opens by one. `document/` cannot import joinery, so the housings' tests live in `generate/joints/`.
+
+27 mutants, 26 red after six tests were added for the choice between ways out (the first pass had eight survivors); the last is
+a guard no fixture distinguishes. NOT merged.
