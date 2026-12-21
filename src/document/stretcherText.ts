@@ -27,6 +27,11 @@ export const STRETCHER_NOT_SQUARE =
   "These legs aren't square to each other at that height — a stretcher must run straight along the front, back or sides.";
 /** The height is not strictly inside the leg's axis, or the rung's section would not lie on one of its long faces. */
 export const stretcherOutOfReach = (leg: string) => `${leg} doesn't reach that height.`;
+/** A diagonal rung whose socket would not lie on one of the leg's faces (diagonal stretchers spec D9, D11): it meets the leg at or
+ *  near its corner. */
+export const stretcherAtCorner = (leg: string) => `The stretcher would meet ${leg} on its corner, where a socket can't go. Try a thinner tenon, a thicker leg, or legs closer to square with each other.`;
+/** Add stretcher's note on a diagonal: a leg nudged out of line by accident gives one too, and nothing else on screen says so. */
+export const stretcherAngleNote = (deg: number) => (deg < 0.05 ? 'These legs are a hair out of line with each other, so the stretcher is not quite square.' : `The stretcher runs ${deg.toFixed(1)}° off square.`);
 /** The two legs are not in one container. */
 export const STRETCHER_CONTAINERS = 'Select two legs in the same assembly.';
 /** A leg's placement chain crosses a mirrored instance (a later round can lower through the mirror). */

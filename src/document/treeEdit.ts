@@ -236,7 +236,7 @@ function lower(inst: Instance, upperBefore: Board, lowerBefore: Board, upperAfte
 
 export const POSTURE_ACROSS_MIRROR = "Linked parts on both sides of a mirror can't change between flat and upright. Unlink first.";
 /** A posture change on a leaning part (splayed legs spec §3.2: only an upright part can lean). */
-export const POSTURE_WHILE_SWUNG = 'Set the angle in plan to 0 first (linked copies too): an upright part has none.';
+const POSTURE_WHILE_SWUNG = 'Set the angle in plan to 0 first (linked copies too): an upright part has none.';
 export const POSTURE_WHILE_LEANING = 'Clear the lean first — only an upright part can lean.';
 /** fu 1120 (c) Q1 (b): a linked leaning part's Turn refused (`turnRefusal`): its lean is on the Shape, so keeping its world splay would
  *  swing every other copy's. Named with the copies that share it. */

@@ -1,4 +1,4 @@
-import type { Board, HoleRow, Mortise, RoundTenon, SloydDocument } from './types';
+import type { Board, HoleRow, Mortise, Rotation, RoundTenon, SloydDocument } from './types';
 import type { Units } from '../units/length';
 import type { V3 } from './angleCuts';
 import { DEFAULT_MATERIAL } from './types';
@@ -8,7 +8,9 @@ import { nextId } from './ids';
 import { uniqueName } from './names';
 import { holeRowValues, mm, socketPinKeys } from './holes';
 import { camRowIds } from './camBolt';
-import { leans, leanTwist, tilts } from './lean';
+import { degreesOf, leans, leanTwist, swings, tilts } from './lean';
+import { clipConvex, type BodyFace } from './bodies';
+import { worldBodyFaces } from './leanContacts';
 import { holeFaults, type HoleFaultKind } from './holeFaults';
 import { socketFaultWords } from './holeText';
 import { worldBodies } from './drawing';
@@ -23,7 +25,7 @@ import { mortisesOf } from './mortises';
 import { mapWorld, storageKey } from './treeEdit';
 import { addedOverlaps } from './designCheck';
 import {
-  STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees,
+  STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherAngleNote, stretcherAtCorner, stretcherClosureDisagrees,
   stretcherDifferentSocket, stretcherLinkedDisagree, stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherSocketFaulted, stretcherTaken,
   stretcherOverlapNote, stretcherTooDeep, stretcherTurned, stretcherTurnedLeg,
   stretcherTooShallow, STRETCHER_RAILS_NOT_PARALLEL, stretcherRailsLinked, stretcherRailsNoOverlap, stretcherPastShoulders,
@@ -84,7 +86,13 @@ function axisAt(leg: Board, h: number): V3 | null {
 
 /** A rung's axis (spec §3.1): from leg `a`'s axis point `p0` to leg `b`'s `p1`, both at `y = h`, EXACTLY along world axis
  *  `axis` (X 0, Z 2) — the cross coordinate the two points' midpoint. */
-export interface RungLine { p0: V3; p1: V3; axis: 0 | 2 }
+export interface RungLine { p0: V3; p1: V3; axis: 0 | 2;
+  /** A DIAGONAL's unit direction, `p0` toward `p1` (diagonal stretchers spec D8), `axis` then the world axis nearer it. Absent on
+   *  a square line, whose numbers are the axis-aligned ones exactly. */
+  u?: V3 }
+
+/** The line's unit direction as a bore axis: a square line's is its positive world axis. */
+const alongLine = (line: RungLine): V3 => line.u ?? (line.axis === 0 ? [1, 0, 0] : [0, 0, 1]);
 
 /**
  * The rung's axis between legs `a` and `b` at height `h` (spec §3.1): the points where the legs' axes (`partAxis`) cross
@@ -113,10 +121,39 @@ export function rungLine(a: Board, b: Board, h: number, names: readonly [string,
   return { p0, p1, axis };
 }
 
-/** The end's axis point and the unit direction toward the other end (exactly ±X or ±Z: the line is axis-aligned). */
+/** The axis between two legs that are NOT square to each other (diagonal stretchers spec D8), or null when their axes cross
+ *  `y = h` at one plan point. Add stretcher's alone: an apron still refuses such a pair through `rungLine`. */
+function diagonalLine(a: Board, b: Board, h: number): RungLine | null {
+  const p0 = axisAt(a, h);
+  const p1 = axisAt(b, h);
+  if (!p0 || !p1) return null;
+  const d: V3 = [p1[0] - p0[0], 0, p1[2] - p0[2]];
+  const n = Math.hypot(d[0], d[2]);
+  if (n <= SQUARE_EPS) return null;
+  return { p0, p1, axis: Math.abs(d[0]) >= Math.abs(d[2]) ? 0 : 2, u: [d[0] / n, 0, d[2] / n] };
+}
+
+/** The turn and swing that point a level part's length (min end toward max) along the level unit direction `v` (spec D8): its
+ *  own quarter turn kept when `v` is within 45° of it, else the nearest. `swing` is the exact ratio, never through degrees. */
+function headingOf(v: V3, own: Rotation = 0): { rotation: Rotation; swing: number | undefined } {
+  // The length's world direction at each turn (inv 44), and the way a swing carries it (the next turn's direction).
+  const dirs: [Rotation, number, number][] = [[0, 1, 0], [90, 0, -1], [180, -1, 0], [270, 0, 1]];
+  const reach = (i: number) => v[0] * dirs[i]![1] + v[2] * dirs[i]![2];
+  let i = own / 90;
+  if (reach(i) < Math.abs(reach((i + 1) % 4)) - EPS) i = [0, 1, 2, 3].reduce((m, k) => (reach(k) > reach(m) + EPS ? k : m), 0);
+  const s = reach((i + 1) % 4) / reach(i);
+  return { rotation: dirs[i]![0], swing: Math.abs(s) <= EPS ? undefined : s };
+}
+
+/** The end's axis point and the unit direction toward the other end: exactly ±X or ±Z on a line square to the world (to
+ *  `SQUARE_EPS`), else the line's own. */
 function endOf(line: Pick<RungLine, 'p0' | 'p1'>, atStart: boolean): { p: V3; w: V3 } {
   const d = sub(line.p1, line.p0);
   const k = Math.abs(d[0]) >= Math.abs(d[2]) ? 0 : 2;
+  if (Math.abs(d[k === 0 ? 2 : 0]) > SQUARE_EPS) {
+    const n = Math.hypot(d[0], d[2]) * (atStart ? 1 : -1);
+    return { p: atStart ? line.p0 : line.p1, w: [d[0] / n, 0, d[2] / n] };
+  }
   const w: V3 = [0, 0, 0];
   w[k] = (d[k] > 0) === atStart ? 1 : -1;
   return { p: atStart ? line.p0 : line.p1, w };
@@ -194,7 +231,10 @@ function railLine(a: Board, b: Board, h: number, cross: number, names: readonly 
  */
 function lineBetween(world: readonly Board[], holders: readonly [Board, Board], h: number, names: readonly [string, string],
   o: { cross: number; rung?: { board: Board; name: string } }): RungLine | string {
-  if (!bothRails(world, holders[0], holders[1])) return rungLine(holders[0], holders[1], h, names);
+  if (!bothRails(world, holders[0], holders[1])) {
+    const line = rungLine(holders[0], holders[1], h, names);
+    return line === STRETCHER_NOT_SQUARE ? diagonalLine(holders[0], holders[1], h) ?? line : line;
+  }
   const j = rungAxisOf(holders[0]);
   const station = o.rung && j !== null ? { at: partAxis(o.rung.board).p[j], rung: o.rung.name } : undefined;
   return railLine(holders[0], holders[1], h, o.cross, names, station);
@@ -205,9 +245,14 @@ function lineBetween(world: readonly Board[], holders: readonly [Board, Board], 
 interface Section { cross: number; up: number }
 const squareSection = (size: number): Section => ({ cross: size, up: size });
 
+const isDiagonal = (w: V3) => w[0] !== 0 && w[2] !== 0;
+
 /** The four corner lines' offsets from the axis (section `s`, parallel to `w`): ±up/2 on Y and ±cross/2 on the other
  *  horizontal axis. */
 function cornerOffsets(w: V3, s: Section): V3[] {
+  if (isDiagonal(w)) {
+    return [-1, 1].flatMap((y) => [-1, 1].map((x): V3 => [0 - x * w[2] * s.cross / 2, y * s.up / 2, x * w[0] * s.cross / 2]));
+  }
   const c = w[0] !== 0 ? 2 : 0;
   const out: V3[] = [];
   for (const y of [-1, 1]) for (const x of [-1, 1]) {
@@ -252,6 +297,20 @@ function exitAlong(leg: Board, q0: V3, w: V3): number | null {
   return spans.length === 0 ? null : Math.max(...spans.map(([, hi]) => hi));
 }
 
+/** The farthest `leg`'s wood reaches along `w` from `p` inside the rung's section swept along `w`: its world bodies clipped by the
+ *  section's four sides. -Infinity when none is inside. */
+function farthestWithin(leg: Board, p: V3, w: V3, sec: Section): number {
+  const n: V3 = [0 - w[2], 0, w[0]];
+  const sides = [[n, sec.cross], [[0 - n[0], 0, 0 - n[2]], sec.cross], [[0, 1, 0], sec.up], [[0, -1, 0], sec.up]] as [V3, number][];
+  let far = -Infinity;
+  for (const body of worldBodyFaces(leg)) {
+    let faces = body as BodyFace[];
+    for (const [m, size] of sides) faces = clipConvex(faces, { n: [0 - m[0], 0 - m[1], 0 - m[2]], d: dot(m, p) + size / 2 });
+    for (const f of faces) for (const v of f.verts) far = Math.max(far, dot(sub(v, p), w));
+  }
+  return far;
+}
+
 /** Each corner line's exit from the leg's wood, as a distance from the end's point (`endOf`) toward the other end; null
  *  when a corner line meets no wood. */
 function cornerExits(leg: Board, line: Pick<RungLine, 'p0' | 'p1'>, sec: Section, atStart: boolean): number[] | null {
@@ -262,6 +321,9 @@ function cornerExits(leg: Board, line: Pick<RungLine, 'p0' | 'p1'>, sec: Section
     if (s === null) return null;
     out.push(s);
   }
+  // On a diagonal the leg's own edge can stand further out than all four corner lines, inside the rung's width (spec D9): the
+  // farthest wood of the leg within the section, so the shoulder clears it.
+  if (isDiagonal(w)) out.push(farthestWithin(leg, p, w, sec));
   return out;
 }
 
@@ -286,16 +348,24 @@ const stationOf = (exits: readonly number[]) => Math.max(...exits);
  */
 const gapOf = (exits: readonly number[], shoulder: number) => shoulder - Math.min(...exits);
 
+/** Points round a bore of radius `r` along the level direction `w`, the two level and two plumb ones exact. */
+const mouthRing = (w: V3, r: number): V3[] => Array.from({ length: 32 }, (_, i) => {
+  const a = (i * Math.PI) / 16;
+  return [0 - w[2] * r * Math.cos(a), r * Math.sin(a), w[0] * r * Math.cos(a)];
+});
+
 /** Whether the rung's section at this end lies on `leg`'s entry face (ruling T1a, before `rungSocketRow`, which throws
  *  otherwise): the centre line and the four corner lines, run into the leg, cross the entry face's plane (`rungEntryOf`,
  *  THE choice) inside its rectangle; and the tip, `tipAt` from the axis point, is short of the centre line's crossing. */
-function onEntryFace(leg: Board, line: Pick<RungLine, 'p0' | 'p1'>, sec: Section, atStart: boolean, tipAt: number): boolean {
+function onEntryFace(leg: Board, line: Pick<RungLine, 'p0' | 'p1'>, sec: Section, atStart: boolean, tipAt: number, diameter: number): boolean {
   const { p, w } = endOf(line, atStart);
   const { face, from } = rungEntryOf(leg, w);
   const cross = (q0: V3): number | null => faceCrossing(leg, q0, w, face, from);
   const centre = cross(p);
   if (centre === null || centre <= tipAt + EPS) return false;
-  return cornerOffsets(w, sec).every((o) => cross([p[0] + o[0], p[1] + o[1], p[2] + o[2]]) !== null);
+  // A diagonal's shoulder may overhang the leg's edge (spec D11): its SOCKET must lie on the face, not the whole section.
+  const rim = isDiagonal(w) ? mouthRing(w, diameter / 2) : cornerOffsets(w, sec);
+  return rim.every((o) => cross([p[0] + o[0], p[1] + o[1], p[2] + o[2]]) !== null);
 }
 
 /** Whether rung tenon `t` (of `rung`) enters the single bore `row` of `leg` by more than `TOUCH` along its outward
@@ -403,9 +473,9 @@ function mouthAt(leg: Board, line: Pick<RungLine, 'p0' | 'p1'>, atStart: boolean
  * amount. With no depth typed both want 0, which is the default arithmetic exactly (`tips` equal, `mid` the axis points' middle).
  */
 function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, units: Units, nameOf: (b: Board) => string,
-  depths: Depths = NO_DEPTHS): Fit | string {
+  diameters: readonly [number, number], depths: Depths = NO_DEPTHS): Fit | string {
   const k = line.axis;
-  const D = Math.abs(line.p1[k] - line.p0[k]);
+  const D = line.u ? Math.hypot(line.p1[0] - line.p0[0], line.p1[2] - line.p0[2]) : Math.abs(line.p1[k] - line.p0[k]);
   const want: number[] = [];
   for (const [i, atStart] of ENDS.entries()) {
     const d = depths[i];
@@ -423,8 +493,8 @@ function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, unit
   const exits: number[][] = [];
   for (const [i, atStart] of ENDS.entries()) {
     const leg = legs[i]!;
-    const e = onEntryFace(leg, line, sec, atStart, tips[i]!) ? cornerExits(leg, line, sec, atStart) : null;
-    if (!e) return stretcherOutOfReach(nameOf(leg));
+    const e = onEntryFace(leg, line, sec, atStart, tips[i]!, diameters[i]!) ? cornerExits(leg, line, sec, atStart) : null;
+    if (!e) return line.u ? stretcherAtCorner(nameOf(leg)) : stretcherOutOfReach(nameOf(leg));
     exits.push(e);
   }
   const sA = stationOf(exits[0]!);
@@ -439,7 +509,8 @@ function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, unit
   const h = line.p0[1];
   return {
     L, tips, depths, exits: [exits[0]!, exits[1]!], shoulders: [sA + slack / 2, sB + slack / 2],
-    mid: k === 0 ? [c, h, cross] : [cross, h, c],
+    mid: line.u ? along([(line.p0[0] + line.p1[0]) / 2, h, (line.p0[2] + line.p1[2]) / 2], line.u, (tips[0] - tips[1]) / 2)
+      : k === 0 ? [c, h, cross] : [cross, h, c],
   };
 }
 
@@ -459,7 +530,7 @@ function endsFacing(rung: Board, line: RungLine, mid: V3): readonly [RoundTenon[
 function socketFor(leg: Board, line: RungLine, atStart: boolean, diameter: number, tipAt: number, units: Units, name: string,
   depth?: number, ream?: { taper: number; shoulderAt: number }): Omit<HoleRow, 'id'> | string {
   const { p, w } = endOf(line, atStart);
-  const axis: WorldAxis = { p: line.p0, u: line.axis === 0 ? [1, 0, 0] : [0, 0, 1] };
+  const axis: WorldAxis = { p: line.p0, u: alongLine(line) };
   const r = rungSocketRow(leg, axis, w, diameter, along(p, w, tipAt), tenonStep(units), depth);
   if (typeof r === 'string') return socketTooSteep(name);
   if (!ream) return r;
@@ -521,16 +592,19 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   if (typeof line === 'string') return refuse(line);
   const rails = bothRails(world, legs[0], legs[1]);
   const k = line.axis;
-  const fit = fitOn(legs, line, squareSection(o.size), doc.units, nameOf);
+  const fit = fitOn(legs, line, squareSection(o.size), doc.units, nameOf, [o.diameter, o.diameter]);
   if (typeof fit === 'string') return refuse(fit);
   const { L, tips, exits, shoulders, mid } = fit;
 
   // The rung: flat, its length along the axis (turn 0 along X, 90 along Z), centred between the axis points.
+  // A diagonal's: the nearer of the two and a swing (spec D8), its length run whichever way round keeps the turn at 0 or 90.
+  const flip = line.u !== undefined && (k === 0 ? line.u[0] < 0 : line.u[2] > 0);
+  const heading = line.u ? headingOf(flip ? [0 - line.u[0], 0, 0 - line.u[2]] : line.u, k === 0 ? 0 : 90) : { rotation: (k === 0 ? 0 : 90) as Rotation, swing: undefined };
   const position = centredOn(mid, k === 0 ? [L, o.size, o.size] : [o.size, o.size, L]);
   const home = containerAt(doc, container)!;
   const base = createBoard({
     name: uniqueName('Stretcher', [...home.boards, ...home.instances]),
-    posture: 'flat', rotation: k === 0 ? 0 : 90, length: L, width: o.size, thickness: o.size, position,
+    posture: 'flat', rotation: heading.rotation, ...(heading.swing === undefined ? {} : { swing: heading.swing }), length: L, width: o.size, thickness: o.size, position,
     grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
   });
   const endAt = endsFacing(base, line, mid);
@@ -546,7 +620,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   // a definition's part) is judged with the first socket already in it, in its own frame.
   const keyOf = (b: Board) => holesKey(doc, b);
   const written = new Set<string>();
-  const axis: WorldAxis = { p: line.p0, u: k === 0 ? [1, 0, 0] : [0, 0, 1] };
+  const axis: WorldAxis = { p: line.p0, u: alongLine(line) };
   let trial = doc;
   for (const [i, atStart] of ENDS.entries()) {
     const leg = worldParts(trial).find((b) => b.id === legs[i]!.id)!;
@@ -586,6 +660,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   const before = new Map(world.map((b) => [b.id, b]));
   const notes = after.filter((b) => !legIds.includes(b.id) && JSON.stringify(b.holes) !== JSON.stringify(before.get(b.id)?.holes))
     .map((b) => stretcherLinkNote(nameOf(b)));
+  if (rung.swing !== undefined) notes.push(stretcherAngleNote(degreesOf(Math.abs(rung.swing))));
   const gap = Math.max(gapOf(exits[0]!, shoulders[0]!), gapOf(exits[1]!, shoulders[1]!));
   return { rung, container, legs: out, notes, gap };
 }
@@ -614,6 +689,33 @@ export function stretcherPlan(doc: SloydDocument, legIds: [string, string], o: {
 }
 
 /**
+ * Whether the planned `rung` would run through another level part with two round tenons (diagonal stretchers spec D8b): the two
+ * diagonals of an X share no leg, so nothing else staggers them. Their heights overlap and their plan rectangles do (separating
+ * axes over the four edge directions). Only a pair with a swung part: two square rungs keep the default they had.
+ */
+function crossesRung(world: readonly Board[], rung: Board): boolean {
+  const plan4 = (b: Board) => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([l, x]) => {
+    const across = b.posture === 'on-edge' ? { width: 0, thickness: x! * b.thickness } : { width: x! * b.width, thickness: 0 };
+    return toWorld(b, { length: l! * b.length, ...across });
+  });
+  const up = (b: Board): [number, number] => [b.position[1], b.position[1] + boardExtents(b)[1]];
+  const [lo, hi] = up(rung);
+  const mine = plan4(rung);
+  return world.some((b) => {
+    if (b.posture === 'upright' || !tenonPair(b) || !(swings(b) || swings(rung))) return false;
+    const [l2, h2] = up(b);
+    if (Math.min(hi, h2) - Math.max(lo, l2) <= TOUCH) return false;
+    const theirs = plan4(b);
+    return [mine, theirs].every((q) => [0, 1].every((i) => {
+      const n = [q[i]![2] - q[i + 1]![2], q[i + 1]![0] - q[i]![0]];
+      const span = (r: V3[]) => r.map((v) => (v[0] * n[0]! + v[2] * n[1]!) / Math.hypot(n[0]!, n[1]!));
+      const [s, t] = [span(mine), span(theirs)];
+      return Math.min(Math.max(...s), Math.max(...t)) - Math.max(Math.min(...s), Math.min(...t)) > TOUCH;
+    }));
+  });
+}
+
+/**
  * The panel's default height (Global Constraints): one third of the lower leg's top height (`axisTop`), rounded to the
  * drag grid, stepped up by 1-1/2" (40 mm) while a trial plan there (the default rung size, this `diameter`) refuses with a
  * `meets-hole` socket fault on either leg (two rungs meeting a leg at one height; spec §3.4) or because a rung already sits
@@ -633,7 +735,7 @@ export function defaultHeight(doc: SloydDocument, legIds: [string, string], diam
   let n = 0;
   while (n < 20) {
     const p = plan(doc, legIds, { height: at(n), size, diameter });
-    if (!('sentence' in p) || (p.holeFault !== 'meets-hole' && !p.taken)) break;
+    if ('sentence' in p ? p.holeFault !== 'meets-hole' && !p.taken : !crossesRung(world, p.rung)) break;
     n += 1;
   }
   return at(n);
@@ -735,7 +837,9 @@ function sectionOf(rung: Board, k: 0 | 2): Section {
 
 /** The world axis (X 0, Z 2) a level part's length runs along, or null when its length is not horizontal. */
 function rungAxisOf(rung: Board): 0 | 2 | null {
-  const { u } = partAxis(rung);
+  // A swung rung's is its quarter turn's axis (diagonal stretchers spec D8a): its section is read off its own box.
+  const { swing: _swing, ...square } = rung;
+  const { u } = partAxis(square);
   if (u[1] !== 0) return null;
   return u[0] !== 0 ? 0 : 2;
 }
@@ -754,7 +858,7 @@ export function stretcherOf(world: readonly Board[], rung: Board): FoundStretche
 
 /** The leg-to-leg finder (spec §6.2): `stretcherOf` as it was before fu 476, and the ONE test a rail must pass (`isRail`). */
 function legsStretcherOf(world: readonly Board[], rung: Board): FoundStretcher | null {
-  if (leans(rung)) return null;
+  if (tilts(rung)) return null;
   const k = rungAxisOf(rung);
   const ts = tenonPair(rung);
   if (k === null || !ts) return null;
@@ -961,17 +1065,22 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
     const line = lineBetween(world, legs, found.height, [nameOf(legs[0]), nameOf(legs[1])],
       { cross: sectionOf(rung, ownAxis).cross, rung: { board: rung, name: nameOf(rung) } });
     if (typeof line === 'string') return line;
-    if (line.axis !== ownAxis) return stretcherTurned(nameOf(rung));
+    // A diagonal, or a rung that was one, takes the line's own heading (spec D8a), its min end still toward the min tenon's leg.
+    const turning = line.u !== undefined || swings(rung);
+    if (!turning && line.axis !== ownAxis) return stretcherTurned(nameOf(rung));
     // Each end's typed depth (fu 479), by tenon order: kept across every re-fit.
     const pair = tenonPair(rung)!;
-    const fit = fitOn(legs, line, sectionOf(rung, line.axis), doc.units, nameOf, [pair[0].depth, pair[1].depth]);
+    const fit = fitOn(legs, line, sectionOf(rung, ownAxis), doc.units, nameOf, [pair[0].diameter, pair[1].diameter], [pair[0].depth, pair[1].depth]);
     if (typeof fit === 'string') return fit;
     const keep = (v: number, stored: number) => (Math.abs(v - stored) <= EPS ? stored : v);
     const length = keep(fit.L, rung.length);
-    const at = centredOn(fit.mid, boardExtents({ ...rung, length: fit.L }));
+    const to = headingOf(endOf(line, true).w, rung.rotation);
+    const heading: Partial<Board> = !turning ? {} : { rotation: to.rotation,
+      swing: to.swing !== undefined && rung.swing !== undefined ? keep(to.swing, rung.swing) : to.swing };
+    const at = centredOn(fit.mid, boardExtents({ ...rung, ...heading, length: fit.L }));
     const position: V3 = [keep(at[0], rung.position[0]), keep(at[1], rung.position[1]), keep(at[2], rung.position[2])];
     // The rung's min end must still face its min tenon's leg (line.p0): a rung reversed along its axis runs the other way.
-    const moved0 = { ...rung, length, position };
+    const moved0 = { ...rung, ...heading, length, position };
     if (endsFacing(moved0, line, fit.mid)[0] !== 'min') return stretcherTurned(nameOf(rung));
     const tenons = pair.map((t, i) => ({ ...t, length: keep(fit.shoulders[i]! - fit.tips[i]!, t.length) }));
     const bad = tenons.findIndex((t) => t.length <= EPS);
@@ -990,7 +1099,7 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
       const old = m.rows[i];
       rows.push(old && rowsAgree(old, r) ? old : r);
     }
-    planned.push({ m, patch: { length, position, tenons: next.tenons }, rung: next, rows: [rows[0]!, rows[1]!], line, shoulders: fit.shoulders });
+    planned.push({ m, patch: { length, position, ...heading, tenons: next.tenons }, rung: next, rows: [rows[0]!, rows[1]!], line, shoulders: fit.shoulders });
   }
 
   // The rows, written on a trial document through `mapWorld` (lowered to each storage target in its own frame); a row two
@@ -1070,7 +1179,7 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
     const leg = after.find((b) => b.id === legId)!;
     const row = leg.holes.find((r) => r.id === rowId)!;
     const { p: q, w } = endOf(p.line, i === 0);
-    const axis: WorldAxis = { p: p.line.p0, u: p.line.axis === 0 ? [1, 0, 0] : [0, 0, 1] };
+    const axis: WorldAxis = { p: p.line.p0, u: alongLine(p.line) };
     const t = tenonPair(p.rung)![i]!;
     const out: V3 = [0 - w[0], 0 - w[1], 0 - w[2]];
     if (leg.holes.some((r) => r.id !== rowId && r.count === 1 && boreAlongAxis(leg, r, axis) && enters(leg, r, along(q, w, p.shoulders[i]!), out, t.length))) {

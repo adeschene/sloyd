@@ -2242,10 +2242,11 @@ export const useStore = create<StoreState>((set, get) => {
     // Inv 4: refitPlan returns a full plan for a fitted rung (every value the stored one, new arrays), so a part whose
     // planned values are its own is left as the SAME object; when none changes, mapWorld returns the same document and
     // edit() pushes no entry.
-    // A re-fit patches only `length`, `position` and `tenons` (refitPlan's contract); any other key is an internal error,
+    // A re-fit patches only `length`, `position`, `rotation`, `swing` and `tenons` (refitPlan's contract); any other key is an internal error,
     // never silently compared by reference (a fresh array would make every no-op Fit an undo entry).
     const samePatched = (b: Board, k: string, v: unknown): boolean => {
-      if (k === 'length') return v === b.length;
+      // `rotation` and `swing`: a diagonal rung's heading (diagonal stretchers spec D8a).
+      if (k === 'length' || k === 'rotation' || k === 'swing') return v === b[k];
       if (k === 'position') return (v as number[]).every((x, i) => x === b.position[i]);
       if (k === 'tenons') {
         const next = (v as RoundTenon[] | undefined) ?? [];
