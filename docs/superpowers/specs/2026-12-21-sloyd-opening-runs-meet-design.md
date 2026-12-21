@@ -36,6 +36,12 @@ Both are silent: the model and the bench lines show a part the router would not 
   opening moved toward the first), `curveEditRefusal`. Nothing new is stored.
 - **R5. No schema change.** A file holding either case loads as before and is now faulted on load (as an a1 file's stacked
   profiles were, P12): the profile builds nothing and its bench line names why. Rollback is free.
+- **R6. An opening preset beside a profiled opening slides.** Found in the browser check: on a part whose centred opening
+  carries a run, the Add curve menu's Cut-out, Pocket, Handhold and Recess (all centred by default) would land in that
+  opening and be withheld, a menu that silently loses four items. When a profile is the ONLY thing stopping the centred
+  default (no hole, curve, band or mortise fault), the preset tries a quarter of its `along` length from the min end, then
+  the max end, and is offered at the first that fits (every check, profiles included); its detail names where (`6" from the
+  length min end`) instead of `centred`. A preset stopped by anything else is withheld as before (cut-outs spec C6).
 
 ## Residue (record-only)
 

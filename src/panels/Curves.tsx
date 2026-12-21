@@ -406,13 +406,14 @@ export function Curves({ board }: { board: Board }) {
   const items = useMemo(() => {
     // The profiles' faults before any preset, judged once, not once per preset (final review M1).
     const before = profileFaultsBefore(board);
-    const fits = (cs: Draft[] | null): cs is Draft[] => {
-      if (!cs) return false;
+    // `profiles`: false judges everything but the faults the preset would add to a profile (fu 1156 (d), R6's trigger).
+    const fitsAll = (cs: Draft[], profiles = true): boolean => {
       if (cs.some((c) => curveFaults(board, c).length > 0)) return false;
       const after: Board = { ...board, curves: [...board.curves, ...cs.map((c, i) => ({ ...c, id: `__preset${i}` }))] };
-      return holeRefusal(board, after) === null && profileRefusal(board, after, before) === null
+      return holeRefusal(board, after) === null && (!profiles || profileRefusal(board, after, before) === null)
         && bandCurveRefusal(board, after, bandTypes) === null && mortiseRefusal(board, after, bandTypes) === null;
     };
+    const fits = (cs: Draft[] | null): cs is Draft[] => !!cs && fitsAll(cs);
     // On a corner-jointed part (JF-SD14): the default placement, or else the first of its mirrors along a jointed dim (the
     // other corner, the arch from the other end) that fits and that the store would take (`clearPlacement`, the store's own
     // decider); none clear, the default (refused on Add as before). A plain part has no jointed dim: exactly as before.
@@ -430,12 +431,34 @@ export function Curves({ board }: { board: Board }) {
     const corner = placed(one(defaultCornerOnRun(board)));
     const corners = placed(defaultCornersOnRun(board));
     const freeC = placed(one(defaultFree(board)));
-    const holdC = one(defaultHandhold(board));
+    // fu 1156 (d) (opening runs meet spec R6): an opening preset whose centred default is stopped ONLY by a profile (one round an
+    // opening already there would run into it) slides along its length to a quarter from either end, the first that fits; its
+    // detail then names where. Otherwise the centred default, offered or withheld as before.
+    const quartered = (cs: Draft[] | null): { cs: Draft[] | null; at: string | null } => {
+      // Only when a profile is ALL that stops it: a preset over a hole (or any other fault) is withheld as before (spec C6).
+      if (!cs || fitsAll(cs) || !fitsAll(cs, false)) return { cs, at: null };
+      const c = cs[0]!;
+      const f = cutoutFields(c) ?? handholdFields(c);
+      if (!f) return { cs, at: null };
+      for (const q of [0.25, 0.75]) {
+        const at = board[f.along] * q;
+        const cf = cutoutFields(c);
+        const moved: Draft = { ...(cf ? cutoutCurve({ ...cf, at }) : handholdCurve({ ...handholdFields(c)!, at })), ...(c.recess ? { recess: c.recess } : {}) };
+        if (fitsAll([moved])) return { cs: [moved], at: `${formatLength(f.from === 'min' ? at : board[f.along] - at, units)} from the ${f.along} min end` };
+      }
+      return { cs, at: null };
+    };
+    const holdQ = quartered(one(defaultHandhold(board)));
+    const recQ = quartered(one(defaultRecess(board)));
+    const cutQ = quartered(one(defaultCutout(board)));
+    const pocQ = quartered(one(defaultPocket(board)));
+    const where = (q: { at: string | null }) => q.at ?? 'centred';
+    const holdC = holdQ.cs;
     const holdF = holdC ? handholdFields(holdC[0]!) : null;
-    const recC = one(defaultRecess(board));
-    const cutC = one(defaultCutout(board));
+    const recC = recQ.cs;
+    const cutC = cutQ.cs;
     const cutF = cutC ? cutoutFields(cutC[0]!) : null;
-    const pocC = one(defaultPocket(board));
+    const pocC = pocQ.cs;
     return [
       ...(fits(arch) ? [{ label: 'Arch', detail: 'An arch along the width min side', run: () => setError(addCurves(board.id, arch)) }] : []),
       ...(fits(notch) ? [{ label: 'Half-round notch', detail: `A half circle ${formatLength(2, units)} wide, centred`, run: () => setError(addCurves(board.id, notch)) }] : []),
@@ -445,12 +468,12 @@ export function Curves({ board }: { board: Board }) {
       // fu 364 (free curves spec F3): the Arch's place and span, through offsets.
       ...(fits(freeC) ? [{ label: 'Free curve', detail: 'A curve through offsets along the width min side', run: () => setError(addCurves(board.id, freeC)) }] : []),
       // fu 1146 (b) (handholds spec H5): a slot with round ends, centred on the face, through the thickness.
-      ...(fits(holdC) && holdF ? [{ label: 'Handhold', detail: `A ${formatLength(holdF.length, units)} × ${formatLength(holdF.width, units)} slot through the thickness, centred`, run: () => setError(addCurves(board.id, holdC)) }] : []),
+      ...(fits(holdC) && holdF ? [{ label: 'Handhold', detail: `A ${formatLength(holdF.length, units)} × ${formatLength(holdF.width, units)} slot through the thickness, ${where(holdQ)}`, run: () => setError(addCurves(board.id, holdC)) }] : []),
       // fu 365 (recesses spec R10): the same slot routed to a depth in the thickness max face.
-      ...(fits(recC) && holdF && recC ? [{ label: 'Recess', detail: `A ${formatLength(holdF.length, units)} × ${formatLength(holdF.width, units)} recess, ${formatLength(recC[0]!.recess!.depth, units)} deep in the thickness max face, centred`, run: () => setError(addCurves(board.id, recC)) }] : []),
+      ...(fits(recC) && holdF && recC ? [{ label: 'Recess', detail: `A ${formatLength(holdF.length, units)} × ${formatLength(holdF.width, units)} recess, ${formatLength(recC[0]!.recess!.depth, units)} deep in the thickness max face, ${where(recQ)}`, run: () => setError(addCurves(board.id, recC)) }] : []),
       // fu 1150 (c) (cut-outs spec C6): a rounded rectangle through the thickness, centred; and the same routed to a depth.
-      ...(fits(cutC) && cutF ? [{ label: 'Cut-out', detail: `A ${formatLength(cutF.length, units)} × ${formatLength(cutF.width, units)} opening through the thickness, ${formatLength(cutF.radius, units)} corners, centred`, run: () => setError(addCurves(board.id, cutC)) }] : []),
-      ...(fits(pocC) && cutF && pocC ? [{ label: 'Pocket', detail: `A ${formatLength(cutF.length, units)} × ${formatLength(cutF.width, units)} pocket, ${formatLength(pocC[0]!.recess!.depth, units)} deep in the thickness max face, centred`, run: () => setError(addCurves(board.id, pocC)) }] : []),
+      ...(fits(cutC) && cutF ? [{ label: 'Cut-out', detail: `A ${formatLength(cutF.length, units)} × ${formatLength(cutF.width, units)} opening through the thickness, ${formatLength(cutF.radius, units)} corners, ${where(cutQ)}`, run: () => setError(addCurves(board.id, cutC)) }] : []),
+      ...(fits(pocC) && cutF && pocC ? [{ label: 'Pocket', detail: `A ${formatLength(cutF.length, units)} × ${formatLength(cutF.width, units)} pocket, ${formatLength(pocC[0]!.recess!.depth, units)} deep in the thickness max face, ${where(pocQ)}`, run: () => setError(addCurves(board.id, pocC)) }] : []),
     ];
   }, [board, units, addCurves, bandTypes]);
   const shown = board.curves;
