@@ -280,7 +280,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     reads, `freeCurve` writes. No profile or band follows a spline chord (`free-curve`). A trace on the next face (fu 366): `tracedCurve`
     writes, `tracedTwin` finds (either diagonal); an ordinary curve, never a link; a traced unfaulted pair is ONE line (`curveLineEntries`).
     A handhold (fu 1146 (b), an inner loop): `handholdCurve` writes (arcs bow OUTWARD; inward builds bites with no fault),
-    `handholdFields` reads; no Kind select, no design form.
+    `handholdFields` reads; no Kind select, no design form. A recess (fu 365, schema 82): a handhold form with `recess` {face, depth};
+    `recessView` is THE geometry view (bodies, holes, snaps, diagram); those readers skip `jointSpan`, never `squareSpan`.
 
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band

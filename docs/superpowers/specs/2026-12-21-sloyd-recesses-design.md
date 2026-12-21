@@ -1,6 +1,6 @@
 # Sloyd — curved recesses (fu 365's blind curved recesses, narrowed)
 
-Date: 2026-12-21. Status: BUILDING on branch `recesses-365`. Claude's pick under "Choose another feature-sized follow-up and
+Date: 2026-12-21. Status: BUILT on branch `recesses-365` (not merged, not deployed). Claude's pick under "Choose another feature-sized follow-up and
 build it"; every ruling (R1–R12) is Claude's call under the user's standing "use your best judgement", recorded with its reason.
 
 ## 1. The problem
