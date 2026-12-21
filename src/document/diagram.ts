@@ -12,7 +12,7 @@ import { buildDepthField, type FaceCell } from './depthField';
 import { formatLengthBare, type Units } from '../units/length';
 import { angleCutsThatRemoveStock, keptHalfSpace, throughOf } from './angleCuts';
 import { angleLine } from './angleText';
-import { curveOutline, jointSpan, recessView, spanOf, twiceArea, uvDims } from './curves';
+import { curveOutline, cutoutFields, handholdFields, jointSpan, recessView, spanOf, twiceArea, uvDims } from './curves';
 import { builtTenons, endCutOf, kerfTheta, shoulderAt, tenonSlope, tenonTip } from './roundTenons';
 import { builtRectTenons, hasHaunch, kerfBottomPlane, kerfSlabs, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { curveLineEntries } from './curveText';
@@ -565,6 +565,37 @@ function tipStations(b: Board, t: RoundTenon, vertical: Dimension): [number, num
 
 /** A curve's waste outline seen down its `through`, clipped to the face, board inches. */
 export interface DiagramCurve { id: string; poly: [number, number][] }
+
+/** An opening (a cut-out, a handhold, or a pocket on either form) dimensioned in a view of its through face (fu 1154 (e), opening
+ *  dimensions spec D2): its box in (h, v) board inches from each dimension's min end, as `DiagramCut`'s, and each axis's three
+ *  runs already formatted (inv 19): the min edge to the opening, the opening, the opening to the max edge. A pocket's depth
+ *  (D3) rides on its horizontal leader. */
+export interface DiagramOpening {
+  id: string;
+  h: Span;
+  v: Span;
+  hLabels: [string, string, string];
+  vLabels: [string, string, string];
+  depthLabel?: string;
+}
+
+/** An opening's box (D1, D6): read ONLY through `cutoutFields` / `handholdFields` (inv 53), measured from each dimension's min
+ *  end; null for any other curve, or one whose box does not lie strictly inside the face. */
+function openingBox(board: Board, c: CurveCut, horizontal: Dimension, vertical: Dimension): { h: Span; v: Span } | null {
+  const o = cutoutFields(c) ?? handholdFields(c);
+  if (!o) return null;
+  const across = uvDims(o.through).find((d) => d !== o.along)!;
+  const centre = (d: Dimension, from: CutFrom, at: number) => (from === 'min' ? at : board[d] - at);
+  const ca = centre(o.along, o.from, o.at), cc = centre(across, o.side, o.inset);
+  const spans: Partial<Record<Dimension, Span>> = {
+    [o.along]: [ca - o.length / 2, ca + o.length / 2],
+    [across]: [cc - o.width / 2, cc + o.width / 2],
+  };
+  const h = spans[horizontal], v = spans[vertical];
+  if (!h || !v) return null;
+  const inside = (s: Span, size: number) => s[0] > 1e-9 && s[1] < size - 1e-9;
+  return inside(h, board[horizontal]) && inside(v, board[vertical]) ? { h, v } : null;
+}
 /** A line across the part at a curve's sharp outline vertex on this face (`along` the axis it runs, `at` on the other).
  *  A stopped profile's line runs over [lo, hi] along `along` only (its full-profile stretch, P16); absent, end to end. */
 export interface DiagramCurveLine { id: string; along: 'h' | 'v'; at: number; lo?: number; hi?: number }
@@ -625,6 +656,9 @@ export interface DiagramView {
   curveLines: DiagramCurveLine[];
   /** Bench lines of the curves drawn here (inv 19, Q6): built in curveText.ts. */
   curveNotes: { key: string; text: string }[];
+  /** The openings dimensioned here (fu 1154 (e), opening dimensions spec D1–D6). Present only on a view that dimensions one, so
+   *  every other view is byte for byte as it was (D5). */
+  openings?: DiagramOpening[];
   /** Mortise mouths seen down their entry face (apron tenons spec §5.2): each mouth's four corners in this view's (h, v),
    *  board inches. Present only on a view that draws one, so every other part's views are byte for byte as they were. */
   mortises?: { id: string; poly: [number, number][] }[];
@@ -1226,6 +1260,14 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         if (!reachesEnd(c, view.from)) continue;   // a stopped end: the end face is whole (P16)
         const poly = wasteOnFace(board, c, view.h, view.v);
         if (poly) view.curves.push({ id: c.id, poly });
+        // fu 1154 (e) (opening dimensions spec D1–D3): read from the STORED curve (`curves` holds its recess view).
+        const own = board.curves.find((s) => s.id === c.id);
+        const ob = poly && own ? openingBox(board, own, view.horizontal, view.vertical) : null;
+        if (ob) {
+          const runs = (s: Span, size: number): [string, string, string] => [f(s[0]), f(s[1] - s[0]), f(size - s[1])];
+          (view.openings ??= []).push({ id: c.id, h: ob.h, v: ob.v, hLabels: runs(ob.h, view.h), vLabels: runs(ob.v, view.v),
+            ...(own!.recess ? { depthLabel: `${f(own!.recess.depth)} deep` } : {}) });
+        }
         drawn.add(c.id); // a curve run wholly off its face still lists its (faulted) bench line
         continue;
       }

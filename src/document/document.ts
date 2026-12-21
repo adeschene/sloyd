@@ -74,7 +74,7 @@ export { buildCutList } from './cutlist';
 export { selectionWeight } from './weight';
 export { findTenons } from './tenons';
 
-export type { DiagramCut, DiagramView } from './diagram';
+export type { DiagramCut, DiagramOpening, DiagramView } from './diagram';
 
 export type { Nesting, NestedSheet } from './nesting';
 export { canonicalLine, guideCandidates, guideSnapPoints, heldBoard, heldRoot, lineDir, lineSpan, lineThrough, newLineOf, ownedByGuide, sameNewLine, tapeLineFor, offsetPoint, sameSnapPoint, snapPointsFor, tapeAxisFromKey, towardFor } from './snapPoints';
