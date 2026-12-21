@@ -10176,7 +10176,7 @@ Two findings came out of the work:
   no red test, and none is possible: a wrong value at a non-stop end can't be observed. A through end's cap lies off the part,
   and a B1 station's lies inside its cutter's air (no difference in 20,000 points). 15 mutants red, those two survive by design.
 
-## 2026-12-21 — free curves (fu 364 narrowed), BUILT
+## 2026-12-21 — free curves (fu 364 narrowed), BUILT and DEPLOYED
 
 Claude's pick under "Choose another feature-sized follow-up and build it". The curves spec had planned for it since
 schema 17: a new segment type is refused by every older build, so it needs no bump. Measured first: about eight branches on
@@ -10189,3 +10189,14 @@ decider/loader split: a natural spline overshoots between close, uneven offsets,
 stations, so no edit orphans an offset. In the browser the first refusal said "reduce the Depth" where raising it was the
 cure; the remedy for a Free curve now names the offsets. Two hand-worked spline values pin the solver (the first could not
 catch an elimination error: one interior knot never runs the loop). 18 mutants red.
+
+The advisor's close-out review asked for a sweep pinning that the decider and the loader agree, and found the chord cap
+could be passed (floor each span, then at least one: measured 97 against 96). Both now share ONE predicate,
+`outlineDropped` (a crossing, a fold onto a point, no area): the loader drops on it, `curveFaults` reports it alone as
+`crosses-itself`, so the common overshoot (a batten dipping under its own edge crosses its closing line) now reads
+`crosses-itself` rather than `runs-off`. The budget scales to `max − n` first. A mutant inside the shared predicate
+survived the sweep (both sides moved together) until the fold rule got its own pin. 22 mutants red; full suite at
+`1cf3164c` 855 files / 22558 + 3 todo; browser 7/7 (Section through the curve added).
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `7f8c8854`, `index-CwNaTfKw.js` (CSS
+unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.

@@ -1,6 +1,6 @@
 # Sloyd — free curves (fu 364, narrowed)
 
-Date: 2026-12-21. Status: BUILT on branch `free-curves-364` (no schema change); not merged, not deployed. Claude's pick under "Choose another feature-sized
+Date: 2026-12-21. Status: BUILT on branch `free-curves-364`, MERGED and DEPLOYED 2026-12-21 in `7f8c8854` (`index-CwNaTfKw.js`; no schema change). Claude's pick under "Choose another feature-sized
 follow-up and build it"; every ruling below (F1–F12) is Claude's call under the user's standing "use your best judgement",
 recorded with its reason. The look (a fair curve, smooth shading, no facet lines) is owed to the user's eye.
 
