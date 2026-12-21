@@ -230,7 +230,7 @@ export function rebaseProfiles(b: Board, d: Dimension, end: CutFrom, amount: num
   const shift = (e: ProfileEnd): ProfileEnd =>
     'through' in e || runDim(e.side) !== d || e.from !== end ? e : { ...e, at: e.at + amount };
   b.profiles = b.profiles.map((p) => {
-    if ('loop' in p.run) return p;
+    if (!('start' in p.run)) return p;
     const start = shift(p.run.start);
     const e2 = shift(p.run.end);
     if (start === p.run.start && e2 === p.run.end) return p;

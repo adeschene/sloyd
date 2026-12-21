@@ -258,7 +258,7 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
     return (tmp.profiles[0]!.run as { start: ProfileEnd }).start;
   };
   const profiles = sameList(b.profiles, (p) => {
-    if ('loop' in p.run) return p;
+    if (!('start' in p.run)) return p;
     const start = station(p.run.start);
     const end = station(p.run.end);
     return start === p.run.start && end === p.run.end ? p : { ...p, run: { start, end } };
@@ -283,7 +283,7 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
 }
 
 /** A run with no station: All round, or End to end (through at both ends). */
-const stationFree = (p: ProfileCut): boolean => 'loop' in p.run || ('through' in p.run.start && 'through' in p.run.end);
+const stationFree = (p: ProfileCut): boolean => !('start' in p.run) || ('through' in p.run.start && 'through' in p.run.end);
 
 /** A placeholder profile carrying one station through `rebaseProfiles` (only its `run` is read). */
 const PROBE: Omit<ProfileCut, 'run'> = { id: '', face: 'max', kind: 'roundover', size: 0, facing: 'face' };

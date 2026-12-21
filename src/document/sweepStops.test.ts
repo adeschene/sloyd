@@ -424,7 +424,7 @@ describe('the stop\'s frame', () => {
       const p = view.profiles[0]!;
       const frames = sweptStops(view, p);
       expect(frames.length).toBe(2);
-      const ends = 'loop' in p.run ? [] : [p.run.start, p.run.end];
+      const ends = !('start' in p.run) ? [] : [p.run.start, p.run.end];
       frames.forEach((fr, i) => {
         // face max: the face-frame end 0 is Start.
         const side = ends[fr.end === 'lo' ? 0 : 1]!.side;

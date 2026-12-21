@@ -27,7 +27,7 @@ export function featuredKinds(b: Board): FeatureKind[] {
 
 /** A stored run on two sides (neither a loop nor a one-side run): a fact of the board (AI-curves spec B10). */
 export function twoSideRun(b: Pick<Board, 'profiles'>): boolean {
-  return b.profiles.some((p) => !('loop' in p.run) && !oneSide(p.run));
+  return b.profiles.some((p) => 'start' in p.run && !oneSide(p.run));
 }
 
 /**

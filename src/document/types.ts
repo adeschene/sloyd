@@ -261,7 +261,9 @@ export interface Band { side: ProfileSide; type: string }
 /** A run's end: a station along the side measured from the named end of its run dimension, or — at a side's sharp corner —
  *  out through that end face (chunk 1's full-length profile). Chunk a1 builds only `through` ends on one side. */
 export type ProfileEnd = { side: ProfileSide; from: CutFrom; at: number } | { side: ProfileSide; through: CutFrom };
-export type ProfileRun = { loop: true } | { start: ProfileEnd; end: ProfileEnd };
+/** fu 1150 (b) (opening profiles spec): `around` names a through-thickness opening (a handhold or cut-out curve on the same
+ *  part, by id): the profile runs all round its mouth on `face`. */
+export type ProfileRun = { loop: true } | { start: ProfileEnd; end: ProfileEnd } | { around: string };
 /** An edge profile (profile runs spec §3): routed from the broad face `face` along `run`; sizes as chunk 1's ProfileFields. */
 export interface ProfileCut {
   id: string;

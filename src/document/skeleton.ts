@@ -83,6 +83,12 @@ function bisector(na: P2, nb: P2): P2 {
 export function planChain(board: Pick<Board, Dimension | 'curves'>, path: ProfilePath, face: CutFrom): PlanChain | null {
   const outline = faceOutline(board);
   if (!outline) return null;
+  if (path.opening !== undefined) {
+    // fu 1150 (b) (opening profiles spec O4): the opening's own chords, back in plan order (wood on the left).
+    const m = path.chords.length;
+    const chords = face === 'max' ? path.chords.slice() : path.chords.slice().reverse().map((c) => ({ ...c, a: c.b, b: c.a }));
+    return { chords, loop: true, index: chords.map((_, i) => (face === 'max' ? i : m - 1 - i)), stations: [] };
+  }
   const n = path.cover.length;
   if (n === 0) return null;
   const chords: OutlineChord[] = path.cover.map((c) => {

@@ -1,8 +1,8 @@
 import type { AngleCut, Board, CurveCut, CurveSegment, CutFrom, Dimension, Dovetail, ProfileCut, ProfileEnd, ProfileKind, ProfileRun, ProfileSide, RoundTenon } from './types';
 import { builtTenons, tenonViewCurves } from './roundTenons';
 import { builtDovetails, dovetailViewCurves } from './dovetails';
-import { curveFaults, sameCurve, spanOf, uvDims, type CurveSpan, type ViewCurve } from './curves';
-import { faceOutline, isSwept, profilePath, sideStretch, stationPoint, throughConsistent, type FaceOutline, type OutlineChord, type Opts as PathOpts } from './profilePath';
+import { curveFaults, distToSegment, inPolygonClosed, sameCurve, spanOf, uvDims, CURVE_EPS, type CurveSpan, type ViewCurve } from './curves';
+import { faceOutline, isSwept, openingCurve, profilePath, sideStretch, stationPoint, throughConsistent, type FaceOutline, type OutlineChord, type Opts as PathOpts } from './profilePath';
 import { BEARING } from './runout';
 import { pathSkeleton, planChain } from './skeleton';
 import { bandReach, keptSection } from './sweep';
@@ -172,7 +172,7 @@ const endText = (e: ProfileEnd) => `${e.side.across}:${e.side.from}:${'through' 
 export function profileValues(p: Omit<ProfileCut, 'id'>): string {
   // fu 893: `runout` is appended only when present, so every profile without one keeps its value byte for byte.
   return PROFILE_KEYS.flatMap((k) => {
-    if (k === 'run') return ['loop' in p.run ? 'loop' : `${endText(p.run.start)}>${endText(p.run.end)}`];
+    if (k === 'run') return ['around' in p.run ? `around:${p.run.around}` : 'loop' in p.run ? 'loop' : `${endText(p.run.start)}>${endText(p.run.end)}`];
     const v = p[k];
     if (k === 'runout') return v === undefined ? [] : [`runout:${v}`];
     return [v === undefined ? '-' : typeof v === 'number' ? pnum(v) : v];
@@ -184,13 +184,13 @@ export const sameProfile = (a: Idless, b: Idless): boolean => profileValues(a) =
 /** A deep copy: no two parts ever hold one run or side object. */
 export function copyProfile(p: ProfileCut): ProfileCut {
   const end = (e: ProfileEnd): ProfileEnd => ('through' in e ? { side: { ...e.side }, through: e.through } : { side: { ...e.side }, from: e.from, at: e.at });
-  return { ...p, run: 'loop' in p.run ? { loop: true } : { start: end(p.run.start), end: end(p.run.end) } };
+  return { ...p, run: 'around' in p.run ? { around: p.run.around } : 'loop' in p.run ? { loop: true } : { start: end(p.run.start), end: end(p.run.end) } };
 }
 
 type ThroughEnd = { side: ProfileSide; through: CutFrom };
 /** A chunk-1 run: out through both end faces of one side (spec P3). */
 export function endToEnd(run: ProfileCut['run']): run is { start: ThroughEnd; end: ThroughEnd } {
-  return !('loop' in run) && 'through' in run.start && 'through' in run.end
+  return 'start' in run && 'through' in run.start && 'through' in run.end
     && run.start.side.across === run.end.side.across && run.start.side.from === run.end.side.from;
 }
 
@@ -212,7 +212,7 @@ export function endPos(board: Pick<Board, Dimension>, e: ProfileEnd): number {
 }
 /** Both ends on one side (chunk a2 builds these; a loop or two sides refuse on load). */
 export function oneSide(run: ProfileRun): run is { start: ProfileEnd; end: ProfileEnd } {
-  return !('loop' in run) && run.start.side.across === run.end.side.across && run.start.side.from === run.end.side.from;
+  return 'start' in run && run.start.side.across === run.end.side.across && run.start.side.from === run.end.side.from;
 }
 /** The stored order (P11): End to end min → max (P3); a station run with start before end along `travelSign`. A run with
  *  ends on two sides is never re-ordered (Q16: it travels from Start to Stop as stored). */
@@ -306,7 +306,8 @@ const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
  * is unchanged apart from `face` (chunk a2 builds station runs).
  */
 export function mirrorProfile(p: ProfileCut, d: Dimension): ProfileCut {
-  if ('loop' in p.run) return d === 'thickness' ? { ...p, face: flip(p.face) } : p;
+  // fu 1150 (b): a run round an opening mirrors as All round does (the curve keeps its id; only the face can flip).
+  if (!('start' in p.run)) return d === 'thickness' ? { ...p, face: flip(p.face) } : p;
   if (d === 'thickness') return { ...p, face: flip(p.face), run: endToEnd(p.run) ? p.run : { start: p.run.end, end: p.run.start } };
   const side = (s: ProfileSide): ProfileSide => (s.across === d ? { ...s, from: flip(s.from) } : s);
   if (endToEnd(p.run)) return { ...p, run: { start: { ...p.run.start, side: side(p.run.start.side) }, end: { ...p.run.end, side: side(p.run.end.side) } } };
@@ -363,7 +364,7 @@ function tongueLength(p: Pick<ProfileCut, 'size' | 'depth'>): number {
 }
 
 /** A run with at least one station end (a stop): the only run a ramp may stand on (ramp stops spec D7). */
-const hasStation = (run: ProfileCut['run']): boolean => !('loop' in run) && (!('through' in run.start) || !('through' in run.end));
+const hasStation = (run: ProfileCut['run']): boolean => 'start' in run && (!('through' in run.start) || !('through' in run.end));
 
 /**
  * `p` with `runout` kept only where it is legal (ramp stops spec D7): a chamfer whose run has a station end. The store's
@@ -386,7 +387,7 @@ function runoutLegal(p: Pick<ProfileCut, 'kind' | 'run'> & { runout?: unknown })
  *  Angles chamfer's wood, so authoring refuses it (an ADDED fault) and a stored one is noted; it never changes a build — it
  *  is decided on the SHAPE (`isSwept`), so a swept-shaped run never has it and no fallback (`fallsBack`, `stopFallsBack`)
  *  or swept build (`builtSwept`) ever reads it, and a view curve builds whatever its faults. */
-export type ProfileFault = { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
+export type ProfileFault = { kind: 'no-opening' } | { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
 /** A one-side run's extent along its side, End to end included ([0, L]); null for a run chunk a2 does not build. */
 function extentOf(board: Pick<Board, Dimension>, p: ProfileCut): [number, number] | null {
   if (!oneSide(p.run)) return null;
@@ -561,27 +562,33 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
     const station = (e: ProfileEnd) => !('through' in e) && (endPos(board, e) <= 0 || endPos(board, e) >= L);
     const [lo, hi] = extentOf(board, p)!;
     stopOff = station(run.start) || station(run.end) || lo >= hi;
-  } else if (!('loop' in p.run)) {
+  } else if ('start' in p.run) {
     // b2, a run with ends on two sides: a station at or past an end of its side (a2's rule), or off its side's stretch; an
     // inconsistent through end (Q17); or — the outline traced — no path (the two ends one point, or a walk re-entering a
     // side: Q16 as ruled, M-d).
-    const run = p.run as { start: ProfileEnd; end: ProfileEnd };
+    const run = p.run as unknown as { start: ProfileEnd; end: ProfileEnd };
     const outline = faceOutline(stored);
     const atEnd = (e: ProfileEnd) => !('through' in e) && (endPos(board, e) <= 0 || endPos(board, e) >= board[runDim(e.side)]);
     const offStretch = (e: ProfileEnd) => !('through' in e) && !!outline && !stationPoint(stored, outline, e.side, endPos(board, e));
     stopOff = atEnd(run.start) || atEnd(run.end) || !throughConsistent(p) || offStretch(run.start) || offStretch(run.end)
       || (!!outline && profilePath(stored, p, popts) === null);
   }
-  if (swept) {
+  // fu 1150 (b) (opening profiles spec O6): a run round an opening whose curve is no longer a through handhold or cut-out
+  // (recessed, faulted, or another form) builds nothing and says so; nothing else is judged of its shape.
+  const noOpening = 'around' in p.run && !openingCurve(stored, p.run.around);
+  if (noOpening) out.push({ kind: 'no-opening' });
+  if (swept && !noOpening) {
     const [reach, depth] = reachDepth(p);
     const path = profilePath(stored, p, popts);
     // b2 (Q13): the skeleton reads the JUDGED path (each stop's end-chord zone); for a loop or End to end it is the path.
-    const b2 = !('loop' in p.run) && !endToEnd(p.run);
+    const b2 = 'start' in p.run && !endToEnd(p.run);
     const judged = b2 && path ? profilePath(stored, p, { ...popts, snap: true }) : path;
     // b1 Task 3: a path whose plan chain cannot be built has no wood to build (runs-off); one whose skeleton swallows an
     // END chord before the reach is too tight (the skeleton's null, never a throw).
     const chain = judged ? planChain(stored, judged, p.face) : null;
-    const runsOff = (!path && !stopOff) || (!!judged && !chain) || reach > Math.min(board.length, board.width) / 2 || depth > board.thickness;
+    // fu 1150 (b) (O6): round an opening, the band (at the built reach) must stay strictly inside the face outline.
+    const waveOut = 'around' in p.run && !!chain && !bandInside(stored, chain, bandReach(keptSection(stored, p)));
+    const runsOff = (!path && !stopOff) || (!!judged && !chain) || waveOut || reach > Math.min(board.length, board.width) / 2 || depth > board.thickness;
     if (runsOff) out.push({ kind: 'runs-off' });
     // R10/B5 on the PATH's arcs only (Q15); b2 (the Task 2 review, I2): a stop never silently builds nothing — a path whose
     // judged or built path is null (the zone moved both ends onto one vertex) is too tight.
@@ -638,6 +645,15 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
 /** Whether the path's offset survives to the reach (the skeleton's null is too tight), memoised per part object on the
  *  chain's content: Q10's two phases judge one stop's path twice, usually the same path (b2 Task 3, Step 5b). */
 const skeletonMemo = new WeakMap<object, Map<string, boolean>>();
+/** fu 1150 (b) (O6): a run round an opening — its offset front at `reach` lies strictly inside the face outline (a front
+ *  touching the outline would leave no wall). */
+function bandInside(board: Pick<Board, Dimension | 'curves'>, chain: NonNullable<ReturnType<typeof planChain>>, reach: number): boolean {
+  const outline = faceOutline(board);
+  const sk = pathSkeleton(chain.chords, true, reach);
+  if (!outline || !sk) return false;
+  const pts = outline.chords.map((c) => c.a);
+  return sk.wave.every((q) => inPolygonClosed(pts, q) && outline.chords.every((c) => distToSegment(q, c.a, c.b) > CURVE_EPS));
+}
 function skeletonFits(board: object, chain: NonNullable<ReturnType<typeof planChain>>, reach: number): boolean {
   let m = skeletonMemo.get(board);
   if (!m) { m = new Map(); skeletonMemo.set(board, m); }
