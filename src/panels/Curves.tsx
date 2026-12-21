@@ -7,10 +7,10 @@ import {
 } from '../document/document';
 import type { Board, CurveCut, CurveKindChoice, CutFrom, Dimension } from '../document/document';
 import { curveFaultText, curveLine } from '../document/curveText';
-import { FREE_OFFSETS_MAX, defaultFree, defaultHandhold, freeCurve, freeFields, handholdCurve, handholdFields, mirrorCurveCut, tracedCurve, tracedTwin, type FreeFields, type HandholdFields } from '../document/curves';
+import { FREE_OFFSETS_MAX, defaultFree, defaultHandhold, defaultRecess, freeCurve, freeFields, handholdCurve, handholdFields, mirrorCurveCut, tracedCurve, tracedTwin, type FreeFields, type HandholdFields } from '../document/curves';
 import { bowOnRun, bowPlace, cornerOnRun, curveAsOnRun, defaultBowOnRun, defaultCornerOnRun, defaultCornersOnRun } from '../document/curvePlace';
 import { clearPlacement, jointDims } from '../document/jointOverlap';
-import { edgeName, endWord } from '../document/holeText';
+import { edgeName, endWord, faceOptionText } from '../document/holeText';
 import { formatLength } from '../units/length';
 import { DimensionField } from './DimensionField';
 import { Popover } from './Popover';
@@ -93,9 +93,10 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   const hold = arch || bow || corner || free ? null : handholdFields(curve);
   /** fu 1146 (b) (handholds spec H4): a handhold edit's own refusal first (longer than wide; the field itself refuses a width
    *  of zero), then the curve's. */
-  const holdField = (next: HandholdFields, control: Control): string | undefined =>
+  const holdField = (next: HandholdFields, control: Control, recess: CurveCut['recess'] | null = curve.recess ?? null): string | undefined =>
     (!(next.length > next.width) ? 'A handhold is longer than it is wide — make the Slot length more than the Slot width first.' : null)
-    ?? field(handholdCurve(next), control);
+    // fu 365 (recesses spec R9): every edit keeps the recess (or the Cut select's new one); absent, it runs through.
+    ?? field({ ...handholdCurve(next), ...(recess ? { recess } : {}) }, control);
   /** An offsets edit: its own refusal first (F3), then the curve's. */
   const freeField = (next: FreeFields, control: Control): string | undefined => freeOffsetsRefusal(next) ?? field(freeCurve(next), control);
   const kind = deriveCurveKind(curve, board);
@@ -148,7 +149,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   }, [board, curve]);
   const twinFields = twin ? archFields(twin) ?? freeFields(twin) : null;
   const traceEdge = edgeName({ dim: curve.through, side: twinFields?.side ?? shaped?.side ?? 'min' });
-  const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : free ? 'Free curve' : hold ? 'Handhold' : 'Curve cut';
+  const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : free ? 'Free curve' : hold ? (curve.recess ? 'Recess' : 'Handhold') : 'Curve cut';
 
   const throughSelect = (onThrough: (to: Dimension) => void) => (
     <div className="field">
@@ -286,6 +287,29 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
         <DimensionField label="Inset" value={hold.inset} min={0} units={units} onCommit={(inset) => holdField({ ...hold, inset }, 'Inset')} />
         <DimensionField label="Slot length" value={hold.length} units={units} onCommit={(length) => holdField({ ...hold, length }, 'Slot length')} />
         <DimensionField label="Slot width" value={hold.width} units={units} onCommit={(width) => holdField({ ...hold, width }, 'Slot width')} />
+        {/* fu 365 (recesses spec R9): right through, or a recess routed to a depth from one face. */}
+        <div className="field">
+          <label htmlFor={`curve-cut-${curve.id}`}>Cut</label>
+          <select id={`curve-cut-${curve.id}`} className="input" value={curve.recess ? 'recess' : 'through'} onChange={(e) => {
+            const r = holdField(hold, 'Depth', e.target.value === 'recess' ? { face: 'max', depth: Math.min(0.25, board[curve.through] / 3) } : null);
+            if (r) setError(r);
+          }}>
+            <option value="through">Right through</option>
+            <option value="recess">Recess</option>
+          </select>
+        </div>
+        {curve.recess && (
+          <div className="field">
+            <label htmlFor={`curve-face-${curve.id}`}>Face</label>
+            <select id={`curve-face-${curve.id}`} className="input" value={curve.recess.face} onChange={(e) => {
+              const r = holdField(hold, 'Depth', { ...curve.recess!, face: e.target.value as CutFrom });
+              if (r) setError(r);
+            }}>
+              {(['min', 'max'] as const).map((s) => <option key={s} value={s}>{faceOptionText(curve.through, s)}</option>)}
+            </select>
+          </div>
+        )}
+        {curve.recess && <DimensionField label="Depth" value={curve.recess.depth} units={units} onCommit={(depth) => holdField(hold, 'Depth', { ...curve.recess!, depth })} />}
       </div>
     );
   }
@@ -351,6 +375,7 @@ export function Curves({ board }: { board: Board }) {
     const freeC = placed(one(defaultFree(board)));
     const holdC = one(defaultHandhold(board));
     const holdF = holdC ? handholdFields(holdC[0]!) : null;
+    const recC = one(defaultRecess(board));
     return [
       ...(fits(arch) ? [{ label: 'Arch', detail: 'An arch along the width min side', run: () => setError(addCurves(board.id, arch)) }] : []),
       ...(fits(notch) ? [{ label: 'Half-round notch', detail: `A half circle ${formatLength(2, units)} wide, centred`, run: () => setError(addCurves(board.id, notch)) }] : []),
@@ -361,6 +386,8 @@ export function Curves({ board }: { board: Board }) {
       ...(fits(freeC) ? [{ label: 'Free curve', detail: 'A curve through offsets along the width min side', run: () => setError(addCurves(board.id, freeC)) }] : []),
       // fu 1146 (b) (handholds spec H5): a slot with round ends, centred on the face, through the thickness.
       ...(fits(holdC) && holdF ? [{ label: 'Handhold', detail: `A ${formatLength(holdF.length, units)} × ${formatLength(holdF.width, units)} slot through the thickness, centred`, run: () => setError(addCurves(board.id, holdC)) }] : []),
+      // fu 365 (recesses spec R10): the same slot routed to a depth in the thickness max face.
+      ...(fits(recC) && holdF && recC ? [{ label: 'Recess', detail: `A ${formatLength(holdF.length, units)} × ${formatLength(holdF.width, units)} recess, ${formatLength(recC[0]!.recess!.depth, units)} deep in the thickness max face, centred`, run: () => setError(addCurves(board.id, recC)) }] : []),
     ];
   }, [board, units, addCurves, bandTypes]);
   const shown = board.curves;

@@ -22,7 +22,7 @@ export const SPLINE_CHORDS_MAX = 96;
  * (invariant 40's pattern): a new `CurveCut` field fails `tsc` here, and in FIELD_TEXT below, until it is listed.
  */
 export const CURVE_FIELDS = {
-  through: true, uFrom: true, vFrom: true, start: true, segments: true,
+  through: true, uFrom: true, vFrom: true, start: true, segments: true, recess: true,
 } as const satisfies Record<Exclude<keyof CurveCut, 'id'>, true>;
 export const CURVE_KEYS = Object.keys(CURVE_FIELDS) as (keyof typeof CURVE_FIELDS)[];
 
@@ -37,6 +37,7 @@ const FIELD_TEXT: { [K in keyof typeof CURVE_FIELDS]: (v: CurveCut[K]) => string
   through: (v) => v, uFrom: (v) => v, vFrom: (v) => v,
   start: (v) => `${num(v[0])},${num(v[1])}`,
   segments: (v) => v.map(segText).join(' '),
+  recess: (v) => (v ? `recess:${v.face},${num(v.depth)}` : ''),
 };
 
 /** VIEW-ONLY (P18): a stopped profile's extent along `through` in the geometry view; never stored, never validated.
@@ -46,19 +47,35 @@ const FIELD_TEXT: { [K in keyof typeof CURVE_FIELDS]: (v: CurveCut[K]) => string
  *  section scaled down to the arris beyond each stop (`runout.ts`); set only by `profileSpan`. Absent: the router's run-out.
  *  `tongue` (fu 1134 (a), lamb's tongue spec T5): with `ramp`, the stops are LAMB'S TONGUES of that length — the scale an ogee,
  *  (1 + cos πu) / 2, not 1 − u; set only by `profileSpan`. Every ramp reader reads a tongue as a ramp; only the shape asks. */
-export interface CurveSpan { lo: number; hi: number; stopLo: boolean; stopHi: boolean; square?: true; ramp?: number; tongue?: true }
+export interface CurveSpan { lo: number; hi: number; stopLo: boolean; stopHi: boolean; square?: true; ramp?: number; tongue?: true; recess?: true }
 export type ViewCurve = CurveCut & { span?: CurveSpan };
 export const spanOf = (c: Omit<CurveCut, 'id'>): CurveSpan | undefined => (c as ViewCurve).span;
 /** A view curve whose stops are square walls with no run-out (`CurveSpan.square`: a round tenon's waste). Every reader of a
  *  span that would apply a profile's run-out (its reach, its revolved waste, its faces' names) asks this first. */
 export const squareSpan = (c: Omit<CurveCut, 'id'>): boolean => spanOf(c)?.square === true;
+/** fu 365 (recesses spec R4): a JOINT's waste (a round tenon's or a dovetail's square span), which the hole and snap readers
+ *  skip; a stored recess's span (`recess`) is square too but is a curve to the user, judged and snapped like one. */
+export const jointSpan = (c: Omit<CurveCut, 'id'>): boolean => squareSpan(c) && spanOf(c)?.recess !== true;
+
+/** fu 365 (recesses spec R3): THE place a stored recess becomes geometry — its view curve with a square span from its face,
+ *  marked `recess`. A curve with no recess is returned as it is (the same object). */
+export function recessView<C extends Omit<CurveCut, 'id'>>(board: Pick<Board, Dimension>, c: C): C & { span?: CurveSpan } {
+  if (!c.recess) return c;
+  const T = board[c.through];
+  const { face, depth } = c.recess;
+  const span: CurveSpan = face === 'max'
+    ? { lo: T - depth, hi: T, stopLo: true, stopHi: false, square: true, recess: true }
+    : { lo: 0, hi: depth, stopLo: false, stopHi: true, square: true, recess: true };
+  return { ...c, span };
+}
 
 /** One curve's comparable value, exact, in CURVE_KEYS order (the cut list's grouping and geometryKey read it). A view
  *  curve's span (P18) is appended; a curve with none keeps its value byte for byte. */
 export function curveValues(c: Omit<CurveCut, 'id'>): string {
-  const base = CURVE_KEYS.map((k) => (FIELD_TEXT[k] as (v: unknown) => string)(c[k])).join('|');
+  // fu 365: `recess` is the last key and only appended when present, so every through curve's value is byte for byte as before.
+  const base = CURVE_KEYS.filter((k) => k !== 'recess' || c.recess !== undefined).map((k) => (FIELD_TEXT[k] as (v: unknown) => string)(c[k])).join('|');
   const span = spanOf(c);
-  return span ? `${base}|span:${num(span.lo)},${num(span.hi)},${span.stopLo ? 1 : 0},${span.stopHi ? 1 : 0}${span.square ? ',square' : ''}${span.ramp !== undefined ? `,ramp:${num(span.ramp)}` : ''}${span.tongue ? ',tongue' : ''}` : base;
+  return span ? `${base}|span:${num(span.lo)},${num(span.hi)},${span.stopLo ? 1 : 0},${span.stopHi ? 1 : 0}${span.square ? ',square' : ''}${span.ramp !== undefined ? `,ramp:${num(span.ramp)}` : ''}${span.tongue ? ',tongue' : ''}${span.recess ? ',recess' : ''}` : base;
 }
 
 /** Exact equality on every CURVE_FIELDS field (stored values, invariant 18). */
@@ -70,7 +87,7 @@ export function sameCurve(a: Omit<CurveCut, 'id'>, b: Omit<CurveCut, 'id'>): boo
 export function copyCurve(c: CurveCut): CurveCut {
   return { ...c, start: [c.start[0], c.start[1]], segments: c.segments.map((s) => (s.type === 'spline'
     ? { ...s, to: [s.to[0], s.to[1]], through: s.through.map((p) => [p[0], p[1]] as [number, number]) }
-    : { ...s, to: [s.to[0], s.to[1]] }) as CurveSegment) };
+    : { ...s, to: [s.to[0], s.to[1]] }) as CurveSegment), ...(c.recess ? { recess: { ...c.recess } } : {}) };
 }
 
 /**
@@ -716,7 +733,7 @@ export function wasteOnSegment(segs: readonly LocalSeg[], a: P2, b: P2): number 
   return inside;
 }
 
-export type CurveFaultKind = 'runs-off' | 'cuts-through' | 'crosses-itself';
+export type CurveFaultKind = 'runs-off' | 'cuts-through' | 'crosses-itself' | 'too-deep';
 export interface CurveFault { kind: CurveFaultKind; edge?: { dim: Dimension; side: CutFrom } }
 
 /** The arc's points at 0°, 90°, 180°, 270° about its centre that lie on it: with its ends, its extremes in u and v. */
@@ -784,6 +801,8 @@ export function curveFaults(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id
   const out: CurveFault[] = [];
   const first = runsOffEdges(board, c)[0];
   if (first) out.push({ kind: 'runs-off', edge: first });
+  // fu 365 (recesses spec R5): a recess reaching the far face would cut through; kept, named.
+  if (c.recess && c.recess.depth >= board[c.through] - CURVE_EPS) out.push({ kind: 'too-deep' });
   // The boundary loop, parametrised from (0, 0) anticlockwise: the four sides as segments.
   const loop: [P2, P2][] = [[[0, 0], [U, 0]], [[U, 0], [U, V]], [[U, V], [0, V]], [[0, V], [0, 0]]];
   const samples: P2[] = [];
@@ -1098,6 +1117,11 @@ export function defaultHandhold(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'>
   if (!(length > width)) return null;
   return handholdCurve({ through: 'thickness', along: 'length', from: 'min', side: 'min', at: b.length / 2, inset: b.width / 2, length, width });
 }
+/** fu 365 (recesses spec R10) "Recess": the Handhold preset's slot, min(1/4", thickness / 3) deep in the thickness max face. */
+export function defaultRecess(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null {
+  const c = defaultHandhold(b);
+  return c ? { ...c, recess: { face: 'max', depth: Math.min(0.25, b.thickness / 3) } } : null;
+}
 /** "Half-round notch": 2" wide (rise 1), centred along the length. Null on a part under 2" long. */
 export function defaultNotch(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null { return notchAt(b, PRESET); }
 /** "Bow": the whole width min side, rise min(1/2", ¼ of the width) (P2: written at the edge's length). */
@@ -1110,9 +1134,9 @@ export function defaultCorners(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'>[
   return (['min', 'max'] as const).flatMap((uf) => (['min', 'max'] as const).map((vf) => cornerCurve({ through: 'thickness', uFrom: uf, vFrom: vf, radius: r })));
 }
 
-export type CurveKind = 'arch' | 'bow' | 'corner' | 'free' | 'handhold';
+export type CurveKind = 'arch' | 'bow' | 'corner' | 'free' | 'handhold' | 'recess';
 export function deriveCurveKind(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): CurveKind | null {
-  return archFields(c) ? 'arch' : bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : freeFields(c) ? 'free' : handholdFields(c) ? 'handhold' : null;
+  return archFields(c) ? 'arch' : bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : freeFields(c) ? 'free' : handholdFields(c) ? (c.recess ? 'recess' : 'handhold') : null;
 }
 
 /** The kinds a curve row's Kind select offers (fu 367); a notch is an Arch at rise = span / 2 exactly (the row's label rule). */
@@ -1162,7 +1186,7 @@ export function curveAs(kind: CurveKindChoice, c: Omit<CurveCut, 'id'>, b: Pick<
 
 /** A curve kind in words for a fault ("hole 3 runs into the arch"); null is a curve no preset describes. Lives here, not in
  *  curveText.ts, which imports holeText (an import cycle otherwise). */
-export const curveKindWord = (k: CurveKind | null) => (k === 'arch' ? 'the arch' : k === 'bow' ? 'the bow' : k === 'corner' ? 'the rounded corner' : k === 'free' ? 'the free curve' : k === 'handhold' ? 'the handhold' : 'a curve cut');
+export const curveKindWord = (k: CurveKind | null) => (k === 'arch' ? 'the arch' : k === 'bow' ? 'the bow' : k === 'corner' ? 'the rounded corner' : k === 'free' ? 'the free curve' : k === 'handhold' ? 'the handhold' : k === 'recess' ? 'the recess' : 'a curve cut');
 
 const flipFrom = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 
@@ -1170,7 +1194,8 @@ const flipFrom = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
  *  `vFrom` when v is, nothing when `d` is `through` (the cut runs right through it). `side` is defined on stored numbers,
  *  which do not change, so it is untouched; `localSegments` flips it where the mapping reflects. Its own inverse. */
 export function mirrorCurveCut(c: CurveCut, d: Dimension): CurveCut {
-  if (d === c.through) return c;
+  // fu 365 (recesses spec R12, inv 44): along `through` only a recess has a side to flip.
+  if (d === c.through) return c.recess ? { ...c, recess: { ...c.recess, face: flipFrom(c.recess.face) } } : c;
   const [u] = uvDims(c.through);
   return d === u ? { ...c, uFrom: flipFrom(c.uFrom) } : { ...c, vFrom: flipFrom(c.vFrom) };
 }

@@ -5,7 +5,7 @@ import { withMates } from './camBolt';
 import { honouredHoles, openNotch } from './holeFaults';
 import { holePrism, holeRowValues, HOLE_SEGMENTS, type Hole, type Plane } from './holes';
 import { angleCutValues, keptHalfSpace, type V3 } from './angleCuts';
-import { curveOutline, curvePlan, curveValues, smoothLines, spanOf, splitPieces, uvDims, type ViewCurve } from './curves';
+import { curveOutline, curvePlan, curveValues, recessView, smoothLines, spanOf, splitPieces, uvDims, type ViewCurve } from './curves';
 import { profileSection, runoutPieces, stopRampPieces, stopRunoutPieces } from './runout';
 import { DIMENSION_ORDER } from './geometry';
 import { unionOutline } from './outline';
@@ -268,8 +268,10 @@ function buildBodies(board: Board, opts?: { events?: boolean; skipKerf?: (tenonI
   // Curves (curves spec §3.2): each curve's waste leaves every body convex — clipped by the chords' kept half-planes when
   // the wood left is convex (P6), else split along the waste's convex pieces. A body no curve reaches keeps its object,
   // so its `box` survives (invariant 48's box path). Caps on an arc chord carry the curve's id.
-  for (const c of board.curves) {
-    if (skip && c.through === 'thickness' && skip.has(c.id)) continue;
+  for (const stored of board.curves) {
+    if (skip && stored.through === 'thickness' && skip.has(stored.id)) continue;
+    // fu 365 (recesses spec R3): a stored recess is built as its square-span view curve.
+    const c = recessView(board, stored);
     if (spanOf(c)) {
       const pieces = stoppedPieces(board, c);
       bodies = bodies.flatMap((body) => subtractPieces(body.faces, pieces, c.id)

@@ -202,6 +202,11 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
   }
   // fu 1146 (b) (handholds spec H6): the size, the centre by a tape and a square, then the shop order (bore each end, saw between).
   const hold = handholdFields(c);
+  // fu 365 (recesses spec R11): a recess — its size, depth and face, its centre as a handhold's, then the shop order.
+  if (hold && c.recess) {
+    const edge = edgeName({ dim: other(c.through, hold.along), side: hold.side });
+    return `Recess ${f(hold.length)} × ${f(hold.width)}, ${f(c.recess.depth)} deep in the ${c.through} ${c.recess.face} face, centred ${f(hold.at)} from the ${hold.along} ${hold.from} ${endWord(hold.along)} and ${f(hold.inset)} in from ${edge}: rout with a ${f(hold.width)} straight bit between stops`;
+  }
   if (hold) {
     const edge = edgeName({ dim: other(c.through, hold.along), side: hold.side });
     return `Handhold ${f(hold.length)} × ${f(hold.width)}${through}, centred ${f(hold.at)} from the ${hold.along} ${hold.from} ${endWord(hold.along)} and ${f(hold.inset)} in from ${edge}: bore each end with a ${f(hold.width)} bit, saw between`;

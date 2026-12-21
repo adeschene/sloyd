@@ -1,6 +1,6 @@
 import { keptHalfSpace, type V3 } from './angleCuts';
 import { partGeometry } from './bodies';
-import { localSegments, spanOf, squareSpan, uvDims } from './curves';
+import { jointSpan, localSegments, recessView, spanOf, uvDims } from './curves';
 import { builtTenons, onTenonSurface, shoulderAt } from './roundTenons';
 import { builtDovetails, dovetailCorners } from './dovetails';
 import type { P2 } from './curves';
@@ -405,9 +405,11 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
   // offered (its centre keeps the hole-centre exception). Judged only when the view builds a swept profile, so every other
   // part's marks are byte for byte as before.
   const swept = board.profiles.length > 0 && builtSwept(board).length > 0;
-  for (const c of board.curves) {
+  for (const stored of board.curves) {
+    // fu 365 (recesses spec R4, R7): a stored recess snaps through its view (its open face, its ends at the floor).
+    const c = recessView(board, stored);
     // A round tenon's view curves (round tenons spec §7) are not curves to the user: its own two points follow.
-    if (squareSpan(c)) continue;
+    if (jointSpan(c)) continue;
     const [u, v] = uvDims(c.through);
     const inFace = (q: P2) => q[0] >= -1e-9 && q[0] <= board[u] + 1e-9 && q[1] >= -1e-9 && q[1] <= board[v] + 1e-9;
     for (const s of localSegments(board, c)) {

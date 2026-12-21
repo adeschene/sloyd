@@ -138,6 +138,7 @@ function curveText(c: CurveCut, b: Board, units: Units, collapsed: boolean): str
   if (free) return `Free curve, ${f(free.span)} span, offsets ${free.offsets.map((o) => `${f(o.depth)} at ${f(o.at - free.start)}`).join(', ')}`;
   // fu 1146 (b) (handholds spec H6): a key carries no position.
   const hold = handholdFields(c);
+  if (hold && c.recess) return `Recess, ${f(hold.length)} × ${f(hold.width)}, ${f(c.recess.depth)} deep`;
   if (hold) return `Handhold, ${f(hold.length)} × ${f(hold.width)}`;
   return `Curve: ${segmentWords(c)}`;
 }
