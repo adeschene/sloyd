@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, partGeometry } from './document';
 import type { Board, CurveCut, ProfileCut } from './types';
-import { cutoutCurve, type CutoutFields } from './curves';
-import { profileFaults } from './profiles';
+import { archCurve, cutoutCurve, type CutoutFields } from './curves';
+import { fallbackCause, geometryBoard, profileFaults, stopFallsBack } from './profiles';
 import { bodyVolume } from './bodies';
 import { profileFaultNote, profileFaultText, runsStraightNote } from './curveText';
 import { curveEditRefusal, profileAddRefusal, profileRefusal, PROFILE_REFUSAL } from '../panels/curveRefusal';
@@ -48,8 +48,25 @@ describe('bands round two different openings (fu 1166 (a))', () => {
   });
   it('corner to corner is judged on the rounded fronts, not their boxes', () => {
     // The boxes grown by 1/4" overlap by 0.1" each way; the fronts' rounded corners are well apart.
-    const diag = cut({ at: 7 + 0.4 + 1, inset: 4 + 0.4 + 0.5, length: 2, width: 1, radius: 0.5 }, 'k');
-    expect(kinds(part([cut({}, 'h'), diag], [run('p'), k()]))).toEqual([]);
+    const diag = cut({ at: 7 + 0.4 + 1, inset: 4 + 0.4 + 0.5, length: 2, width: 1, radius: 0.45 }, 'k');
+    const b = part([cut({}, 'h'), diag], [run('p'), k()]);
+    expect(kinds(b)).toEqual([]);
+    expect(kinds(b, 'q')).toEqual([]);
+    const nearer = part([cut({}, 'h'), cut({ at: 7 + 0.05 + 1, inset: 4 + 0.05 + 0.5, length: 2, width: 1, radius: 0.45 }, 'k')], [run('p'), k()]);
+    expect(kinds(nearer)).toEqual(['meets-profile']);
+  });
+  it('near a corner both ways round agree, at every gap (either one alone may hold the separating line)', () => {
+    let met = 0;
+    // Round each pair's own touching gap: (0.5 + r + g)·√2 = 0.5 + 0.25 + r + size.
+    for (let i = -40; i <= 40; i++) for (const [r, size] of [[0.45, 0.25], [0.25, 0.125], [0.25, 0.25]] as const) {
+      const g = (0.75 + r + size) / Math.SQRT2 - 0.5 - r + i / 5000;
+      const b = part([cut({}, 'h'), cut({ at: 7 + g + 1, inset: 4 + g + 0.5, length: 2, width: 1, radius: r }, 'k')], [run('p'), k({ size })]);
+      const [one, two] = [kinds(b), kinds(b, 'q')];
+      expect(two, `gap ${g}, radius ${r}`).toEqual(one);
+      if (one.length) met++;
+    }
+    expect(met).toBeGreaterThan(0);
+    expect(met).toBeLessThan(81 * 3);
   });
   it('opposite faces never meet', () => {
     const b = part([cut({}, 'h'), past(0.375)], [run('p'), k({ face: 'min' })]);
@@ -76,6 +93,27 @@ describe('a band round an opening against an edge profile (fu 1166 (b))', () => 
   it('an edge profile stopped short of the opening does not reach it', () => {
     expect(kinds(part([near(0.375)], [run('p'), edge({}, 8, 14)]))).toEqual([]);
     expect(kinds(part([near(0.375)], [run('p'), edge({}, 6, 14)]))).toEqual(['meets-profile']);
+  });
+  it('a short stopped one opposite the middle of the opening\'s straight side is met', () => {
+    expect(kinds(part([near(0.375)], [run('p'), edge({}, 4.5, 5.5)]))).toEqual(['meets-profile']);
+  });
+  it("the edge profile's own reach is the one measured from the edge", () => {
+    expect(kinds(part([near(0.4)], [run('p'), edge({ size: 0.125 })]))).toEqual([]);
+    expect(kinds(part([near(0.35)], [run('p'), edge({ size: 0.125 })]))).toEqual(['meets-profile']);
+  });
+  const bite = (r: number): CurveCut => ({ ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 5 - r, span: 2 * r, rise: r }), id: 'n' });
+  it('a stop too tight for a notch runs straight past it, and is judged where it is cut', () => {
+    const b = part([near(0.6), bite(0.2)], [run('p'), edge({}, 1, 14)]);
+    expect(stopFallsBack(b, b.profiles[1]!)).toBe(true);
+    expect(kinds(b)).toEqual([]);          // following, it would pass 0.15" from the band at the notch's crown
+  });
+  it('a stop that would meet the band only by following its notch runs straight, and says why', () => {
+    const b = part([near(0.9), bite(0.5)], [run('p'), edge({}, 1, 14)]);
+    expect(kinds(b)).toEqual([]);
+    expect(stopFallsBack(b, b.profiles[1]!)).toBe(true);
+    expect(fallbackCause(geometryBoard(b).curves.find((c) => c.id === 'q')!)).toBe('meets-profile');
+    const far = part([near(1.2), bite(0.5)], [run('p'), edge({}, 1, 14)]);
+    expect(stopFallsBack(far, far.profiles[1]!)).toBe(false);
   });
   it('an All round profile is judged on every edge', () => {
     const loop = run('q', { run: { loop: true } } as unknown as Partial<ProfileCut>);
