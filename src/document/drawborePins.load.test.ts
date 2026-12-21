@@ -86,8 +86,8 @@ describe('schema 57: drawbore pins on a rect tenon and a mortise (fu 711)', () =
     expect(JSON.stringify(a)).toBe(JSON.stringify(load({}, 57)));
   });
   it('a file at 60 is refused (the gate: a 56 build refused a 57 file the same way)', () => {
-    expect(() => load({ t: TENON_PIN, m: MORTISE_PIN }, 84)).toThrow(DocumentError);
-    expect(() => load({}, 84)).toThrow(/newer version of Sloyd/i);
+    expect(() => load({ t: TENON_PIN, m: MORTISE_PIN }, 85)).toThrow(DocumentError);
+    expect(() => load({}, 85)).toThrow(/newer version of Sloyd/i);
   });
   it("the values strings: a pin-free entry's string is unchanged, and each pin key tells two entries apart", () => {
     const { id: _t, ...t } = { ...TENON };
@@ -251,7 +251,7 @@ describe('schema 58: a PAIR of pins, `pinSpacing` on both halves (two pins spec 
     const v57 = load({ t: { ...TENON_PIN, pinOffset: 0.5 }, m: { ...MORTISE_PIN, pinOffset: 0.5 } }, 57);
     expect(v57.version).toBe(84);
     expect(JSON.stringify(v57)).toBe(JSON.stringify(load({ t: { ...TENON_PIN, pinOffset: 0.5 }, m: { ...MORTISE_PIN, pinOffset: 0.5 } }, 58)));
-    expect(() => load({ t: { ...TENON_PIN, pinSpacing: 1 }, m: { ...MORTISE_PIN, pinSpacing: 1 } }, 84)).toThrow(/newer version of Sloyd/i);
+    expect(() => load({ t: { ...TENON_PIN, pinSpacing: 1 }, m: { ...MORTISE_PIN, pinSpacing: 1 } }, 85)).toThrow(/newer version of Sloyd/i);
   });
 });
 
@@ -318,6 +318,6 @@ describe('schema 59: a STAGGERED pair, `pinStagger` on both halves (pin stagger 
     const v58 = load({ t: PAIR_T, m: PAIR_M }, 58);
     expect(v58.version).toBe(84);
     expect(JSON.stringify(v58)).toBe(JSON.stringify(load({ t: PAIR_T, m: PAIR_M }, 59)));
-    expect(() => load({ t: { ...PAIR_T, pinStagger: 0.25 }, m: { ...PAIR_M, pinStagger: 0.25 } }, 84)).toThrow(/newer version of Sloyd/i);
+    expect(() => load({ t: { ...PAIR_T, pinStagger: 0.25 }, m: { ...PAIR_M, pinStagger: 0.25 } }, 85)).toThrow(/newer version of Sloyd/i);
   });
 });

@@ -10,6 +10,8 @@ import type { ProfileCut } from './types';
 import { refusalFor } from '../panels/curveRefusal';
 import { IMPERIAL } from '../units/length';
 import { buildDiagrams } from './diagram';
+import { drawView, FRONT, ISO, SIDE, TOP } from './drawing';
+import { profileSilhouettes } from './curveDrawing';
 import { bodyVolume } from './bodies';
 import { unmatchedEdges } from './featuredJointFixtures';
 
@@ -166,5 +168,22 @@ describe('every reader takes a round floor', () => {
       profiles: [{ id: 'p', face: 'max', kind: 'roundover', size: 0.125, fillet: 0, facing: 'face', run: { around: 'h' } }] });
     expect(() => buildDiagrams(b, IMPERIAL)).not.toThrow();
     expect(unmatchedEdges(b).unmatched).toBe(0);
+  });
+});
+
+describe('the drawings take a round floor (dev check 2026-12-21: Plans threw)', () => {
+  // A cove's suppressed seams are not a profile's joins: profileSilhouettes read one and found no profile (a null .curve).
+  const floored = (profiles: Board['profiles'] = []) => createBoard({ id: 'e', name: 'P', length: 16, width: 6, thickness: T,
+    curves: [{ ...rec(cutoutCurve({ ...cut(4, 2, 0.25), at: 11 })!, 'max', 0.5, 0.25), id: 'h' }, { ...rec(handholdCurve({ ...hold(4, 1), at: 4 })!, 'max', 0.5, 0.5), id: 'g' }], profiles });
+  it('every view draws, plain and sectioned, with no profile and with a mouth profile', () => {
+    for (const b of [floored(), floored([{ id: 'p', face: 'max', kind: 'roundover', size: 0.125, fillet: 0, facing: 'face', run: { around: 'h' } }])]) {
+      for (const v of [FRONT, SIDE, TOP, ISO]) {
+        expect(() => drawView([b], v)).not.toThrow();
+        expect(() => drawView([b], v, undefined, { hiddenLines: true })).not.toThrow();
+      }
+    }
+  });
+  it('profileSilhouettes reads only the profile', () => {
+    expect(profileSilhouettes(floored(), [0.3, 0.5, 0.8])).toEqual([]);
   });
 });

@@ -34,7 +34,7 @@ describe('schema 64: the stored plug (spec §2)', () => {
     const h = (migrateDocument(raw(ROW, 63)).boards[0] as Board).holes[0]!;
     expect('plug' in h).toBe(false);
   });
-  it('a v65 file is refused', () => expect(() => migrateDocument(raw(PLUGGED, 84))).toThrow(/newer version/));
+  it('a v65 file is refused', () => expect(() => migrateDocument(raw(PLUGGED, 85))).toThrow(/newer version/));
   it('a plugged row is not the same row as an unplugged one', () => expect(holeRowValues(PLUGGED)).not.toEqual(holeRowValues(ROW)));
 });
 

@@ -1473,8 +1473,9 @@ function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   const all: SmoothJoin[] = [];
   const edges = curvedEdges(board, b, all).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
   // A round rect tenon's suppressed facets are not a profile's joins (their one reader, `profileSilhouettes`, assumes a profile):
-  // its silhouettes come from its own stadium (`rectTenonDrawing.ts`).
-  const tenonFace = (f: BodyFace) => f.rtenon !== undefined || f.ttenon !== undefined;
+  // its silhouettes come from its own stadium (`rectTenonDrawing.ts`). Nor are a round floor's (fu 1158 (a), `covePair`): it
+  // lies inside the stock below its mouth, and its round is tangent to walls and floor, so it has no silhouette of its own.
+  const tenonFace = (f: BodyFace) => f.rtenon !== undefined || f.ttenon !== undefined || f.cove !== undefined;
   const joins = all.some((j) => tenonFace(j.f1) || tenonFace(j.f2)) ? all.filter((j) => !tenonFace(j.f1) && !tenonFace(j.f2)) : all;
   if (joins.length > 0) joinsOf.set(b, deepFreeze(joins));
   return edges;

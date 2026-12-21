@@ -11,7 +11,7 @@ const loadPart = (over: object, version = CURRENT_VERSION) => migrateDocument(ra
 describe('schema 61: a stored glue-up (fu 556)', () => {
   it('CURRENT_VERSION is 61', () => expect(CURRENT_VERSION).toBe(84));
   it('a version  72 file is refused', () => {
-    expect(() => migrateDocument(raw({ boards: [part({})] }, 84))).toThrow(DocumentError);
+    expect(() => migrateDocument(raw({ boards: [part({})] }, 85))).toThrow(DocumentError);
   });
   it('{ strips: 4 } loads on a plain part', () => expect(loadPart({ glueUp: { strips: 4 } }).glueUp).toEqual({ strips: 4 }));
   it('{ strips: 4 } loads on a Shape', () => {

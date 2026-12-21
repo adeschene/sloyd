@@ -40,7 +40,7 @@ describe('schema 69: the stored open flag (spec §3, §8)', () => {
     const b = migrateDocument(raw({}, 70));
     expect(JSON.stringify({ ...a, version: 0 })).toBe(JSON.stringify({ ...b, version: 0 }));
   });
-  it('a 78 file is refused', () => expect(() => migrateDocument(raw({}, 84))).toThrow(/newer version/));
+  it('a 78 file is refused', () => expect(() => migrateDocument(raw({}, 85))).toThrow(/newer version/));
   it('is part of the row (inv 40): sameHoleRow and holeRowValues see it, key-name prefixed', () => {
     expect(sameHoleRow(ROW, OPEN)).toBe(false);
     const { id: _id, ...r } = OPEN;
