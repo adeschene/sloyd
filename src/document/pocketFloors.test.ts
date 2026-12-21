@@ -9,6 +9,7 @@ import { geometryBoard, profileFaults } from './profiles';
 import type { ProfileCut } from './types';
 import { refusalFor } from '../panels/curveRefusal';
 import { IMPERIAL } from '../units/length';
+import { buildDiagrams } from './diagram';
 import { bodyVolume } from './bodies';
 import { unmatchedEdges } from './featuredJointFixtures';
 
@@ -156,5 +157,14 @@ describe('snap points (spec F8): no marks on the floor of a round-floored recess
     const atFloor = (b: Board) => snapPointsFor(b).filter((p) => Math.abs(p.at[1]! - (T - 0.5)) < 1e-9 && p.kind === 'corner');
     expect(atFloor(part(rec(C2(), 'max', 0.5))).length).toBeGreaterThan(0);
     expect(atFloor(part(rec(C2(), 'max', 0.5, 0.25)))).toEqual([]);
+  });
+});
+
+describe('every reader takes a round floor', () => {
+  it('the part diagram and Plans build; the bodies are watertight with a mouth profile too', () => {
+    const b = createBoard({ id: 'e', name: 'P', length: 16, width: 6, thickness: T, curves: [{ ...rec(C2(), 'max', 0.5, 0.25), id: 'h' }],
+      profiles: [{ id: 'p', face: 'max', kind: 'roundover', size: 0.125, fillet: 0, facing: 'face', run: { around: 'h' } }] });
+    expect(() => buildDiagrams(b, IMPERIAL)).not.toThrow();
+    expect(unmatchedEdges(b).unmatched).toBe(0);
   });
 });
