@@ -14,6 +14,7 @@ import { IMPERIAL } from '../units/length';
 import { unmatchedEdges } from './featuredJointFixtures';
 import { PROFILE_REFUSAL, profileRefusal } from '../panels/curveRefusal';
 import { curveDrawEdges } from './curveDrawing';
+import { curvesCarried } from './curveWorld';
 import { buildDiagrams } from './diagram';
 
 // fu 1154 (a) (square corners spec): a 4" x 2" opening with SQUARE corners, centred on a 16 x 6 x 3/4 part.
@@ -149,6 +150,9 @@ describe('the kinds and words (spec S5)', () => {
     expect(deriveCurveKind(c.curves[0]!, c)).toBe('cutout');
     expect(deriveCurveKind(p.curves[0]!, p)).toBe('pocket');
     expect(curveKindWord('cutout')).toBe('the cut-out');
+    // Refine carries a part holding one (no design form, fu 322), as the rounded one.
+    expect(curvesCarried(c)).toBe(true);
+    expect(curvesCarried(p)).toBe(true);
   });
   it('the bench lines and the Plans keys say square corners and the shop order', () => {
     expect(curveLines(part(cutoutCurve(F)), IMPERIAL)).toEqual([
