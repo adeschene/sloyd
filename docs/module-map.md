@@ -1225,7 +1225,8 @@ src/
 │   │                     fu 1156 (c), (d) (opening runs meet spec R1, R2): two `{ around }` runs round ONE opening on one face are an
 │   │                     `overlap` (runs round different openings are never compared, the chord path skipped); `meets-opening` when the
 │   │                     band at the built reach (`bandReach(keptSection)`) reaches another opening open on the face (`bandMeets`: every
-│   │                     other inner loop through the thickness and every recess open on that face, closed containment both ways; touching meets)
+│   │                     other inner loop through the thickness and every recess open on that face, closed containment both ways; touching meets;
+│   │                     openingRunsMeet.test.ts)
 │   ├── profilePath.ts    THE place a run becomes a path (b1, spec §3.3): faceOutline (the rectangle with the through-thickness curves' chord
 │   │                     chains spliced in, each chord carrying its curve id and true arc), sideStretch (a side's chords; ends 'sharp' or
 │   │                     'arc'), profilePath (the path at the TANGENT POINT: every fault and decision reads it; ends through / station /
