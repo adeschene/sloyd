@@ -88,6 +88,31 @@ describe('a diagonal stretcher (fu 475)', () => {
   });
 });
 
+describe('a three-legged stool (fu 481)', () => {
+  // Legs at 90, 210 and 330 degrees on a 7 in circle: one pair square, the other two 30 degrees off a face.
+  const stool = (splay: number, square: boolean): SloydDocument => ({ ...createDocument(), boards: [90, 210, 330].map((a, i) => {
+    const c = Math.cos(a * Math.PI / 180);
+    const s = Math.sin(a * Math.PI / 180);
+    const k = Math.tan(splay * Math.PI / 180);
+    return leg(`${i}`, 7 * c - 0.875, 7 * s - 0.875, { length: 17, ...(splay ? { lean: { x: k * c, z: k * s, face: 'width' as const, ...(square ? { square: true as const } : {}) } } : {}) });
+  }) });
+  it.each([[0, 5 / 8], [6, 5 / 8], [10, 1 / 2]])('takes all three rungs, splayed %d degrees', (splay, diameter) => {
+    let doc = stool(splay, true);
+    const ids: string[] = [];
+    for (const [i, [a, b]] of ([['0', '1'], ['1', '2'], ['0', '2']] as const).entries()) {
+      const r = add(doc, a, b, { height: 5 + 1.5 * i, size: 7 / 8, diameter });
+      doc = r.doc;
+      ids.push(r.id);
+    }
+    for (const id of ids) expect(stretcherOf(worldParts(doc), part(doc, id))!.seated).toBe(true);
+    expect(ids.filter((id) => part(doc, id).swing !== undefined)).toHaveLength(2);
+    expect(overlaps(doc)).toEqual([]);
+  });
+  it('asks a twisted splay to be set square first', () => {
+    expect(stretcherPlan(stool(6, false), ['0', '1'], { height: 5, size: 7 / 8, diameter: 1 / 2 })).toMatch(/square to the sides first/);
+  });
+});
+
 describe('Fit again on a diagonal (spec D8a)', () => {
   const refit = (doc: SloydDocument, id: string) => {
     const p = refitPlan(doc, id);
