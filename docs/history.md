@@ -10295,4 +10295,7 @@ outer outline through `cover`, empty round an opening. No unit test had asked fo
 own chords; a test now asks for `edges` on both faces (red without the fix). The advisor's close-out then asked which copies
 mint fresh curve ids: Duplicate (and Copy in a row) did, and left the copy's run naming the source's curve, so the copy's
 roundover faulted and the next load dropped it; `copyBoard` now re-keys `around` (a store test, red without it). 28 tests,
-nine mutations red, full suite at `4ea3c731` 865 files / 22722 + 3 todo; browser 13/13. BUILT, not merged.
+nine mutations red, full suite at `4ea3c731` 865 files / 22722 + 3 todo; browser 13/13.
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `76252d2d`, `index-CrIrMzjE.js` (CSS
+unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
