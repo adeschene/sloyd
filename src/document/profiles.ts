@@ -1,7 +1,7 @@
 import type { AngleCut, Board, CurveCut, CurveSegment, CutFrom, Dimension, Dovetail, ProfileCut, ProfileEnd, ProfileKind, ProfileRun, ProfileSide, RoundTenon } from './types';
 import { builtTenons, tenonViewCurves } from './roundTenons';
 import { builtDovetails, dovetailViewCurves } from './dovetails';
-import { curveFaults, curveOutline, distToSegment, inPolygonClosed, sameCurve, spanOf, uvDims, CURVE_EPS, type CurveSpan, type ViewCurve } from './curves';
+import { curveFaults, curveOutline, distToSegment, inPolygonClosed, sameCurve, spanOf, uvDims, CURVE_EPS, type CurveSpan, type P2, type ViewCurve } from './curves';
 import { faceOutline, isSwept, openingCurve, profilePath, squareOpening, sideStretch, stationPoint, throughConsistent, type FaceOutline, type OutlineChord, type Opts as PathOpts } from './profilePath';
 import { BEARING } from './runout';
 import { pathSkeleton, planChain } from './skeleton';
@@ -387,7 +387,7 @@ function runoutLegal(p: Pick<ProfileCut, 'kind' | 'run'> & { runout?: unknown })
  *  Angles chamfer's wood, so authoring refuses it (an ADDED fault) and a stored one is noted; it never changes a build — it
  *  is decided on the SHAPE (`isSwept`), so a swept-shaped run never has it and no fallback (`fallsBack`, `stopFallsBack`)
  *  or swept build (`builtSwept`) ever reads it, and a view curve builds whatever its faults. */
-export type ProfileFault = { kind: 'no-opening' } | { kind: 'square-opening' } | { kind: 'past-floor' } | { kind: 'meets-opening' } | { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
+export type ProfileFault = { kind: 'no-opening' } | { kind: 'square-opening' } | { kind: 'past-floor' } | { kind: 'meets-opening' } | { kind: 'meets-profile'; other: string } | { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
 /** A one-side run's extent along its side, End to end included ([0, L]); null for a run chunk a2 does not build. */
 function extentOf(board: Pick<Board, Dimension>, p: ProfileCut): [number, number] | null {
   if (!oneSide(p.run)) return null;
@@ -492,8 +492,8 @@ export function profileFaults(board: FaultBoard, p: ProfileCut, opts?: { straigh
   if (!cache) return straight ? judge(board, p, true) : withHarm(board, p, judge(board, p, false));
   return straight ? (cache.straight ??= frozenFaults(judge(board, p, true))) : (cache.judged ??= frozenFaults(withHarm(board, p, judge(board, p, false))));
 }
-/** A fault's identity (kind, and the other profile for an overlap): `withHarm` adds each one once. */
-const faultKey = (f: ProfileFault) => (f.kind === 'overlap' ? `overlap:${f.other}` : f.kind);
+/** A fault's identity (kind, and the other profile where it names one): `withHarm` adds each one once. */
+const faultKey = (f: ProfileFault) => ('other' in f ? `${f.kind}:${f.other}` : f.kind);
 /** `faults` (a swept judgement of `p`) with the faults its FOLLOWING causes in its neighbours (`harmFaults`), each once. */
 function withHarm(board: FaultBoard, p: ProfileCut, faults: ProfileFault[]): ProfileFault[] {
   const seen = new Set(faults.map(faultKey));
@@ -627,12 +627,29 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
   if (!straight && !phase1 && p.runout !== undefined && (!oneSide(p.run) || isSwept(stored, p)) && stopOnArc(stored, p)) out.push({ kind: p.runout === 'tongue' ? 'tongue-swept' : 'ramp-swept' });
   let outline: FaceOutline | null | undefined;
   let mine: Map<number, [number, number]> | null | undefined;
+  // fu 1166 (a), (b): this run's own front round its opening, computed once, for the bands it may not run into.
+  let front: readonly P2[] | null | undefined;
   for (const q of board.profiles) {
     if (q === p || q.id === p.id || q.face !== p.face) continue;
     // fu 1156 (c) (opening runs meet spec R1): two runs round ONE opening on one face fight for the same wood, as two on one
     // outer edge do. Runs round different openings are never compared (their paths are never the outer outline either).
     if ('around' in p.run && 'around' in q.run) {
-      if (p.run.around === q.run.around) out.push({ kind: 'overlap', other: q.id });
+      if (p.run.around === q.run.around) { out.push({ kind: 'overlap', other: q.id }); continue; }
+      // fu 1166 (a): round two DIFFERENT openings, the two bands may touch (a ridge) but not run into each other.
+      if (front === undefined) front = openingFront(stored, p);
+      const other = front && openingFront(stored, q);
+      if (front && other && convexOverlap(front, other)) out.push({ kind: 'meets-profile', other: q.id });
+      continue;
+    }
+    // fu 1166 (b): nor may it run into the band of a profile on the outer edge. Only the opening's run is faulted: it is the
+    // one that builds nothing, so the edge profile's own judgement (and its fallback) never depends on it.
+    if ('around' in p.run) {
+      if (outline === undefined) outline = faceOutline(stored);
+      if (front === undefined) front = openingFront(stored, p);
+      if (!outline || !front) continue;
+      const qFollows = isSwept(stored, q) && !without?.has(q) && (phase1 || !stopFallsBack(board, q));
+      const along = coverage(stored, outline, q, qFollows, phase1 ? popts : { keep: p });
+      if (along && nearCover(outline, along, front, reachDepth(q)[0])) out.push({ kind: 'meets-profile', other: q.id });
       continue;
     }
     // Q10: a fallen-back stop is read straight (never in phase 1, where the fallbacks are being decided).
@@ -683,6 +700,40 @@ function bandMeets(board: Pick<Board, Dimension | 'curves'>, chain: NonNullable<
     const pts = curveOutline(board, c).pts;
     if (!pts.every((q) => q[0] > CURVE_EPS && q[0] < L - CURVE_EPS && q[1] > CURVE_EPS && q[1] < W - CURVE_EPS)) continue;
     if (pts.some((q) => inPolygonClosed(sk.wave, q)) || sk.wave.some((q) => inPolygonClosed(pts, q))) return true;
+  }
+  return false;
+}
+/** fu 1166 (a), (b): the front of a run round an opening at the profile's own reach (a closed convex loop round the opening);
+ *  null when the opening is gone or the front cannot be built (its own fault says so). */
+function openingFront(board: Pick<Board, Dimension | 'curves'> & { profiles: readonly ProfileCut[] }, p: ProfileCut): readonly P2[] | null {
+  if (!('around' in p.run) || !openingCurve(board, p.run.around, p.face)) return null;
+  const path = profilePath(board, p);
+  const chain = path && planChain(board, path, p.face);
+  return (chain && pathSkeleton(chain.chords, true, reachDepth(p)[0])?.wave) ?? null;
+}
+/** Whether two convex loops share more than their boundary: no edge of either separates them (touching does not count). */
+function convexOverlap(a: readonly P2[], b: readonly P2[]): boolean {
+  const splits = (m: readonly P2[], n: readonly P2[]) => m.some((v, i) => {
+    const w = m[(i + 1) % m.length]!;
+    const len = Math.hypot(w[0] - v[0], w[1] - v[1]);
+    if (len <= CURVE_EPS) return false;
+    const at = (q: P2) => ((w[0] - v[0]) * (q[1] - v[1]) - (w[1] - v[1]) * (q[0] - v[0])) / len;
+    const ms = m.map(at), ns = n.map(at);
+    return Math.min(...ns) >= Math.max(...ms) - CURVE_EPS || Math.max(...ns) <= Math.min(...ms) + CURVE_EPS;
+  });
+  return !splits(a, b) && !splits(b, a);
+}
+/** Whether a front lying inside the outline comes nearer than `reach` to the outline a profile covers (`coverage`). The front
+ *  never crosses the outline (`runs-off`), so the nearest points include a vertex of one of the two. */
+function nearCover(outline: FaceOutline, cover: ReadonlyMap<number, [number, number]>, front: readonly P2[], reach: number): boolean {
+  for (const [i, [t0, t1]] of cover) {
+    const c = outline.chords[i]!;
+    const on = (t: number): P2 => [c.a[0] + (c.b[0] - c.a[0]) * t, c.a[1] + (c.b[1] - c.a[1]) * t];
+    const a = on(t0), b = on(t1);
+    if (front.some((q, k) => {
+      const n = front[(k + 1) % front.length]!;
+      return Math.min(distToSegment(q, a, b), distToSegment(a, q, n), distToSegment(b, q, n)) < reach - CURVE_EPS;
+    })) return true;
   }
   return false;
 }

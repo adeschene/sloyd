@@ -10422,3 +10422,11 @@ its sides are 11-1/4" deep. Reproduced (4 of 5 frames red), then a SHORT way out
 27 red; the last is a guard no fixture distinguishes.
 
 Merged and deployed the same day on the user's "Yes, merge and deploy": merge `f7b453a5`, `index-CALHJBzC.js` (CSS unchanged), no schema change; verified by curl only (sha256 local = in-network = edge, CSP, 200s, the old bundle 404).
+
+## Profile bands that meet (fu 1166 (a), (b)) — 2026-12-21
+
+The first round of the autonomous backlog run (the user: "work through the backlog of missing features and follow-ups
+autonomously", with a standing yes to merge and deploy). Two roundovers round neighbouring openings, or one beside an edge
+roundover, could overlap with no fault. The rule faults only the opening's run against an edge profile, so no edge profile's
+judgement moved. Mutation found four gaps in the first tests, among them a short stopped profile facing the middle of an
+opening's straight side, and showed a corner-to-corner test passing only because its second opening was not an opening.

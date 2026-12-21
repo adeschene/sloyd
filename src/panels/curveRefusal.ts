@@ -138,6 +138,8 @@ export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
   'past-floor': 'Reaches the floor, leaving no wall below it — make it shallower first.',
   // fu 1156 (d) (opening runs meet spec R3).
   'meets-opening': 'Runs into another opening — reduce the size first.',
+  // fu 1166 (a), (b).
+  'meets-profile': 'Runs into another profile — reduce the size first.',
   'stop-off': 'A stop runs off the part — move it first.',
   overlap: 'Overlaps another profile on this edge — move it first.',
   'runs-off': 'Runs off the part — reduce the size first.',
@@ -157,7 +159,7 @@ export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
 export type ProfileFaultsBefore = ReadonlyMap<string, ReadonlySet<string>>;
 /** A profile fault's identity, THE one home: an overlap is WHICH profile it overlaps, every other fault its kind (code review
  *  R14, the user's ruling 2026-11-24: an edit that moves an overlap onto another profile adds a fault). */
-export const profileFaultKey = (f: ProfileFault) => (f.kind === 'overlap' ? `overlap|${f.other}` : f.kind);
+export const profileFaultKey = (f: ProfileFault) => ('other' in f ? `${f.kind}|${f.other}` : f.kind);
 export function profileFaultsBefore(board: Board): ProfileFaultsBefore {
   return new Map(board.profiles.map((p) => [p.id, new Set(profileFaults(board, p).map(profileFaultKey))]));
 }
@@ -218,6 +220,8 @@ export function curveEditRefusal(f: ProfileFault, p: ProfileCut): string {
     case 'past-floor': return `${w[0]!.toUpperCase()}${w.slice(1)} would reach the floor — reduce ${w} first.`;
     // fu 1156 (d) (R3): an opening moved, grown or added into the band, or the opening under the run moved toward another.
     case 'meets-opening': return `${w[0]!.toUpperCase()}${w.slice(1)} would run into another opening — reduce ${w} first.`;
+    // fu 1166 (a), (b).
+    case 'meets-profile': return `${w[0]!.toUpperCase()}${w.slice(1)} would run into another profile — reduce ${w} first.`;
     // A curve edit that straightens the side under a following End to end chamfer (C4; copy review fu 897, I-1): the remedy
     // aimed at the chamfer, as the other cases aim theirs — never the row's "add it under Angles".
     case 'chamfer-full': return `${w[0]!.toUpperCase()}${w.slice(1)} would run the whole length of a straight edge — stop it short of an end first.`;
