@@ -271,9 +271,10 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     **`shoulders.ts` is the ONE shoulder home; a Bow or corner reads between the shoulders only on an exact landing, else literally; every Bow write takes the run (`bowOnRun`); a Radius edit keeps a corner's `start`; a corner with a `start` never collapses.** **PROHIBITION: `curves.ts` never imports `shoulders.ts` or `curvePlace.ts`**. **PROHIBITION: never store a shoulder or a "between the shoulders" marker, and never widen `worldOf` to a `start`-bearing curve.**
     A chamfer's RAMP stops (fu 893, schema 78): `runout: 'ramp'`, into the view only by `profileSpan` as `CurveSpan.ramp`
     (L = 2 × the larger leg); every run-out reader branches on it beside `square`; chamfer with a station end only; on a
-    swept run the authoring fault `ramp-swept`. A LAMB'S TONGUE (fu 1134 (a), schema 80): `runout: 'tongue'`, `CurveSpan.ramp`
+    swept run (fu 1134 (b)) built in the stop's frame (`stopRampPieces`, read through `stopRamp`) where the stop's chord is
+    straight, the authoring fault `ramp-swept` where it is an arc (`PathEnd.onArc`, judged or built path); B1 stations keep the router's. A LAMB'S TONGUE (fu 1134 (a), schema 80): `runout: 'tongue'`, `CurveSpan.ramp`
     (3 × the leg) with `CurveSpan.tongue`; `stopScale` the ONE scale home; convex slabs whose chamfer faces carry their section
-    edge (smooth joins, true normals); `tongue-swept`; an unknown `runout` string refuses the project.
+    edge (smooth joins, true normals); `tongue-swept` by the ramp's rule; an unknown `runout` string refuses the project.
 
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band

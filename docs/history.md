@@ -10154,3 +10154,20 @@ default so saved views and earlier sheets are unchanged. No schema change.
 Two test gaps closed by mutation: the dowel and loose-tenon tests read the reach off the part under test, so a mutant that
 moved nothing passed (r = 0 matched [r, 0, 0]); both now require r > 1. The browser check found that a page-side import of the
 store after a hot reload is a second copy (it read "Untitled"); the check drove the UI instead.
+
+## fu 1134 (b) — swept ramps (2026-12-21, branch `swept-ramps-1134b`)
+
+Claude's pick under "Choose another feature-sized follow-up and build it". Ramp and lamb's tongue stops used to work only on a
+straight one-side run. Now they also build on a swept run: a stopped chamfer that follows a shaped side, or one that runs round
+a corner onto a second side. The condition is that each stop sits on a straight stretch. The ramp is built in the stop's own frame,
+along the chord away from the run and inward from the edge. It uses the same planes as the straight build, and a test pins that
+equality on a straight side to 1e-12. A stop on an arc keeps the fault. A flat ramp there would miss the curved edge by about
+L²/2R, which measures 0.04" for a 1/2" ramp on a 3" radius. No schema change.
+
+Two findings came out of the work:
+
+- The test suite's existing D3 pin overturned the first S6. That draft built the ramp on a fallen-back stop. But the fallen-back
+  row still carries the swept fault, so it would have built a ramp while saying it needs a straight edge. S6 now keeps the
+  router's run-out.
+- Mutation found that no test had a stop moved onto the arch by the BUILT path's end-chord zone while the judged path kept it
+  straight. A stop 0.01" short of the arch now pins it. 13 mutants, all red.

@@ -1229,7 +1229,7 @@ src/
 │   │                     isSwept (Q2: a loop, or an End to end whose stretch is not its side's one straight segment); memoised, frozen;
 │   │                     b2: stationPoint (B2: THE station → outline point on its side's stretch, on the MODEL chords; a vertex belongs to the
 │   │                     run-side chord, Q11), the `'stop'` PathEnd (`at`, `tangent` and inward `normal` from the station's full model chord,
-│   │                     Q12), stopZone (Q13: the end-chord zone), throughConsistent (Q17), stopRun (one side or two; the re-entry and CROSSED
+│   │                     Q12; `onArc` when that chord is an arc, fu 1134 (b): `ramp-swept`'s test), stopZone (Q13: the end-chord zone), throughConsistent (Q17), stopRun (one side or two; the re-entry and CROSSED
 │   │                     rules → null), judgedPath (the skeleton's path: `snap`, Q13's zone — never a fault's), `Opts` (`build`, `snap`,
 │   │                     `presence`, `keep`, `without`), neighbourTakes (Q18's widened B1a; never against a fallen-back stop); isSwept (Q9)
 │   │                     also a two-side run, or a one-side station run whose fault path is not one curve-free chord
@@ -1271,7 +1271,9 @@ src/
 │   │                     clips only its own END of the band (`clipFaces`/`clipWave`: from that end to the first face wholly kept), a stop never
 │   │                     clips; `SweptPlan.bands`/`restMore` only when an open path's two ends overlap (`endOverlaps`, `convexMinus`,
 │   │                     `simpleLoops`, `trimWave`): the overlap takes BOTH chords' kept sections (any new plan reader takes `bands` when present);
-│   │                     the `overlap` face tag on faces an overlap piece cuts; the probe past a stop is band air ∪ cutter air (a union)
+│   │                     the `overlap` face tag on faces an overlap piece cuts; the probe past a stop is band air ∪ cutter air (a union);
+│   │                     fu 1134 (b): past a RAMPED stop (`SweptWaste.ramp`, `stopAt`, `endStops`) the air is inRamp in the stop's frame and
+│   │                     the band's rounded cap past that end is skipped; the footprint tests reach max(reach + BEARING, L)
 │   ├── seams.ts          (chunk c2) seamIndex and `uncovered` (moved verbatim from grainTiling), `twinFaces` (exact opposite coplanar twin seams; one test shared with
 │   │                     `withoutSeams`), `faceCover` (the mesh's and the fast edges' ONE cover of a face by the other bodies, memoised on frozen bodies)
 │   ├── sectionEdges.ts   profileEdgeName / profileEdgeOf (moved from bodies.ts, re-exported there) and sectionEdgeNamer: one section-edge
@@ -1287,7 +1289,9 @@ src/
 │   │                     tetrahedron per stop, untagged planes), the waste and air testers (inRamp) and runoutReach (= L); fu 1134 (a)
 │   │                     lamb's tongue: stopScale (THE hand-stop scale: 1 − u, or (1 + cos πu)/2), tongueSlabs (the slab count), a
 │   │                     `tongue` span builds rampPieces as convex slabs whose chamfer planes carry their section-edge index, and
-│   │                     runoutNormals' lineNormals branches to the true surface's normal
+│   │                     runoutNormals' lineNormals branches to the true surface's normal; fu 1134 (b) swept ramps: StopRamp, stopRampPieces
+│   │                     (rampPieces' planes in a StopFrame: x along F, s along N; tongue slabs alike), stopRunoutNormals' optional ramp
+│   │                     (lineNormals for a tongue's true surface), inRamp exported (the scale test the swept air tester shares)
 │   ├── curveText.ts      curveLine/curveLines (THE bench lines; four equal corners collapse; four equal unfaulted profiles on one face
 │   │                     collapse — a stopped profile never; profileName, filletWords), curveFaultText, profileFaultText / profileFaultNote
 │   │                     (THE fault words) (→ units); b1: sweptLine (`<name> all round <face>`, `, round the corner(s)`, `, top on the
@@ -1295,7 +1299,8 @@ src/
 │   │                     by cause: too tight, would overlap another profile, would run off the part), stopWords (`, from <a> to <b>
 │   │                     (stopped)` one side; `, from <Start> round <between> to <Stop> (stopped)` two, `<between>` walking the sides in travel
 │   │                     order — never the path), sweptRun (a stop's `round the corner(s)` only for a through end at a corner arc); stoppedWord /
-│   │                     stoppedKey (the stop words: `(stopped)`, `(stopped, ramped)`, `(stopped, lamb's tongue)`, and the Plans key's)
+│   │                     stoppedKey (the stop words: `(stopped)`, `(stopped, ramped)`, `(stopped, lamb's tongue)`, and the Plans key's; two-side lines too,
+│   │                     fu 1134 (b)); stopKeyWords (the key's stop words, also featureKeys' swept key)
 │   ├── bandModel.ts      edge banding's stored model (inv 54; imports only `ids` and `types`): BUILT_IN_BAND (`band-iron-on`),
 │   │                     BAND_KINDS, CORNER_RULES, BAND_SIDES (canonical: width-min, width-max, length-min, length-max), BAND_FIELDS
 │   │                     (inv 40), canonicalBands, mirrorBands (inv 44: a flag flip), copyBand/sameBands/bandValues, withBands,

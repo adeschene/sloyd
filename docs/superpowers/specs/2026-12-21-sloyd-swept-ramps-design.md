@@ -46,5 +46,5 @@ a table top's corner, or on the straight part of an arched apron, cannot have ha
 
 ## 3. Non-goals (fu 1144)
 
-(a) A ramp or tongue that follows a curved edge. (b) A ramp at a B1 station. (c) A typed ramp length (1134 (c)), a different
-stop at each end (1134 (d)).
+(a) A ramp or tongue that follows a curved edge. (b) A ramp at a B1 station. (c) A fallen-back swept stop's ramp (1134 (f), S6).
+Not here either: a typed ramp length (1134 (c)), a different stop at each end (1134 (d)).
