@@ -283,7 +283,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     `handholdFields` reads; no Kind select, no design form. A recess (fu 365, schema 82): a handhold form with `recess` {face, depth};
     `recessView` is THE geometry view (bodies, holes, snaps, diagram); those readers skip `jointSpan`, never `squareSpan`.
     A cut-out (fu 1150 (c), schema 83): a rounded rectangle written only by `cutoutCurve`, read only by `cutoutFields`, bound
-    by `cutoutFits` (row = reader = loader); with `recess`, a pocket.
+    by `cutoutFits` (row = reader = loader); with `recess`, a pocket. Square corners (fu 1154 (a), schema 85): radius 0, four
+    lines, same writer and reader; corners snap; no round floor; `openingCurve` refuses it, a run round it is `square-opening`.
     A profile round an opening (fu 1150 (b)): run `{ around }`, `openingCurve` THE predicate (else `no-opening`, kept; a gone
     curve dropped); its path's `cover` is empty, so readers take the path's chords, never the outer loop; a copy minting curve ids
     re-keys `around` (`copyBoard`, `alignedTo`). Round a recess's or pocket's mouth (fu 1156 (a)) only on its own face; the

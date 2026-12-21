@@ -144,8 +144,10 @@ function curveText(c: CurveCut, b: Board, units: Units, collapsed: boolean): str
   if (hold) return `Handhold, ${f(hold.length)} × ${f(hold.width)}`;
   // fu 1150 (c) (cut-outs spec C7).
   const cut = cutoutFields(c);
-  if (cut && c.recess) return `Pocket, ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep${floor}`;
-  if (cut) return `Cut-out, ${f(cut.length)} × ${f(cut.width)}`;
+  // fu 1154 (a) (square corners spec S5): square corners said; a rounded key is as before.
+  const square = cut?.radius === 0 ? ', square corners' : '';
+  if (cut && c.recess) return `Pocket, ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep${floor}${square}`;
+  if (cut) return `Cut-out, ${f(cut.length)} × ${f(cut.width)}${square}`;
   return `Curve: ${segmentWords(c)}`;
 }
 

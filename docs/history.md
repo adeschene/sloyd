@@ -10347,3 +10347,16 @@ unimported export fixed after); browser 10/10 after the fix.
 rejected an unused import left in the last test edit (the local build check had been piped through grep, which hid its exit
 code). Production was untouched; the fix went on master as `19e53851` and that deployed: `index-DFzVE1bp.js` (CSS unchanged),
 SCHEMA 84; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
+
+## Square corners on cut-outs and pockets (fu 1154 (a), (d)) — 2026-12-21
+
+Claude's pick under "choose a feature-sized task or a set of related follow-ups to work on, use your best judgement when it comes
+to questions, and build it" (spec `2026-12-21-sloyd-square-corners-design.md`, S1–S10 Claude's calls). Measured first: a closed
+four-line loop already built right (exact volume, watertight, no fault) and an 84 loader kept a through one as a plain curve but
+DROPPED a recessed one whole, so the round is a recogniser, words and a gate, not geometry: `cutoutCurve` writes four lines at
+radius 0 and `cutoutFields` reads that exact form; SCHEMA 85. The Ends select gained Square corners and the row now remembers
+the radius across the switch (1154 (d)). A round floor needs rounded corners; a profile round a square opening is refused
+(`square-opening`: a bearing cannot follow a sharp inside corner). Found along the way: lines offered no snap points (only arcs
+did), so a square opening had none (its corners now are), and the browser check found Plans listing both square openings as
+"not shown" (the drawing tagged only arc chords; fixed). One surviving mutant was a reader check its segment check already
+covered: removed.

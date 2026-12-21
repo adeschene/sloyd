@@ -2,7 +2,7 @@ import type { AngleCut, Board, CurveCut, CurveSegment, CutFrom, Dimension, Dovet
 import { builtTenons, tenonViewCurves } from './roundTenons';
 import { builtDovetails, dovetailViewCurves } from './dovetails';
 import { curveFaults, distToSegment, inPolygonClosed, sameCurve, spanOf, uvDims, CURVE_EPS, type CurveSpan, type ViewCurve } from './curves';
-import { faceOutline, isSwept, openingCurve, profilePath, sideStretch, stationPoint, throughConsistent, type FaceOutline, type OutlineChord, type Opts as PathOpts } from './profilePath';
+import { faceOutline, isSwept, openingCurve, profilePath, squareOpening, sideStretch, stationPoint, throughConsistent, type FaceOutline, type OutlineChord, type Opts as PathOpts } from './profilePath';
 import { BEARING } from './runout';
 import { pathSkeleton, planChain } from './skeleton';
 import { bandReach, keptSection } from './sweep';
@@ -387,7 +387,7 @@ function runoutLegal(p: Pick<ProfileCut, 'kind' | 'run'> & { runout?: unknown })
  *  Angles chamfer's wood, so authoring refuses it (an ADDED fault) and a stored one is noted; it never changes a build — it
  *  is decided on the SHAPE (`isSwept`), so a swept-shaped run never has it and no fallback (`fallsBack`, `stopFallsBack`)
  *  or swept build (`builtSwept`) ever reads it, and a view curve builds whatever its faults. */
-export type ProfileFault = { kind: 'no-opening' } | { kind: 'past-floor' } | { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
+export type ProfileFault = { kind: 'no-opening' } | { kind: 'square-opening' } | { kind: 'past-floor' } | { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
 /** A one-side run's extent along its side, End to end included ([0, L]); null for a run chunk a2 does not build. */
 function extentOf(board: Pick<Board, Dimension>, p: ProfileCut): [number, number] | null {
   if (!oneSide(p.run)) return null;
@@ -577,7 +577,8 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
   // (recessed, faulted, or another form) builds nothing and says so; nothing else is judged of its shape.
   const opening = 'around' in p.run ? openingCurve(stored, p.run.around, p.face) : null;
   const noOpening = 'around' in p.run && !opening;
-  if (noOpening) out.push({ kind: 'no-opening' });
+  // fu 1154 (a) (square corners spec S7): a square-cornered cut-out or pocket names its own cause.
+  if (noOpening) out.push(squareOpening(stored, (p.run as { around: string }).around, p.face) ? { kind: 'square-opening' } : { kind: 'no-opening' });
   // fu 1156 (a) (pocket-mouth spec M2): round a recess's or pocket's mouth the profile's depth down the wall must stop SHORT
   // of the floor (a wall is left for the bearing, or the round meets the floor with a step); it builds nothing until it does.
   // fu 1158 (a) (pocket floors spec F9): a round floor's wall turns r above the floor; the bearing rides only the straight wall.

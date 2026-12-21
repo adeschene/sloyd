@@ -239,7 +239,8 @@ describe('into a curve on the wood piece (spec §4)', () => {
 
   it('a curve\'s waste P reaches (D\'s centre x 10.146, width 1.146 inside x [10, 10.3], width [1, 1.15]) is breaks-out on the curve', () => {
     const b: Board = { ...FRAME(), curves: [rect(10, 10.3, 1, 1.15)] };
-    expect(faults(b, r)).toEqual([{ index: 0, kind: 'breaks-out', curve: { id: 'k', kind: null } }]);
+    // fu 1154 (a) (square corners spec S1): a closed four-line rectangle in the writer's order now reads as a square cut-out.
+    expect(faults(b, r)).toEqual([{ index: 0, kind: 'breaks-out', curve: { id: 'k', kind: 'cutout' } }]);
   });
 });
 

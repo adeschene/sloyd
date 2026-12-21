@@ -2082,7 +2082,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `radius`, bowing outward by the handhold's winding rule; written ONLY by `cutoutCurve`, read ONLY by `cutoutFields`, and
     `cutoutFits` is THE bound (a radius above zero, each straight side longer than `CURVE_EPS`) shared by the row and the reader,
     so the loader never drops what the row stored. With `recess` it is a POCKET; the loader keeps a recess only on a handhold's
-    or a cut-out's form.
+    or a cut-out's form. SQUARE CORNERS (fu 1154 (a), square corners spec S1–S9, schema 85) are a cut-out with radius exactly 0:
+    four lines, never a zero-length arc, written by the same `cutoutCurve` and read by the same `cutoutFields` (the writer's
+    exact form only; `cutoutFits` takes 0 or a radius above `CURVE_EPS`). Its corners are its snap points (each line's start;
+    no other curve's lines offer any); a round floor on it is `floor-too-big`; `openingCurve` refuses it (a bearing cannot follow
+    a sharp inside corner), and a run round it faults `square-opening`, decided by `squareOpening`.
     A PROFILE ROUND AN OPENING (fu 1150 (b), no schema change): a run `{ around: <curve id> }` round a handhold's or a cut-out's
     mouth. `openingCurve` (`profilePath.ts`) is THE predicate for what it may run round (a curve through the thickness, cut
     right through or recessed FROM the profile's face, a handhold or cut-out form, no curve fault); a run whose curve fails it is KEPT and faulted `no-opening`, one whose

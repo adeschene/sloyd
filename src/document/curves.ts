@@ -974,7 +974,8 @@ export interface CutoutFields extends HandholdFields { radius: number }
 /** THE ONE bound on a cut-out (spec C2, C5): a radius above zero and every straight side longer than `CURVE_EPS`. The row, the
  *  reader and so the loader all use it, so nothing the row accepts is dropped on load. */
 export const cutoutFits = (f: Pick<CutoutFields, 'length' | 'width' | 'radius'>): boolean =>
-  f.radius > 0 && f.length - 2 * f.radius > CURVE_EPS && f.width - 2 * f.radius > CURVE_EPS;
+  // fu 1154 (a) (square corners spec S2): a radius of exactly 0 is square corners; a sliver above it is no corner at all.
+  (f.radius === 0 || f.radius > CURVE_EPS) && f.length - 2 * f.radius > CURVE_EPS && f.width - 2 * f.radius > CURVE_EPS;
 
 /** THE ONE writer of a cut-out (spec C1): `[line, arc] × 4`, the first line along `along` at the `side` edge's near side, each
  *  arc a quarter circle stored by `radius`, bowing OUTWARD by the handhold's winding rule (`right` with `along` as u, `left`
@@ -987,6 +988,9 @@ export function cutoutCurve(f: CutoutFields): Omit<CurveCut, 'id'> {
   const side: 'left' | 'right' = onU ? 'right' : 'left';
   // (along, across) → stored (u, v).
   const p = (a: number, c: number): [number, number] => (onU ? [a, c] : [c, a]);
+  // fu 1154 (a) (square corners spec S1): square corners are the four lines alone, never a zero-length arc.
+  if (r === 0) return { through: f.through, uFrom: onU ? f.from : f.side, vFrom: onU ? f.side : f.from, start: p(a0, c0), segments: [
+    { type: 'line', to: p(a1, c0) }, { type: 'line', to: p(a1, c1) }, { type: 'line', to: p(a0, c1) }, { type: 'line', to: p(a0, c0) }] };
   return { through: f.through, uFrom: onU ? f.from : f.side, vFrom: onU ? f.side : f.from, start: p(a0 + r, c0), segments: [
     { type: 'line', to: p(a1 - r, c0) }, { type: 'arc', to: p(a1, c0 + r), side, radius: r },
     { type: 'line', to: p(a1, c1 - r) }, { type: 'arc', to: p(a1 - r, c1), side, radius: r },
@@ -996,6 +1000,7 @@ export function cutoutCurve(f: CutoutFields): Omit<CurveCut, 'id'> {
 
 /** THE ONE reader of a cut-out: the writer's exact form (within `CURVE_EPS`) inside `cutoutFits`, else null. */
 export function cutoutFields(c: Omit<CurveCut, 'id'>): CutoutFields | null {
+  if (c.segments.length === 4) return squareCutoutFields(c);
   if (c.segments.length !== 8) return null;
   const segs = c.segments;
   for (let i = 0; i < 8; i += 1) if (segs[i]!.type !== (i % 2 === 0 ? 'line' : 'arc')) return null;
@@ -1018,6 +1023,26 @@ export function cutoutFields(c: Omit<CurveCut, 'id'>): CutoutFields | null {
     if (x.type !== y.type || !near(x.to, y.to)) return null;
     if (x.type === 'arc' && y.type === 'arc' && (x.side !== y.side || y.radius === undefined || Math.abs(y.radius - r) > CURVE_EPS)) return null;
   }
+  return f;
+}
+
+/** fu 1154 (a) (square corners spec S1): `cutoutFields`' reading of the four-line form, the writer's exact form (within
+ *  `CURVE_EPS`) inside `cutoutFits`, else null. */
+function squareCutoutFields(c: Omit<CurveCut, 'id'>): CutoutFields | null {
+  const segs = c.segments;
+  if (segs.some((s) => s.type !== 'line')) return null;
+  const [u, v] = uvDims(c.through);
+  const s = c.start, l1 = segs[0]!.to, l2 = segs[1]!.to;
+  const onU = s[1] === l1[1];
+  const k = onU ? 0 : 1, j = onU ? 1 : 0;
+  const a0 = s[k], a1 = l1[k], c0 = s[j], c1 = l2[j];
+  const f: CutoutFields = { through: c.through, along: onU ? u : v, from: onU ? c.uFrom : c.vFrom, side: onU ? c.vFrom : c.uFrom,
+    at: (a0 + a1) / 2, inset: (c0 + c1) / 2, length: a1 - a0, width: c1 - c0, radius: 0 };
+  if (!cutoutFits(f)) return null;
+  const w = cutoutCurve(f);
+  const near = (p: readonly number[], q: readonly number[]) => Math.abs(p[0]! - q[0]!) <= CURVE_EPS && Math.abs(p[1]! - q[1]!) <= CURVE_EPS;
+  // The start is the writer's by construction (a0, c0 are read from it), so the four ends decide (the last one closes on it).
+  for (let i = 0; i < 4; i += 1) if (!near(w.segments[i]!.to, segs[i]!.to)) return null;
   return f;
 }
 
