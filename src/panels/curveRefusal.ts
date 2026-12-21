@@ -95,7 +95,7 @@ export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, co
     .find((f) => f !== undefined);
   if (added?.kind === 'cuts-through') return `Removes more than the ${cutDim(board, next)} — ${remedy(control ?? (freeFields(next) ? 'Offsets' : 'Rise'))} first.`;
   // fu 364 (free curves spec F4): a free curve whose batten would cross itself.
-  if (added?.kind === 'crosses-itself') return 'The curve would cross itself — move the offsets apart first.';
+  if (added?.kind === 'crosses-itself') return 'The curve would cross itself — change the offsets first.';
   if (added) {
     // A select change (no control) names the field that sizes this kind: a Bow has no Span (its Rise), a corner its
     // Radius (finding 3).

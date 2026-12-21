@@ -116,6 +116,32 @@ export interface LocalArc {
   sweep: number;
   segment: number;
 }
+/**
+ * THE loader's drop rule on a well-formed curve's BUILT outline (fu 878 G-b; fu 364 F4): two consecutive points of a spline
+ * within CURVE_EPS, no area, or two non-adjacent chords crossing. Judged in the min frame at zero size (a flip never makes or
+ * unmakes a crossing), every arc as its chords. ONE predicate: `validateCurveCuts` drops on it; `curveFaults` reports it as
+ * `crosses-itself` for a curve holding a spline (a curve of arcs and lines is never asked there, as before).
+ */
+export function outlineDropped(c: Pick<CurveCut, 'through' | 'start' | 'segments'>): boolean {
+  let at: readonly [number, number] = c.start;
+  for (const s of c.segments) {
+    if (s.type === 'spline') {
+      const pts = [at, ...s.through, s.to];
+      if (pts.some((p, k) => k > 0 && Math.hypot(p[0] - pts[k - 1]![0], p[1] - pts[k - 1]![1]) <= CURVE_EPS)) return true;
+    }
+    at = s.to;
+  }
+  const pts = curveOutline({ length: 0, width: 0, thickness: 0 }, { through: c.through, uFrom: 'min', vFrom: 'min', start: c.start, segments: c.segments }).pts;
+  if (Math.abs(twiceArea(pts)) <= CURVE_EPS) return true;
+  for (let i = 0; i < pts.length; i += 1) {
+    for (let j = i + 2; j < pts.length; j += 1) {
+      if (i === 0 && j === pts.length - 1) continue;                     // neighbours across the closing point
+      if (segmentsCross(pts[i]!, pts[(i + 1) % pts.length]!, pts[j]!, pts[(j + 1) % pts.length]!)) return true;
+    }
+  }
+  return false;
+}
+
 /** fu 364 (free curves spec F2): ONE straight chord of a spline, its `k`th of `n`. The spline IS its chords: every reader of
  *  the true outline reads them as straight pieces; only a join between two of one spline's chords is smooth. */
 interface LocalSpline { kind: 'spline'; a: P2; b: P2; segment: number; k: number; n: number; /** `a` is a stored point (the start or a through point). */ knot: boolean }
@@ -125,7 +151,7 @@ export type LocalSeg = LocalLine | LocalArc | LocalSpline;
  * fu 364 (free curves spec F1, F2): the natural cubic spline through `pts` (at least two, consecutive ones distinct),
  * parametrised by chord length, as the points of its chords: each knot returned EXACTLY, each span between knots cut into
  * equal parameter steps so a chord's sagitta is within `tolerance` (h²·|x''|max / 8), the total held to `max` (each span's
- * count scaled down, at least one). Deterministic, and equivariant under a reflection or translation of the points.
+ * count scaled to a share of `max − n`, at least one). Deterministic, and equivariant under a reflection or translation of the points.
  */
 function splinePoints(pts: readonly P2[], tolerance = CURVE_TOLERANCE, max = SPLINE_CHORDS_MAX): { pts: P2[]; knots: Set<number> } {
   const n = pts.length - 1;
@@ -154,7 +180,8 @@ function splinePoints(pts: readonly P2[], tolerance = CURVE_TOLERANCE, max = SPL
   const curv = (i: number) => Math.max(Math.hypot(M[i]![0], M[i]![1]), Math.hypot(M[i + 1]![0], M[i + 1]![1]));
   const want = h.map((len, i) => Math.max(1, Math.ceil(len * Math.sqrt(curv(i) / (8 * tolerance)) - 1e-9)));
   const total = want.reduce((x, y) => x + y, 0);
-  const counts = total <= max ? want : want.map((w) => Math.max(1, Math.floor((w * max) / total)));
+  // Over the cap, each span gets its share of what is left once every span has its one chord (so Σ ≤ (max − n) + n = max).
+  const counts = total <= max ? want : want.map((w) => Math.max(1, Math.floor((w * (max - n)) / total)));
   const out: P2[] = [[pts[0]![0], pts[0]![1]]];
   const knots = new Set<number>([0]);
   for (let i = 0; i < n; i += 1) {
@@ -747,6 +774,9 @@ export function runsOffEdges(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'i
  *   (closed) waste form two or more runs, or the whole loop. A touch counts (zero thickness is no wood).
  */
 export function curveFaults(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id'>): CurveFault[] {
+  // fu 364 (free curves spec F4): a curve holding a spline whose outline the loader would DROP (`outlineDropped`, the ONE
+  // predicate) is `crosses-itself` and nothing else: the waste tests assume a simple outline, and every writer is refused it.
+  if (c.segments.some((s) => s.type === 'spline') && outlineDropped(c)) return [{ kind: 'crosses-itself' }];
   const [u, v] = uvDims(c.through);
   const U = board[u];
   const V = board[v];
@@ -767,21 +797,6 @@ export function curveFaults(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id
       const at = (t: number): P2 => [p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1])];
       samples.push(at(cuts[k]!), at((cuts[k]! + cuts[k + 1]!) / 2));
     }
-  }
-  // fu 364 (free curves spec F4): an outline holding a spline is judged for crossing itself (two non-adjacent chords cross),
-  // before the waste tests, which assume a simple outline. A curve of arcs and lines only is never asked, so it reads as before.
-  if (segs.some((s) => s.kind === 'spline')) {
-    // On the outline the model BUILDS (arcs as their chords), as the loader judges it (fu 878 G-b): the loader drops a crossing
-    // outline, so this fault is the decider's half of that rule and every writer is refused it (curveRefusal).
-    const pts = curveOutline(board, c).pts;
-    const n = pts.length;
-    for (let i = 0; i < n && !out.some((f) => f.kind === 'crosses-itself'); i += 1) {
-      for (let j = i + 2; j < n; j += 1) {
-        if (i === 0 && j === n - 1) continue;
-        if (segmentsCross(pts[i]!, pts[(i + 1) % n]!, pts[j]!, pts[(j + 1) % n]!)) { out.push({ kind: 'crosses-itself' }); break; }
-      }
-    }
-    if (out.some((f) => f.kind === 'crosses-itself')) return out;
   }
   const inside = samples.map((p) => wasteContains(segs, p, 'closed'));
   if (inside.every(Boolean)) { out.push({ kind: 'cuts-through' }); return out; }

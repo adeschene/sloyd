@@ -56,17 +56,24 @@ describe('the Free curve row', () => {
     open(withFree());
     await typeInto(user, 'Depth 2', '6');
     expect(fields()).toEqual(F);
-    // Measured: swung to 6" (past the 5" width), the batten also dips below its own edge beside the offsets; the first new
-    // edge named is that one.
-    expect(screen.getByRole('alert')).toHaveTextContent('Runs past the width min side — change the offsets first.');
+    // Measured: swung to 6" (past the 5" width), the batten also dips below its own edge beside the offsets, across its own
+    // closing line: the loader would drop it, so the decider names that alone.
+    expect(screen.getByRole('alert')).toHaveTextContent('The curve would cross itself — change the offsets first.');
+  });
+  it('a batten swung past the far edge, crossing nothing, is refused as running past it', async () => {
+    const user = userEvent.setup();
+    const start = { ...F, offsets: [{ at: 9, depth: 2 }, { at: 10, depth: 1 }, { at: 11, depth: 2 }] };
+    open(withFree(start));
+    await typeInto(user, 'Depth 2', '0.05');                      // measured: the batten reaches 5.4" between them
+    expect(fields()).toEqual(start);
+    expect(screen.getByRole('alert')).toHaveTextContent('Runs past the width max side — change the offsets first.');
   });
   it('a crossing batten is refused (crosses-itself): the loader would drop it', async () => {
     const user = userEvent.setup();
     open(withFree({ ...F, offsets: [{ at: 4, depth: 1 }, { at: 5, depth: 3 }] }));
     await typeInto(user, 'Depth 1', '0.05');
     expect(fields()!.offsets[0]).toEqual({ at: 4, depth: 1 });
-    // A batten across its own closing line dips past the edge too: the decider's order names runs-off first.
-    expect(screen.getByRole('alert')).toHaveTextContent('Runs past the width min side — change the offsets first.');
+    expect(screen.getByRole('alert')).toHaveTextContent('The curve would cross itself — change the offsets first.');
   });
   it('Start moves the curve whole; Span stretches the stations from the Start', async () => {
     const user = userEvent.setup();

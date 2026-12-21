@@ -27,7 +27,7 @@ import { withBiscuitSlots } from './biscuitSlots';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
-import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, SPLINE_THROUGH_MAX, curveOutline, halfCircleSlack, segmentsCross, twiceArea } from './curves';
+import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, SPLINE_THROUGH_MAX, halfCircleSlack, outlineDropped } from './curves';
 import { mirrorCutAlong } from './mirrorCut';
 import { dropUnresolved, repairTree } from './treeRepair';
 import { positionAxisOf, horizontalOf } from './geometry';
@@ -1306,11 +1306,9 @@ function validateCurveCuts(raw: unknown, seen: Set<string> = new Set()): CurveCu
       if (s.type === 'line') {
         segments.push({ type: 'line', to });
       } else if (s.type === 'spline') {
-        // fu 364 (free curves spec F1): 1–SPLINE_THROUGH_MAX finite points, no two consecutive points of the batten alike.
+        // fu 364 (free curves spec F1): 1–SPLINE_THROUGH_MAX finite points (two alike in a row: `outlineDropped`, below).
         const through = s.through;
         if (!Array.isArray(through) || through.length === 0 || through.length > SPLINE_THROUGH_MAX || !through.every(pair)) { ok = false; break; }
-        const pts = [at, ...(through as [number, number][]), to];
-        if (pts.some((p, k) => k > 0 && Math.hypot(p[0] - pts[k - 1]![0], p[1] - pts[k - 1]![1]) <= CURVE_EPS)) { ok = false; break; }
         segments.push({ type: 'spline', to, through: (through as [number, number][]).map((p) => [p[0], p[1]] as [number, number]) });
       } else if (s.type === 'arc') {
         const chord = Math.hypot(to[0] - at[0], to[1] - at[1]);
@@ -1340,18 +1338,9 @@ function validateCurveCuts(raw: unknown, seen: Set<string> = new Set()): CurveCu
     if (at[0] !== c.start[0] || at[1] !== c.start[1]) continue;           // P1: closes exactly
     // Crossing and area are judged on the outline the model BUILDS (`curveOutline`: every arc as the chords its bodies and
     // triangulation use; fu 878 G-b): judged on each arc's chord and crown alone, two arcs bowing into each other passed,
-    // and the triangulator, handed a crossing outline, removed nearly the whole part. Measured from the min corner (a flip
-    // never makes or unmakes a crossing), so the part's own size is not needed.
-    const pts = curveOutline({ length: 0, width: 0, thickness: 0 }, { through: c.through as Dimension, uFrom: 'min', vFrom: 'min', start: [c.start[0], c.start[1]], segments }).pts;
-    if (Math.abs(twiceArea(pts)) <= CURVE_EPS) continue;
-    let crosses = false;
-    for (let i = 0; i < pts.length && !crosses; i += 1) {
-      for (let j = i + 2; j < pts.length; j += 1) {
-        if (i === 0 && j === pts.length - 1) continue;                     // neighbours across the closing point
-        if (segmentsCross(pts[i]!, pts[(i + 1) % pts.length]!, pts[j]!, pts[(j + 1) % pts.length]!)) { crosses = true; break; }
-      }
-    }
-    if (crosses) continue;
+    // and the triangulator, handed a crossing outline, removed nearly the whole part. `outlineDropped` is THE predicate
+    // (fu 364: `curveFaults` reports the same for a curve holding a spline, so no writer stores what this drops).
+    if (outlineDropped({ through: c.through as Dimension, start: [c.start[0], c.start[1]], segments })) continue;
     out.push({ id: takeId(c.id, seen), through: c.through as Dimension, uFrom: c.uFrom as CutFrom, vFrom: c.vFrom as CutFrom, start: [c.start[0], c.start[1]], segments });
   }
   return out;

@@ -85,6 +85,16 @@ describe('free curves (fu 364): the batten (spec F1, F2)', () => {
     expect(chords[12]!.a[0]).toBeCloseTo(3 + 1.5 * s, 12);
     expect(chords[12]!.a[1]).toBeCloseTo((11 * a) / 16, 12);
   });
+  it('never more than SPLINE_CHORDS_MAX chords: thirteen tiny spans, each held to one, beside a long span with a sharp turn', () => {
+    // Measured: before the budget left one chord a span, this built 97 (each tiny span floored to 0, then held to 1).
+    const long = { length: 60, width: 6, thickness: 0.75 };
+    const through = [...Array.from({ length: 13 }, (_, i) => [3 + 0.01 * (i + 1), 0.01 + 0.001 * i]), [58.9, 5.9]];
+    const raw = { through: 'thickness', uFrom: 'min', vFrom: 'min', start: [3, 0],
+      segments: [{ type: 'spline', to: [59, 0], through }, { type: 'line', to: [3, 0] }] } as Omit<CurveCut, 'id'>;
+    const chords = splineChords(long, raw);
+    expect(chords.length).toBeLessThanOrEqual(96);
+    expect(chords.filter((s) => s.knot)).toHaveLength(15);
+  });
   it('a wild batten is held to SPLINE_CHORDS_MAX chords, every knot still exact', () => {
     const wild = freeCurve({ ...F, offsets: [{ at: 4, depth: 3.9 }, { at: 4.1, depth: 0.1 }, { at: 4.2, depth: 3.9 }, { at: 26, depth: 0.1 }] });
     const chords = splineChords(dims, wild);
@@ -120,7 +130,8 @@ describe('free curves (fu 364): the part it cuts', () => {
   it('an overshoot that crosses the closing line is crosses-itself, and the loader drops it (the decider\'s half of that rule)', () => {
     // Measured: from (3, 0) through 0.05 at 4 to 3 at 5, the batten dips 0.02 below the edge before the first offset.
     const wild = freeCurve({ ...F, offsets: [{ at: 4, depth: 0.05 }, { at: 5, depth: 3 }] });
-    expect(curveFaults(dims, wild)).toEqual([{ kind: 'runs-off', edge: { dim: 'width', side: 'min' } }, { kind: 'crosses-itself' }]);
+    // The loader's drop rule (`outlineDropped`) decides, alone: the waste tests assume a simple outline.
+    expect(curveFaults(dims, wild)).toEqual([{ kind: 'crosses-itself' }]);
     const raw = JSON.parse(JSON.stringify({ ...createDocument('T'), boards: [part(wild)] }));
     expect((migrateDocument(raw).boards[0] as Board).curves).toEqual([]);
   });
@@ -131,6 +142,40 @@ describe('free curves (fu 364): load, mirror, resize, kind change', () => {
   it('round-trips through the loader unchanged', () => {
     const b = part(freeCurve(F));
     expect(load(b).curves).toEqual(b.curves);
+  });
+  it('the decider and the loader agree: crosses-itself exactly when a load drops it; anything else loads deep-equal', () => {
+    // A deterministic sweep (LCG): every From, Side and Along; offsets near-equal, overshooting near the closing line, near
+    // both edges. Measured over 1,200 curves; the count of each outcome is pinned so the sweep keeps reaching both.
+    let seed = 364;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    let dropped = 0, kept = 0;
+    const bad: string[] = [];
+    const canon = (v: unknown): unknown => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object'
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon((v as Record<string, unknown>)[k])])) : v);
+    for (let k = 0; k < 1200; k += 1) {
+      const along = rnd() < 0.5 ? 'length' : 'width';
+      const L = along === 'length' ? 30 : 4;
+      const start = rnd() * L * 0.3, span = L * (0.3 + rnd() * 0.6);
+      const n = 1 + Math.floor(rnd() * 5);
+      const offsets: FreeFields['offsets'] = [];
+      let at = start;
+      for (let i = 0; i < n; i += 1) {
+        const r = rnd();
+        at += r < 0.1 ? 1e-10 : r < 0.3 ? span * 0.01 : (span / (n + 1)) * (0.5 + rnd());
+        offsets.push({ at, depth: rnd() < 0.3 ? 0.01 + rnd() * 0.05 : 0.2 + rnd() * (along === 'length' ? 3.9 : 29) });
+      }
+      if (!(at < start + span)) continue;
+      const fr: FreeFields = { through: 'thickness', along, side: rnd() < 0.5 ? 'min' : 'max', from: rnd() < 0.5 ? 'min' : 'max', start, span, offsets };
+      const c = freeCurve(fr);
+      const crosses = curveFaults(dims, c).some((f) => f.kind === 'crosses-itself');
+      const b = part(c);
+      const got = load(b).curves;
+      if (crosses) { dropped += 1; if (got.length !== 0) bad.push(`kept a crossing: ${JSON.stringify(fr)}`); }
+      else { kept += 1; if (JSON.stringify(canon(got)) !== JSON.stringify(canon(b.curves))) bad.push(`changed on load: ${JSON.stringify(fr)}`); }
+    }
+    expect(bad).toEqual([]);
+    expect(dropped).toBeGreaterThan(20);
+    expect(kept).toBeGreaterThan(200);
   });
   it('the loader drops a malformed spline and keeps the rest of the part', () => {
     const bad = (through: unknown) => ({ ...freeCurve(F), segments: [{ type: 'spline', to: [27, 0], through }, { type: 'line', to: [3, 0] }] }) as never;
