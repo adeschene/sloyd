@@ -35,7 +35,7 @@
 | box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `boxPins.ts` (pins, fu 490), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `cornerTrial(BOX)`, build `generate/joints/cornerBuild.ts` `buildCorners(BOX)`, kinds `cornerKinds.ts`, fu 488, fu 501) (inv 61) |
 | corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts`; joinery's caller (`cornerTrial(DOVETAIL)`, `buildCorners(DOVETAIL)`, `cornerKinds.ts` `DOVETAIL`, fu 501) (inv 62) |
-| lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
+| lean, and a level part's angle in plan (`swing`) | `lean.ts`, `levelEnds.ts`, `worldBounds.ts`; words `offAxisText.ts` (inv 57, 59) |
 | aprons, dowel joints | `aprons.ts` (all three joints: dowels, tenons, loose — the loose branch through `looseTenonPlan`, fu 674), `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
 | rect tenons, mortises | `rectTenons.ts` (a round tenon's section: `tenonSectionRing`, `tenonHalfSpaces`, fu 926), `mortises.ts` (round ends: `roundEnded`, fu 898); the stadium `stadiumRings` in `hulls.ts` (both read it), its true normal `stadiumNormal` beside it (shading only: `bodies.ts` `tenonSurfaceNormal`, `grainTiling.ts` `mortisesMesh`; fu 1101; a round loose tenon's half, `halfGeometry.ts`, fu 1102); a round tenon's Plans silhouettes `rectTenonDrawing.ts` (a tapered round tenon's too, fu 449; its bodies `bodies.ts`' `taperedTenonPlanes`); the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
@@ -137,6 +137,7 @@ src/
 │   │                     bandGlueLines(part, bandTypes) (fu 1098 (b)): THE DRAWN band glue lines: banding.ts' glueLines decides, each run
 │   │                     line is the seam plane sliced the same way within the decided run (never across air, inv 16); read by drawing.ts
 │   │                     and BoardMesh, never glueLines; cached by sliceGeometryKey and the decision.
+│   ├── offAxisText.ts    a "leans" refusal in the words for a level part at an angle in plan (fu 475, spec D10); the ONE home
 │   ├── lean.ts           the ONE home of the lean math (splayed legs §3.3): slopes ↔ degrees, resultant, sightline;
 │   │                     leanMap (rotation about the top-face centre; apply/applyDir/inverse/inverseDir on WORLD points of the
 │   │                     pre-lean placement; null for no or zero lean), worldSlopes, turnedLean (fu 1120 (c): a Turn keeping the WORLD lean,

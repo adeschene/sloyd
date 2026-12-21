@@ -1,3 +1,4 @@
+import { offAxisWords } from './offAxisText';
 import type { Board, Cut, CutFrom, HoleRow, ProfileCut, ProfileEnd } from './types';
 import type { Units } from '../units/length';
 import { biscuitSlotsAcross, slotKindWord } from './biscuitText';
@@ -57,7 +58,7 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   const refuse = (refused: string) => ({ refused });
   const d = axisDimensions(b)[k];
   if (d === 'thickness') return refuse(thicker(name));
-  if (leans(b)) return refuse(leansText(name));
+  if (leans(b)) return refuse(offAxisWords(b, leansText(name)));
   if (hasCompoundCut(b)) return refuse(compoundText(name));
   // Apron tenons spec §6: a spanning part with a rectangular tenon or a mortise refuses whole, wherever the line is (the
   // return below spreads `b`, so a far mortise would keep its old station: nothing here rebases either).

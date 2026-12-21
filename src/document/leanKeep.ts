@@ -1,5 +1,5 @@
 import type { Board, Definition, Instance, Shape, SloydDocument, StoredBoard } from './types';
-import { leans } from './lean';
+import { leans, swings, tilts } from './lean';
 import { isTilted } from './holeTilt';
 import { hasHead, hasSocketPin } from './holes';
 import { hasRoundPin, hasTenons } from './roundTenons';
@@ -307,7 +307,7 @@ export function keptWhy(doc: SloydDocument, kept: KeptParts): string[] {
     const r = resolveBoard(shapes, b);
     if (!r) return '';
     const j = kept.joined.get(`b:${b.id}`);
-    return [leans(r) && 'leaning', r.holes.some(isTilted) && 'angled holes', hasTenons(r) && 'round tenon',
+    return [tilts(r) && 'leaning', swings(r) && 'angled in plan', r.holes.some(isTilted) && 'angled holes', hasTenons(r) && 'round tenon',
       hasCompoundCut(r) && 'compound end cut', fingerSets(r).length > 0 && 'box joints', hasDovetails(r) && 'dovetails',
       hasHeads(r) && HEADS_KIND, hasRectTenons(r) && 'tenon', hasMortises(r) && 'mortise', hasMiterSlots(r) && slotsKind(r), hasBiscuitSlots(r) && FACE_BISCUITS_KIND, hasMiterKeys(r) && KEYS_KIND,
       reamedHoles(r) && 'reamed holes', taperedTenons(r) && 'tapered tenons', hasPointAngle(r) && '135° or 90° points', wedgedRoundTenons(r) && 'wedged round tenons', roundPinned(r) && 'pinned round tenons',
@@ -339,7 +339,7 @@ export const kindIsJoined = (k: CornerKind) => k === DOWELS_KIND || k === LINKED
 function whyKept(b: Board, joined?: 'dowel' | 'link'): string {
   // Kept only through a dowel joint or a link (fu 682): such a part has no reason of its own (`joinedKeep`).
   if (joined !== undefined) return `is ${JOINED_WHY[joined]}`;
-  const why = [leans(b) && 'leans', b.holes.some(isTilted) && 'has angled holes', hasTenons(b) && 'has round tenons',
+  const why = [tilts(b) && 'leans', swings(b) && 'sits at an angle in plan', b.holes.some(isTilted) && 'has angled holes', hasTenons(b) && 'has round tenons',
     fingerSets(b).length > 0 && 'has box joints', hasDovetails(b) && DOVETAIL_KEPT_WHY, hasHeads(b) && 'has counterbores or countersinks',
     hasRectTenons(b) && 'has tenons', hasMortises(b) && 'has mortises', hasMiterSlots(b) && slotsHas(b), hasBiscuitSlots(b) && `has ${FACE_BISCUITS_KIND}`, hasMiterKeys(b) && 'has keyed miters',
     reamedHoles(b) && 'has reamed holes', taperedTenons(b) && 'has tapered tenons', hasPointAngle(b) && 'has holes with a 135° or 90° bit point',

@@ -1,3 +1,4 @@
+import { offAxisWords } from './offAxisText';
 import type { BiscuitSize, BiscuitSlot, CutFrom, Dimension, FlatDocument, HardwareType, MiterSlot, Region, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import {
@@ -472,7 +473,7 @@ export function buttJoints(flat: FlatDocument, ids: readonly string[]): ButtJoin
     // BB-R25: an edge ↔ broad face is not offered when EITHER part is a thin panel (by role, as `sites.ts`): a back laid on the
     // sides' edges (B thin) and an inset back between them (A thin) alike. End classes stay ungated (BB-R15's divider).
     if (kind === 'edge-face' && (A.thickness <= THIN_PANEL || B.thickness <= THIN_PANEL)) continue;
-    for (const x of [A, B]) if (leans(x)) return buttLeaning(x.name);
+    for (const x of [A, B]) if (leans(x)) return offAxisWords(x, buttLeaning(x.name));
     const plane = sideA === 1 ? ba.max[c.axis]! : ba.min[c.axis]!;
     const runAxis = hi[q]! - lo[q]! > hi[p]! - lo[p]! + EPS ? q : p;
     const corners = [[lo[p]!, lo[q]!], [hi[p]!, lo[q]!], [hi[p]!, hi[q]!], [lo[p]!, hi[q]!]].map(([x, y]) => {

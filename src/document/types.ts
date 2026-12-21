@@ -318,6 +318,10 @@ export interface Board {
   position: [number, number, number];
   /** Degrees about the vertical axis. */
   rotation: Rotation;
+  /** A LEVEL part's angle in plan past its quarter turn (diagonal stretchers spec D1, schema 86): the tangent of the angle, the
+   *  same way round as `rotation` (+X toward −Z), non-zero and within ±1 (45°). Absent: square to its quarter turn. Never on an
+   *  upright part. `position` stays the PRE-swing min corner; the map is `lean.ts`' (`leanMap`), about the box's centre. */
+  swing?: number;
   /** Which dimension points up. */
   posture: Posture;
   /** Which dimension the fibres run along. */

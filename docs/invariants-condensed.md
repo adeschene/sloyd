@@ -327,7 +327,9 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     **Mirrors flip it by `leanFlip` only.** Every
     part→world crossing composes it; extents come from `partBounds` (**a leaning part's pre-lean box is never presented as its
     extent**; no box fast path). Drags round the DELTA. Level the ends is automatic ONLY as the leg follow (a lean or section edit on a leg levelled before it; skipped, never refused). Checks extended, never weakened;
-    joinery and Repair refuse, Refine keeps; the cut list ignores it.
+    joinery and Repair refuse, Refine keeps; the cut list ignores it. **A level part's `swing`** (fu 475, schema 86: the tangent of its
+    angle in plan past its quarter turn, OWN, never on an upright part) is the same map about the box's centre; a mirror negates it. `leans` =
+    off the world axes (`tilts` a leaning leg, or `swings`): a planner that assumes a square part refuses both.
 
 58. **A round tenon is a STORED feature of a part's end, and `roundTenons.ts` is its ONE home**.
     `Board.tenons?` (at most one per end; a typed tenon never changes `length`). **A tenon-free part has NO `tenons` key — never `[]`, never
@@ -348,7 +350,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     the grid, socket depth UP to `tenonStep` (a typed depth bored EXACT); any socket fault refuses the WHOLE action, judged without the cam-pair exemption. Every refusal before `edit()`; ONE undo
     entry, none for a fitted rung's Fit. Fit re-fits the CLOSURE (every shape-mate too). A MIDDLE rung (H, fu 476) is the same planner
     between two RAILS (`railsPair`, rails found by `legsStretcherOf` only): ONE line dispatch `lineBetween` (`railLine` / `rungLine`,
-    the latter unchanged and Add apron's); `stretcherOf` finds one kind or the other, never mixed; station from SHOULDER spans.
+    the latter unchanged and Add apron's); a DIAGONAL (fu 475) is `diagonalLine`, Add stretcher's alone, its rung a swung part whose
+    shoulder clears the leg's own edge (`farthestWithin`); `stretcherOf` finds one kind or the other, never mixed; station from SHOULDER spans.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they
     are each other's inverse** (box-joint-free is byte for byte as before). The recogniser reads SHAPE.

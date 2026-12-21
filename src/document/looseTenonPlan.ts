@@ -1,3 +1,4 @@
+import { offAxisWords } from './offAxisText';
 import type { Board, DominoSize, HardwareType, Mortise, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { buttJoints, faceBlocked, type ButtJoint, type FaceSide } from './biscuits';
@@ -323,9 +324,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const found = buttJoints(flat, ids);
   // `buttJoints`' only refusal is a leaning part in an offered joint, in BISCUIT words: re-said in this action's own words.
   if (typeof found === 'string') {
-    const lean = flat.boards.find((b) => ids.includes(b.id) && leans(b) && buttLeaning(b.name) === found);
+    const lean = flat.boards.find((b) => ids.includes(b.id) && leans(b) && offAxisWords(b, buttLeaning(b.name)) === found);
     if (!lean) throw new Error(`looseTenonPlan: buttJoints refused for a reason other than a lean: ${found}`);
-    return looseLeaning(lean.name);
+    return offAxisWords(lean, looseLeaning(lean.name));
   }
   if (found.length === 0) return LOOSE_NO_JOINT;
   const joints = opts?.only ? found.filter(opts.only) : found;

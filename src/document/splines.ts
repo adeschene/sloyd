@@ -1,3 +1,4 @@
+import { offAxisWords } from './offAxisText';
 import type { AngleCut, BiscuitSize, Board, CutFrom, FlatDocument, MiterSlot, Region, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { endCutOf, keptHalfSpace, miterFields, miterLongSide } from './angleCuts';
@@ -460,7 +461,7 @@ export function cornerCandidates<T>(
           const sa = xa && xb ? sharedOn(xa, faceCorners(xb)) : null;
           const sb = xa && xb ? sharedOn(xb, faceCorners(xa)) : null;
           if (sa ? !(sa.r[1] - sa.r[0] > EPS && sa.q[1] - sa.q[0] > EPS) : !boundsOverlap(A, B)) continue;
-          for (const x of [A, B]) if (leans(x)) return words.leaning(x.name);
+          for (const x of [A, B]) if (leans(x)) return offAxisWords(x, words.leaning(x.name));
           for (const [x, e] of [[A, ea], [B, eb]] as const) {
             if (!slotMiter(x, e)) return (endCutOf(x, e) as AngleCut).across ? words.compound(x.name, e) : words.offset(x.name, e);
           }

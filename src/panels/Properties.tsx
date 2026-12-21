@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import { isSheetGood, pocketCells, cutShape, storedAsShape, cutRemovesNothing, findTenons, positionAxisOf, linkPlan, postureRefusal, turnRefusal, heightRefusal, storageKey, mirroredAt, worldParts, catalogOf, pickerLibrary, materialKind, instanceAt, parentPath, placementsOf, instanceRefs, containerAt, partAt, isShaped, flatDocument, selectionWeight } from '../document/document';
+import { degreesOf, planAngle } from '../document/lean';
 import { looseJointsOf } from '../document/looseTenons';
 import { weightSentence } from '../document/cutlist';
 import { selectionHardwareWeight, withHardware } from '../document/weight';
 import { DimensionField } from './DimensionField';
 import { NameField } from './NameField';
+import { AngleField } from './AngleField';
 import { ActionBar, COPY_IN_ROW } from './ActionBar';
 import { EditLock } from './EditLock';
 import { formatLength } from '../units/length';
@@ -382,6 +384,26 @@ function TurnField({ board }: { board: Board }) {
         </select>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}
+    </>
+  );
+}
+
+/**
+ * A level part's angle in plan past its Turn (diagonal stretchers spec D7), the same way round. Past 45° the part takes the next
+ * quarter turn and stores the rest (`planAngle`), so the two fields always read back as one angle. The part turns about its centre.
+ */
+function PlanAngleField({ board }: { board: Board }) {
+  const updateBoard = useStore((s) => s.updateBoard);
+  return (
+    <>
+      <AngleField label="Angle in plan" value={board.swing === undefined ? 0 : degreesOf(board.swing)} min={-90} max={90}
+        invalid="Type an angle between −90° and 90°."
+        onCommit={(deg) => {
+          const to = planAngle(board.rotation + deg);
+          if (to.rotation === board.rotation && to.swing === board.swing) return;
+          updateBoard(board.id, to);
+        }} />
+      {board.swing !== undefined && <p className="field-note">Position is the part before this angle; it turns about its centre.</p>}
     </>
   );
 }
@@ -833,7 +855,7 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       <SelectionWeight />
       {linkedCount > 0 && (
         <div className="link-block">
-          <p>Linked with {linkedCount} other {linkedCount === 1 ? 'part' : 'parts'}: every edit but name, position, turn and Mirrored changes all {linkedCount + 1}.</p>
+          <p>Linked with {linkedCount} other {linkedCount === 1 ? 'part' : 'parts'}: every edit but name, position, turn, angle in plan and Mirrored changes all {linkedCount + 1}.</p>
           <div className="row">
             {linkedHere && <button onClick={() => selectLinked(board.id)}>Select linked</button>}
             <EditLock><button onClick={() => unlinkBoards([board.id])}>Unlink</button></EditLock>
@@ -867,6 +889,7 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       <div className="field-grid field-grid-2">
       <PostureField board={board} />
       <TurnField board={board} />
+      {board.posture !== 'upright' && <PlanAngleField board={board} />}
       {/* A LINKED part only (fu 432, spec §5.2): its mirror image left to right, in place — this part alone. */}
       {ownMirrored !== null && (
         <label className="checkbox field-grid-checkbox">

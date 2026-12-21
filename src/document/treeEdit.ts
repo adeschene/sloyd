@@ -11,10 +11,10 @@ import { nextId } from './ids';
 import { LINK_FIELDS, SHARED_KEYS, sharedOf } from './links';
 import type { SharedField } from './links';
 import { dissolveShapes, isShaped, plainOf, pruneShapes, resolveBoard, shapeMap } from './shapes';
-import { addTurns, cornerShift, inverseTurn, mirrorDim, mirrorPart, placeBoard, rotateVec, toLocal } from './frames';
+import { addTurns, cornerShift, inverseTurn, mirrorDim, mirrorPart, mirrorSwing, placeBoard, rotateVec, toLocal } from './frames';
 import type { Frame } from './frames';
 import { mirrorCut } from './mirrorCut';
-import { leanFlip, leans } from './lean';
+import { leanFlip, swingOf, swings, tilts } from './lean';
 import { joinNames } from './cornerText';
 import { copyTenon, hasTenons, lowerTenons, tenonValues } from './roundTenons';
 import { copyDovetail, dovetailValues, hasDovetails } from './dovetailModel';
@@ -215,6 +215,7 @@ function lower(inst: Instance, upperBefore: Board, lowerBefore: Board, upperAfte
   return {
     ...draft,
     rotation: inverseTurn(draft.rotation),
+    ...mirrorSwing(draft),
     position: [lowerBefore.position[0] + dx, lowerBefore.position[1] + d[1]!, lowerBefore.position[2] + d[2]!],
     cuts: lowerCuts(lowerBefore, draft, keepWorld),
     angleCuts: lowerAngleCuts(lowerBefore, draft),
@@ -235,6 +236,7 @@ function lower(inst: Instance, upperBefore: Board, lowerBefore: Board, upperAfte
 
 export const POSTURE_ACROSS_MIRROR = "Linked parts on both sides of a mirror can't change between flat and upright. Unlink first.";
 /** A posture change on a leaning part (splayed legs spec §3.2: only an upright part can lean). */
+const POSTURE_WHILE_SWUNG = 'Set the angle in plan to 0 first (linked copies too): an upright part has none.';
 export const POSTURE_WHILE_LEANING = 'Clear the lean first — only an upright part can lean.';
 /** fu 1120 (c) Q1 (b): a linked leaning part's Turn refused (`turnRefusal`): its lean is on the Shape, so keeping its world splay would
  *  swing every other copy's. Named with the copies that share it. */
@@ -254,7 +256,7 @@ export function turnRefusal(doc: SloydDocument, ids: readonly string[], rotation
   const key = (x: Board) => storageKey(doc, x.id) ?? x.id;
   for (const id of ids) {
     const b = world.find((x) => x.id === id);
-    if (!b || !b.shape || b.rotation === rotation || !leans(b)) continue;
+    if (!b || !b.shape || b.rotation === rotation || !tilts(b)) continue;
     const copies = world.filter((x) => x.shape === b.shape && key(x) !== key(b));
     if (copies.length === 0) continue;
     const names = displayNames(doc);
@@ -287,8 +289,14 @@ export function turnRefusal(doc: SloydDocument, ids: readonly string[], rotation
 export function postureRefusal(doc: SloydDocument, ids: readonly string[], posture: Posture | undefined): string | null {
   if (posture === undefined) return null;
   const world = worldParts(doc);
-  if (ids.some((id) => { const b = world.find((x) => x.id === id); return b !== undefined && b.posture !== posture && leans(b); })) {
+  if (ids.some((id) => { const b = world.find((x) => x.id === id); return b !== undefined && b.posture !== posture && tilts(b); })) {
     return POSTURE_WHILE_LEANING;
+  }
+  // A swung part standing up would strand its angle in plan (diagonal stretchers spec D7), and posture is shared, so a linked
+  // copy's angle counts too.
+  if (posture === 'upright') {
+    const shapes = new Set(world.filter((b) => ids.includes(b.id) && b.shape !== undefined).map((b) => b.shape));
+    if (world.some((b) => swings(b) && (ids.includes(b.id) || (b.shape !== undefined && shapes.has(b.shape))))) return POSTURE_WHILE_SWUNG;
   }
   const sideOf = new Map<string, boolean>();
   for (const id of ids) {
@@ -494,7 +502,7 @@ function lowerEdit(doc: SloydDocument, shapes: ReadonlyMap<string, Shape>, befor
     }
     return rec(before)[k] !== rec(after)[k];
   });
-  const valueOf = (k: string) => (k === 'position' ? [...cur.position] : k === 'rotation' ? cur.rotation : k === 'cuts' ? cur.cuts : k === 'angleCuts' ? cur.angleCuts : k === 'holes' ? cur.holes : k === 'curves' ? cur.curves : k === 'profiles' ? cur.profiles : k === 'bands' ? cur.bands : k === 'hardware' ? cur.hardware : k === 'lean' ? cur.lean : k === 'tenons' ? cur.tenons : k === 'dovetails' ? cur.dovetails : k === 'rectTenons' ? cur.rectTenons : k === 'mortises' ? cur.mortises : k === 'miterSlots' ? cur.miterSlots : k === 'miterKeys' ? cur.miterKeys : k === 'biscuitSlots' ? cur.biscuitSlots : rec(after)[k]);
+  const valueOf = (k: string) => (k === 'position' ? [...cur.position] : k === 'rotation' ? cur.rotation : k === 'swing' ? cur.swing : k === 'cuts' ? cur.cuts : k === 'angleCuts' ? cur.angleCuts : k === 'holes' ? cur.holes : k === 'curves' ? cur.curves : k === 'profiles' ? cur.profiles : k === 'bands' ? cur.bands : k === 'hardware' ? cur.hardware : k === 'lean' ? cur.lean : k === 'tenons' ? cur.tenons : k === 'dovetails' ? cur.dovetails : k === 'rectTenons' ? cur.rectTenons : k === 'mortises' ? cur.mortises : k === 'miterSlots' ? cur.miterSlots : k === 'miterKeys' ? cur.miterKeys : k === 'biscuitSlots' ? cur.biscuitSlots : rec(after)[k]);
   return { stored, defId, key: `${defId}:${stored.id}`, changedKeys, valueOf, after };
 }
 
@@ -544,6 +552,8 @@ function storedValue(l: Lowered, k: string): unknown {
   if (!(k in l.after)) return ABSENT;
   const v = l.valueOf(k);
   if (k === 'lean' && v === undefined) return ABSENT;
+  // `swing` (diagonal stretchers spec D1, schema 86), as lean: a removal is never stored.
+  if (k === 'swing' && v === undefined) return ABSENT;
   // `glueUp` (stored glue-up spec §1, schema 61), as lean.
   if (k === 'glueUp' && v === undefined) return ABSENT;
   // `tenons` (round tenons spec §3.1): a removal is `undefined` or `[]` (`sharedPatch`), and neither is ever stored.
@@ -705,7 +715,7 @@ function groupSignature(b: Board): unknown[] {
  *  the first one's record). Never `id`, `name` or `shape`: an occurrence is
  *  matched by its relative id already, and names are never written here. */
 function resultSignature(b: Board): unknown[] {
-  return [b.position, b.rotation, groupSignature(b)];
+  return [b.position, b.rotation, b.swing ?? 0, groupSignature(b)];
 }
 
 /** The results of every occurrence under the instance path `path`, keyed by id
@@ -839,7 +849,7 @@ function regroupShapes(doc: SloydDocument, flagged: ReadonlySet<string>): SloydD
   const PROBE = 'regroup-probe';
   /** Whether `fields` as a Shape, read through `u`'s own flag, is exactly `u`'s shared fields. */
   const resolvesTo = (fields: Pick<Board, SharedField>, u: User): boolean => {
-    const record: StoredBoard = { id: u.b.id, name: u.b.name, position: u.b.position, rotation: u.b.rotation, shape: PROBE, ...(u.flag ? { mirrored: true as const } : {}) };
+    const record: StoredBoard = { id: u.b.id, name: u.b.name, position: u.b.position, rotation: u.b.rotation, ...swingOf(u.b), shape: PROBE, ...(u.flag ? { mirrored: true as const } : {}) };
     const r = resolveBoard(new Map([[PROBE, { id: PROBE, ...fields }]]), record);
     return r !== null && JSON.stringify(groupSignature(r)) === u.sig;
   };
@@ -877,7 +887,7 @@ function regroupShapes(doc: SloydDocument, flagged: ReadonlySet<string>): SloydD
       const s: Shape = { id: gi === 0 ? sid : nextId(), ...(alone ? sharedOf(founder.b) : fields!) };
       if (gi === 0) kept.set(sid, s); else added.push(s);
       for (const u of group) {
-        recordOf.set(u.key, { id: u.b.id, name: u.b.name, position: u.b.position, rotation: u.b.rotation, shape: s.id, ...(u.flag && !alone ? { mirrored: true as const } : {}) });
+        recordOf.set(u.key, { id: u.b.id, name: u.b.name, position: u.b.position, rotation: u.b.rotation, ...swingOf(u.b), shape: s.id, ...(u.flag && !alone ? { mirrored: true as const } : {}) });
       }
       left = left.filter((u) => !group.includes(u));
     }

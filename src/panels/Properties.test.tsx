@@ -1283,7 +1283,7 @@ describe('linking controls', () => {
     unmount();
     act(() => { st().selectBoard(worldParts(st().doc)[0]!.id); });
     render(<Properties />);
-    expect(screen.getByText('Linked with 2 other parts: every edit but name, position, turn and Mirrored changes all 3.')).toBeInTheDocument();
+    expect(screen.getByText('Linked with 2 other parts: every edit but name, position, turn, angle in plan and Mirrored changes all 3.')).toBeInTheDocument();
   });
 
   it('a linked part shows a Mirrored checkbox under Turn that flips its own flag; an unlinked part shows none (fu 432)', async () => {

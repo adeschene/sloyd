@@ -104,7 +104,7 @@ describe('P3: schema 81 and the loader', () => {
   const load = (prices: unknown) =>
     migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('T'), boards: [part('a', 6)], prices }))).prices;
   it('this build writes 81', () => {
-    expect(CURRENT_VERSION).toBe(85);
+    expect(CURRENT_VERSION).toBe(86);
   });
   it('keeps a sized entry beside the unsized one, in order', () => {
     const prices = [{ material: 'walnut', size: at(wide), price: 25 }, { material: 'walnut', price: 12 }, { material: 'walnut', size: at(narrow), price: 9 }];
@@ -123,7 +123,7 @@ describe('P3: schema 81 and the loader', () => {
     expect(validatePrices([{ material: 'walnut', size: { ...at(wide), id: 'w' }, price: 1 }], new Set(['walnut']))).toEqual([{ material: 'walnut', size: at(wide), price: 1 }]);
   });
   it('this build refuses 82 (an 80 build refuses 81 by the same gate)', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 86 })).toThrow();
+    expect(() => migrateDocument({ ...createDocument('T'), version: 87 })).toThrow();
   });
   it('a custom material\'s sized prices are pruned with it (D5)', () => {
     const doc = { ...createDocument('T'), boards: [], materials: [{ id: 'm-s-ash01', label: 'Ash', color: '#ccbb99', kind: 'solid' as const }],

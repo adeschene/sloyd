@@ -15,7 +15,8 @@ import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, Profi
 import { isMetric, type LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
-import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, turnedLean, withinBound, worldSlopes } from '../document/lean';
+import { offAxisWords } from '../document/offAxisText';
+import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, swingOf, tilts, turnedLean, withinBound, worldSlopes } from '../document/lean';
 import { cutLean, isLevelled, levelledOnFloor, levelManyRefusal, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
 import { deadSockets, fittedTop, heightRefusal, isSocketOf, movesRefusal, placedMoves, socketPlan, socketsDeadNote } from '../document/legSockets';
 import { levelFaces } from '../document/leanContacts';
@@ -1352,7 +1353,7 @@ export interface RectTenonInput {
 function planAddRectTenon(doc: SloydDocument, boardId: string, end: RectTenon['end'], t: RectTenonInput, id: string): SloydDocument | string | null {
   const board = worldParts(doc).find((b) => b.id === boardId);
   if (!board) return null;
-  if (leans(board)) return rectTenonLeaning(nameOf(doc, board));
+  if (leans(board)) return offAxisWords(board, rectTenonLeaning(nameOf(doc, board)));
   if (rectTenonAt(board, end)) return RECT_TENON_END_TAKEN;
   const added = rectTenonOf(board, id, end, t);
   if (!added) return rectTenonFaultText('size');
@@ -1455,7 +1456,7 @@ function levelDoc(doc0: SloydDocument, id: string, topAt?: ReadonlyMap<string, n
   SloydDocument | string | null {
   const world = worldParts(doc0);
   const b = world.find((w) => w.id === id);
-  if (!b || !leans(b)) return null; // controller ruling 3: no lean, nothing to level (the button is not shown)
+  if (!b || !tilts(b)) return null; // controller ruling 3: no lean, nothing to level (the button is not shown)
   // Every user (a Shape's) and every placement (one stored part's): length and angle cuts are shared between them.
   const users = storageMates(doc0, world, b);
   // fu 1003 (a), the button (no `topAt`): a SQUARE-SET user whose cuts are level for another lean than it has gets the
@@ -1527,7 +1528,7 @@ function levelDoc(doc0: SloydDocument, id: string, topAt?: ReadonlyMap<string, n
  */
 function levelMany(doc0: SloydDocument, ids: readonly string[]): SloydDocument | string | null {
   const world0 = worldParts(doc0);
-  const leaning = ids.flatMap((id) => world0.filter((w) => w.id === id && leans(w)));
+  const leaning = ids.flatMap((id) => world0.filter((w) => w.id === id && tilts(w)));
   let doc = doc0;
   let changed = false;
   const done = new Set<string>();
@@ -1664,7 +1665,7 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
   // dragged back under its old corner). Their re-bored rows' pins are re-planned along the tenon pin's world line (D3, `lineRows`).
   if (seatsOnly && carryLegs) for (const id of [...ids]) {
     const b = byId.get(id);
-    if (!b || !leans(b) || !now.has(id) || legJointsKept(before, after, id)) continue;
+    if (!b || !tilts(b) || !now.has(id) || legJointsKept(before, after, id)) continue;
     if (world0.some((seat) => !leans(seat) && seat.holes.some((row) => isSocketOf(seat, row, b) && !holds(seat, row, b)))) moved.set(id, b);
   }
   // fu 1119: an edited seat. Its length counts too (a leg's does not): each of the three moves a face of the seat off the legs.
@@ -2241,10 +2242,11 @@ export const useStore = create<StoreState>((set, get) => {
     // Inv 4: refitPlan returns a full plan for a fitted rung (every value the stored one, new arrays), so a part whose
     // planned values are its own is left as the SAME object; when none changes, mapWorld returns the same document and
     // edit() pushes no entry.
-    // A re-fit patches only `length`, `position` and `tenons` (refitPlan's contract); any other key is an internal error,
+    // A re-fit patches only `length`, `position`, `rotation`, `swing` and `tenons` (refitPlan's contract); any other key is an internal error,
     // never silently compared by reference (a fresh array would make every no-op Fit an undo entry).
     const samePatched = (b: Board, k: string, v: unknown): boolean => {
-      if (k === 'length') return v === b.length;
+      // `rotation` and `swing`: a diagonal rung's heading (diagonal stretchers spec D8a).
+      if (k === 'length' || k === 'rotation' || k === 'swing') return v === b[k];
       if (k === 'position') return (v as number[]).every((x, i) => x === b.position[i]);
       if (k === 'tenons') {
         const next = (v as RoundTenon[] | undefined) ?? [];
@@ -2967,7 +2969,7 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => {
         // fu 1120 (c) D1: a leaning target's Turn keeps its WORLD lean (`turnedLean`, on the world part: its own turn-0 frame,
         // mirror-flipped); a linked one was refused above (`turnRefusal`). The lean edit then carries the leg follow (`changed`).
-        const turn = (b: Board, p: Partial<Board>) => (p.rotation !== undefined && leans(b) ? { ...p, lean: turnedLean(b, p.rotation) } : p);
+        const turn = (b: Board, p: Partial<Board>) => (p.rotation !== undefined && tilts(b) ? { ...p, lean: turnedLean(b, p.rotation) } : p);
         const patched = mapWorld(withHardwareTypes(withBandTypes(adopt ? upsertMaterials(doc, adopt) : doc, bandTypes), hardwareTypes), (w) => w.map((b) =>
           secondary.has(b.id) ? patchBoard(b, turn(b, secondPatch)) : t.has(b.id) ? patchBoard(b, turn(b, patch)) : o.has(b.id) ? patchBoard(b, shared) : b));
         return follows ? followLegs(doc, patched, t) : patched;
@@ -4919,7 +4921,7 @@ export const useStore = create<StoreState>((set, get) => {
         // after the pivot above.
         for (const occ of plan.members) {
           const p = partAt(out, occ);
-          if (p) out = setStored(out, occ, { id: p.id, name: p.name, position: p.position, rotation: p.rotation, shape: shapeId, ...(flagOf.get(occ) ? { mirrored: true as const } : {}) });
+          if (p) out = setStored(out, occ, { id: p.id, name: p.name, position: p.position, rotation: p.rotation, ...swingOf(p), shape: shapeId, ...(flagOf.get(occ) ? { mirrored: true as const } : {}) });
         }
         // A member's old shape, all of whose users are members, is now unused.
         return pruneShapes(out);

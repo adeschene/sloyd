@@ -24,7 +24,7 @@ import {
   stretcherOverlapNotes,
 } from './stretchers';
 import {
-  STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees, stretcherDifferentSocket, stretcherLinkedDisagree,
+  STRETCHER_CONTAINERS, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherAngleNote, stretcherClosureDisagrees, stretcherDifferentSocket, stretcherLinkedDisagree,
   stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherReadout, stretcherSocketFaulted, stretcherTaken, stretcherTurned,
   stretcherTurnedLeg,
   stretcherOverlapNote,
@@ -275,11 +275,14 @@ describe('stretchers: refusals', () => {
     expect(typeof p === 'string' ? p : 'ok').toBe('ok');
   });
 
-  it('legs not square to each other (one nudged 0.01 in Z): the not-square sentence', () => {
+  it('legs not square to each other (one nudged 0.01 in Z): joined a hair off square, and the note says so (fu 475)', () => {
     const doc0 = squareStoolDocument();
     const doc = mapWorld(doc0, (w) => w.map((b) => (b.name === 'Front left'
       ? { ...b, position: [b.position[0], b.position[1], b.position[2] + 0.01] as V3 } : b)));
-    expect(stretcherPlan(doc, ids(doc, 'Front right', 'Front left'), { height: 6, ...O })).toBe(STRETCHER_NOT_SQUARE);
+    const p = stretcherPlan(doc, ids(doc, 'Front right', 'Front left'), { height: 6, ...O });
+    if (typeof p === 'string') throw new Error(p);
+    expect(Math.abs(p.rung.swing!)).toBeCloseTo(0.01 / Math.hypot(p.rung.length), 3);
+    expect(p.notes).toContain(stretcherAngleNote(0));
   });
 
   it('a height above a leg\'s top: out of reach, naming it', () => {
@@ -731,10 +734,15 @@ describe('stretchers: Fit the stretcher again (spec §6.3, §6.4)', () => {
     expect(applyRefit(next, refitOf(next, front.id))).toEqual(next);
   });
 
-  it('after Front right\'s RAKE 8 → 10: both rungs found (stale), but the legs are no longer square: the not-square sentence', () => {
+  it('after Front right\'s RAKE 8 → 10: both rungs found (stale), and fitted again at the angle between the legs (fu 475)', () => {
     const doc = releaned(twoRungs(), 'Front right', { z: slopeOf(10) });
     for (const r of rungsOf(doc)) expect(stretcherOf(world(doc), r)!.seated).toBe(false);
-    expect(refitPlan(doc, rungsOf(doc)[0]!.id)).toBe(STRETCHER_NOT_SQUARE);
+    const next = applyRefit(doc, refitOf(doc, rungsOf(doc)[0]!.id));
+    for (const r of rungsOf(next)) {
+      expect(stretcherOf(world(next), r)!.seated).toBe(true);
+      expect(r.swing).toBeDefined();
+    }
+    expect(kindsOf(next)).toEqual([]);
   });
 
   it('a socket removed by hand: Fit again bores ONE new row, shared by both rungs through the link (4 joints, clean)', () => {
