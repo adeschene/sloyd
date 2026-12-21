@@ -14,6 +14,7 @@ import { snapPointsFor } from './snapPoints';
 import { stretchPlan } from './stretch';
 import { IMPERIAL } from '../units/length';
 import { buildDiagrams } from './diagram';
+import { mirrorDim, mirrorPart } from './frames';
 import { unmatchedEdges } from './featuredJointFixtures';
 import { loop } from './sweepFixtures';
 
@@ -100,6 +101,22 @@ describe('an eased outer edge', () => {
     const both = lid(rec(), { profiles: [loop('p1')] });
     expect(unmatchedEdges(both).unmatched).toBe(0);
     expect(Math.abs(volume(both) - (volume(eased) - opening(H) * 0.25))).toBeLessThan(0.005);
+  });
+});
+
+describe('a mirrored part whose mirror crosses the recess\'s through dimension (spec R12; the fu 366 lesson: test mirrored copies)', () => {
+  // No posture puts a part's thickness across the mirror (mirrorDim is length or width), so the case is a recess cut through the
+  // WIDTH, in an edge of a 16 x 3 x 2 block.
+  it('mirrorPart flips the recess to the other face; the wood is the same', () => {
+    const block = (posture: Board['posture']) => createBoard({ id: 'e', length: 16, width: 3, thickness: 2, posture,
+      curves: [{ id: 'h', ...rec({ ...H, through: 'width', inset: 1 }, { face: 'max', depth: 0.5 }) }] });
+    expect((['flat', 'on-edge', 'upright'] as const).map((p) => mirrorDim(block(p)))).not.toContain('thickness');
+    const b = (['flat', 'on-edge', 'upright'] as const).map(block).find((x) => mirrorDim(x) === 'width');
+    expect(b).toBeDefined();
+    const m = mirrorPart(b!);
+    expect(m.curves[0]!.recess).toEqual({ face: 'min', depth: 0.5 });
+    expect(spanOf(recessView(m, m.curves[0]!))).toMatchObject({ lo: 0, hi: 0.5 });
+    expect(volume(m)).toBeCloseTo(volume(b!), 9);
   });
 });
 
