@@ -949,6 +949,62 @@ export function handholdFields(c: Omit<CurveCut, 'id'>): HandholdFields | null {
   return f;
 }
 
+/** fu 1150 (c) (cut-outs spec C1, C2): an opening with ROUNDED CORNERS — a rounded rectangle — through `through` (or, with
+ *  `recess`, routed to a depth: a pocket). Its `length` runs along `along`, its `width` across; its centre is `at` from `from`'s
+ *  end of `along` and `inset` from the `side` side of the other in-face dimension; `radius` is each corner's. Length and width
+ *  are free of each other; `cutoutFits` bounds the radius. */
+export interface CutoutFields extends HandholdFields { radius: number }
+
+/** THE ONE bound on a cut-out (spec C2, C5): a radius above zero and every straight side longer than `CURVE_EPS`. The row, the
+ *  reader and so the loader all use it, so nothing the row accepts is dropped on load. */
+export const cutoutFits = (f: Pick<CutoutFields, 'length' | 'width' | 'radius'>): boolean =>
+  f.radius > 0 && f.length - 2 * f.radius > CURVE_EPS && f.width - 2 * f.radius > CURVE_EPS;
+
+/** THE ONE writer of a cut-out (spec C1): `[line, arc] × 4`, the first line along `along` at the `side` edge's near side, each
+ *  arc a quarter circle stored by `radius`, bowing OUTWARD by the handhold's winding rule (`right` with `along` as u, `left`
+ *  with `along` as v; measured on every through and along, `cutouts.test.ts`). */
+export function cutoutCurve(f: CutoutFields): Omit<CurveCut, 'id'> {
+  const [u] = uvDims(f.through);
+  const r = f.radius;
+  const a0 = f.at - f.length / 2, a1 = f.at + f.length / 2, c0 = f.inset - f.width / 2, c1 = f.inset + f.width / 2;
+  const onU = f.along === u;
+  const side: 'left' | 'right' = onU ? 'right' : 'left';
+  // (along, across) → stored (u, v).
+  const p = (a: number, c: number): [number, number] => (onU ? [a, c] : [c, a]);
+  return { through: f.through, uFrom: onU ? f.from : f.side, vFrom: onU ? f.side : f.from, start: p(a0 + r, c0), segments: [
+    { type: 'line', to: p(a1 - r, c0) }, { type: 'arc', to: p(a1, c0 + r), side, radius: r },
+    { type: 'line', to: p(a1, c1 - r) }, { type: 'arc', to: p(a1 - r, c1), side, radius: r },
+    { type: 'line', to: p(a0 + r, c1) }, { type: 'arc', to: p(a0, c1 - r), side, radius: r },
+    { type: 'line', to: p(a0, c0 + r) }, { type: 'arc', to: p(a0 + r, c0), side, radius: r }] };
+}
+
+/** THE ONE reader of a cut-out: the writer's exact form (within `CURVE_EPS`) inside `cutoutFits`, else null. */
+export function cutoutFields(c: Omit<CurveCut, 'id'>): CutoutFields | null {
+  if (c.segments.length !== 8) return null;
+  const segs = c.segments;
+  for (let i = 0; i < 8; i += 1) if (segs[i]!.type !== (i % 2 === 0 ? 'line' : 'arc')) return null;
+  const a1s = segs[1]!;
+  if (a1s.type !== 'arc' || a1s.radius === undefined) return null;
+  const r = a1s.radius;
+  const [u, v] = uvDims(c.through);
+  const s = c.start, l1 = segs[0]!.to, l2 = segs[2]!.to;
+  const onU = s[1] === l1[1];
+  const k = onU ? 0 : 1, j = onU ? 1 : 0;
+  const a0 = s[k] - r, a1 = l1[k] + r, c0 = s[j], c1 = l2[j] + r;
+  const f: CutoutFields = { through: c.through, along: onU ? u : v, from: onU ? c.uFrom : c.vFrom, side: onU ? c.vFrom : c.uFrom,
+    at: (a0 + a1) / 2, inset: (c0 + c1) / 2, length: a1 - a0, width: c1 - c0, radius: r };
+  if (!cutoutFits(f)) return null;
+  const w = cutoutCurve(f);
+  const near = (p: readonly number[], q: readonly number[]) => Math.abs(p[0]! - q[0]!) <= CURVE_EPS && Math.abs(p[1]! - q[1]!) <= CURVE_EPS;
+  if (!near(w.start, s)) return null;
+  for (let i = 0; i < 8; i += 1) {
+    const x = w.segments[i]!, y = segs[i]!;
+    if (x.type !== y.type || !near(x.to, y.to)) return null;
+    if (x.type === 'arc' && y.type === 'arc' && (x.side !== y.side || y.radius === undefined || Math.abs(y.radius - r) > CURVE_EPS)) return null;
+  }
+  return f;
+}
+
 /** fu 366 (compound curves spec C1, C3): an Arch's, a Half-round notch's or a Free curve's TRACE on the next face — the same
  *  curve reflected across the plane where the part's two cross dimensions swap: `through` and the curve's edge dimension trade
  *  places; `along`, `side`, `from`, `start`, `span` and the rise or the offsets are kept (so the twin meets the curve at the same
@@ -1122,6 +1178,18 @@ export function defaultRecess(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> |
   const c = defaultHandhold(b);
   return c ? { ...c, recess: { face: 'max', depth: Math.min(0.25, b.thickness / 3) } } : null;
 }
+/** fu 1150 (c) (cut-outs spec C6) "Cut-out": a rounded rectangle through the thickness, along the length, centred; at most 4"
+ *  long (half the part's length) and 2" wide (a third of its width), corners 1/4" (at most a quarter of the shorter side). */
+export function defaultCutout(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null {
+  const length = Math.min(4, b.length / 2), width = Math.min(2, b.width / 3);
+  const f: CutoutFields = { through: 'thickness', along: 'length', from: 'min', side: 'min', at: b.length / 2, inset: b.width / 2, length, width, radius: Math.min(0.25, Math.min(length, width) / 4) };
+  return cutoutFits(f) ? cutoutCurve(f) : null;
+}
+/** fu 1150 (c) (cut-outs spec C6) "Pocket": the Cut-out preset routed to the Recess preset's depth in the thickness max face. */
+export function defaultPocket(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null {
+  const c = defaultCutout(b);
+  return c ? { ...c, recess: { face: 'max', depth: Math.min(0.25, b.thickness / 3) } } : null;
+}
 /** "Half-round notch": 2" wide (rise 1), centred along the length. Null on a part under 2" long. */
 export function defaultNotch(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null { return notchAt(b, PRESET); }
 /** "Bow": the whole width min side, rise min(1/2", ¼ of the width) (P2: written at the edge's length). */
@@ -1134,9 +1202,9 @@ export function defaultCorners(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'>[
   return (['min', 'max'] as const).flatMap((uf) => (['min', 'max'] as const).map((vf) => cornerCurve({ through: 'thickness', uFrom: uf, vFrom: vf, radius: r })));
 }
 
-export type CurveKind = 'arch' | 'bow' | 'corner' | 'free' | 'handhold' | 'recess';
+export type CurveKind = 'arch' | 'bow' | 'corner' | 'free' | 'handhold' | 'recess' | 'cutout' | 'pocket';
 export function deriveCurveKind(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): CurveKind | null {
-  return archFields(c) ? 'arch' : bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : freeFields(c) ? 'free' : handholdFields(c) ? (c.recess ? 'recess' : 'handhold') : null;
+  return archFields(c) ? 'arch' : bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : freeFields(c) ? 'free' : handholdFields(c) ? (c.recess ? 'recess' : 'handhold') : cutoutFields(c) ? (c.recess ? 'pocket' : 'cutout') : null;
 }
 
 /** The kinds a curve row's Kind select offers (fu 367); a notch is an Arch at rise = span / 2 exactly (the row's label rule). */
@@ -1186,7 +1254,7 @@ export function curveAs(kind: CurveKindChoice, c: Omit<CurveCut, 'id'>, b: Pick<
 
 /** A curve kind in words for a fault ("hole 3 runs into the arch"); null is a curve no preset describes. Lives here, not in
  *  curveText.ts, which imports holeText (an import cycle otherwise). */
-export const curveKindWord = (k: CurveKind | null) => (k === 'arch' ? 'the arch' : k === 'bow' ? 'the bow' : k === 'corner' ? 'the rounded corner' : k === 'free' ? 'the free curve' : k === 'handhold' ? 'the handhold' : k === 'recess' ? 'the recess' : 'a curve cut');
+export const curveKindWord = (k: CurveKind | null) => (k === 'arch' ? 'the arch' : k === 'bow' ? 'the bow' : k === 'corner' ? 'the rounded corner' : k === 'free' ? 'the free curve' : k === 'handhold' ? 'the handhold' : k === 'recess' ? 'the recess' : k === 'cutout' ? 'the cut-out' : k === 'pocket' ? 'the pocket' : 'a curve cut');
 
 const flipFrom = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 

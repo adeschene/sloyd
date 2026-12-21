@@ -12,7 +12,7 @@ const tenonsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Boar
 
 describe('schema 72: the stored wedge (spec §3)', () => {
   it('a 72 file loads unchanged (the wedge group, no wedgeAngle key); this build writes 73 (wedgeAngle.load.test.ts)', () => {
-    expect(CURRENT_VERSION).toBe(82);
+    expect(CURRENT_VERSION).toBe(83);
     expect(tenonsIn(migrateDocument(raw(WEDGE, 72)))).toEqual([{ ...TENON, ...WEDGE }]);
   });
   it.each(['width', 'thickness'])('a whole group (spread %s) is kept; a fixed point through a second load', (s) => {
