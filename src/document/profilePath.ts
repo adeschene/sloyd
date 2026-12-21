@@ -5,10 +5,10 @@
  * Results are memoised per part object and deep-frozen: never mutate them.
  */
 import {
-  arcChords, bowsInto, curveOutline, inPolygonClosed, localSegments, segmentsCross, twiceArea,
+  arcChords, bowsInto, curveFaults, curveOutline, cutoutFields, handholdFields, inPolygonClosed, localSegments, segmentsCross, twiceArea,
   CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, type P2,
 } from './curves';
-import type { Board, CutFrom, Dimension, ProfileCut, ProfileEnd, ProfileSide } from './types';
+import type { Board, CurveCut, CutFrom, Dimension, ProfileCut, ProfileEnd, ProfileSide } from './types';
 import { canonicalRun, endPos, endToEnd, isGeometryView, oneSide, reachDepth, stopFallsBack } from './profiles';
 import { EPS } from './tolerance';
 
@@ -29,7 +29,12 @@ export interface Stretch { from: number; to: number; startEnd: 'sharp' | 'arc'; 
  *  `cover` is what the path takes of the PLAN outline (face-independent): for each outline chord index, the parameter
  *  interval [t0, t1] of that chord (a mitred end splits one chord at the arc's midpoint's projection). It is THE source of
  *  a swept profile's overlap coverage (profileFaults), so the overlap judgement and the built path cannot disagree. */
-export interface ProfilePath { chords: OutlineChord[]; loop: boolean; ends?: [PathEnd, PathEnd]; cover: readonly CoverSpan[] }
+export interface ProfilePath {
+  chords: OutlineChord[]; loop: boolean; ends?: [PathEnd, PathEnd]; cover: readonly CoverSpan[];
+  /** fu 1150 (b) (opening profiles spec O4): a run `around` an opening — its curve's id. The chords are the opening's own
+   *  (no outline chord: `cover` is empty), walked with the wood on the plan left (the opening clockwise). */
+  opening?: string;
+}
 /** One outline chord's covered parameter interval (plan outline index). */
 export interface CoverSpan { chord: number; t0: number; t1: number }
 /**
@@ -199,6 +204,45 @@ function buildOutline(board: Pick<Board, Dimension | 'curves'>): FaceOutline | n
     }
   }
   return { chords };
+}
+
+/**
+ * fu 1150 (b) (opening profiles spec O2): the opening a run `around` names, or null — a through-thickness handhold or
+ * cut-out on the part (`handholdFields` / `cutoutFields`, not recessed) with no curve fault (so wholly inside the face).
+ * THE predicate: the path, the faults and the panel read it.
+ */
+export function openingCurve(board: Pick<Board, Dimension | 'curves'>, id: string): CurveCut | null {
+  const c = board.curves.find((x) => x.id === id);
+  if (!c || c.through !== 'thickness' || c.recess !== undefined) return null;
+  if (!handholdFields(c) && !cutoutFields(c)) return null;
+  return curveFaults(board, c).length === 0 ? c : null;
+}
+
+/** fu 1150 (b) (spec O7): the opening a run `around` names, as the words call it: `handhold` or `cut-out` by the curve's
+ *  own form (a recessed or faulted one still by its form), `opening` when the id names no handhold or cut-out. THE one home. */
+export function openingWord(board: Pick<Board, 'curves'>, id: string): 'handhold' | 'cut-out' | 'opening' {
+  const c = board.curves.find((x) => x.id === id);
+  return !c ? 'opening' : handholdFields(c) ? 'handhold' : cutoutFields(c) ? 'cut-out' : 'opening';
+}
+
+/** An opening's chords at `curveOutline`'s chords, plan coordinates, walked with the wood on the LEFT (clockwise looking at
+ *  the max face); each carries the curve's id, an arc chord its TRUE arc, concave (it bows away from the opening, into the
+ *  wood: B5's bearing rule applies). */
+function openingChords(board: Pick<Board, Dimension>, c: CurveCut): OutlineChord[] {
+  const o = curveOutline(board, c);
+  const segs = localSegments(board, c);
+  const segOf: number[] = [];
+  segs.forEach((s, i) => {
+    const n = s.kind === 'arc' ? arcChords(s, CURVE_TOLERANCE, CURVE_SEGMENTS_MAX) : 1;
+    for (let k = 0; k < n; k += 1) segOf.push(i);
+  });
+  if (segOf.length !== o.pts.length) throw new Error('openingChords: chord count disagrees with curveOutline');
+  const m = o.pts.length;
+  const chords: OutlineChord[] = o.pts.map((a, i) => {
+    const s = segs[segOf[i]!]!;
+    return { a, b: o.pts[(i + 1) % m]!, curve: c.id, ...(s.kind === 'arc' ? { arc: { c: s.centre, r: s.radius, concave: true } } : {}) };
+  });
+  return twiceArea(o.pts) > 0 ? chords.reverse().map((x) => ({ ...x, a: x.b, b: x.a })) : chords;
 }
 
 /** The chord indices of each through-thickness curve's chain (contiguous, possibly wrapping), by curve id. */
@@ -418,7 +462,7 @@ function cornerChords(outline: FaceOutline, s: Stretch, atStart: boolean): numbe
 /** A run's two ends in PLAN order (the plan walk is CCW looking at the max face; a face-min run's travel reverses it). A
  *  one-side run is read in its canonical order (P11), as its own path walks it (a mirrored-then-edited copy may sit reversed). */
 function planEnds(board: Pick<Board, Dimension>, q: ProfileCut): [ProfileEnd, ProfileEnd] | null {
-  if ('loop' in q.run) return null;
+  if (!('start' in q.run)) return null;
   const run = oneSide(q.run) ? canonicalRun(board, q.face, q.run) : q.run;
   return q.face === 'max' ? [run.start, run.end] : [run.end, run.start];
 }
@@ -525,7 +569,7 @@ const other = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
  */
 export function throughConsistent(p: ProfileCut): boolean {
   const run = p.run;
-  if ('loop' in run || oneSide(run)) return true;   // End to end is one-side
+  if (!('start' in run) || oneSide(run)) return true;   // End to end is one-side
   const { start, end } = run as { start: ProfileEnd; end: ProfileEnd };
   const [ps, pe] = p.face === 'max' ? [start, end] : [end, start];
   const ok = (e: ProfileEnd, first: boolean) => !('through' in e) || e.through === (first ? ENTERS[edgeOfSide(e.side)]! : other(ENTERS[edgeOfSide(e.side)]!));
@@ -545,7 +589,7 @@ export function throughConsistent(p: ProfileCut): boolean {
  * too-tight).
  */
 function stopRun(board: PathBoard, outline: FaceOutline, p: ProfileCut, opts?: Opts): ProfilePath | null {
-  if ('loop' in p.run) return null;
+  if (!('start' in p.run)) return null;
   // A one-side run is walked in its CANONICAL order (P11): a copy mirrored along the run dimension and then edited can sit
   // reversed in memory until the next load (fu 392(5)); walked as stored it would wrap round the whole outline. A two-side
   // run is never re-ordered (Q16).
@@ -692,7 +736,11 @@ function computePath(board: PathBoard, p: ProfileCut, opts?: Opts): ProfilePath 
   if (!outline) return null;
   const m = outline.chords.length;
   let path: ProfilePath;
-  if ('loop' in p.run) path = { chords: outline.chords, loop: true, cover: outline.chords.map((_, i) => ({ chord: i, t0: 0, t1: 1 })) };
+  if ('around' in p.run) {
+    const c = openingCurve(board, p.run.around);
+    if (!c) return null;
+    path = { chords: openingChords(board, c), loop: true, cover: [], opening: c.id };
+  } else if ('loop' in p.run) path = { chords: outline.chords, loop: true, cover: outline.chords.map((_, i) => ({ chord: i, t0: 0, t1: 1 })) };
   else if (endToEnd(p.run)) {
     const s = sideStretch(board, outline, p.run.start.side);
     if (!s) return null;
@@ -719,6 +767,7 @@ function computePath(board: PathBoard, p: ProfileCut, opts?: Opts): ProfilePath 
       loop: path.loop,
       ...(path.ends ? { ends: [path.ends[1], path.ends[0]] as [PathEnd, PathEnd] } : {}),
       cover: path.cover,
+      ...(path.opening !== undefined ? { opening: path.opening } : {}),
     };
   }
   return deepFreeze(path);
@@ -733,7 +782,7 @@ function computePath(board: PathBoard, p: ProfileCut, opts?: Opts): ProfilePath 
  * on the STORED part (its curves included).
  */
 export function isSwept(board: PathBoard, p: ProfileCut): boolean {
-  if ('loop' in p.run) return true;
+  if ('loop' in p.run || 'around' in p.run) return true;
   if (!oneSide(p.run)) return true;
   const outline = faceOutline(board);
   if (!outline) return false;

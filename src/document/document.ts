@@ -1375,14 +1375,15 @@ function refuseProfile(why: string): never {
  * `through` end nor a `from` min/max with a finite `at` >= 0; a run that is not an object; two `through` ends of one value.
  * A symmetric kind's facing is normalised to 'face'. Stored in `canonicalRun` order (P11): an End to end run min → max, a
  * station run start before end along travel; a run with ends on two sides as stored (Q16: never re-ordered). REFUSED (the document, decided before any drop, spec §3.2/P2): an unknown
- * kind string; a run key other than loop/start/end; a `loop` that is not exactly true, or a `loop` beside `start`/`end`
+ * kind string; a run key other than loop/start/end/around (fu 1150 (b): `around` anything but a lone string is refused too;
+ * one naming no curve of the part is DROPPED); a `loop` that is not exactly true, or a `loop` beside `start`/`end`
  * (`all round`; exactly `{ loop: true }` loads since b1, pushed as a fresh `{ loop: true }`, no canonical order); an end
  * whose side parses and which has a key other than side/through/from/at, or carries `through` together with `from`/`at`
  * (`stopped`, fu 391(1)), or a `through` that is not min/max. One-side station runs load since a2; ends on two sides since
  * b2 (spec §3.2 (B), no schema bump: a b1 build refuses them). A faulted but well-formed profile is KEPT (an inconsistent
  * two-side through end is `stop-off`, Q17).
  */
-function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dimension>): ProfileCut[] {
+function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dimension>, curveIds: ReadonlySet<string> = new Set()): ProfileCut[] {
   if (!Array.isArray(raw)) return [];
   const out: ProfileCut[] = [];
   const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -1410,7 +1411,10 @@ function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dim
     // index read as an unknown key).
     const r = Array.isArray(p.run) ? null : p.run as Record<string, unknown> | null;
     if (typeof r === 'object' && r !== null) {
-      for (const k of Object.keys(r)) if (k !== 'loop' && k !== 'start' && k !== 'end') refuseProfile(`run "${k}"`);
+      for (const k of Object.keys(r)) if (k !== 'loop' && k !== 'start' && k !== 'end' && k !== 'around') refuseProfile(`run "${k}"`);
+      // fu 1150 (b) (opening profiles spec O3): exactly `{ around: <string> }` is a run round an opening; `around` with any
+      // other value, or beside another key, is a later build's form.
+      if ('around' in r && (typeof r.around !== 'string' || Object.keys(r).length !== 1)) refuseProfile('round an opening');
       // b1: exactly `{ loop: true }` is All round; `loop` with any other value, or beside an end, is a later build's form.
       if ('loop' in r && (r.loop !== true || Object.keys(r).length !== 1)) refuseProfile('all round');
       for (const end of [r.start, r.end]) {
@@ -1433,12 +1437,20 @@ function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dim
     if (typeof r !== 'object' || r === null) continue;
     // fu 893 (ramp stops spec D7, schema 78), fu 1134 (a) (lamb's tongue spec T7, schema 80): `runout` is 'ramp' or 'tongue' on
     // a chamfer whose run has a station end; else malformed (an unknown STRING was refused above).
-    if (p.runout !== undefined && ((p.runout !== 'ramp' && p.runout !== 'tongue') || kind !== 'chamfer' || 'loop' in r)) continue;
+    if (p.runout !== undefined && ((p.runout !== 'ramp' && p.runout !== 'tongue') || kind !== 'chamfer' || 'loop' in r || 'around' in r)) continue;
     const ramp = p.runout === 'ramp' || p.runout === 'tongue' ? { runout: p.runout as 'ramp' | 'tongue' } : {};
     const leg = kind === 'chamfer' && p.depth !== undefined && p.depth !== p.size ? { depth: p.depth as number } : {};
     const fields = { kind, size: p.size, ...(kind === 'thumbnail' ? { depth: p.depth as number } : kind === 'chamfer' ? leg : { fillet: p.fillet as number }) };
     const sym = !profileAsymmetric(fields);
     const facing = sym ? 'face' : (p.facing as 'face' | 'edge');
+    // fu 1150 (b) (O3): a run round an opening naming no curve on this part (after the curves' own id repair, inv 33: the
+    // FIRST of a duplicate keeps its id, so the reference resolves to it) is malformed: DROPPED. One naming a curve that is
+    // no through opening is well-formed and KEPT, faulted (`no-opening`).
+    if ('around' in r) {
+      if (!curveIds.has(r.around as string)) continue;
+      out.push({ id: takeId(p.id, seen), face: p.face as CutFrom, ...fields, facing, run: { around: r.around as string } });
+      continue;
+    }
     // All round (b1): a loop has no ends to read or order, so it is pushed here, never through endOf (which would drop it).
     if ('loop' in r) {
       out.push({ id: takeId(p.id, seen), face: p.face as CutFrom, ...fields, facing, run: { loop: true } });
@@ -1916,8 +1928,8 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   // `profiles` (keeping its id), after the stored profiles.
   const ids = new Set<string>();
   const allCurves = validateCurveCuts(b.curves, ids);
-  const storedProfiles = validateProfiles(b.profiles, ids, fields);
   const curves = allCurves.filter((c) => !profileOf(c));
+  const storedProfiles = validateProfiles(b.profiles, ids, fields, new Set(curves.map((c) => c.id)));
   const moved = allCurves.flatMap((c) => { const p = profileOf(c); return p ? [{ id: c.id, ...p }] : []; });
   // Holes validate FIRST: a hardware link resolves against these rows' final ids (takeId keeps the FIRST of a duplicate).
   const holes = validateHoleRows(b.holes, known);

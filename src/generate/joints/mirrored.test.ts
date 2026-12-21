@@ -120,7 +120,7 @@ describe.each([['curved', chiralCurved], ['two-side', chiralTwoSide]] as const)(
     return localSegments(b, c).flatMap((s) => [at(s.a), at(s.b)]);
   });
   /** Each station's world coordinate along the world axis its run dimension shows, in station order. */
-  const stations = (b: Board): number[] => b.profiles.flatMap((p) => ('loop' in p.run ? [] : [p.run.start, p.run.end]).filter((e) => !('through' in e)).map((e) => {
+  const stations = (b: Board): number[] => b.profiles.flatMap((p) => (!('start' in p.run) ? [] : [p.run.start, p.run.end]).filter((e) => !('through' in e)).map((e) => {
     const dim = e.side.across === 'width' ? 'length' as const : 'width' as const;
     return worldBox(b, { length: [0, 0], width: [0, 0], thickness: [0, 0], [dim]: [endPos(b, e), endPos(b, e)] }).min[axisDimensions(b).indexOf(dim)];
   })).sort((x, y) => x - y);
@@ -159,7 +159,7 @@ describe.each([['curved', chiralCurved], ['two-side', chiralTwoSide]] as const)(
       rail.profiles.forEach((want, i) => {
         const got = b.profiles[i];
         const grown = (p: typeof want) => {
-          if ('loop' in p.run) return p;
+          if (!('start' in p.run)) return p;
           const bump = (e: typeof p.run.start) => ('through' in e || e.side.across !== 'width' || e.from !== 'min' ? e : { ...e, at: e.at + 1 });
           return { ...p, run: { start: bump(p.run.start), end: bump(p.run.end) } };
         };

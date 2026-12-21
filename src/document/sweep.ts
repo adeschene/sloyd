@@ -28,7 +28,7 @@
  *
  * Memoised per (view object, profile id) and deep-frozen: never mutate a result.
  */
-import { convexPieces, distToSegment, twiceArea, type P2, type ViewCurve } from './curves';
+import { convexPieces, distToSegment, inPolygonClosed, twiceArea, type P2, type ViewCurve } from './curves';
 import { builtPath, faceOutline, profilePath, type OutlineChord } from './profilePath';
 import { profileAsCurve, stopRamp, viewProfileFaults } from './profiles';
 import { BEARING, inRamp, outlineRun, profileSection, sectionArcs, sectionFrame, type StopFrame, type StopRamp } from './runout';
@@ -147,6 +147,10 @@ export interface SweptPlan {
    *  further simple loops (`rest` is the first). Absent otherwise: every other plan is byte for byte as before. */
   bands?: { index: number; poly: P2[]; also?: number }[];
   restMore?: P2[][];
+  /** fu 1150 (b) (opening profiles spec O5): a run round an opening — the rest of the outline is a polygon with a hole (the
+   *  wave), given here as CONVEX pieces: each convex piece of the face outline less the wave (convex: the opening is, and an
+   *  outward offset of a convex loop stays convex). `rest` is then empty. */
+  restPieces?: P2[][];
 }
 
 /*
@@ -236,6 +240,15 @@ export function sweptPlan(view: SweepBoard, p: ProfileCut, opts?: { events?: boo
     wave = clipWave(chain, wave, st);
   }
   let rest: P2[];
+  if (path.opening !== undefined) {
+    // fu 1150 (b) (O5): the wood outside the band is the outline less the wave polygon. A wave that is not convex (never for
+    // a handhold or cut-out) or not inside the outline builds nothing: the fault decider says runs-off first.
+    const w = ccw(tidy(wave));
+    const pts = outline.chords.map((c) => c.a);
+    if (w.length < 3 || !isConvex(w) || !w.every((q) => inPolygonClosed(pts, q))) return null;
+    const restPieces = convexPieces(pts, pts.map(() => false)).flatMap((rp) => convexMinus(rp.pts, w));
+    return { chain, skeleton: sk, faces, rest: [], reach, restPieces };
+  }
   if (chain.loop) rest = tidy(wave);
   else {
     // The outline from the path's end round to its start (an uncovered part of a split chord included), then the wave.
@@ -392,7 +405,8 @@ function buildPieces(view: SweepBoard, p: ProfileCut, opts?: { events?: boolean 
   const plan = sweptPlan(view, p, opts);
   if (!plan) return [];
   const outline = faceOutline(view)!;
-  const curved = outline.chords.filter((c) => c.curve !== undefined);
+  // fu 1150 (b): a run round an opening tags its band's chord planes with the opening's id, as an outline curve's.
+  const curved = [...outline.chords.filter((c) => c.curve !== undefined), ...(plan.restPieces ? plan.chain.chords : [])];
   /** The tag of a vertical plane along p–q: the curve of the outline chord it lies along, if any. */
   const chordTag = (a: P2, b: P2): BodyFaceTag => {
     const c = curved.find((x) => along(a, b, x));
@@ -458,6 +472,10 @@ function buildPieces(view: SweepBoard, p: ProfileCut, opts?: { events?: boolean 
         }
       }
     }
+  }
+  for (const rp of plan.restPieces ?? []) {
+    const { planes, tags } = prism(rp, chordTag);
+    out.push({ planes, tags, bb: bbOf(rp), band: false });
   }
   for (const rest of [plan.rest, ...(plan.restMore ?? [])]) {
     if (rest.length < 3 || area(rest) <= 1e-14) continue;

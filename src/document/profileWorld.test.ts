@@ -92,7 +92,7 @@ describe('worldProfiles / profilesFor round trip (AI-profiles spec §3.2–3.3),
         const w = worldProfiles({ ...b, profiles: [{ id: 'x', ...p }] })![0]!;
         const [face, side] = w.edge as [Dir, Dir];
         expect(faceAt('thickness', p.face, 'xyz'.indexOf(face[1]!))).toBeCloseTo(planeOf(face), 9);
-        if ('loop' in p.run) { expect(w.allRound).toBe(true); continue; }
+        if (!('start' in p.run)) { expect(w.allRound).toBe(true); continue; }
         const s = p.run.start.side;
         expect(faceAt(s.across, s.from, 'xyz'.indexOf(side[1]!))).toBeCloseTo(planeOf(side), 9);
         const rd = runDim(s);
@@ -151,7 +151,7 @@ describe('worldProfiles / profilesFor round trip (AI-profiles spec §3.2–3.3),
 describe('profilesFor: ends (Global Constraints; spec §2.1, R6.2)', () => {
   const ends = (w: Partial<WorldProfile>, exact?: ReadonlySet<number>, b = flat()) => {
     const p = store(b, [W(w)], exact)[0]!;
-    if ('loop' in p.run) throw new Error('loop');
+    if (!('start' in p.run)) throw new Error('loop');
     // In the order they sit along the run (the stored order is canonicalRun's travel order, pinned elsewhere).
     return [p.run.start, p.run.end].sort((x, y) => endPos(b, x) - endPos(b, y));
   };
@@ -252,7 +252,7 @@ describe('profilesFor: fields and order', () => {
     // Among the three 0.25 roundovers: the loop first, then by their first end (a station run's start is its canonical,
     // travel-order start: on face max, side width max, the run travels toward length min, so 5..9 starts at 9).
     const rounds = a.filter((p) => p.kind === 'roundover' && p.size === 0.25);
-    expect(rounds.map((p) => ('loop' in p.run ? 'loop' : JSON.stringify(p.run.start)))).toEqual([
+    expect(rounds.map((p) => (!('start' in p.run) ? 'loop' : JSON.stringify(p.run.start)))).toEqual([
       'loop', JSON.stringify({ side: { across: 'width', from: 'max' }, from: 'min', at: 9 }), JSON.stringify({ side: { across: 'width', from: 'max' }, through: 'min' }),
     ]);
   });

@@ -127,6 +127,8 @@ const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is a
 /** The refusal for a profile fault an edit would ADD (P12; b1's Q6): THE one home, read by the Profiles row and by Curves
  *  (an edit of the curve under a profile, Review Focus 2). */
 export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
+  // fu 1150 (b) (opening profiles spec O6): never an Add's own (the Add menu offers only openings), but kept whole.
+  'no-opening': 'Runs round an opening that is not cut right through — pick a handhold or cut-out first.',
   'stop-off': 'A stop runs off the part — move it first.',
   overlap: 'Overlaps another profile on this edge — move it first.',
   'runs-off': 'Runs off the part — reduce the size first.',
@@ -199,6 +201,8 @@ export function curveEditRefusal(f: ProfileFault, p: ProfileCut): string {
     case 'runs-off': return `${said(profileFaultText(f))} — reduce ${w} first.`;
     case 'overlap': return `${said(profileFaultText(f))} — move ${w} first.`;
     case 'stop-off': return `A stop on ${w} runs off the part — move it first.`;
+    // fu 1150 (b) (O6): deleting the opening, recessing it or turning it into another form under a profile round it.
+    case 'no-opening': return `${w[0]!.toUpperCase()}${w.slice(1)} runs round this opening — remove ${w} first.`;
     // A curve edit that straightens the side under a following End to end chamfer (C4; copy review fu 897, I-1): the remedy
     // aimed at the chamfer, as the other cases aim theirs — never the row's "add it under Angles".
     case 'chamfer-full': return `${w[0]!.toUpperCase()}${w.slice(1)} would run the whole length of a straight edge — stop it short of an end first.`;

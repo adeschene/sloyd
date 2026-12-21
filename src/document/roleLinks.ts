@@ -62,7 +62,7 @@ export function turnCandidates(b: Board): Board[] {
   if (shown === null) return [];
   const profileExact = new Set(shown.flatMap((p) => [p.size, p.fillet, p.depth, p.start, p.end]));
   // The part's own stored station distances and their L − at counterparts: a turn re-stores an exact one as itself.
-  const known = b.profiles.flatMap((p) => ('loop' in p.run ? [] : [p.run.start, p.run.end].flatMap((e) =>
+  const known = b.profiles.flatMap((p) => (!('start' in p.run) ? [] : [p.run.start, p.run.end].flatMap((e) =>
     ('at' in e ? [e.at, b[runDim(e.side)] - e.at] : []))));
   const profileIds = sortProfiles(b.profiles).map((p) => p.id);
   const world = worldTapers(b);
@@ -215,8 +215,11 @@ export function alignedTo(rep: Board, b: Board): Board | null {
   if (b.angleCuts.length === 0 && b.holes.length === 0 && b.profiles.length === 0 && b.curves.length === 0 && !hasTenons(b) && !hasDovetails(b) && !hasRectTenons(b) && !hasMortises(b)) return sameShared(rep, b) ? b : null;
   if (b.angleCuts.length !== rep.angleCuts.length || !b.angleCuts.every((c, i) => sameAngleCut(c, rep.angleCuts[i]!))) return null;
   if (b.holes.length !== rep.holes.length || !b.holes.every((r, i) => sameHoleRow(r, rep.holes[i]!))) return null;
-  if (b.profiles.length !== rep.profiles.length || !b.profiles.every((p, i) => sameProfile(p, rep.profiles[i]!))) return null;
   if (b.curves.length !== rep.curves.length || !b.curves.every((c, i) => sameCurve(c, rep.curves[i]!))) return null;
+  // fu 1150 (b) (opening profiles spec O9): a run round an opening names its curve by id, so it follows the curve's re-key.
+  const curveIds = new Map(b.curves.map((c, i) => [c.id, rep.curves[i]!.id]));
+  const rekeyed = b.profiles.map((p) => ('around' in p.run ? { ...p, run: { around: curveIds.get(p.run.around) ?? p.run.around } } : p));
+  if (rekeyed.length !== rep.profiles.length || !rekeyed.every((p, i) => sameProfile(p, rep.profiles[i]!))) return null;
   // Tenons (round tenons spec §3.1) in canonical order, so index pairing is end pairing.
   const bt = b.tenons ?? [];
   const rt = rep.tenons ?? [];
@@ -234,7 +237,7 @@ export function alignedTo(rep: Board, b: Board): Board | null {
   if (bm.length !== rm.length || !bm.every((m, i) => sameMortise(m, rm[i]!))) return null;
   // A hardware link follows its row through the same index pairing as the hole ids (Amended A5), re-sorted canonically
   // (links sort by `row`), so twins each linked to their own equal row are judged equal by `sameShared`, unloosened.
-  const a: Board = { ...b, hardware: relinked(b.hardware, new Map(b.holes.map((r, i) => [r.id, rep.holes[i]!.id]))), ...(bt.length > 0 ? { tenons: bt.map((t, i) => ({ ...t, id: rt[i]!.id })) } : {}), ...(bd.length > 0 ? { dovetails: bd.map((d, i) => ({ ...d, id: rd[i]!.id })) } : {}), ...(brt.length > 0 ? { rectTenons: brt.map((t, i) => ({ ...t, id: rrt[i]!.id })) } : {}), ...(bm.length > 0 ? { mortises: bm.map((m, i) => ({ ...m, id: rm[i]!.id })) } : {}), profiles: b.profiles.map((p, i) => ({ ...p, id: rep.profiles[i]!.id })),
+  const a: Board = { ...b, hardware: relinked(b.hardware, new Map(b.holes.map((r, i) => [r.id, rep.holes[i]!.id]))), ...(bt.length > 0 ? { tenons: bt.map((t, i) => ({ ...t, id: rt[i]!.id })) } : {}), ...(bd.length > 0 ? { dovetails: bd.map((d, i) => ({ ...d, id: rd[i]!.id })) } : {}), ...(brt.length > 0 ? { rectTenons: brt.map((t, i) => ({ ...t, id: rrt[i]!.id })) } : {}), ...(bm.length > 0 ? { mortises: bm.map((m, i) => ({ ...m, id: rm[i]!.id })) } : {}), profiles: rekeyed.map((p, i) => ({ ...p, id: rep.profiles[i]!.id })),
     curves: b.curves.map((c, i) => ({ ...c, id: rep.curves[i]!.id })), angleCuts: b.angleCuts.map((c, i) => ({ ...c, id: rep.angleCuts[i]!.id })),
     holes: b.holes.map((r, i) => ({ ...r, id: rep.holes[i]!.id })) };
   return sameShared(rep, a) ? a : null;

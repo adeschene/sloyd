@@ -244,7 +244,7 @@ describe('ProfileCut, the stored form (profile runs spec §3.1, chunk a1)', () =
     const q = profileOf(profileCurve({ through: 'width', uFrom: 'min', vFrom: 'max', kind: 'roundover', size: 0.25, fillet: 0, facing: 'v' }))!;
     expect(q.face).toBe('max');
     expect(q.facing).toBe('face');
-    expect('loop' in q.run ? null : q.run.start.side).toEqual({ across: 'length', from: 'min' });
+    expect(!('start' in q.run) ? null : q.run.start.side).toEqual({ across: 'length', from: 'min' });
   });
   it('a symmetric profile is always stored facing face (P5: a facing-u roundover reads as face)', () => {
     const v = profileCurve({ through: 'length', uFrom: 'max', vFrom: 'max', kind: 'roundover', size: 0.25, fillet: 0, facing: 'v' });
@@ -270,7 +270,7 @@ describe('ProfileCut, the stored form (profile runs spec §3.1, chunk a1)', () =
     const c = copyProfile(p);
     expect(c).toEqual(p);
     expect(c.run).not.toBe(p.run);
-    if (!('loop' in c.run) && !('loop' in p.run)) expect(c.run.start.side).not.toBe(p.run.start.side);
+    if (('start' in c.run) && ('start' in p.run)) expect(c.run.start.side).not.toBe(p.run.start.side);
     expect(profileValues({ ...p, depth: undefined })).toBe(profileValues(p));
   });
   it('geometryBoard: the same object with no profiles; else curves then profiles as curves, memoised, idempotent', () => {
@@ -345,7 +345,7 @@ describe('station runs: order and mirror (profile runs a2, P11)', () => {
     const p: ProfileCut = { id: 'x', ...base, run: canonicalRun(B, base.face, { start: st(3), end: st(20) }) };
     for (const d of ['length', 'width', 'thickness'] as const) {
       const m = mirrorProfile(p, d);
-      if ('loop' in m.run) throw new Error('loop');
+      if (!('start' in m.run)) throw new Error('loop');
       expect(canonicalRun(B, m.face, m.run), d).toEqual(m.run);
     }
   });

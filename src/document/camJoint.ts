@@ -88,6 +88,7 @@ const sideIndex = (s: ProfileSide) => SIDE_CYCLE.findIndex((x) => x.across === s
 /** The sides a profile runs along: every side for a loop; its one side; or, for a run with ends on two sides (stored as
  *  travelled, never re-ordered, Q16), every side from its start's to its end's in its face's travel order. */
 function profileSides(p: ProfileCut): ProfileSide[] {
+  if ('around' in p.run) return [];   // fu 1150 (b): round an opening, on no side
   if ('loop' in p.run) return [...SIDE_CYCLE];
   const step = p.face === 'max' ? 1 : SIDE_CYCLE.length - 1;
   const out: ProfileSide[] = [];

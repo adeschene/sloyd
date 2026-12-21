@@ -6,7 +6,7 @@ import {
 } from '../document/document';
 import type { Board, CutFrom, Dimension, ProfileCut, ProfileEdge, ProfileEnd, ProfileFields, ProfileKind, ProfileSide } from '../document/document';
 import { PROFILE_KIND_LABEL, keptRunout, stoppedSeed, canonicalRun, endPos, endToEnd, fallbackCause, oneSide, profileFaults, runDim, runsStraight, travelSign, viewProfileFaults, type ProfileFault } from '../document/profiles';
-import { throughConsistent } from '../document/profilePath';
+import { openingCurve, openingWord, throughConsistent } from '../document/profilePath';
 import { curveFaultText, curveLine, profileFaultNote, runsStraightNote, sweptLine } from '../document/curveText';
 import { endWord } from '../document/holeText';
 import { formatLength } from '../units/length';
@@ -38,8 +38,20 @@ const PRESET_EDGES: readonly ProfileEdge[] = [...PROFILE_EDGES].sort((a, b) => {
   for (let i = 0; i < 3; i += 1) if (ra[i] !== rb[i]) return ra[i] ? 1 : -1;
   return 0;
 });
-type RunKind = 'through' | 'stopped' | 'loop';
-const RUN_LABEL: Record<RunKind, string> = { through: 'End to end', stopped: 'Stopped', loop: 'All round' };
+type RunKind = 'through' | 'stopped' | 'loop' | `around:${string}`;
+const RUN_LABEL: Record<'through' | 'stopped' | 'loop', string> = { through: 'End to end', stopped: 'Stopped', loop: 'All round' };
+/**
+ * fu 1150 (b) (opening profiles spec O10): the part's through openings a profile can run round (its handholds and cut-outs, by
+ * `openingCurve`), in stored order, each with its Run label — `Round the handhold`, `Round the cut-out`, numbered in stored
+ * order (`Round cut-out 2`) only when the part has more than one of that word.
+ */
+function openings(b: Board): { id: string; label: string }[] {
+  const all = b.curves.filter((c) => openingCurve(b, c.id)).map((c) => ({ id: c.id, word: openingWord(b, c.id) }));
+  return all.map((o) => {
+    const same = all.filter((x) => x.word === o.word);
+    return { id: o.id, label: same.length > 1 ? `Round ${o.word} ${same.indexOf(o) + 1}` : `Round the ${o.word}` };
+  });
+}
 /** fu 893 (ramp stops spec D8): a stopped chamfer's stop kinds. */
 const STOPS_LABEL = { routed: 'Routed', ramp: 'Ramp', tongue: "Lamb's tongue" } as const;
 type StationRun = { start: ProfileEnd; end: ProfileEnd };
@@ -100,12 +112,14 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
   const board = geometryBoard(stored_);
   const vp = board.profiles.find((x) => x.id === profile.id);
   const curve = vp ? null : board.curves.find((c) => c.id === profile.id)!;
-  const loop = 'loop' in profile.run;
+  // fu 1150 (b): a run round an opening is read as a loop is (no side, no stations).
+  const around = 'around' in profile.run ? profile.run.around : null;
+  const loop = 'loop' in profile.run || around !== null;
   // The row's fields: chunk 1's, from the stored profile. A loop has no side, so its fields are read as the End to end run
   // on the default edge's side (never shown: Side is hidden, and `build` puts the loop back); a run on two sides (b2, B3) as
   // the End to end run on its START side (the Side select's value; `build` puts the stored run back).
-  const p = useMemo(() => profileToFields('loop' in profile.run ? { ...profile, run: throughRun(sideOfEdge(DEFAULT_PROFILE_EDGE)) }
-    : oneSide(profile.run) ? profile : { ...profile, run: throughRun((profile.run as StationRun).start.side) }), [profile]);
+  const p = useMemo(() => profileToFields(!('start' in profile.run) ? { ...profile, run: throughRun(sideOfEdge(DEFAULT_PROFILE_EDGE)) }
+    : oneSide(profile.run) ? profile : { ...profile, run: throughRun((profile.run as unknown as StationRun).start.side) }), [profile]);
   const [error, setError] = useState<string | null>(null);
   const line = vp ? sweptLine(board, vp, units) : curveLine(board, curve!, units);
   // The first stored fault as a note: a curve fault reads " at this size." (a resize caused it), a profile fault through
@@ -129,10 +143,11 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
    *  travel reverses on the other face, as `mirrorProfile`'s thickness mirror does). */
   const build = (nextFields: ProfileFields, run: ProfileCut['run'] = profile.run): Next => {
     const next = profileFromFields(normal(nextFields));
+    if ('around' in run) return { ...next, run: { around: run.around } };
     if ('loop' in run) return { ...next, run: { loop: true } };
     if (endToEnd(run)) return next;
     if (!oneSide(run)) {
-      const two = run as StationRun;   // oneSide's guard narrows its false branch to never: a station run's type is one shape
+      const two = run as unknown as StationRun;   // oneSide's guard narrows its false branch to never: a station run's type is one shape
       return { ...next, run: next.face === profile.face ? two : { start: two.end, end: two.start } };
     }
     const ns = next.run as StationRun;
@@ -268,6 +283,7 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
     const next = profileFromFields(normal(p));
     if (k === 'through') return next;
     if (k === 'loop') return { ...next, run: { loop: true } };
+    if (k.startsWith('around:')) return { ...next, run: { around: k.slice('around:'.length) } };
     return { ...next, run: stoppedSeed(stored_, next.face, side) };   // Run → Stopped: 3" in from each end (or L/4)
   };
   const kindR = useReasons(key, board, PROFILE_KINDS, p.kind, (k) => refuse(build(asKind(k)), null));
@@ -277,8 +293,13 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
     (i) => refuse(onSide(SIDES[Number(i)]!), null));
   const stopSideR = useReasons(key, board, sideKeys, String(SIDES.findIndex((x) => sameSide(x, stopSide))) as (typeof sideKeys)[number],
     (i) => refuse(onStopSide(SIDES[Number(i)]!), null));
-  const runKeys: readonly RunKind[] = ['through', 'stopped', 'loop'];
-  const runNow: RunKind = loop ? 'loop' : stopped ? 'stopped' : 'through';
+  const holes = openings(stored_);
+  // A run round an opening that is no longer one (faulted `no-opening`) keeps its own key, labelled by its word.
+  const aroundKeys: RunKind[] = holes.map((o) => `around:${o.id}` as const);
+  if (around !== null && !aroundKeys.includes(`around:${around}`)) aroundKeys.push(`around:${around}`);
+  const runLabel = (k: RunKind): string => (k.startsWith('around:') ? holes.find((o) => `around:${o.id}` === k)?.label ?? `Round the ${openingWord(stored_, k.slice(7))}` : RUN_LABEL[k as keyof typeof RUN_LABEL]);
+  const runKeys: readonly RunKind[] = ['through', 'stopped', 'loop', ...aroundKeys];
+  const runNow: RunKind = around !== null ? `around:${around}` : loop ? 'loop' : stopped ? 'stopped' : 'through';
   const runR = useReasons(key, board, runKeys, runNow, (k) => refuse(withRun(k), null));
   // fu 893 (ramp stops spec D8): a stopped chamfer's Stops, Routed (the router's run-out) or Ramp (hand-cut ramps).
   // fu 1134 (a) (lamb's tongue spec T8): and Lamb's tongue.
@@ -367,7 +388,7 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
           <label htmlFor={`profile-run-${profile.id}`}>Run</label>
           <select id={`profile-run-${profile.id}`} className="input" value={runNow} {...runR.focus}
             onChange={(e) => set(withRun(e.target.value as RunKind))}>
-            {runKeys.map((k) => opt(runR.reasons, k, RUN_LABEL[k]))}
+            {runKeys.map((k) => opt(runR.reasons, k, runLabel(k)))}
           </select>
         </div>
         {stopped && p.kind === 'chamfer' && (
@@ -483,12 +504,23 @@ export function Profiles({ board: stored }: { board: Board }) {
     }
     return [];
   }), [stored, units, addProfiles, bandTypes]); // eslint-disable-line react-hooks/exhaustive-deps -- board, f, fits and jointed derive from stored and units
+  // fu 1150 (b) (opening profiles spec O11): one item per through opening — a roundover round its mouth on the Top face, 1/4"
+  // radius, or 1/8" where 1/4" does not fit; withheld when neither does (the same fit decider as every preset).
+  const openingItems = useMemo(() => openings(stored).flatMap((o) => {
+    for (const size of [0.25, 0.125]) {
+      const preset: Omit<ProfileCut, 'id'> = { face: 'max', kind: 'roundover', size, fillet: 0, facing: 'face', run: { around: o.id } };
+      if (profileAddRefusal(stored, { ...preset, id: '__preset0' }, bandTypes) !== null) continue;
+      return [{ label: o.label, detail: `${KIND_LABEL.roundover} ${f(size)} radius, ${FACE_LABEL.max}`, run: () => setError(addProfiles(stored.id, [preset])) }];
+    }
+    return [];
+  }), [stored, units, addProfiles, bandTypes]); // eslint-disable-line react-hooks/exhaustive-deps -- f derives from units
+  const all = [...items, ...openingItems];
   return (
     <>
       <h3>Profiles{rows.length > 0 && <span className="h3-count"> · {rows.length}</span>}</h3>
       {rows.map((profile) => <ProfileRow key={profile.id} board={stored} profile={profile} />)}
-      {items.length > 0
-        ? <Popover className="add-profile" label={<>+ Add profile<span aria-hidden="true"> ▾</span></>} title="Add an edge profile" items={items} />
+      {all.length > 0
+        ? <Popover className="add-profile" label={<>+ Add profile<span aria-hidden="true"> ▾</span></>} title="Add an edge profile" items={all} />
         : <p className="field-note">No profile preset fits this part.</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </>

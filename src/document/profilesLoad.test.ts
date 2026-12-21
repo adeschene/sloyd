@@ -123,7 +123,7 @@ describe('loading schema 18 (profile runs spec §3.2, chunk a1)', () => {
     };
     for (const [x, y] of [[27, 3], [3, 27]] as const) {
       const r = stored(x, y)[0]!.run;
-      if ('loop' in r) throw new Error('loop');
+      if (!('start' in r)) throw new Error('loop');
       expect([r.start, r.end].map((e) => ('at' in e ? e.at : e.through))).toEqual(fwd ? [3, 27] : [27, 3]);
     }
     expect(stored(27, 3)).toEqual(stored(3, 27));

@@ -40,7 +40,7 @@ const curvePoints = (b: Board, curves: readonly CurveCut[] = b.curves): Map<stri
 };
 /** A station's world coordinate on the world axis its run dimension shows (the other two axes do not depend on it). */
 const stationWorld = (b: Board, p: ProfileCut): number[] => {
-  if ('loop' in p.run) return [];
+  if (!('start' in p.run)) return [];
   return [p.run.start, p.run.end].filter((e) => !('through' in e)).map((e) => {
     const dim = e.side.across === 'width' ? 'length' : 'width';
     const k = axisDimensions(b).indexOf(dim);
@@ -62,7 +62,7 @@ const numbers = (x: unknown, out: number[] = []): number[] => {
   return out;
 };
 /** A profile with its run's ends in station order: migrateDocument may swap them (canonicalRun), which is not under test. */
-const ordered = (p: ProfileCut) => ('loop' in p.run ? p : { ...p, run: [p.run.start, p.run.end].sort((a, b) => ('at' in a ? a.at : 0) - ('at' in b ? b.at : 0)) });
+const ordered = (p: ProfileCut) => (!('start' in p.run) ? p : { ...p, run: [p.run.start, p.run.end].sort((a, b) => ('at' in a ? a.at : 0) - ('at' in b ? b.at : 0)) });
 const shape = (x: unknown) => JSON.stringify(x, (_k, v) => (typeof v === 'number' ? 0 : v));
 const expectClose = (got: unknown, want: unknown, label: string) => {
   expect(shape(got), label).toBe(shape(want));

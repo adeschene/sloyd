@@ -5,7 +5,7 @@ import {
   archFields, bowFields, cornerFields, curveFaults, cutoutFields, freeFields, handholdFields, spanOf, squareSpan, tracedTwin, uvDims, type CurveFault,
 } from './curves';
 import { endPos, endToEnd, geometryBoard, oneSide, profileAsymmetric, profileFields, profileToFields, runDim, viewProfileFaults, type ProfileFault, type ProfileFields } from './profiles';
-import { faceOutline, sideStretch } from './profilePath';
+import { faceOutline, openingWord, sideStretch } from './profilePath';
 import { faceName } from './angleText';
 import { cap } from './textCase';
 import { bowPlace, cornerPlace } from './curvePlace';
@@ -43,6 +43,8 @@ const withCheck = (base: string, faults: readonly string[]): string =>
 /** A profile fault in words (P12, Q6): THE one home (invariant 19). Lower-case, no full stop. */
 export function profileFaultText(f: ProfileFault): string {
   switch (f.kind) {
+    // fu 1150 (b) (opening profiles spec O6).
+    case 'no-opening': return 'the opening it runs round is no longer cut right through';
     case 'stop-off': return 'a stop runs off the part';
     case 'overlap': return 'it overlaps another profile on this edge';
     case 'runs-off': return 'it runs off the part';
@@ -67,6 +69,8 @@ export function runsStraightNote(kind: ProfileFault['kind']): string {
     case 'too-tight': return RUNS_STRAIGHT_NOTE;
     case 'overlap': return 'Runs straight: it would overlap another profile if it followed the curve.';
     case 'runs-off': case 'stop-off': return 'Runs straight: it would run off the part if it followed the curve.';
+    // Never a cause: a run round an opening is never one-side, so it never falls back.
+    case 'no-opening': return RUNS_STRAIGHT_NOTE;
     // Never a cause: chamfer-full is decided on the shape, so a swept-shaped run (the only kind that falls back) never has it.
     case 'chamfer-full': return RUNS_STRAIGHT_NOTE;
     // Never a cause either: decided on the shape, never by the swept judgement's fit.
@@ -91,6 +95,8 @@ export function profileFaultNote(f: ProfileFault): string {
     // C4: not a size's doing (a station never becomes through), so no clause.
     case 'chamfer-full': return `${cap(t)}.`;
     case 'ramp-swept': case 'tongue-swept': case 'free-curve': return `${cap(t)}.`;
+    // fu 1150 (b) (O6): the opening's own edit, never a size's.
+    case 'no-opening': return `${cap(t)}.`;
   }
 }
 
@@ -230,7 +236,8 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
  * bow) has no clause — it reads as chunk 1's line. Judged on the stretch, never the path, so a faulted profile (no path)
  * reads the same. THE one home: the bench line, the Plans key, the row.
  */
-export function sweptRun(view: Pick<Board, Dimension | 'curves'>, p: ProfileCut): 'all round' | 'round the corner' | 'round the corners' | null {
+export function sweptRun(view: Pick<Board, Dimension | 'curves'>, p: ProfileCut): 'all round' | 'round the corner' | 'round the corners' | `round the ${ReturnType<typeof openingWord>}` | null {
+  if ('around' in p.run) return `round the ${openingWord(view, p.run.around)}`;   // fu 1150 (b) (spec O7)
   if ('loop' in p.run) return 'all round';
   const outline = faceOutline(view);
   let arcs = 0;
@@ -263,7 +270,7 @@ const sideName = (s: ProfileSide) => edgeName({ dim: s.across, side: s.from });
  * `the corner`, one its name, two `<a> and <b>`. Stations go through `formatLength` and `endPos`, never typed.
  */
 export function stopWords(view: Pick<Board, Dimension>, p: ProfileCut, units: Units): string {
-  if ('loop' in p.run || endToEnd(p.run)) return '';
+  if (!('start' in p.run) || endToEnd(p.run)) return '';
   const { start, end } = p.run;
   const rd = (e: ProfileEnd) => runDim(e.side);
   const one = (e: ProfileEnd) => ('through' in e ? `the ${rd(e)} ${e.through} ${endWord(rd(e))}` : formatLength(endPos(view, e), units));
@@ -294,7 +301,9 @@ export function sweptLine(view: Pick<Board, Dimension | 'curves'>, p: ProfileCut
   const face = faceName('thickness', p.face);
   const top = profileAsymmetric(p) && p.facing === 'edge' ? ', top on the edge' : '';
   // A run with ends on two sides (profile runs b2) has no chunk-1 line: Q21's head `<name> on <face><top><fillet>`, then its stops.
-  const base = 'loop' in p.run
+  const base = 'around' in p.run
+    ? `${profileName(p, units)} ${run} on ${face}${top}${filletWords(p, units)}`
+    : 'loop' in p.run
     ? `${profileName(p, units)} all round ${face}${top}${filletWords(p, units)}`
     : !oneSide(p.run) ? `${profileName(p, units)} on ${face}${top}${filletWords(p, units)}${stopWords(view, p, units)}`
       : `${profileLine(profileToFields(p), units)}${run ? `, ${run}` : ''}${stopWords(view, p, units)}`;

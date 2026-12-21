@@ -189,6 +189,7 @@ interface ShownProfile extends WorldProfile {
 
 /** A stored run's ends as one string: a loop has none. */
 function storedEnds(p: ProfileCut): string {
+  if ('around' in p.run) return `around ${p.run.around}`;
   if ('loop' in p.run) return 'loop';
   const end = (e: ProfileEnd) => `${e.side.across}/${e.side.from}/${'through' in e ? `through ${e.through}` : `${e.from} ${e.at}`}`;
   return `${end(p.run.start)}|${end(p.run.end)}`;
