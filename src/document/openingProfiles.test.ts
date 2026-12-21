@@ -95,8 +95,9 @@ describe('the loader (spec O3): kept, dropped, refused', () => {
   it('a run naming no curve on the part is dropped (malformed)', () => {
     expect(load(part(cutoutCurve(CUT), [prof({ run: { around: 'nope' } })])).profiles).toEqual([]);
   });
-  it('a run naming a curve that is no opening is kept, faulted no-opening', () => {
-    const b = load(part({ ...cutoutCurve(CUT), recess: { face: 'max', depth: 0.25 } }, [prof()]));
+  it('a run naming a curve that is no opening on its face is kept, faulted no-opening', () => {
+    // fu 1156 (a): a pocket is an opening on its own face only (pocketMouthProfiles.test.ts has the rest).
+    const b = load(part({ ...cutoutCurve(CUT), recess: { face: 'min', depth: 0.25 } }, [prof()]));
     expect(b.profiles).toHaveLength(1);
     expect(profileFaults(b, b.profiles[0]!)).toEqual([{ kind: 'no-opening' }]);
   });
@@ -126,10 +127,13 @@ describe('the faults (spec O6)', () => {
     const c = cutoutCurve({ ...CUT, radius: 0.125 });
     expect(volume(part(c, [prof()]))).toBeCloseTo(volume(part(c)), 12);
   });
-  it('removing the opening, or recessing it, under the profile is refused in the Curves row\'s words', () => {
+  it('removing the opening, or recessing it from the other face or too shallow, under the profile is refused in the Curves row\'s words', () => {
     const b = part(cutoutCurve(CUT), [prof()]);
     expect(profileRefusal(b, { ...b, curves: [] })).toBe('The roundover runs round this opening — remove the roundover first.');
-    expect(profileRefusal(b, { ...b, curves: [{ ...b.curves[0]!, recess: { face: 'max', depth: 0.25 } }] })).toBe('The roundover runs round this opening — remove the roundover first.');
+    expect(profileRefusal(b, { ...b, curves: [{ ...b.curves[0]!, recess: { face: 'min', depth: 0.375 } }] })).toBe('The roundover runs round this opening — remove the roundover first.');
+    // fu 1156 (a): a pocket on the profile's face is an opening; one no deeper than the roundover is past-floor.
+    expect(profileRefusal(b, { ...b, curves: [{ ...b.curves[0]!, recess: { face: 'max', depth: 0.25 } }] })).toBe('The roundover would reach the floor — reduce the roundover first.');
+    expect(profileRefusal(b, { ...b, curves: [{ ...b.curves[0]!, recess: { face: 'max', depth: 0.375 } }] })).toBeNull();
     expect(PROFILE_REFUSAL['no-opening']).toMatch(/^Runs round an opening/);
   });
   it('a hole bored into the band is refused as into the roundover (the swept waste)', () => {

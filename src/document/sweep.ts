@@ -247,6 +247,13 @@ export function sweptPlan(view: SweepBoard, p: ProfileCut, opts?: { events?: boo
     const pts = outline.chords.map((c) => c.a);
     if (w.length < 3 || !isConvex(w) || !w.every((q) => inPolygonClosed(pts, q))) return null;
     const restPieces = convexPieces(pts, pts.map(() => false)).flatMap((rp) => convexMinus(rp.pts, w));
+    // fu 1156 (a) (pocket-mouth spec M3): round a recess's or pocket's mouth the opening itself is wood right through here
+    // (its own convex polygon, the band's inner edge); the curves loop then carves the pocket from it by `recessView`, THE
+    // place a recess becomes geometry, so the floor is the recess's own. Through, it stays air (the opening's own waste).
+    if (view.curves.find((c) => c.id === path.opening)?.recess) {
+      const hole = ccw(tidy(chain.chords.map((c) => c.a)));
+      restPieces.push(...(isConvex(hole) ? [hole] : convexPieces(hole, hole.map(() => false)).map((x) => x.pts)));
+    }
     return { chain, skeleton: sk, faces, rest: [], reach, restPieces };
   }
   if (chain.loop) rest = tidy(wave);

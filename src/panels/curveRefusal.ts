@@ -128,7 +128,9 @@ const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is a
  *  (an edit of the curve under a profile, Review Focus 2). */
 export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
   // fu 1150 (b) (opening profiles spec O6): never an Add's own (the Add menu offers only openings), but kept whole.
-  'no-opening': 'Runs round an opening that is not cut right through — pick a handhold or cut-out first.',
+  'no-opening': 'Runs round an opening that is not open on this face — pick a handhold, cut-out or pocket open on this face first.',
+  // fu 1156 (a) (pocket-mouth spec M2).
+  'past-floor': 'Reaches the floor, leaving no wall below it — make it shallower first.',
   'stop-off': 'A stop runs off the part — move it first.',
   overlap: 'Overlaps another profile on this edge — move it first.',
   'runs-off': 'Runs off the part — reduce the size first.',
@@ -203,6 +205,8 @@ export function curveEditRefusal(f: ProfileFault, p: ProfileCut): string {
     case 'stop-off': return `A stop on ${w} runs off the part — move it first.`;
     // fu 1150 (b) (O6): deleting the opening, recessing it or turning it into another form under a profile round it.
     case 'no-opening': return `${w[0]!.toUpperCase()}${w.slice(1)} runs round this opening — remove ${w} first.`;
+    // fu 1156 (a) (M2): a shallower recess or pocket under a profile round its mouth.
+    case 'past-floor': return `${w[0]!.toUpperCase()}${w.slice(1)} would reach the floor — reduce ${w} first.`;
     // A curve edit that straightens the side under a following End to end chamfer (C4; copy review fu 897, I-1): the remedy
     // aimed at the chamfer, as the other cases aim theirs — never the row's "add it under Angles".
     case 'chamfer-full': return `${w[0]!.toUpperCase()}${w.slice(1)} would run the whole length of a straight edge — stop it short of an end first.`;

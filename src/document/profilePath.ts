@@ -207,22 +207,26 @@ function buildOutline(board: Pick<Board, Dimension | 'curves'>): FaceOutline | n
 }
 
 /**
- * fu 1150 (b) (opening profiles spec O2): the opening a run `around` names, or null — a through-thickness handhold or
- * cut-out on the part (`handholdFields` / `cutoutFields`, not recessed) with no curve fault (so wholly inside the face).
+ * fu 1150 (b) (opening profiles spec O2): the opening a run `around` names on the profile's `face`, or null — a handhold or
+ * cut-out through the thickness (`handholdFields` / `cutoutFields`) with no curve fault (so wholly inside the face), cut
+ * right through or (fu 1156 (a), pocket-mouth spec M1) recessed FROM `face`: a recess or pocket is open on its own face only.
  * THE predicate: the path, the faults and the panel read it.
  */
-export function openingCurve(board: Pick<Board, Dimension | 'curves'>, id: string): CurveCut | null {
+export function openingCurve(board: Pick<Board, Dimension | 'curves'>, id: string, face: CutFrom): CurveCut | null {
   const c = board.curves.find((x) => x.id === id);
-  if (!c || c.through !== 'thickness' || c.recess !== undefined) return null;
+  if (!c || c.through !== 'thickness' || (c.recess !== undefined && c.recess.face !== face)) return null;
   if (!handholdFields(c) && !cutoutFields(c)) return null;
   return curveFaults(board, c).length === 0 ? c : null;
 }
 
 /** fu 1150 (b) (spec O7): the opening a run `around` names, as the words call it: `handhold` or `cut-out` by the curve's
- *  own form (a recessed or faulted one still by its form), `opening` when the id names no handhold or cut-out. THE one home. */
-export function openingWord(board: Pick<Board, 'curves'>, id: string): 'handhold' | 'cut-out' | 'opening' {
+ *  own form (a faulted one still by its form), and (fu 1156 (a), spec M6) a recessed one as the Curves row titles it —
+ *  `recess` (a handhold's form) or `pocket` (a cut-out's); `opening` when the id names no handhold or cut-out. THE one home. */
+export function openingWord(board: Pick<Board, 'curves'>, id: string): 'handhold' | 'cut-out' | 'recess' | 'pocket' | 'opening' {
   const c = board.curves.find((x) => x.id === id);
-  return !c ? 'opening' : handholdFields(c) ? 'handhold' : cutoutFields(c) ? 'cut-out' : 'opening';
+  if (!c) return 'opening';
+  if (handholdFields(c)) return c.recess ? 'recess' : 'handhold';
+  return cutoutFields(c) ? (c.recess ? 'pocket' : 'cut-out') : 'opening';
 }
 
 /** An opening's chords at `curveOutline`'s chords, plan coordinates, walked with the wood on the LEFT (clockwise looking at
@@ -737,7 +741,7 @@ function computePath(board: PathBoard, p: ProfileCut, opts?: Opts): ProfilePath 
   const m = outline.chords.length;
   let path: ProfilePath;
   if ('around' in p.run) {
-    const c = openingCurve(board, p.run.around);
+    const c = openingCurve(board, p.run.around, p.face);
     if (!c) return null;
     path = { chords: openingChords(board, c), loop: true, cover: [], opening: c.id };
   } else if ('loop' in p.run) path = { chords: outline.chords, loop: true, cover: outline.chords.map((_, i) => ({ chord: i, t0: 0, t1: 1 })) };

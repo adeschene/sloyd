@@ -41,15 +41,17 @@ const PRESET_EDGES: readonly ProfileEdge[] = [...PROFILE_EDGES].sort((a, b) => {
 type RunKind = 'through' | 'stopped' | 'loop' | `around:${string}`;
 const RUN_LABEL: Record<'through' | 'stopped' | 'loop', string> = { through: 'End to end', stopped: 'Stopped', loop: 'All round' };
 /**
- * fu 1150 (b) (opening profiles spec O10): the part's through openings a profile can run round (its handholds and cut-outs, by
+ * fu 1150 (b) (opening profiles spec O10): the part's openings a profile can run round (its handholds and cut-outs, by
  * `openingCurve`), in stored order, each with its Run label — `Round the handhold`, `Round the cut-out`, numbered in stored
- * order (`Round cut-out 2`) only when the part has more than one of that word.
+ * order (`Round cut-out 2`) only when the part has more than one of that word — and the face it opens on (fu 1156 (a),
+ * pocket-mouth spec M5: a recess's or pocket's own face, `Round the pocket`; a through one's preset face, the top).
  */
-function openings(b: Board): { id: string; label: string }[] {
-  const all = b.curves.filter((c) => openingCurve(b, c.id)).map((c) => ({ id: c.id, word: openingWord(b, c.id) }));
+function openings(b: Board): { id: string; label: string; face: CutFrom }[] {
+  const all = b.curves.filter((c) => openingCurve(b, c.id, c.recess?.face ?? 'max'))
+    .map((c) => ({ id: c.id, word: openingWord(b, c.id), face: c.recess?.face ?? 'max' }));
   return all.map((o) => {
     const same = all.filter((x) => x.word === o.word);
-    return { id: o.id, label: same.length > 1 ? `Round ${o.word} ${same.indexOf(o) + 1}` : `Round the ${o.word}` };
+    return { id: o.id, face: o.face, label: same.length > 1 ? `Round ${o.word} ${same.indexOf(o) + 1}` : `Round the ${o.word}` };
   });
 }
 /** fu 893 (ramp stops spec D8): a stopped chamfer's stop kinds. */
@@ -508,9 +510,9 @@ export function Profiles({ board: stored }: { board: Board }) {
   // radius, or 1/8" where 1/4" does not fit; withheld when neither does (the same fit decider as every preset).
   const openingItems = useMemo(() => openings(stored).flatMap((o) => {
     for (const size of [0.25, 0.125]) {
-      const preset: Omit<ProfileCut, 'id'> = { face: 'max', kind: 'roundover', size, fillet: 0, facing: 'face', run: { around: o.id } };
+      const preset: Omit<ProfileCut, 'id'> = { face: o.face, kind: 'roundover', size, fillet: 0, facing: 'face', run: { around: o.id } };
       if (profileAddRefusal(stored, { ...preset, id: '__preset0' }, bandTypes) !== null) continue;
-      return [{ label: o.label, detail: `${KIND_LABEL.roundover} ${f(size)} radius, ${FACE_LABEL.max}`, run: () => setError(addProfiles(stored.id, [preset])) }];
+      return [{ label: o.label, detail: `${KIND_LABEL.roundover} ${f(size)} radius, ${FACE_LABEL[o.face]}`, run: () => setError(addProfiles(stored.id, [preset])) }];
     }
     return [];
   }), [stored, units, addProfiles, bandTypes]); // eslint-disable-line react-hooks/exhaustive-deps -- f derives from units

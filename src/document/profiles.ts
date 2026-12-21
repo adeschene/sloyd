@@ -387,7 +387,7 @@ function runoutLegal(p: Pick<ProfileCut, 'kind' | 'run'> & { runout?: unknown })
  *  Angles chamfer's wood, so authoring refuses it (an ADDED fault) and a stored one is noted; it never changes a build — it
  *  is decided on the SHAPE (`isSwept`), so a swept-shaped run never has it and no fallback (`fallsBack`, `stopFallsBack`)
  *  or swept build (`builtSwept`) ever reads it, and a view curve builds whatever its faults. */
-export type ProfileFault = { kind: 'no-opening' } | { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
+export type ProfileFault = { kind: 'no-opening' } | { kind: 'past-floor' } | { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
 /** A one-side run's extent along its side, End to end included ([0, L]); null for a run chunk a2 does not build. */
 function extentOf(board: Pick<Board, Dimension>, p: ProfileCut): [number, number] | null {
   if (!oneSide(p.run)) return null;
@@ -575,8 +575,12 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
   }
   // fu 1150 (b) (opening profiles spec O6): a run round an opening whose curve is no longer a through handhold or cut-out
   // (recessed, faulted, or another form) builds nothing and says so; nothing else is judged of its shape.
-  const noOpening = 'around' in p.run && !openingCurve(stored, p.run.around);
+  const opening = 'around' in p.run ? openingCurve(stored, p.run.around, p.face) : null;
+  const noOpening = 'around' in p.run && !opening;
   if (noOpening) out.push({ kind: 'no-opening' });
+  // fu 1156 (a) (pocket-mouth spec M2): round a recess's or pocket's mouth the profile's depth down the wall must stop SHORT
+  // of the floor (a wall is left for the bearing, or the round meets the floor with a step); it builds nothing until it does.
+  if (opening?.recess && !(reachDepth(p)[1] < opening.recess.depth)) out.push({ kind: 'past-floor' });
   if (swept && !noOpening) {
     const [reach, depth] = reachDepth(p);
     const path = profilePath(stored, p, popts);
