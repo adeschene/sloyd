@@ -1041,7 +1041,7 @@ function squareCutoutFields(c: Omit<CurveCut, 'id'>): CutoutFields | null {
   if (!cutoutFits(f)) return null;
   const w = cutoutCurve(f);
   const near = (p: readonly number[], q: readonly number[]) => Math.abs(p[0]! - q[0]!) <= CURVE_EPS && Math.abs(p[1]! - q[1]!) <= CURVE_EPS;
-  if (!near(w.start, s)) return null;
+  // The start is the writer's by construction (a0, c0 are read from it), so the four ends decide (the last one closes on it).
   for (let i = 0; i < 4; i += 1) if (!near(w.segments[i]!.to, segs[i]!.to)) return null;
   return f;
 }
