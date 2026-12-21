@@ -2500,6 +2500,7 @@ export const useStore = create<StoreState>((set, get) => {
     // fresh ids, and copyAngleCut for an independent `points` array. `holes` and `curves` likewise: fresh ids.
     const { id: _sourceId, name: _sourceName, ...rest } = source;
     const holeIds = new Map(source.holes.map((r) => [r.id, nextId()]));
+    const curveIds = new Map(source.curves.map((c) => [c.id, nextId()]));
     return createBoard({
       ...rest,
       name,
@@ -2507,8 +2508,12 @@ export const useStore = create<StoreState>((set, get) => {
       cuts: source.cuts.map((cut) => ({ ...cut, id: nextId() })),
       angleCuts: source.angleCuts.map((c) => ({ ...copyAngleCut(c), id: nextId() })),
       holes: source.holes.map((r) => ({ ...copyHoleRow(r), id: holeIds.get(r.id)! })),
-      curves: source.curves.map((c) => ({ ...copyCurve(c), id: nextId() })),
-      profiles: source.profiles.map((p) => ({ ...copyProfile(p), id: nextId() })),
+      curves: source.curves.map((c) => ({ ...copyCurve(c), id: curveIds.get(c.id)! })),
+      // fu 1150 (b) (opening profiles spec O1): a run round an opening names its curve by id; it follows the copy's fresh one.
+      profiles: source.profiles.map((p) => {
+        const q = copyProfile(p);
+        return { ...q, id: nextId(), ...('around' in q.run ? { run: { around: curveIds.get(q.run.around) ?? q.run.around } } : {}) };
+      }),
       bands: source.bands.map(copyBand),
       // Hardware-from-holes spec §6: a link follows its row to the copy's fresh id (else edit()'s prune would drop it).
       hardware: canonicalHardware(source.hardware.map((u) => copyHardwareUse(u.row === undefined ? u : { ...u, row: holeIds.get(u.row) ?? u.row }))),
