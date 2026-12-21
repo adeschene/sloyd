@@ -137,6 +137,10 @@ describe('free curves (fu 364): load, mirror, resize, kind change', () => {
     for (const t of [[], [[9]], [[9, NaN]], 'x', Array.from({ length: 15 }, (_, i) => [4 + i, 1]), [[3, 0]]]) {
       expect(load(part(bad(t))).curves).toEqual([]);
     }
+    // An empty through list, on an outline that has area without it (so nothing else drops it): a spline must bend.
+    const tri = (through: unknown) => ({ ...freeCurve(F), segments: [{ type: 'spline', to: [27, 0], through }, { type: 'line', to: [15, 2] }, { type: 'line', to: [3, 0] }] }) as never;
+    expect(load(part(tri([[15, -0.5]]))).curves).toHaveLength(1);
+    expect(load(part(tri([]))).curves).toEqual([]);
   });
   it('a mirror is a flag flip: the reflected outline, read back as the same offsets from the other end', () => {
     const c: CurveCut = { ...freeCurve(F), id: 'c1' };

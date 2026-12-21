@@ -11,7 +11,7 @@ import { boardHoles, HOLE_SEGMENTS } from '../document/holes';
 import { curveOutline, localSegments } from '../document/document';
 import type { Body, LocalArc, V3 } from '../document/document';
 import { cornerCurve } from '../document/document';
-import { twiceArea } from '../document/curves';
+import { freeCurve, twiceArea } from '../document/curves';
 import { canonicalRun, geometryBoard } from '../document/profiles';
 import { profileSection, runoutAxis, runoutNormals, sectionFrame } from '../document/runout';
 import { arcChords, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, distToSegment, type P2 } from '../document/curves';
@@ -1199,6 +1199,34 @@ describe('holesMesh: every hole of a part in ONE geometry (final review 2: one d
     const plain = createBoard({ id: 'p', length: 30, width: 11.25, thickness: 0.75 });
     const { bodies, holes } = partGeometry(plain);
     expect(holesMesh(plain, holes, bodies, stockChecks(plain))).toBeNull();
+  });
+});
+
+describe('a free curve in the mesh (fu 364, free curves spec F8)', () => {
+  it('shades as one surface: at every join inside the spline, both faces carry the same normal', () => {
+    const free = freeCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 24,
+      offsets: [{ at: 9, depth: 1 }, { at: 15, depth: 1.5 }, { at: 21, depth: 0.75 }] });
+    const b = { ...createBoard({ length: 30, width: 5, thickness: 0.75 }), curves: [{ ...free, id: 'f1' }] };
+    const joins = localSegments(b, free).filter((s) => s.kind === 'spline' && s.k > 0).map((s) => s.a);
+    const bodies = boardBodies(b);
+    const seen = new Map<number, [number, number][]>();
+    for (const body of bodies) {
+      const m = bodyMesh(b, body, [], bodies);
+      for (let i = 0; i < m.positions.length; i += 3) {
+        if (m.normals![i + 1] !== 0) continue;                               // the faces of the wall only
+        const x = m.positions[i]! + 15, z = m.positions[i + 2]! + 2.5;
+        const j = joins.findIndex((p) => Math.hypot(p[0] - x, p[1] - z) < 1e-4);
+        if (j < 0) continue;
+        const list = seen.get(j) ?? [];
+        list.push([m.normals![i]!, m.normals![i + 2]!]);
+        seen.set(j, list);
+      }
+    }
+    expect(seen.size).toBe(joins.length);
+    for (const list of seen.values()) {
+      const [n0] = list;
+      for (const n of list) expect(Math.abs(n[0] * n0![1] - n[1] * n0![0])).toBeLessThan(1e-6);
+    }
   });
 });
 

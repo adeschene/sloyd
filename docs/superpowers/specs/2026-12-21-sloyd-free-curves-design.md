@@ -1,6 +1,6 @@
 # Sloyd — free curves (fu 364, narrowed)
 
-Date: 2026-12-21. Status: in progress on branch `free-curves-364`. Claude's pick under "Choose another feature-sized
+Date: 2026-12-21. Status: BUILT on branch `free-curves-364` (no schema change); not merged, not deployed. Claude's pick under "Choose another feature-sized
 follow-up and build it"; every ruling below (F1–F12) is Claude's call under the user's standing "use your best judgement",
 recorded with its reason. The look (a fair curve, smooth shading, no facet lines) is owed to the user's eye.
 
@@ -40,12 +40,20 @@ segments, and every build from schema 17 refuses a segment type it does not know
   Arch's shape with the arc replaced. The preset: on the width min side where the Arch preset goes, offsets at the quarter
   points of the Arch preset's own arc (so it starts as a near-copy of the Arch). The Kind select converts Arch ↔ Free curve
   (an Arch becomes offsets at its quarter points; a Free curve becomes an Arch of its deepest offset's depth).
+- **F3b. Start, Span and the offsets (added while building).** Start moves the whole curve, its offsets with it; Span
+  stretches the stations from the Start (depths kept). So no Start or Span edit can leave an offset outside the span; an
+  offset edit that would (or would put stations out of order, or a depth of zero) is refused in its own words
+  (`freeOffsetsRefusal`, before any fault). A fault refusal on a Free curve names the offsets, never one field ("Runs past
+  <edge> — change the offsets first."): raising a depth can be the cure (measured: 1/2" at 21" after 2-1/4" at 15" dips
+  past the edge).
 - **F4. Faults.** The existing two (`runs-off`, `cuts-through`) on the chords — a batten that swings out past the edge
   between offsets runs off it — plus `crosses-itself` (two non-adjacent chords of the outline cross), which a Free curve's
   increasing stations make rare but not impossible.
 - **F5. Profiles and bands do not follow a free curve (v1).** An edge profile or band whose side runs along a spline chord
   is refused with its own fault (`free-curve`). *Why:* a swept profile needs exact offsets of its path (arcs have them in
-  closed form); a faceted sweep would show facets. Residue.
+  closed form); a faceted sweep would show facets. Residue. As built: a swept-judgement fault, so every authoring path
+  (a profile edit, a curve edit, + Add curve) refuses it in its words; a profile reached by a loaded file falls back
+  straight under Q10/I1 (a stop or End to end) with its cause named, or stays faulted (All round).
 - **F6. Words.** The bench line: `Free curve on the <edge>, from <a> to <b> from the <along> <from> end, offsets <d> in at
   <x>, …` (stations from the same end as Start, the numbers a woodworker marks with a tape). The Plans key: `Free curve,
   <span> span, <n> offsets`.
@@ -64,3 +72,14 @@ segments, and every build from schema 17 refuses a segment type it does not know
 
 Profiles and bands along a free curve; a free curve not on a side (an inner cut-out, a curve from edge to edge); dragging
 offsets in the viewport; Generate/Refine authoring one; a fairness check (curvature plot).
+
+## 5. Measured while building
+
+- The default Free curve on a 30 × 4 × 3/4 part builds 18 convex bodies against the Arch's 15 (the spline never takes the
+  clip path); 18 chords a face against the Arch's 15. Its lines through the thickness are the Arch's exactly (only at the
+  curve's two ends).
+- The kept wood equals the board less the outline's area × thickness (to 1e-9), every body convex.
+- The spline is pinned by two values worked by hand (a single offset; three, so the elimination runs).
+- 18 mutants red (smooth flags, crossing, rebase, loader, snap marks, profile and band faults, caps, the offsets refusal,
+  Start and Span, the solver's sign, the parametrisation, shading normals, the knot flag, the copy).
+- Full suite at `cd91142d`: 855 files, 22551 passed + 3 todo; build clean.
