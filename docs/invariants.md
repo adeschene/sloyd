@@ -2095,6 +2095,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `restPieces` piece (wood right through) and the curves loop then carves the pocket through `recessView`, as on a plain
     pocket; the run's depth DOWN THE WALL (`reachDepth(p)[1]`, never the reach) must be LESS than the recess's depth, else it
     is KEPT and faulted `past-floor` (builds nothing).
+    A ROUND FLOOR (fu 1158 (a), schema 84): a recess's `floor` (radius r) turns its walls into its floor on a quarter round
+    (a core-box or bowl-and-tray bit). `recessView` carries it on the span (`CurveSpan.floor`); `floorPieces` (bodies.ts) is
+    the ONE place it becomes geometry: each `splitPieces` cell stays ONE convex piece, every wall plane joined by that plane
+    shifted inward along each chord of the quarter round (`arcChords` at the curve tolerance), the floor slab unchanged — no
+    layers (inv 48). Its faces carry `cove: <curve id>`; two faces of one cove meet without a crease (`covePair`), stage 1
+    of `curvedEdges` skips them, so a floored recess draws only its mouth (inv 16); its suppressed seams are NOT a profile's
+    joins (`smoothJoins` leaves out a `cove` face, as it does a round tenon's: `profileSilhouettes` assumes a profile). The
+    bound is `floorBound` (a handhold's width / 2, a cut-out's corner radius) and the depth: past either, KEPT and faulted
+    `floor-too-big`, built as stored; every writer refuses it. A mouth profile's `past-floor` compares with depth − r.
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

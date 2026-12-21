@@ -13,11 +13,13 @@ may carry a floor radius, drawn, cut, judged and described as a core-box bit mak
 
 ## Approaches
 
-1. **Layered lofts under recessView (picked).** The pocket's waste becomes: the outline prism from the mouth down to
-   depth − r (today's square span, shortened), then N layers down the quarter round, each the outline's chorded polygon
-   with every chord moved inward by the round's offset, linear between the layer's top and bottom (each layer is the
-   intersection of half-spaces, so convex, inv 48), the last layer's bottom the floor. Reuses `stoppedPieces`' piece shape
-   and `subtractPieces`; one new body tag for the edge and shading rules.
+1. **One convex piece of tilted planes under recessView (picked).** The square pocket's waste is already one convex piece per
+   `splitPieces` cell (wall planes + the floor slab). With a floor radius, every wall plane is replaced by the wall plane AND,
+   for each chord of the quarter round, that plane shifted inward along the chord's line (a plane tilted toward the floor):
+   the round's chorded inset is the max of its chord lines, so the waste is the intersection of those half-spaces — still one
+   convex piece (inv 48), no layers, no seams between layers. Reuses `stoppedPieces`' piece shape and `subtractPieces`; one
+   new body tag (`cove`) for the edge rule. (Claude's call at the advisor's review: a stack of layered lofts was the first
+   draft; one piece is simpler, exact at every chord, and makes no seams to judge.)
 2. Reusing `sweep.ts` with a section below the face: the swept machinery assumes a section on the broad face (keptSection,
    the skeleton's wave, the air tester); bending it to a buried section touches every swept reader. Rejected.
 3. A stepped stack of prisms (terraces): simple but draws a staircase, every step an edge (inv 16). Rejected.
@@ -27,13 +29,16 @@ may carry a floor radius, drawn, cut, judged and described as a core-box bit mak
 - **F1. Field.** `recess.floor?: number` — the floor's radius (the core-box bit's radius), inches, > 0; absent = flat (no key
   stored for flat). Only on a recess (a handhold's form or a cut-out's).
 - **F2. Bound.** r ≤ depth, and r ≤ the plan's corner radius (a cut-out's `radius`; a handhold's width / 2): a bit of radius r
-  cannot make a tighter corner in plan. Past either: KEPT and faulted (`floor-too-big`, a curve fault, builds as flat-floored
-  so the part is still whole? no: a faulted curve builds as today's faults do — see F2a), and every writer refuses it.
-  - **F2a.** A floor past its bound builds the flat pocket (the floor radius ignored) and is named; the row refuses it.
-- **F3. Geometry home.** `recessView` carries the floor on its span (`span.floor`); `bodies.ts` builds the layers from it
-  (`floorPieces`), the one place. r → 0 is byte-for-byte today's pocket (no key, no layers).
-- **F4. Layers.** N = 8 per quarter round (as a profile's arcs read at this size), offsets r − √(r² − s²) at s = r·sin(θ),
-  θ in equal steps; the chords' offset is the chorded polygon's (its corners' chords stay parallel, so layers meet exactly).
+  cannot make a tighter corner in plan. Past either: KEPT and faulted (`floor-too-big`, a curve fault, named on the bench line),
+  and every writer refuses it.
+  - **F2a.** A floor past its bound builds AS STORED (as `too-deep` does): the fault names it; nothing is silently replaced.
+    A faulted curve is no opening, so a mouth profile round it reads "not open on this face" until the floor is fixed
+    (recorded as residue).
+- **F3. Geometry home.** `recessView` carries the floor on its span (`span.floor`); `bodies.ts` builds the piece from it
+  (`floorPieces`), the one place. r → 0 is byte-for-byte today's pocket (no key, no tilted planes).
+- **F4. Chords.** The quarter round is chorded as every arc is: `arcChords({ radius: r, sweep: π/2 }, CURVE_TOLERANCE,
+  CURVE_SEGMENTS_MAX)` (not a fixed count), its last point exactly at the floor (r, r). One tilted plane per wall plane per
+  chord; the floor slab is unchanged.
 - **F5. Edges (inv 16).** Every face a floored recess makes carries `cove: <curve id>`; two such faces of one curve meet
   without a crease (the walls into the round, the round's facets, the round into the floor are all tangent). The mouth keeps
   its line (the wall against the broad face). So a floored pocket draws only its mouth.
@@ -44,8 +49,10 @@ may carry a floor radius, drawn, cut, judged and described as a core-box bit mak
 - **F9. A mouth profile** (fu 1156 (a)) must stop above where the wall turns: its depth down the wall < depth − r
   (`past-floor`).
 - **F10. The row.** A recess's row gains `Floor radius` (0 = flat, stores no key), refused past F2 with its reason.
-- **F11. Words.** Bench line: `… 3/8" deep in the thickness max face, 1/4" round floor, …: rout with a 1/2" core-box bit`
-  (the bit's diameter, 2r) in place of the straight bit. Plans key: `Pocket, 4" × 2", 3/8" deep, 1/4" round floor`.
+- **F11. Words.** Bench line: `… 3/8" deep in the thickness max face, 1/4" round floor, …`, and the bit by case: when 2r
+  reaches the form's narrow side (the round spans the whole width, a finger pull) "rout with a {2r} core-box bit"; otherwise
+  "rout with a bowl-and-tray bit with a {r} corner radius" (a core-box bit of 2r would not leave a flat floor; a
+  bowl-and-tray bit does). Plans key: `Pocket, 4" × 2", 3/8" deep, 1/4" round floor`.
 - **F12. Schema 84.** Master's loader rebuilds `recess` as `{ face, depth }`: an older build would silently cut a FLAT floor.
   So a bump: v84 refuses-older; the loader keeps a finite positive `floor` on a recess and DROPS THE WHOLE CURVE on a
   malformed one (as a malformed recess, R2: dropping the field alone builds something else).
@@ -55,11 +62,18 @@ may carry a floor radius, drawn, cut, judged and described as a core-box bit mak
 - r → 0 (absent) equals today's pocket exactly (bodies equal).
 - Watertight (`unmatchedEdges` 0) on both faces, cut-out and handhold forms, r < bound, r = corner radius, r = depth, and the
   full-round finger pull (handhold, r = width / 2); with a mouth profile too.
-- Volume against the closed form: the flat pocket's volume minus the wood the round leaves (per unit of the floor's perimeter
-  path: r²(1 − π/4), by Pappus round the inset outline, plus the corners), within the chorded factor measured on a straight
-  slot (a long handhold's straight part), never a loosened tolerance.
+- Volume by length difference: two slots differing only in length differ in volume by exactly the section's area × the
+  length difference, the section being w·d less twice the chord polygon the round leaves (`leftover(r)`): exact, no
+  tolerance loosened.
 - Edges: a floored pocket's `edges` hold the mouth's lines and none below it.
 
 ## Residue
 
-Recorded at close-out as a new follow-up.
+Recorded at close-out as fu 1160: the round's facets are flat-shaded; holes and joinery judge the square pocket's air (F7);
+a faulted floor makes the pocket no opening for a mouth profile (F2a); a ball-end floor on other forms stays 1154 (b).
+
+## Found in the browser check
+
+Plans threw (`profileSilhouettes` read the cove's suppressed seams as a profile's joins and found no profile). Fixed where a
+round tenon's facets already were: `smoothJoins` leaves out a face tagged `cove` (pinned by `pocketFloors.test.ts`, every
+view and `profileSilhouettes` over a floored part).

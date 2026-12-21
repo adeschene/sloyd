@@ -75,7 +75,7 @@ export function recessView<C extends Omit<CurveCut, 'id'>>(board: Pick<Board, Di
 
 /** fu 1158 (a) (pocket floors spec F2): the largest floor radius the plan's corners allow — a handhold's end radius, a cut-out's
  *  corner radius; Infinity for any other form (which takes no recess). */
-export function floorBound(c: Omit<CurveCut, 'id'>): number {
+function floorBound(c: Omit<CurveCut, 'id'>): number {
   const h = handholdFields(c);
   if (h) return h.width / 2;
   const k = cutoutFields(c);

@@ -10319,3 +10319,26 @@ browser 11/11.
 
 **MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `163fc75f`, `index-TQ9K7LMj.js` (CSS
 unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
+
+## Rounded pocket floors (fu 1158 (a), 1152 (d)'s other half) — 2026-12-21
+
+Claude's pick: the mouth round's own residue (a), the floor half of 1152 (d). The first draft stacked loft layers down the
+quarter round; the advisor's review turned it into one convex piece per `splitPieces` cell: the chorded round's inset is the
+max of its chord lines, so the waste is the wall planes AND each wall plane shifted inward along each chord (tilted toward the
+floor), all intersected with the floor slab. No layers, no seams between them, exact at every chord, and inv 48 holds by
+construction. The chord count is the arc tolerance's, not a constant.
+
+The oracle is a length difference: two slots differing only in length differ in volume by exactly the section's area, w·d less
+twice the chord polygon the round leaves in each corner, for handholds, cut-outs and the full-round finger pull, on both faces;
+every case watertight. Edges were the surprise: `clip()` copies only the tags it knows, so the new `cove` tag never reached
+a cap face and 234 edges drew below the mouth until it did. The words choose the bit by case (a core-box bit of 2r leaves no
+flat floor unless the round spans the width; otherwise a bowl-and-tray bit with corner radius r), and `floor` joins the cut's
+key so the cut list never merges a flat pocket with a rounded one.
+
+Schema 84: master's loader rebuilds `recess` as `{ face, depth }`, which would cut the floor flat without a word, so an 83
+build must refuse an 84 file; a malformed `floor` drops the whole curve (dropping the field would build something else).
+Fourteen mutations were all red. The browser found one real bug the suite could not: Plans threw, because `covePair`'s
+suppressed seams were pushed to the part's smooth joins, whose one reader (`profileSilhouettes`) assumes a profile. The
+cut-list diagram smoke test had passed because diagrams never read silhouettes. `smoothJoins` now leaves out a cove face, as
+it already did a round tenon's; pinned red-first over every view. Full suite at `0c544853` 869 files / 22788 + 3 todo (one
+unimported export fixed after); browser 10/10 after the fix.
