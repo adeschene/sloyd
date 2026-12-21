@@ -882,6 +882,35 @@ export function freeFields(c: Omit<CurveCut, 'id'>): FreeFields | null {
   return read(0, u, c.vFrom, c.uFrom) ?? read(1, v, c.uFrom, c.vFrom);
 }
 
+/** fu 366 (compound curves spec C1, C3): an Arch's, a Half-round notch's or a Free curve's TRACE on the next face — the same
+ *  curve reflected across the plane where the part's two cross dimensions swap: `through` and the curve's edge dimension trade
+ *  places; `along`, `side`, `from`, `start`, `span` and the rise or the offsets are kept (so the twin meets the curve at the same
+ *  corner, a cabriole's knee). `across` puts it on the other side (the other diagonal; `tracedTwin` only). Written through the
+ *  kinds' own writers; null for any other kind (a Bow or a corner places itself). */
+export function tracedCurve(c: Omit<CurveCut, 'id'>, across = false): Omit<CurveCut, 'id'> | null {
+  const next = (along: Dimension): Dimension => uvDims(c.through).find((d) => d !== along)!;
+  const flip = (s: CutFrom): CutFrom => (across ? (s === 'min' ? 'max' : 'min') : s);
+  const a = archFields(c);
+  if (a) return archCurve({ ...a, through: next(a.along), side: flip(a.side) });
+  const fr = freeFields(c);
+  return fr ? freeCurve({ ...fr, through: next(fr.along), side: flip(fr.side) }) : null;
+}
+
+/** The part's curve that is `c`'s trace EXACTLY (`sameCurve`, inv 40's field table), never `c` itself; undefined when none.
+ *  Either diagonal (spec C5): the trace as written, or (`across`) the trace on the OTHER side — a leg mirrored along one of its
+ *  cross dimensions flips one curve's side and not its twin's (inv 44's flag flips), and the pair still meets at one corner.
+ *  The trace as written is preferred. */
+export function tracedTwin(board: Pick<Board, 'curves'>, c: CurveCut): CurveCut | undefined {
+  const others = board.curves.filter((x) => x !== c && x.id !== c.id);
+  for (const across of [false, true]) {
+    const t = tracedCurve(c, across);
+    if (!t) return undefined;
+    const hit = others.find((x) => sameCurve(x, t));
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 /** An Arch's Free curve (F3): offsets at its quarter stations, 3/4 of its rise, its rise, 3/4 of its rise. */
 const freeOfArch = (a: ArchFields): FreeFields => ({ through: a.through, along: a.along, side: a.side, from: a.from, start: a.start, span: a.span,
   offsets: [{ at: a.start + a.span / 4, depth: 0.75 * a.rise }, { at: a.start + a.span / 2, depth: a.rise }, { at: a.start + (3 * a.span) / 4, depth: 0.75 * a.rise }] });

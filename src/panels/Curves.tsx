@@ -7,14 +7,14 @@ import {
 } from '../document/document';
 import type { Board, CurveCut, CurveKindChoice, CutFrom, Dimension } from '../document/document';
 import { curveFaultText, curveLine } from '../document/curveText';
-import { FREE_OFFSETS_MAX, defaultFree, freeCurve, freeFields, mirrorCurveCut, type FreeFields } from '../document/curves';
+import { FREE_OFFSETS_MAX, defaultFree, freeCurve, freeFields, mirrorCurveCut, tracedCurve, tracedTwin, type FreeFields } from '../document/curves';
 import { bowOnRun, bowPlace, cornerOnRun, curveAsOnRun, defaultBowOnRun, defaultCornerOnRun, defaultCornersOnRun } from '../document/curvePlace';
 import { clearPlacement, jointDims } from '../document/jointOverlap';
-import { endWord } from '../document/holeText';
+import { edgeName, endWord } from '../document/holeText';
 import { formatLength } from '../units/length';
 import { DimensionField } from './DimensionField';
 import { Popover } from './Popover';
-import { bandCurveRefusal, holeRefusal, mortiseRefusal, profileFaultsBefore, profileRefusal, refusalFor, optionReason } from './curveRefusal';
+import { bandCurveRefusal, holeRefusal, mortiseRefusal, profileFaultsBefore, profileRefusal, refusalFor, optionReason, traceRefusal } from './curveRefusal';
 import type { Control, Draft } from './curveRefusal';
 import { cap } from '../document/textCase';
 
@@ -62,6 +62,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   const units = useStore((s) => s.doc.units);
   const updateCurve = useStore((s) => s.updateCurve);
   const removeCurve = useStore((s) => s.removeCurve);
+  const addCurves = useStore((s) => s.addCurves);
   const bandTypes = useStore((s) => s.doc.bandTypes);
   const [error, setError] = useState<string | null>(null);
   const f = (n: number) => formatLength(n, units);
@@ -130,6 +131,17 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
       </select>
     </div>
   );
+  // fu 366 (compound curves spec C1, C5): an Arch, notch or Free curve traces onto the next face (a cabriole's second face);
+  // once the part holds that twin exactly, the row says so instead.
+  // A trace that would fault on this part (a thin apron's) is withheld, not offered and refused (the Add presets' rule); judged
+  // once per stored part and curve. Its other refusals (holes, profiles, bands, mortises, the store's) stay on the click.
+  const shaped = arch ?? free;
+  const { trace, twin, fits } = useMemo(() => {
+    const t = tracedCurve(curve);
+    return { trace: t, twin: t ? tracedTwin(board, curve) : undefined, fits: !!t && curveFaults(board, t).length === 0 };
+  }, [board, curve]);
+  const twinFields = twin ? archFields(twin) ?? freeFields(twin) : null;
+  const traceEdge = edgeName({ dim: curve.through, side: twinFields?.side ?? shaped?.side ?? 'min' });
   const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : free ? 'Free curve' : 'Curve cut';
 
   const throughSelect = (onThrough: (to: Dimension) => void) => (
@@ -257,6 +269,9 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
       {note && <p className="field-note">{note}</p>}
       {stored.length > 0 && <p className="field-note" role="status">{cap(curveFaultText(stored[0]!))} at this size.</p>}
       {fields}
+      {twin
+        ? <p className="field-note">{`Traced on ${traceEdge} too.`}</p>
+        : trace && fits && <button type="button" className="link-button" onClick={() => setError(traceRefusal(board, trace, bandTypes) ?? addCurves(board.id, [trace]))}>{`Trace on ${traceEdge}`}</button>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>
   );
