@@ -117,9 +117,9 @@ export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
   'too-tight': 'Too tight for the curve — reduce the size first.',
   'chamfer-full': CHAMFER_FULL_REFUSAL,
   // fu 893 (ramp stops spec D3, D8)
-  'ramp-swept': 'A ramp stop needs a straight edge — use Routed stops on a shaped edge.',
+  'ramp-swept': 'A ramp stop needs a straight edge — use Routed stops where a stop falls on a curve.',
   // fu 1134 (a) (lamb's tongue spec T6, T8)
-  'tongue-swept': "A lamb's tongue needs a straight edge — use Routed stops on a shaped edge.",
+  'tongue-swept': "A lamb's tongue needs a straight edge — use Routed stops where a stop falls on a curve.",
 };
 
 /** Each stored profile's fault kinds as JUDGED (`profileFaults`, swept where swept-shaped — never the view's straight
@@ -185,9 +185,9 @@ export function curveEditRefusal(f: ProfileFault, p: ProfileCut): string {
     // aimed at the chamfer, as the other cases aim theirs — never the row's "add it under Angles".
     case 'chamfer-full': return `${w[0]!.toUpperCase()}${w.slice(1)} would run the whole length of a straight edge — stop it short of an end first.`;
     // fu 893: a curve edit that shapes the side under a ramp-stopped chamfer.
-    case 'ramp-swept': return `${w[0]!.toUpperCase()}${w.slice(1)} has ramp stops, which need a straight edge — set its Stops to Routed first.`;
+    case 'ramp-swept': return `${w[0]!.toUpperCase()}${w.slice(1)} has a ramp stop on a curve, which needs a straight edge — set its Stops to Routed first.`;
     // fu 1134 (a): a lamb's tongue the same.
-    case 'tongue-swept': return `${w[0]!.toUpperCase()}${w.slice(1)} has lamb's tongue stops, which need a straight edge — set its Stops to Routed first.`;
+    case 'tongue-swept': return `${w[0]!.toUpperCase()}${w.slice(1)} has a lamb's tongue stop on a curve, which needs a straight edge — set its Stops to Routed first.`;
   }
 }
 

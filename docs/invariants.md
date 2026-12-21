@@ -2037,16 +2037,22 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     stop (inv 48), its planes untagged (a plain cut: it creases and takes a flat normal). Every reader of a span that applies a
     run-out branches on `ramp` beside `square`: `runoutPieces`, `profileWasteTester` (the oracle), `profileAirTester`,
     `runoutReach` (= L). Chamfer only, on a run with a station end (the loader DROPS any other; the store's add and update
-    normalise through `keptRunout`; the Profiles row carries the stored key through every rebuilt edit). On a swept-shaped or
-    two-side run it is the AUTHORING fault `ramp-swept` (decided on the shape in `profileFaults`, never in a straight or phase-1
-    judgement, so a ramp never changes a stop's fallback; a stored one is noted, the swept stop builds the router's, and a
-    fallen-back one's view span carries no ramp). `runout` is in `PROFILE_FIELDS` (inv 40) and `curveValues` appends `,ramp:L`.
+    normalise through `keptRunout`; the Profiles row carries the stored key through every rebuilt edit). **On a swept-shaped or
+    two-side run (fu 1134 (b), spec `2026-12-21-sloyd-swept-ramps-design.md`) a stop builds its ramp where the stop's model chord
+    is STRAIGHT:** `stopRampPieces` in the stop's own frame (`StopFrame`: x along F away from the run, s along N in from the
+    edge), the length and shape read ONLY through `stopRamp` (the reader `profileSpan` uses too); `sweptAirTester` applies the
+    same scale past a ramped stop (no rounded band cap there) and the footprint tests reach max(reach + BEARING, L). A B1 station
+    (a through end rounding a corner arc) keeps the router's run-out. A stop whose chord is an ARC on the judged OR the built path
+    (`PathEnd.onArc`, set only by `stopEnd`) is the AUTHORING fault `ramp-swept` (decided on the shape in `profileFaults`, never
+    in a straight or phase-1 judgement, so a ramp never changes a stop's fallback; a stored one is noted, that swept stop builds
+    the router's, and a fallen-back one's view span carries no ramp; a fallen-back run with both stops straight carries it,
+    since a2's straight ramp is exact there). `runout` is in `PROFILE_FIELDS` (inv 40) and `curveValues` appends `,ramp:L`.
     **A LAMB'S TONGUE (fu 1134 (a), schema 80, spec `2026-12-20-sloyd-lambs-tongue-design.md`) is `runout: 'tongue'`, carried by
     `profileSpan` as `CurveSpan.ramp` (L = 3 × the larger leg) WITH `CurveSpan.tongue: true`;** every ramp reader reads it as a ramp of
     that length, and only the shape asks `tongue`: `stopScale` is the ONE home of a hand stop's scale (the ramp's 1 − u, the
     tongue's (1 + cos πu)/2), `tongueSlabs` its slab count; `rampPieces` builds it as convex slabs (inv 48) whose chamfer-face planes
     carry their section-edge index, so a2's smooth-pair rule joins the slabs to each other and to the band (no facet line, inv 16),
-    and `runoutNormals().lineNormals` gives the true surface's normal. On a swept run it is `tongue-swept` (the ramp's rule).
+    and `runoutNormals().lineNormals` gives the true surface's normal. On a swept run the ramp's rule holds (fu 1134 (b)): built on a straight stop chord, `tongue-swept` on an arc one.
     `curveValues` appends `,tongue` after `,ramp:L`. From schema 80 an unknown `runout` STRING refuses the project (`refuseProfile`).
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).

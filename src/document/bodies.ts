@@ -6,11 +6,11 @@ import { honouredHoles, openNotch } from './holeFaults';
 import { holePrism, holeRowValues, HOLE_SEGMENTS, type Hole, type Plane } from './holes';
 import { angleCutValues, keptHalfSpace, type V3 } from './angleCuts';
 import { curveOutline, curvePlan, curveValues, smoothLines, spanOf, splitPieces, uvDims, type ViewCurve } from './curves';
-import { profileSection, runoutPieces, stopRunoutPieces } from './runout';
+import { profileSection, runoutPieces, stopRampPieces, stopRunoutPieces } from './runout';
 import { DIMENSION_ORDER } from './geometry';
 import { unionOutline } from './outline';
 import { profileEdgeOf, sectionEdgeNamer } from './sectionEdges';
-import { geometryBoard, profileValues, shapedPart, sweptProfiles } from './profiles';
+import { geometryBoard, profileValues, shapedPart, stopRamp, sweptProfiles } from './profiles';
 import { builtSwept, oneSideCurve, outlineCurves, sweptPieces, sweptRunouts, sweptStops, type SweptPiece } from './sweep';
 import type { CurveCut, ProfileCut } from './types';
 import { builtPath } from './profilePath';
@@ -299,8 +299,10 @@ function buildBodies(board: Board, opts?: { events?: boolean; skipKerf?: (tenonI
     if (stops.length === 0) continue;
     const c = oneSideCurve(p);
     const name = sectionEdgeNamer(profileSection(board, c).pts, p.id);
+    // fu 1134 (b) (swept ramps spec S3): a chamfer's hand-cut stops, in the stop's frame, instead of the router's cutter.
+    const ramp = stopRamp(p);
     for (const fr of stops) {
-      const pieces = stopRunoutPieces(board, c, fr).map((x) => ({ ...x, edge: x.edge.map(name), stop: true as const }));
+      const pieces = (ramp ? stopRampPieces(board, c, fr, ramp) : stopRunoutPieces(board, c, fr)).map((x) => ({ ...x, edge: x.edge.map(name), stop: true as const }));
       bodies = bodies.flatMap((body) => subtractPieces(body.faces, pieces, p.id)
         .flatMap((f) => (f === body.faces ? [body] : f.length >= 4 ? [{ box: null, faces: f }] : [])));
     }

@@ -329,8 +329,27 @@ export function profileSpan(board: Pick<Board, Dimension>, p: ProfileCut): Curve
   const b = endPos(board, p.run.end);
   const [lo, hi] = a <= b ? [p.run.start, p.run.end] : [p.run.end, p.run.start];
   // fu 1134 (a) (lamb's tongue spec T5): a tongue is a ramp of its own length whose scale is an ogee (`tongue`).
-  const ramp = p.kind !== 'chamfer' ? {} : p.runout === 'ramp' ? { ramp: rampLength(p) } : p.runout === 'tongue' ? { ramp: tongueLength(p), tongue: true as const } : {};
+  const r = stopRamp(p);
+  const ramp = !r ? {} : r.tongue ? { ramp: r.length, tongue: true as const } : { ramp: r.length };
   return { lo: Math.min(a, b), hi: Math.max(a, b), stopLo: !('through' in lo), stopHi: !('through' in hi), ...ramp };
+}
+
+/** A chamfer's hand-cut stops (fu 893 D2, 1134 (a) T2): the ramp's or the lamb's tongue's length past each stop, or null for
+ *  the router's run-out (any other kind, or no `runout`). THE one reader, for straight spans (`profileSpan`) and swept
+ *  stops alike (fu 1134 (b), swept ramps spec S3). */
+export function stopRamp(p: Pick<ProfileCut, 'kind' | 'runout' | 'size' | 'depth'>): { length: number; tongue: boolean } | null {
+  if (p.kind !== 'chamfer') return null;
+  if (p.runout === 'ramp') return { length: rampLength(p), tongue: false };
+  if (p.runout === 'tongue') return { length: tongueLength(p), tongue: true };
+  return null;
+}
+
+/** fu 1134 (b) (swept ramps spec S1): does some user's stop of a swept run lie on an outline ARC's chord, on the judged path
+ *  or the built one (Q13's zone may move a stop onto the next chord)? A ramp builds only where none does. A run with no path
+ *  has other faults and builds nothing: false. */
+function stopOnArc(board: Parameters<typeof profilePath>[0], p: ProfileCut): boolean {
+  return [profilePath(board, p), profilePath(board, p, { build: true })]
+    .some((path) => !!path && (path.ends ?? []).some((e) => e.kind === 'stop' && e.onArc === true));
 }
 
 /** A ramp stop's length along the run (ramp stops spec D2): twice the chamfer's larger leg, derived, never stored. */
@@ -586,7 +605,8 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
   // Never in a straight judgement nor in phase 1 (as C4: `fallsBack`/`stopFallsBack` must not gain it), so a ramp never
   // changes whether a stop falls back to straight.
   // fu 1134 (a) (lamb's tongue spec T6): a lamb's tongue the same, its own kind for its own words.
-  if (!straight && !phase1 && p.runout !== undefined && (!oneSide(p.run) || isSwept(stored, p))) out.push({ kind: p.runout === 'tongue' ? 'tongue-swept' : 'ramp-swept' });
+  // fu 1134 (b) (swept ramps spec S1): on a swept run only where a stop lies on an arc's chord; a ramp builds at every other.
+  if (!straight && !phase1 && p.runout !== undefined && (!oneSide(p.run) || isSwept(stored, p)) && stopOnArc(stored, p)) out.push({ kind: p.runout === 'tongue' ? 'tongue-swept' : 'ramp-swept' });
   let outline: FaceOutline | null | undefined;
   let mine: Map<number, [number, number]> | null | undefined;
   for (const q of board.profiles) {
@@ -759,8 +779,10 @@ export function profileView<T extends Pick<Board, Dimension | 'curves'> & { prof
   if (hit) return hit as T;
   const dims = b as T & { profiles: readonly ProfileCut[] };
   const asCurve = (p: ProfileCut, fallback: boolean): ViewCurve => {
-    // fu 893 (D3): a swept-shaped stop that falls back builds the router's run-out, never a ramp (`ramp-swept` on its shape).
-    const span = profileSpan(dims, fallback && p.runout !== undefined ? { ...p, runout: undefined } : p);
+    // fu 893 (D3): a swept-shaped stop that falls back builds the router's run-out where its row carries `ramp-swept` (a stop on
+    // an arc chord: `stopOnArc`, the fault's own test); fu 1134 (b), swept ramps spec S6: with both stops on straight chords
+    // there is no such fault, and the straight build's ramp is exact, so it builds.
+    const span = profileSpan(dims, fallback && p.runout !== undefined && stopOnArc(dims, p) ? { ...p, runout: undefined } : p);
     const c: ViewCurve = { ...profileAsCurve(p), ...(span ? { span } : {}) };
     viewSources.set(c, { board: dims, profile: p, straight: true, fallback });
     return c;
