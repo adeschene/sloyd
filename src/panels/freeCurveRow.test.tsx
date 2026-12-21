@@ -58,7 +58,7 @@ describe('the Free curve row', () => {
     expect(fields()).toEqual(F);
     // Measured: swung to 6" (past the 5" width), the batten also dips below its own edge beside the offsets; the first new
     // edge named is that one.
-    expect(screen.getByRole('alert')).toHaveTextContent('Runs past the width min side — reduce the Depth first.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Runs past the width min side — change the offsets first.');
   });
   it('a crossing batten is refused (crosses-itself): the loader would drop it', async () => {
     const user = userEvent.setup();
@@ -66,7 +66,7 @@ describe('the Free curve row', () => {
     await typeInto(user, 'Depth 1', '0.05');
     expect(fields()!.offsets[0]).toEqual({ at: 4, depth: 1 });
     // A batten across its own closing line dips past the edge too: the decider's order names runs-off first.
-    expect(screen.getByRole('alert')).toHaveTextContent('Runs past the width min side — reduce the Depth first.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Runs past the width min side — change the offsets first.');
   });
   it('Start moves the curve whole; Span stretches the stations from the Start', async () => {
     const user = userEvent.setup();

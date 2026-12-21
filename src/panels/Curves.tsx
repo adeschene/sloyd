@@ -230,8 +230,8 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
         <p className="field-note">Offsets: each station from the {free.along} {free.from} {endWord(free.along)}, and how far in from the edge the curve passes there.</p>
         {free.offsets.map((o, i) => (
           <div className="field-grid field-grid-2 free-offset" key={i}>
-            <DimensionField label={`At ${i + 1}`} value={o.at} units={units} onCommit={(at) => freeField(setOffset(i, { at }), 'Depth')} />
-            <DimensionField label={`Depth ${i + 1}`} value={o.depth} units={units} onCommit={(depth) => freeField(setOffset(i, { depth }), 'Depth')} />
+            <DimensionField label={`At ${i + 1}`} value={o.at} units={units} onCommit={(at) => freeField(setOffset(i, { at }), 'Offsets')} />
+            <DimensionField label={`Depth ${i + 1}`} value={o.depth} units={units} onCommit={(depth) => freeField(setOffset(i, { depth }), 'Offsets')} />
             {free.offsets.length > 1 && (
               <button type="button" className="link-button" aria-label={`Remove offset ${i + 1}`} onClick={() => set(freeCurve({ ...free, offsets: free.offsets.filter((_, k) => k !== i) }))}>Remove offset</button>
             )}

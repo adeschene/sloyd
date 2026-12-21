@@ -64,6 +64,27 @@ describe('free curves (fu 364): the batten (spec F1, F2)', () => {
       expect(a.a[1]).toBeCloseTo(b.b[1], 12);
     }
   });
+  it('matches the natural spline worked by hand: (start, 0), (start + 6, a), (start + 12, 0) passes (start + 3, 11a/16)', () => {
+    // Equal chords h, so x(t) is linear (its knots are evenly spaced: M = 0) and the parameter midpoint of span 1 is x = start + 3.
+    // y: M0 = M2 = 0, 4h·M1 = 6(−a/h − a/h) ⇒ M1 = −3a/h²; at t = h/2, A = B = 1/2, D = (1/8 − 1/2)h²/6 = −h²/16, so
+    // y = a/2 + D·M1 = a/2 + 3a/16 = 11a/16. a = 3/4 gives 8 chords a span (⌈√(75a)⌉ = ⌈7.5⌉), so that point is chord 4's start.
+    const a = 0.75;
+    const chords = splineChords(dims, freeCurve({ ...F, offsets: [{ at: 9, depth: a }], span: 12 }));
+    expect(chords).toHaveLength(16);
+    expect(chords[4]!.a[0]).toBeCloseTo(6, 12);
+    expect(chords[4]!.a[1]).toBeCloseTo((11 * a) / 16, 12);
+  });
+  it('and with three interior knots (the elimination runs): y 0, a, 0, −a, 0 at equal chords puts span 2\'s midpoint at 11a/16', () => {
+    // 4M1 + M2 = −12a/h², M1 + 4M2 + M3 = 0, M2 + 4M3 = 12a/h² ⇒ M2 = 0, M1 = −3a/h²: span 2 (from (s, a) to (2s, 0)) at
+    // t = h/2 is a/2 + (−h²/16)(−3a/h²) = 11a/16, at x = 1.5s. 8 chords a span, as above, so it is chord 12's start.
+    const a = 0.75, s = 3;
+    const raw = { through: 'thickness', uFrom: 'min', vFrom: 'min', start: [3, 0],
+      segments: [{ type: 'spline', to: [3 + 4 * s, 0], through: [[3 + s, a], [3 + 2 * s, 0], [3 + 3 * s, -a]] }, { type: 'line', to: [3, 0] }] } as Omit<CurveCut, 'id'>;
+    const chords = splineChords(dims, raw);
+    expect(chords).toHaveLength(32);
+    expect(chords[12]!.a[0]).toBeCloseTo(3 + 1.5 * s, 12);
+    expect(chords[12]!.a[1]).toBeCloseTo((11 * a) / 16, 12);
+  });
   it('a wild batten is held to SPLINE_CHORDS_MAX chords, every knot still exact', () => {
     const wild = freeCurve({ ...F, offsets: [{ at: 4, depth: 3.9 }, { at: 4.1, depth: 0.1 }, { at: 4.2, depth: 3.9 }, { at: 26, depth: 0.1 }] });
     const chords = splineChords(dims, wild);
