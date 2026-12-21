@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `b3fb849f` (master: merge of `handholds-1146b`: fu 1146 (b) narrowed, handholds), bundle `index-CAY0qZkS.js`, CSS `index-C6JtDS78.css`, SCHEMA 81** (2026-12-21; `docs/rounds.md`).
-- **Rollback:** to `5f403873` (`index-CrSxLYy8.js`), `7f8c8854` (`index-CwNaTfKw.js`), `810a1739` (`index-BrcBxUZd.js`), `09100e7a` (`index-BiqH9-gO.js`) or `e10e1710` (`index-CIw_xnJF.js`), all schema 81, is free (no schema change; any but those two refuses a project holding a free curve, content-keyed). Past it, any earlier build REFUSES every project saved at 81 (nearest `7138e138`, `index-jvcJhjgs.js`, schema 80): export first. Each older schema boundary strands more (80 `7138e138`, 79 `fca476db`, 78 `3cc2e41e`, 77 `94a25b56`, …): `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 1146 (b) narrowed (handholds: an inner slot with round ends) 2026-12-21, merge `b3fb849f`, no schema change (residue 1150 record-only, copy and look review 1151 owed); 366 narrowed (compound curves: Trace on the next face) 2026-12-21, merge `5f403873`, no schema change (residue 1148 record-only, copy and look review 1149 owed); 364 narrowed (free curves) 2026-12-21, merge `7f8c8854`, no schema change (residue 1146 record-only, copy and look review 1147 owed); 1134 (b) (swept ramps) 2026-12-21, merge `810a1739` (copy review 1145 owed); 257 (explode along joints) 2026-12-21, merge `09100e7a` (copy and look review 1143 owed); 1136 (a) (piece prices) 2026-12-20, `e10e1710`, SCHEMA 81 (copy review 1141 owed). Every closure: `docs/rounds.md`.
+- **Production: `556a142d` (master: merge of `recesses-365`: fu 365 narrowed, curved recesses), bundle `index-Uypgx0J2.js`, CSS `index-C6JtDS78.css`, SCHEMA 82** (2026-12-21; `docs/rounds.md`).
+- **Rollback:** NOT free. Any earlier build REFUSES every project saved at 82 (nearest `b3fb849f`, `index-CAY0qZkS.js`, schema 81; then `5f403873`, `7f8c8854`, `810a1739`, `09100e7a`, `e10e1710`, all schema 81): export first. Past those, schema 81 strands more (nearest `7138e138`, `index-jvcJhjgs.js`, schema 80). Each older schema boundary strands more (80 `7138e138`, 79 `fca476db`, 78 `3cc2e41e`, 77 `94a25b56`, …): `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 365 narrowed (curved recesses: a handhold routed to a depth) 2026-12-21, merge `556a142d`, SCHEMA 82 (residue 1152 record-only, copy and look review 1153 owed); 1146 (b) narrowed (handholds: an inner slot with round ends) 2026-12-21, merge `b3fb849f`, no schema change (residue 1150 record-only, copy and look review 1151 owed); 366 narrowed (compound curves: Trace on the next face) 2026-12-21, merge `5f403873`, no schema change (residue 1148 record-only, copy and look review 1149 owed); 364 narrowed (free curves) 2026-12-21, merge `7f8c8854`, no schema change (residue 1146 record-only, copy and look review 1147 owed); 1134 (b) (swept ramps) 2026-12-21, merge `810a1739` (copy review 1145 owed); 257 (explode along joints) 2026-12-21, merge `09100e7a` (copy and look review 1143 owed); 1136 (a) (piece prices) 2026-12-20, `e10e1710`, SCHEMA 81 (copy review 1141 owed). Every closure: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 22613 tests (3 todo) across 859 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 22645 tests (3 todo) across 861 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
