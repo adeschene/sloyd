@@ -65,15 +65,13 @@ describe('a cut-out dimensioned (D2)', () => {
 
 describe('a pocket (D3)', () => {
   const pocket = { ...cutoutCurve(F), recess: { face: 'max' as const, depth: 0.25 } };
-  it('carries its depth, in its own face view only', () => {
+  it('is dimensioned in its own face view only, its depth left to its bench line', () => {
     const b = part(pocket);
     const views = through(b, 'thickness');
     const mine = views.filter((v) => v.openings);
     expect(mine.map((v) => v.from)).toEqual(['max']);
-    expect(mine[0]!.openings![0]!.depthLabel).toBe(`${f(0.25)} deep`);
-  });
-  it('a through opening has no depth', () => {
-    expect(through(part(cutoutCurve(F)), 'thickness')[0]!.openings![0]).not.toHaveProperty('depthLabel');
+    expect(mine[0]!.openings).toEqual([{ id: 'h', h: [3, 7], v: [1.5, 3.5], hLabels: [f(3), f(4), f(9)], vLabels: [f(1.5), f(2), f(2.5)] }]);
+    expect(mine[0]!.curveNotes.map((n) => n.text).join()).toContain(`${f(0.25)} deep`);
   });
 });
 

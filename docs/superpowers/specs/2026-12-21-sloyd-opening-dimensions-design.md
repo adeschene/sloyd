@@ -20,8 +20,10 @@ centre. fu 1150 (f), 1152 (e) and 1154 (e) are the same gap.
   each three runs: the near edge to the opening (`before`), the opening's extent (`band`), the opening to the far edge
   (`after`). The runs sum to the part, so the lines are laid out from either edge with a square. The CENTRE stays in the
   bench line (its words are unchanged), which is where the row measures it; not a fourth mark.
-- **D3. A pocket's depth** rides on its row leader as the trailing label, `1/4" deep`, as a rectangular cut's does. A
-  through opening has none. A rounded floor's radius stays in words (the bench line).
+- **D3. A pocket's depth stays in words** (its bench line, printed under the figure), as its floor radius does. Built first
+  as the row's trailing label (a rectangular cut's way); the browser check found it reading as one number beside the
+  far-edge run (`10"  4"  2"  1/4" deep`: "2 1/4"), which a rectangular cut, having no far-edge run, never meets. The
+  leaders carry place and size only. A depth drawn inside the pocket is residue.
 - **D4. Corner radius and round ends stay in words** (the bench line, the Plans key): the drawn outline shows them.
 - **D5. Nothing else moves.** The leaders ride a new optional `DiagramView.openings`, present only on a view that dimensions
   one, and `PartDiagram` appends their leaders AFTER every existing row and column, so a diagram with no opening is byte for

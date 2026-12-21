@@ -106,11 +106,11 @@ const stopLeader = (cut: DiagramCut, span: Span): Leader | null =>
     ? null
     : { key: `${cut.id}-stop`, span, before: cut.stopMinLabel, band: cut.lengthLabel, after: cut.stopMaxLabel };
 
-/** An opening's leader along one axis (opening dimensions spec D2, D3): edge to opening, the opening, opening to edge; a
- *  pocket's depth trails its horizontal one. */
+/** An opening's leader along one axis (opening dimensions spec D2, D3): edge to opening, the opening, opening to edge; no depth
+ *  (a pocket's stays in its bench line). */
 const openingLeader = (o: DiagramOpening, axis: 'h' | 'v'): Leader => {
   const [before, band, after] = axis === 'h' ? o.hLabels : o.vLabels;
-  return { key: `${o.id}-open-${axis}`, span: o[axis], before, band, after, ...(axis === 'h' && o.depthLabel !== undefined ? { trailing: o.depthLabel } : {}) };
+  return { key: `${o.id}-open-${axis}`, span: o[axis], before, band, after };
 };
 
 const present = <T,>(x: T | null): x is T => x !== null;

@@ -568,15 +568,14 @@ export interface DiagramCurve { id: string; poly: [number, number][] }
 
 /** An opening (a cut-out, a handhold, or a pocket on either form) dimensioned in a view of its through face (fu 1154 (e), opening
  *  dimensions spec D2): its box in (h, v) board inches from each dimension's min end, as `DiagramCut`'s, and each axis's three
- *  runs already formatted (inv 19): the min edge to the opening, the opening, the opening to the max edge. A pocket's depth
- *  (D3) rides on its horizontal leader. */
+ *  runs already formatted (inv 19): the min edge to the opening, the opening, the opening to the max edge. A pocket's depth stays
+ *  in its bench line (D3: trailing the far-edge run, `2" 1/4" deep` read as one number). */
 export interface DiagramOpening {
   id: string;
   h: Span;
   v: Span;
   hLabels: [string, string, string];
   vLabels: [string, string, string];
-  depthLabel?: string;
 }
 
 /** An opening's box (D1, D6): read ONLY through `cutoutFields` / `handholdFields` (inv 53), measured from each dimension's min
@@ -1265,8 +1264,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const ob = poly && own ? openingBox(board, own, view.horizontal, view.vertical) : null;
         if (ob) {
           const runs = (s: Span, size: number): [string, string, string] => [f(s[0]), f(s[1] - s[0]), f(size - s[1])];
-          (view.openings ??= []).push({ id: c.id, h: ob.h, v: ob.v, hLabels: runs(ob.h, view.h), vLabels: runs(ob.v, view.v),
-            ...(own!.recess ? { depthLabel: `${f(own!.recess.depth)} deep` } : {}) });
+          (view.openings ??= []).push({ id: c.id, h: ob.h, v: ob.v, hLabels: runs(ob.h, view.h), vLabels: runs(ob.v, view.v) });
         }
         drawn.add(c.id); // a curve run wholly off its face still lists its (faulted) bench line
         continue;

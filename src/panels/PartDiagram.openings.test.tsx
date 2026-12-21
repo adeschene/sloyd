@@ -51,9 +51,9 @@ describe('an opening drawn with leaders', () => {
     const y = (s: string) => Number(t.find((e) => e.textContent === s)!.getAttribute('y'));
     expect(y(f(1.5))).toBeLessThan(y(f(2)));
     expect(y(f(2))).toBeLessThan(y(f(2.5)));
-    // D3: the depth trails the row, never the column.
-    expect(texts(rows(container)[0]!)).toEqual([f(3), f(4), f(9), `${f(0.25)} deep`]);
-    expect(texts(cols(container)[0]!)).not.toContain(`${f(0.25)} deep`);
+    // D3: no depth on either leader (beside the far-edge run it read as one number); the bench line carries it.
+    expect(texts(rows(container)[0]!)).toEqual([f(3), f(4), f(9)]);
+    expect(texts(cols(container)[0]!)).toHaveLength(3);
   });
 
   it('comes after an existing cut\'s leader, which keeps its row (D5)', () => {
