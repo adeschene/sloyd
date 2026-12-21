@@ -30,8 +30,8 @@
  */
 import { convexPieces, distToSegment, twiceArea, type P2, type ViewCurve } from './curves';
 import { builtPath, faceOutline, profilePath, type OutlineChord } from './profilePath';
-import { profileAsCurve, viewProfileFaults } from './profiles';
-import { BEARING, outlineRun, profileSection, sectionArcs, sectionFrame, type StopFrame } from './runout';
+import { profileAsCurve, stopRamp, viewProfileFaults } from './profiles';
+import { BEARING, inRamp, outlineRun, profileSection, sectionArcs, sectionFrame, type StopFrame, type StopRamp } from './runout';
 import type { Hole } from './holes';
 import { profileEdgeOf, sectionEdgeNamer } from './sectionEdges';
 import { leftNormal, pathSkeleton, planChain, tidy, type PlanChain, type Skeleton, type StationClip } from './skeleton';
@@ -562,6 +562,14 @@ interface SweptWaste {
   stations: { at: P2; tangent: P2; axis: P2 }[];
   /** b2: some end is a user's stop (the union rule below); false keeps b1's exclusive station rule byte for byte. */
   stops: boolean;
+  /** fu 1134 (b) (swept ramps spec S4): a chamfer's hand-cut stops (`stopRamp`), null for the router's; read at the b2 stops
+   *  only (`stopAt`), never at a B1 station (S2). */
+  ramp: StopRamp | null;
+  /** Per station (`stations`' order): its inward normal when it is a b2 stop, else null; and the section's points. */
+  stopAt: (P2 | null)[];
+  /** Whether the path's START and END (`path.ends`' two, by position) are b2 stops: the first and last chords' ends there. */
+  endStops: [boolean, boolean];
+  pts: P2[];
 }
 const SURFACE_EPS = 1e-9; // CURVE_EPS: ON the surface (profileAirTester's tolerance)
 const outward = (s: ProfileSide): P2 => (s.across === 'length' ? [s.from === 'min' ? -1 : 1, 0] : [0, s.from === 'min' ? -1 : 1]);
@@ -611,6 +619,10 @@ function sweptWaste(view: SweepBoard, p: ProfileCut, built: boolean): SweptWaste
           ? [{ at: e.at, tangent: e.tangent, axis: [e.at[0] - BEARING * e.normal[0], e.at[1] - BEARING * e.normal[1]] as P2 }]
           : [])),
       stops: (path.ends ?? []).some((e) => e.kind === 'stop'),
+      ramp: stopRamp(p),
+      stopAt: (path.ends ?? []).flatMap((e) => (e.kind === 'station' ? [null] : e.kind === 'stop' ? [e.normal] : [])),
+      endStops: [path.ends?.[0]?.kind === 'stop', path.ends?.[1]?.kind === 'stop'],
+      pts,
     };
   }
   m.set(key, out);
@@ -636,12 +648,33 @@ export function sweptAirTester(view: SweepBoard, p: ProfileCut): (pt: V3) => boo
       // stop). The band's rounded end cap needs no exclusion: past an end's plane |q − axis| − BEARING <= |q − at| (the
       // triangle inequality, |at − axis| = BEARING) and tau never rises with s, so the cap's air lies inside the cutter's.
       const air = (d: number) => d >= 0 && d < w.reach && t < w.tau(d) - SURFACE_EPS;
-      for (const st of w.stations) {
-        if ((x - st.at[0]) * st.tangent[0] + (y - st.at[1]) * st.tangent[1] <= 0) continue;
+      let capped = false;
+      for (let i = 0; i < w.stations.length; i += 1) {
+        const st = w.stations[i]!;
+        const past = (x - st.at[0]) * st.tangent[0] + (y - st.at[1]) * st.tangent[1];
+        if (past <= 0) continue;
+        const N = w.ramp ? w.stopAt[i] : null;
+        if (N) {
+          // fu 1134 (b) (S4): past a ramped stop the air is the ramp's (as a straight run's, `inRamp`), and the band's
+          // rounded end cap there is wood: the router's cutter covered it, a ramp does not.
+          if (inRamp(w.pts, N[0] * (x - st.at[0]) + N[1] * (y - st.at[1]), t, past, w.ramp!.length, w.ramp!.tongue)) return true;
+          capped = true;
+          continue;
+        }
         if (air(Math.hypot(x - st.axis[0], y - st.axis[1]) - BEARING)) return true;
       }
       let band = Infinity;
-      for (const [a, b] of w.segs) { const v = distSeg(x, y, a, b); if (v < band) band = v; }
+      w.segs.forEach(([a, b], k) => {
+        // A ramped stop's end of the path's first or last chord is OPEN: a point past it reads only the other chords.
+        if (capped && w.ramp) {
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const u = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy);
+          if (k === 0 && u < 0 && w.endStops[0]) return;
+          if (k === w.segs.length - 1 && u > 1 && w.endStops[1]) return;
+        }
+        const v = distSeg(x, y, a, b);
+        if (v < band) band = v;
+      });
       return air(band);
     }
     let beyond = Infinity;
@@ -690,7 +723,7 @@ export function sweptWasteMeets(view: SweepBoard, p: ProfileCut, hole: Pick<Hole
   const [z0, z1] = span(2);
   const t0 = Math.min(w.depthOf(z0), w.depthOf(z1)), t1 = Math.max(w.depthOf(z0), w.depthOf(z1));
   if (t1 < -EPS_M || t0 > w.depth + EPS_M) return false;
-  const run = w.reach + BEARING;
+  const run = Math.max(w.reach + BEARING, w.ramp?.length ?? 0);   // fu 1134 (b) (S4): a ramp reaches its length
   const segs: [P2, P2][] = [...w.segs, ...w.stations.map((st) => [st.at, [st.at[0] + run * st.tangent[0], st.at[1] + run * st.tangent[1]]] as [P2, P2])];
   if (ax === 2) {
     const c: P2 = [hole.centre[0]!, hole.centre[1]!];
@@ -713,7 +746,7 @@ export function sweptWasteMeetsBox(view: SweepBoard, p: ProfileCut, box: Region)
   const [z0, z1] = box.thickness;
   const t0 = Math.min(w.depthOf(z0), w.depthOf(z1)), t1 = Math.max(w.depthOf(z0), w.depthOf(z1));
   if (t1 < -EPS_M || t0 > w.depth + EPS_M) return false;
-  const run = w.reach + BEARING;
+  const run = Math.max(w.reach + BEARING, w.ramp?.length ?? 0);   // fu 1134 (b) (S4), as sweptWasteMeets
   const segs: [P2, P2][] = [...w.segs, ...w.stations.map((st) => [st.at, [st.at[0] + run * st.tangent[0], st.at[1] + run * st.tangent[1]]] as [P2, P2])];
   const lo: P2 = [box.length[0], box.width[0]];
   const hi: P2 = [box.length[1], box.width[1]];

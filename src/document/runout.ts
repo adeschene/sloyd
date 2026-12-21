@@ -299,6 +299,55 @@ export function stopRunoutPieces(board: Pick<Board, Dimension>, c: ViewCurve, fr
   return out;
 }
 
+/** A chamfer's hand-cut stop (profiles.ts `stopRamp`): its length past the stop and whether it is a lamb's tongue. */
+export interface StopRamp { length: number; tongue: boolean }
+
+/**
+ * `rampPieces` for ONE stop of a swept run, in its frame (fu 1134 (b), swept ramps spec S3): x = F·(q − at) past the stop,
+ * s = N·(q − at) in from the stop's model chord, t = vIn·(x_thickness − vFace); the same pieces, slabs, `stopScale` and tags
+ * as a2's form (a ramp's planes plain, a tongue's section-edge planes named by their `outlineRun` index). Plan axes are
+ * (length, width), the depth the thickness. On a straight side this equals `rampPieces` to ~1e-12 per coefficient.
+ */
+export function stopRampPieces(board: Pick<Board, Dimension>, c: ViewCurve, fr: StopFrame, ramp: StopRamp): { planes: Half[]; onArc: boolean[]; edge: ([number, number] | null)[]; runout: 'lo' | 'hi' }[] {
+  const f = sectionFrame(board, c);
+  if (f.iv !== 2) throw new Error('stopRampPieces: a profile curve\'s depth runs along the thickness');
+  const sec = profileSection(board, c);
+  const { F, N, at } = fr;
+  const L = ramp.length;
+  const plane = (nx: number, ny: number, nz: number, d: number): Half => {
+    const l = Math.hypot(nx, ny, nz);
+    return { n: [nx / l, ny / l, nz / l], d: d / l };
+  };
+  const pieces = convexPieces(sec.pts, sec.arc).map(({ pts }) => pts.flatMap((p, i) => {
+    const q = pts[(i + 1) % pts.length]!;
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (l < 1e-14) return [];
+    const ns = -(q[1] - p[1]) / l, nt = (q[0] - p[0]) / l;
+    return [{ ns, nt, k0: -(ns * p[0] + nt * p[1]), index: outlineRun(sec.pts, p, q) }];
+  }));
+  const n = ramp.tongue ? tongueSlabs(Math.max(...pieces.flat().map((e) => Math.abs(e.k0)))) : 1;
+  const Fa = F[0] * at[0] + F[1] * at[1], Na = N[0] * at[0] + N[1] * at[1];
+  const out: { planes: Half[]; onArc: boolean[]; edge: ([number, number] | null)[]; runout: 'lo' | 'hi' }[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const x0 = (i / n) * L, x1 = ((i + 1) / n) * L;
+    const g0 = stopScale(ramp.tongue, x0 / L), g1 = stopScale(ramp.tongue, x1 / L);
+    const b = (g1 - g0) / (x1 - x0), a = g0 - b * x0;
+    for (const edges of pieces) {
+      const planes: Half[] = [plane(F[0], F[1], 0, -Fa - x0)];   // x >= x0
+      if (i < n - 1) planes.push(plane(-F[0], -F[1], 0, Fa + x1));   // x <= x1 (the last slab closes at the arris)
+      const slab = planes.length;
+      for (const e of edges) {
+        // ns·s + nt·t + k0·(a + b·x) >= 0.
+        planes.push(plane(e.ns * N[0] + e.k0 * b * F[0], e.ns * N[1] + e.k0 * b * F[1], e.nt * f.vIn,
+          -e.ns * Na - e.nt * f.vIn * f.vFace + e.k0 * a - e.k0 * b * Fa));
+      }
+      out.push({ planes, onArc: planes.map(() => false),
+        edge: ramp.tongue ? [...Array<null>(slab).fill(null), ...edges.map((e) => e.index)] : planes.map(() => null), runout: fr.end });
+    }
+  }
+  return out;
+}
+
 /**
  * True when a board-local point is waste of this profile, band or run-out: THE INDEPENDENT ORACLE, written from P9 and never
  * from the pieces. In the band (lo <= run <= hi), (s, t) lies in the section; beyond a stop, with ρ the distance from the
@@ -329,7 +378,7 @@ export function profileWasteTester(board: Pick<Board, Dimension>, c: ViewCurve):
 
 /** Ramp stops (fu 893, D2), from the definition: x past the stop, (s, t) in the section scaled by (1 − x/L) toward the arris
  *  (closed; at x = L only the arris itself). A lamb's tongue (fu 1134 (a), T2): scaled by the TRUE ogee, `stopScale`. */
-function inRamp(pts: readonly P2[], s: number, t: number, x: number, L: number, tongue: boolean): boolean {
+export function inRamp(pts: readonly P2[], s: number, t: number, x: number, L: number, tongue: boolean): boolean {
   const k = stopScale(tongue, x / L);
   if (k <= 1e-12) return Math.abs(s) <= CURVE_EPS && Math.abs(t) <= CURVE_EPS && x <= L + CURVE_EPS;
   return inPolygonClosed(pts as P2[], [s / k, t / k]);
@@ -523,6 +572,40 @@ export function runoutNormals(board: Pick<Board, Dimension>, c: ViewCurve): {
   };
 }
 
+/** `stopRunoutNormals` for a ramped or tongued stop (S5). */
+function stopRampNormals(board: Pick<Board, Dimension>, c: ViewCurve, fr: StopFrame, ramp: StopRamp): ReturnType<typeof runoutNormals> {
+  const f = sectionFrame(board, c);
+  const { pts } = profileSection(board, c);
+  const { F, N, at: o } = fr;
+  const L = ramp.length;
+  return {
+    lineNormals(_end, verts, a, b) {
+      if (!ramp.tongue) return null;
+      const p0 = pts[a]!, p1 = pts[(b + 1) % pts.length]!;
+      const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      const ns = -(p1[1] - p0[1]) / l, nt = (p1[0] - p0[0]) / l;
+      const k0 = -(ns * p0[0] + nt * p0[1]);
+      const n = tongueSlabs(k0);
+      const tol = (Math.abs(k0) * Math.PI * Math.PI) / (16 * n * n) * (1 + 1e-9) + CURVE_EPS;
+      const frame = (p: readonly number[]) => {
+        const dx = p[0]! - o[0], dy = p[1]! - o[1];
+        const x = F[0] * dx + F[1] * dy, s = N[0] * dx + N[1] * dy, t = f.vIn * (p[2]! - f.vFace);
+        return { x, off: ns * s + nt * t + k0 * stopScale(true, x / L) };
+      };
+      if (verts.some((p) => { const q = frame(p); return q.x < -CURVE_EPS || q.x > L + CURVE_EPS || Math.abs(q.off) > tol; })) return null;
+      return (p) => {
+        const u = Math.min(1, Math.max(0, frame(p).x / L));
+        const dg = (-Math.PI / 2) * Math.sin(Math.PI * u) / L;   // d g(x/L) / dx
+        const v: V3 = [ns * N[0] + k0 * dg * F[0], ns * N[1] + k0 * dg * F[1], nt * f.vIn];
+        const m = Math.hypot(v[0], v[1], v[2]);
+        return [v[0] / m, v[1] / m, v[2] / m];
+      };
+    },
+    arcOf() { return null; },
+    normal() { throw new Error('stopRampNormals: a chamfer\'s ramp has no arc'); },
+  };
+}
+
 /**
  * `runoutNormals` for ONE stop of a swept profile, in its frame (profile runs b2, Task 6; §4.2 (b2), Q12): the same three
  * methods and the same arc choice, with ρ⃗ the PLAN (length, width) offset of a board-local point from the stop's bit axis
@@ -531,9 +614,12 @@ export function runoutNormals(board: Pick<Board, Dimension>, c: ViewCurve): {
  * for the shared shape and ignored (a frame has one end). a2's `runoutNormals` is untouched: on a straight side this equals
  * it to ~1e-12.
  */
-export function stopRunoutNormals(board: Pick<Board, Dimension>, c: ViewCurve, fr: StopFrame): ReturnType<typeof runoutNormals> {
+export function stopRunoutNormals(board: Pick<Board, Dimension>, c: ViewCurve, fr: StopFrame, ramp: StopRamp | null = null): ReturnType<typeof runoutNormals> {
   const f = sectionFrame(board, c);
   if (f.iv !== 2) throw new Error('stopRunoutNormals: a profile curve\'s depth runs along the thickness');
+  // fu 1134 (b) (swept ramps spec S5): a ramped stop's faces are plain (no arc, no name: flat); a lamb's tongue's named faces
+  // read the true surface's normal in the frame, `runoutNormals`' T4 rule with x and s from the frame.
+  if (ramp) return stopRampNormals(board, c, fr, ramp);
   const { pts } = profileSection(board, c);
   const { arcs } = sectionArcs(board, c, pts);
   const reach = BEARING + Math.max(...pts.map((q) => q[0]));

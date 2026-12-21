@@ -39,10 +39,11 @@ export function profileFaultText(f: ProfileFault): string {
     case 'runs-off': return 'it runs off the part';
     case 'too-tight': return 'it is too tight for the curve';
     case 'chamfer-full': return 'runs the whole length of a straight edge, the same cut as an Angles chamfer';
-    // fu 893 (ramp stops spec D3, D8): a stored ramp on a shaped edge, which builds the router's run-out there.
-    case 'ramp-swept': return 'has ramp stops, which need a straight edge';
+    // fu 893 (ramp stops spec D3, D8): a stored ramp on a shaped edge, which builds the router's run-out there; fu 1134 (b)
+    // (swept ramps spec S1, S7): only where a stop lies on a curve.
+    case 'ramp-swept': return 'has a ramp stop on a curve, which needs a straight edge';
     // fu 1134 (a) (lamb's tongue spec T6, T8).
-    case 'tongue-swept': return "has lamb's tongue stops, which need a straight edge";
+    case 'tongue-swept': return "has a lamb's tongue stop on a curve, which needs a straight edge";
   }
 }
 
@@ -100,7 +101,9 @@ function spanWords(c: CurveCut, units: Units): string {
  *  tongue (fu 1134 (a), T8). */
 const stoppedWord = (stop: ProfileCut['runout']) => (stop === 'tongue' ? "(stopped, lamb's tongue)" : stop === 'ramp' ? '(stopped, ramped)' : '(stopped)');
 /** The Plans key's closing words (featureKeys), beside `stoppedWord`: `, stopped`, `, stopped, ramped`, `, stopped, lamb's tongue`. */
-export const stoppedKey = (span: { ramp?: number; tongue?: true }): string => (span.tongue ? ", stopped, lamb's tongue" : span.ramp !== undefined ? ', stopped, ramped' : ', stopped');
+export const stoppedKey = (span: { ramp?: number; tongue?: true }): string => stopKeyWords(span.tongue ? 'tongue' : span.ramp !== undefined ? 'ramp' : undefined);
+/** `stoppedKey` by the stored stops (fu 1134 (b), S7): a swept run's key, which has no span. */
+export const stopKeyWords = (stop: ProfileCut['runout']): string => (stop === 'tongue' ? ", stopped, lamb's tongue" : stop === 'ramp' ? ', stopped, ramped' : ', stopped');
 
 /** A profile's short words (spec §4): THE one home, read by the bench line and the Plans key. */
 type ProfileWords = Pick<ProfileFields, 'kind' | 'size' | 'depth' | 'fillet'>;
@@ -237,7 +240,8 @@ export function stopWords(view: Pick<Board, Dimension>, p: ProfileCut, units: Un
   const between: string[] = [];
   for (let k = (i + step) % 4; k !== j; k = (k + step) % 4) between.push(sideName(SIDE_ORDER[k]!));
   const round = between.length === 0 ? 'the corner' : between.join(' and ');
-  return `, from ${at(start)} round ${round} to ${at(end)} (stopped)`;
+  // fu 1134 (b) (swept ramps spec S7): a two-side run's stops are worded as a one-side run's.
+  return `, from ${at(start)} round ${round} to ${at(end)} ${stoppedWord(p.runout)}`;
 }
 
 /**

@@ -11,7 +11,7 @@ import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
 import { angleCutRemovesNothing, chamferFields, deepestCorner, depthAt, keptHalfSpace, miterDegrees, taperFields } from './angleCuts';
 import { archFields, bowFields, cornerFields, localSegments, spanOf } from './curves';
-import { curveFaulted, curveLineEntries, filletWords, profileName, stoppedKey, sweptRun } from './curveText';
+import { curveFaulted, curveLineEntries, filletWords, profileName, stopKeyWords, stoppedKey, sweptRun } from './curveText';
 import { endToEnd, geometryBoard, profileFields, viewProfileFaults } from './profiles';
 import { BAND_SIDES, bandFaults, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
@@ -144,7 +144,7 @@ function curveText(c: CurveCut, b: Board, units: Units, collapsed: boolean): str
 function sweptText(b: Board, p: ProfileCut, units: Units): string {
   // A stopped run (one side's station, or two sides — profile runs b2, Q22) keys `, stopped` and no run words: a key carries no positions.
   if (!('loop' in p.run) && !endToEnd(p.run)) {
-    return `${profileName(p, units)}${filletWords(p, units)}, stopped`;
+    return `${profileName(p, units)}${filletWords(p, units)}${stopKeyWords(p.runout)}`;   // fu 1134 (b) (S7)
   }
   const run = sweptRun(b, p);
   return `${profileName(p, units)}${filletWords(p, units)}${run ? `, ${run}` : ''}`;

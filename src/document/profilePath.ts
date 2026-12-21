@@ -47,7 +47,7 @@ export type PathEnd = { kind: 'through'; ray: P2 } | { kind: 'station'; at: P2; 
   /** b2: a user's Start or Stop (B2). Plan vectors: `tangent` along the station's MODEL chord away from the run, `normal`
    *  that chord's plan inward normal (into the wood, the plan-CCW left normal). `at` the station's point ON that chord
    *  (Q11), or — on the BUILT path only — the vertex the end-chord zone moved it to (Q13). */
-  | { kind: 'stop'; at: P2; tangent: P2; normal: P2; side: ProfileSide };
+  | { kind: 'stop'; at: P2; tangent: P2; normal: P2; side: ProfileSide; onArc?: true };
 /** A station's point on its side's stretch (B2): outline chord `chord`, parameter `t` on it, the point `at` (exactly the
  *  chord's `a` at 0 and `b` at 1). */
 export interface StationPoint { chord: number; t: number; at: P2 }
@@ -624,11 +624,13 @@ function stopRun(board: PathBoard, outline: FaceOutline, p: ProfileCut, opts?: O
   }
   const first0 = pieces[0]!.chord, last0 = pieces[pieces.length - 1]!.chord;
   // Q12: a stop's frame is its MODEL chord (the outline chord the station lies on), never the true arc's tangent.
+  // fu 1134 (b) (swept ramps spec S1): `onArc` marks a stop whose model chord is a chord of an outline ARC (absent on a line).
   const stopEnd = (index: number, at: P2, first: boolean, side: ProfileSide): PathEnd => {
     const c = outline.chords[index]!;
     const d: P2 = [c.b[0] - c.a[0], c.b[1] - c.a[1]], l = Math.hypot(d[0], d[1]);
     const u: P2 = [d[0] / l, d[1] / l];
-    return { kind: 'stop', at, tangent: first ? [-u[0] + 0, -u[1] + 0] : [u[0] + 0, u[1] + 0], normal: [-u[1] + 0, u[0] + 0], side: { ...side } };
+    return { kind: 'stop', at, tangent: first ? [-u[0] + 0, -u[1] + 0] : [u[0] + 0, u[1] + 0], normal: [-u[1] + 0, u[0] + 0], side: { ...side },
+      ...(c.curve !== undefined ? { onArc: true as const } : {}) };
   };
   let e0: PathEnd, e1: PathEnd;
   if ('through' in ps) {

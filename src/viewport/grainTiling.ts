@@ -12,7 +12,7 @@ import { pluggedEnds, type PluggedEnds } from '../document/holeFaults';
  *  CLEAN (`mortiseInStock`: a band strip it reaches is a fault); BoardMesh passes them. */
 export interface MeshOpts { twins?: boolean; bandTypes?: readonly BandType[] }
 import { faceCover, seamIndex, uncovered } from '../document/seams';
-import { geometryBoard, profileValues, shapedPart, sweptProfiles } from '../document/profiles';
+import { geometryBoard, profileValues, shapedPart, stopRamp, sweptProfiles } from '../document/profiles';
 import { profileEdgeOf, tenonSurfaceNormal } from '../document/bodies';
 import { stadiumNormal } from '../document/hulls';
 import { runoutAxis, runoutNormals, sectionFrame, stopAxis, stopRunoutNormals, type StopFrame } from '../document/runout';
@@ -503,7 +503,7 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
       if (fr.end !== end) return;
       const key = `${id}@stop${i}`;
       if (!runouts.has(key)) {
-        const normals = stopRunoutNormals(board, oneSideCurve(p), fr);
+        const normals = stopRunoutNormals(board, oneSideCurve(p), fr, stopRamp(p));   // fu 1134 (b) (S5)
         const n = builtPath(board, p)?.chords.length ?? 0;
         stopJunctions.set(normals, { fr, profile: p.id, sweep: fr.end === 'lo' ? 0 : n - 1 });
         runouts.set(key, normals);
