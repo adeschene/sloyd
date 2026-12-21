@@ -292,17 +292,23 @@ function joinedAt(a: Board, b: Board, joint: CamJoint): boolean {
  * checks run on every edit.
  */
 export function camJoints(doc: SloydDocument): { a: string; b: string }[] {
+  return camJointEnds(doc).map(({ a, b }) => ({ a, b }));
+}
+
+/** `camJoints` with each joint whole: which end of A is locked, the world axis it runs along and the side B stands on (the exploded
+ *  view's way apart, explode every joint spec X3). The ONE loop both read. */
+export function camJointEnds(doc: SloydDocument): CamJoint[] {
   const world = worldParts(doc);
   const holders = world.filter((x) => x.holes.length >= 2 && camRowIds(x).size > 0 && !leans(x));
   if (holders.length === 0) return [];
-  const out: { a: string; b: string }[] = [];
+  const out: CamJoint[] = [];
   for (const a of holders) {
     for (const b of world) {
       if (b === a || leans(b)) continue;
       const found = candidatesFrom(a, b);
       if (found.length !== 1 || candidatesFrom(b, a).length !== 0) continue;
       try {
-        if (joinedAt(a, b, found[0]!)) out.push({ a: a.id, b: b.id });
+        if (joinedAt(a, b, found[0]!)) out.push(found[0]!);
       } catch (e) {
         console.error('camJoints: the bore core threw', e);
       }

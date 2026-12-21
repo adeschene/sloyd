@@ -29,6 +29,7 @@
 | curves | `curves.ts`; AI `curveWorld.ts`, `curveDesignFaults.ts` (inv 53) |
 | edge profiles | `profiles.ts`, `profilePath.ts`, `sweep.ts` and kin; AI `profileWorld.ts` (inv 48, 53) |
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
+| exploded view | `explode.ts` `jointDirections`; joints made of plain cuts `housings.ts` (inv 47) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
 | proud allowance (what is cut past a jointed end) | `proud.ts` (inv 72); words `proudText.ts` |
 | box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `boxPins.ts` (pins, fu 490), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `cornerTrial(BOX)`, build `generate/joints/cornerBuild.ts` `buildCorners(BOX)`, kinds `cornerKinds.ts`, fu 488, fu 501) (inv 61) |
@@ -1062,7 +1063,7 @@ src/
 │   │                     board's three dimensions), withMates (partGeometry's: a paired hole copied with `mate`, every other hole the same object), separatesPair (R11: a paired
 │   │                     hole still there but unpaired — the Holes panel refuses such an edit), camFloorPast (fu 599: the near miss that stays a fault, never a pair — the
 │   │                     bolt reaches PAST the cam's floor centre line and nothing else fails; the cam and the depth it must exceed, confirmed by `meets` a hair deeper; the refusal's WORDS only). `meets` clause 4 has three floor cases by `camFloorCase` (clear, touching, dipping; past-centre is the refusal), clause 6 reads the INSCRIBED radius for a dipping pair
-│   ├── camJoint.ts       THE two-part cam-and-bolt planner (cam-and-bolt chunk 2, inv 50; no schema change; imports camBolt, holes,
+│   ├── camJoint.ts       (camJointEnds: `camJoints` with each joint whole, its axis and side, read by explode.ts, fu 1142) THE two-part cam-and-bolt planner (cam-and-bolt chunk 2, inv 50; no schema change; imports camBolt, holes,
 │   │                     holeFaults, legSockets, treeEdit): findCamJoint (A's end butting B's face, both selection orders; refusals
 │   │                     2–6 of spec §3.4; R4/R5: only what changes the END refuses; R8: many candidates refuse as none),
 │   │                     camJointPlan (the layout with holes.ts' defaultCamLock(b, end, count?, camFrom?), reuse of A's pair and of a
@@ -1715,7 +1716,10 @@ src/
 │   │                     finger set's edges by zone (`jointZones`/`zoneTag`: `dovetailTagZone` — `dovetailZone` narrowed to the span for an uneven entry —, `fingerSetZone` (narrowed to a span set's span); each J strip, dovetailJStrips, under
 │   │                     dovetailJRabbetSource's tag), after angle cut and band, never an
 │   │                     edge on another stock-removing cut's clipped region (a through groove stays the groove's; a set's own `cutIds` excepted)
-│   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted; mode 'joints': a jointed part's own term along its joints, jointDirections, fu 257), EXPLODE_SPREAD/INNER, ExplodeMode
+│   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted; mode 'joints': a jointed part's own term along its joints, jointDirections, fu 257; every named joint and the housings, near-alike pulls counted once, pullOf, fu 1142), EXPLODE_SPREAD/INNER, ExplodeMode
+│   ├── housings.ts       fu 1142 (explode every joint spec X5, X6): housings (two parts joined by plain rectangular cuts alone, told from
+│   │                     worldSolids: the ways one slides clear of the other), housedDirections (which way out a part takes). Read by
+│   │                     explode.ts ONLY; no check, no support. Tests: generate/joints/explodeHoused.test.ts, explodeEveryJoint.test.ts
 │   ├── sectionView.ts    section views on the Plans sheet (fu 256): sectionViewOf (flipped = the proper opposite view), markedView,
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
 │   │                     caps differ; boxes first), plugHatches (fu 1100 (j): a plug's hatch, its part's at the other angle; the
