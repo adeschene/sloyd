@@ -29,6 +29,7 @@
 | curves | `curves.ts`; AI `curveWorld.ts`, `curveDesignFaults.ts` (inv 53) |
 | edge profiles | `profiles.ts`, `profilePath.ts`, `sweep.ts` and kin; AI `profileWorld.ts` (inv 48, 53) |
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
+| exploded view | `explode.ts` `jointDirections`; joints made of plain cuts `housings.ts` (inv 47) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
 | proud allowance (what is cut past a jointed end) | `proud.ts` (inv 72); words `proudText.ts` |
 | box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `boxPins.ts` (pins, fu 490), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `cornerTrial(BOX)`, build `generate/joints/cornerBuild.ts` `buildCorners(BOX)`, kinds `cornerKinds.ts`, fu 488, fu 501) (inv 61) |
@@ -1062,7 +1063,7 @@ src/
 │   │                     board's three dimensions), withMates (partGeometry's: a paired hole copied with `mate`, every other hole the same object), separatesPair (R11: a paired
 │   │                     hole still there but unpaired — the Holes panel refuses such an edit), camFloorPast (fu 599: the near miss that stays a fault, never a pair — the
 │   │                     bolt reaches PAST the cam's floor centre line and nothing else fails; the cam and the depth it must exceed, confirmed by `meets` a hair deeper; the refusal's WORDS only). `meets` clause 4 has three floor cases by `camFloorCase` (clear, touching, dipping; past-centre is the refusal), clause 6 reads the INSCRIBED radius for a dipping pair
-│   ├── camJoint.ts       THE two-part cam-and-bolt planner (cam-and-bolt chunk 2, inv 50; no schema change; imports camBolt, holes,
+│   ├── camJoint.ts       (camJointEnds: `camJoints` with each joint whole, its axis and side, read by explode.ts, fu 1142) THE two-part cam-and-bolt planner (cam-and-bolt chunk 2, inv 50; no schema change; imports camBolt, holes,
 │   │                     holeFaults, legSockets, treeEdit): findCamJoint (A's end butting B's face, both selection orders; refusals
 │   │                     2–6 of spec §3.4; R4/R5: only what changes the END refuses; R8: many candidates refuse as none),
 │   │                     camJointPlan (the layout with holes.ts' defaultCamLock(b, end, count?, camFrom?), reuse of A's pair and of a

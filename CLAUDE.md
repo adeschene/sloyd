@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `541f9f15` (master: merge of `opening-runs-1156cd`: fu 1156 (c), (d), profiles round openings that meet), bundle `index-Bkz1qHtz.js`, CSS `index-D6NoN8X2.css`, SCHEMA 85** (2026-12-21; `docs/rounds.md`).
 - **Rollback:** to `9d9d0d8a` or `f1607f08` free (no schema change). Past `f1607f08` NOT free: any earlier build REFUSES every project saved at 85 (nearest `7e42db30`/`19e53851`, `index-DFzVE1bp.js`, schema 84): export first. Each older schema boundary strands more: `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1167). Every closure, with its residue and review numbers: `docs/rounds.md`.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1169). Every closure, with its residue and review numbers: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 22892 tests (3 todo) across 875 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 22925 tests (3 todo) across 877 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -244,7 +244,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1167; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1169; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

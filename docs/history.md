@@ -10416,5 +10416,7 @@ ways and a stopped dado leaves the back open, so a part takes the way open in AL
 from the partner count. Miters move square off the glue line, which in a closed frame sums to √2 reaches along the part; kept,
 since each glue line then opens by one. `document/` cannot import joinery, so the housings' tests live in `generate/joints/`.
 
-27 mutants, 26 red after six tests were added for the choice between ways out (the first pass had eight survivors); the last is
-a guard no fixture distinguishes. NOT merged.
+The final review found the first rule for "leads away" (centres apart by half of what clears the boxes) sat exactly on a 1/4"
+panel in a 3/4" frame and failed any thicker one: 3/8" and 1/2" panels stayed put, and the bookcase had passed only because
+its sides are 11-1/4" deep. Reproduced (4 of 5 frames red), then a SHORT way out counts as well. 28 mutants on the final rule,
+27 red; the last is a guard no fixture distinguishes. NOT merged.

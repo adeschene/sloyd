@@ -1,6 +1,6 @@
 # Sloyd — explode along every joint (fu 1142 (a), and the housings it did not name)
 
-Date: 2026-12-21. Status: in progress on branch `explode-every-joint-1142`. Claude's pick under "choose a feature-sized task or a
+Date: 2026-12-21. Status: BUILT on branch `explode-every-joint-1142`, not merged, not deployed. Claude's pick under "choose a feature-sized task or a
 set of related follow-ups to work on, use your best judgement when it comes to questions, and build it"; every ruling below
 (X1–X8) is Claude's call, recorded with its reason. Extends `2026-12-20-sloyd-explode-along-joints-design.md` (E1–E7).
 
