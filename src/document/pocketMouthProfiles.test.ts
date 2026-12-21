@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, geometryBoard, holeFaults, migrateDocument, partGeometry } from './document';
 import type { Board, CurveCut, CutFrom, HoleRow, ProfileCut } from './types';
-import { cutoutCurve, handholdCurve, type CutoutFields, type HandholdFields } from './curves';
+import { cutoutCurve, handholdCurve, mirrorCurveCut, type CutoutFields, type HandholdFields } from './curves';
 import { bodyVolume } from './bodies';
-import { profileFaults } from './profiles';
+import { mirrorProfile, profileFaults } from './profiles';
 import { unmatchedEdges } from './featuredJointFixtures';
 import { sweptLine } from './curveText';
 import { IMPERIAL } from '../units/length';
@@ -112,4 +112,19 @@ describe('the loader and the words (spec M4, M6)', () => {
       expect(() => buildDiagrams(b, IMPERIAL)).not.toThrow();
     }
   });
+});
+
+describe('a mirror (inv 44): the run and its recess flip together, so a mirrored part keeps the rounding', () => {
+  // frames.ts mirrorFeaturesAlong and treeEdit.ts lower both through these two flag flips; M1 needs the faces to stay equal.
+  for (const d of ['length', 'width', 'thickness'] as const) {
+    it(`along ${d}`, () => {
+      const b = part(pocket(cutoutCurve(CUT), 'max', 0.375), [prof()]);
+      const m = { ...b, curves: b.curves.map((c) => mirrorCurveCut(c, d)), profiles: b.profiles.map((p) => mirrorProfile(p, d)) };
+      expect(m.profiles[0]!.face).toBe(m.curves[0]!.recess!.face);
+      expect(m.profiles[0]!.face).toBe(d === 'thickness' ? 'min' : 'max');
+      expect(faults(m)).toEqual([]);
+      expect(volume(m)).toBeCloseTo(volume(b), 9);
+      expect(unmatchedEdges(m).unmatched).toBe(0);
+    });
+  }
 });

@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `76252d2d` (master: merge of `opening-profiles`: fu 1150 (b) narrowed, profiles round an opening), bundle `index-CrIrMzjE.js`, CSS `index-C6JtDS78.css`, SCHEMA 83** (2026-12-21; `docs/rounds.md`).
 - **Rollback:** to `2e3986cb` (`index-srb7JnoK.js`) free (no schema change; it refuses a project holding a run round an opening: content-keyed). Past it NOT free: any earlier build REFUSES every project saved at 83 (nearest `556a142d`, `index-Uypgx0J2.js`, schema 82): export first. Each older schema boundary strands more (82 `556a142d`, 81 `b3fb849f`, 80 `7138e138`, 79 `fca476db`, …): `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open; branch `pocket-mouth-profiles` (fu 1156 (a), no schema change) is BUILT, not merged. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1157 from the 2026-12-20/21 rounds). Latest closures: 1150 (b) narrowed (profiles round an opening) 2026-12-21, merge `76252d2d`, no schema change (residue 1156, review 1157 owed); 1150 (c) narrowed (cut-outs and pockets) 2026-12-21, merge `2e3986cb`, SCHEMA 83 (residue 1154, review 1155 owed). Every closure: `docs/rounds.md`.
+- **NEXT:** nothing asked-for is open; branch `pocket-mouth-profiles` (fu 1156 (a), no schema change) is BUILT, not merged. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1159 from the 2026-12-20/21 rounds). Latest closures: 1150 (b) narrowed (profiles round an opening) 2026-12-21, merge `76252d2d`, no schema change (residue 1156, review 1157 owed); 1150 (c) narrowed (cut-outs and pockets) 2026-12-21, merge `2e3986cb`, SCHEMA 83 (residue 1154, review 1155 owed). Every closure: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 22744 tests (3 todo) across 867 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 22747 tests (3 todo) across 867 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

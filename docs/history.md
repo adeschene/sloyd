@@ -10312,5 +10312,7 @@ through opening, and the part stays watertight, on both faces, for cut-outs and 
 `openingCurve` now takes the profile's face (a pocket is open on its own face only), and a new fault, `past-floor`, keeps a run
 whose depth down the wall reaches the floor. No bump: a probe on master showed the old loader keeps such a run and faults it
 `no-opening`, keeping the pocket. Mutation testing left one survivor: reading the reach instead of the depth, invisible on a
-roundover (reach = depth); an asymmetric chamfer killed it. 21 tests, full suite at `3b6d31aa` 867 files / 22744 + 3 todo;
+roundover (reach = depth); an asymmetric chamfer killed it. The advisor's close-out asked whether a mirror keeps the run's face and the recess's face
+equal (M1 ties two flags): it does (`mirrorFeaturesAlong` flips both); pinned along each dimension, red with the profile's
+flip removed. 24 tests, full suite at `3b6d31aa` 867 files / 22744 + 3 todo;
 browser 11/11. BUILT on `pocket-mouth-profiles`, NOT merged.
