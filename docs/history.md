@@ -10275,3 +10275,22 @@ withholding untested (deleting either gate passed); pinned with the recess round
 
 **MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `2e3986cb`, `index-srb7JnoK.js` (CSS
 unchanged), SCHEMA 83; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
+
+## Profiles round an opening (fu 1150 (b), narrowed) — 2026-12-21
+
+Claude's pick: the handhold's residue (b), "a roundover or chamfer round the opening", which the cut-out round's residue (1154 (g))
+asked for again. `faceOutline` reads only the outer loop, so the run could not reuse a side or All round: a new run shape,
+`{ around: <curve id> }`, whose path is the opening's own chords, wound clockwise so the wood is on the left as on the outer
+loop. The straight skeleton swept it unchanged; the rest of the face became the outline's convex pieces minus the (convex) wave,
+so the bodies stay convex (inv 48). No schema bump: an older loader refuses the unknown run key whole (content-keyed).
+
+The measurements first: a roundover's volume against Pappus came out 9.4% off, which was the chorded section every swept profile
+already uses (a straight run shows the same factor), so the test scales by that measured factor rather than loosening. A
+too-tight arc (under the bearing) reuses `too-tight`; the band is held strictly inside the outline (`runs-off`); a new fault,
+`no-opening`, keeps a run whose curve was recessed rather than dropping it, and the Curves row refuses removing or recessing
+the opening under a profile.
+
+The browser check crashed the viewport on the first add: `sweptEdges.ts`' smooth-edge rule read each chord's normal off the
+outer outline through `cover`, empty round an opening. No unit test had asked for a part's edge lines. Fixed to read the path's
+own chords; a test now asks for `edges` on both faces (red without the fix). 27 tests, nine mutations red, full suite at
+`6b6c188f` 864 files / 22721 + 3 todo; browser 7/7. BUILT, not merged.

@@ -1226,7 +1226,11 @@ src/
 │   │                     chains spliced in, each chord carrying its curve id and true arc), sideStretch (a side's chords; ends 'sharp' or
 │   │                     'arc'), profilePath (the path at the TANGENT POINT: every fault and decision reads it; ends through / station /
 │   │                     B1a mitre; `cover`, THE overlap source) vs builtPath (the same plus B1's ε past a station — construction only),
-│   │                     isSwept (Q2: a loop, or an End to end whose stretch is not its side's one straight segment); memoised, frozen;
+│   │                     isSwept (Q2: a loop, an End to end whose stretch is not its side's one straight segment, or a run round an opening);
+│   │                     memoised, frozen; fu 1150 (b): openingCurve (THE predicate for a run `{ around }`: the curve through the thickness,
+│   │                     no recess, a handhold or cut-out form, no curve fault) and openingWord ('handhold' / 'cut-out'); round an opening the
+│   │                     path is the opening's own chords (clockwise, wood on the left), `loop`, an empty `cover` and `opening` set (its
+│   │                     readers — skeleton.ts planChain, sweptEdges.ts — take the chords from the path, never the outer outline);
 │   │                     b2: stationPoint (B2: THE station → outline point on its side's stretch, on the MODEL chords; a vertex belongs to the
 │   │                     run-side chord, Q11), the `'stop'` PathEnd (`at`, `tangent` and inward `normal` from the station's full model chord,
 │   │                     Q12; `onArc` when that chord is an arc, fu 1134 (b): `ramp-swept`'s test), stopZone (Q13: the end-chord zone), throughConsistent (Q17), stopRun (one side or two; the re-entry and CROSSED
@@ -1263,7 +1267,8 @@ src/
 │   │                     Cuts section); no → units edge (no length text); jointOverlap.test.ts
 │   ├── featureRegions.ts joinery's shaped-feature tests (inv 41, chunk 2): shapedFeatures, featureMeetsBox, featureTouchesBox (fu 780: the CLOSED twin, read by miterSlotFaults.ts `slotMeets`, so miter slots, kerfs and face slots count touching as meeting), featureFloorMeetsBox (fu 1023: mortises' term, CLOSED on the mortise's face axis and OPEN in the face's plane, `boxMeets`' rule: the open featureMeetsBox on the box grown FLOOR_GROW (8·CURVE_EPS) along the face axis; read only by mortises.ts `mortiseFaults`), profileClearOfDisc (fu 467: a straight profile along the length whose waste misses a centred disc; round tenons only), featureTouchesEnd, runsOutThrough, crossSectionOverlaps; curves.ts `rectOverlapsWaste` (open) / `wasteOnSegment`, sweep.ts `sweptWasteMeetsBox` (conservative box form), profiles.ts `PROFILE_KEYS`; bandRegions (chunk 3, P9/P10: each band's strip, the TYPE's thickness in from its side × the full run × the thickness, as stored; thickness-0 tape null; a missing type skipped — also `sites.ts`' inset clearance); featureRegions.test.ts
 │   ├── sweep.ts          THE place a swept profile becomes geometry (b1, Q3, inv 48): sweptPlan/sweptPieces (skeleton faces × the kept
-│   │                     section's convex pieces, plus the rest of the outline), keptSection (WALL_MARGIN 1/64": a wall at the reach held
+│   │                     section's convex pieces, plus the rest of the outline; round an opening (fu 1150 (b)) the rest is `restPieces`: the outline's convex
+│   │                     pieces minus the convex wave, null when the wave is not convex or not inside the outline), keptSection (WALL_MARGIN 1/64": a wall at the reach held
 │   │                     inside the band), builtSwept (the unfaulted swept profiles), sweptRunouts (a B1 station's a2 run-out),
 │   │                     sweptAirTester / sweptWasteMeets (probe, hole faults), sweptWasteMeetsBox (joinery's conservative box form, P4), sweptNormals (smooth shading), sweptInnerLine (diagrams);
 │   │                     the tag contract (`curve` on an outline chord's plane, `profileEdge` + `sweep` on a section face); memoised, frozen;
