@@ -138,11 +138,13 @@ function curveText(c: CurveCut, b: Board, units: Units, collapsed: boolean): str
   if (free) return `Free curve, ${f(free.span)} span, offsets ${free.offsets.map((o) => `${f(o.depth)} at ${f(o.at - free.start)}`).join(', ')}`;
   // fu 1146 (b) (handholds spec H6): a key carries no position.
   const hold = handholdFields(c);
-  if (hold && c.recess) return `Recess, ${f(hold.length)} × ${f(hold.width)}, ${f(c.recess.depth)} deep`;
+  // fu 1158 (a) (pocket floors spec F11): a round floor's radius after the depth.
+  const floor = c.recess?.floor !== undefined ? `, ${f(c.recess.floor)} round floor` : '';
+  if (hold && c.recess) return `Recess, ${f(hold.length)} × ${f(hold.width)}, ${f(c.recess.depth)} deep${floor}`;
   if (hold) return `Handhold, ${f(hold.length)} × ${f(hold.width)}`;
   // fu 1150 (c) (cut-outs spec C7).
   const cut = cutoutFields(c);
-  if (cut && c.recess) return `Pocket, ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep`;
+  if (cut && c.recess) return `Pocket, ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep${floor}`;
   if (cut) return `Cut-out, ${f(cut.length)} × ${f(cut.width)}`;
   return `Curve: ${segmentWords(c)}`;
 }

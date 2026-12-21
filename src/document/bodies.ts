@@ -5,7 +5,7 @@ import { withMates } from './camBolt';
 import { honouredHoles, openNotch } from './holeFaults';
 import { holePrism, holeRowValues, HOLE_SEGMENTS, type Hole, type Plane } from './holes';
 import { angleCutValues, keptHalfSpace, type V3 } from './angleCuts';
-import { curveOutline, curvePlan, curveValues, recessView, smoothLines, spanOf, splitPieces, uvDims, type ViewCurve } from './curves';
+import { arcChords, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, curveOutline, curvePlan, curveValues, recessView, smoothLines, spanOf, splitPieces, uvDims, type CurveSpan, type LocalArc, type ViewCurve } from './curves';
 import { profileSection, runoutPieces, stopRampPieces, stopRunoutPieces } from './runout';
 import { DIMENSION_ORDER } from './geometry';
 import { unionOutline } from './outline';
@@ -57,6 +57,9 @@ export interface BodyFace {
   /** A face on a TAPERED round tenon's shoulder plane or one of its cone facets (fu 449, tapered sockets spec §5): the tenon's id.
    *  Absent everywhere else. */
   ttenon?: string;
+  /** A face of a recess with a ROUND FLOOR (fu 1158 (a), pocket floors spec F5): the curve's id, on its walls, the round's
+   *  facets and the floor; two such faces of one curve meet without a crease (all tangent). Absent everywhere else. */
+  cove?: string;
 }
 
 /**
@@ -128,7 +131,7 @@ function ring(points: V3[], n: V3): V3[] {
  * clipped body from an untouched one. A face lying on the plane is kept as is
  * and no cap is added (the plane is already a face).
  */
-function clip(faces: BodyFace[], h: { n: V3; d: number }, tag: { cut?: string; curve?: string; runout?: 'lo' | 'hi'; profileEdge?: string; sweep?: number; overlap?: true; stop?: true; rtenon?: string; ttenon?: string }): BodyFace[] {
+function clip(faces: BodyFace[], h: { n: V3; d: number }, tag: { cut?: string; curve?: string; runout?: 'lo' | 'hi'; profileEdge?: string; sweep?: number; overlap?: true; stop?: true; rtenon?: string; ttenon?: string; cove?: string }): BodyFace[] {
   // Chunk c1: every vertex's g is `n0 * p[0] + n1 * p[1] + n2 * p[2] + d` — dot(h.n, p) + h.d, the same float — evaluated
   // as each edge is walked rather than kept in per-face arrays (re-evaluating gives the same number); sides, kept points,
   // crossings and cap points in the same order as before.
@@ -190,6 +193,7 @@ function clip(faces: BodyFace[], h: { n: V3; d: number }, tag: { cut?: string; c
       if (tag.stop) capFace.stop = true;
       if (tag.rtenon !== undefined) capFace.rtenon = tag.rtenon;
       if (tag.ttenon !== undefined) capFace.ttenon = tag.ttenon;
+      if (tag.cove !== undefined) capFace.cove = tag.cove;
       out.push(capFace);
     }
   }
@@ -501,7 +505,7 @@ export { profileEdgeName, profileEdgeOf } from './sectionEdges';
 
 /** `edge` (stopped profiles only): per plane, the `profileEdge` its caps carry (`profileEdgeName`: the section-outline edge
  *  run it lies on, written only for an edge off the part's faces), or null. */
-type Piece = { planes: { n: V3; d: number }[]; onArc: boolean[]; runout?: 'lo' | 'hi'; edge?: (string | null)[]; stop?: true };
+type Piece = { planes: { n: V3; d: number }[]; onArc: boolean[]; runout?: 'lo' | 'hi'; edge?: (string | null)[]; stop?: true; cove?: true };
 /**
  * A stopped profile's waste (profile runs P9), always down the SPLIT path (never `clipAll`): the band — each of
  * `splitPieces`' pieces bounded by the slab at each stop (x_k >= lo, x_k <= hi; n into the waste, first, as the planning
@@ -514,6 +518,7 @@ function stoppedPieces(board: Board, c: ViewCurve): Piece[] {
   const slabs = [...(span.stopLo ? [{ n: axis(1), d: -span.lo }] : []), ...(span.stopHi ? [{ n: axis(-1), d: span.hi }] : [])];
   // A SQUARE span (a round tenon's waste, round tenons spec §7): the band between square walls and nothing else — no run-out,
   // and no section-edge names (no run-out face for them to join).
+  if (span.square && span.floor !== undefined) return floorPieces(board, c, span, k, slabs);
   if (span.square) return splitPieces(board, c).map((p) => ({ planes: [...slabs, ...p.planes], onArc: [...slabs.map(() => false), ...p.onArc] }));
   // T6 fix 1: every plane on a section-outline edge OFF the part's faces names that edge (on a face — s = 0 or t = 0 at
   // both ends — it caps nothing drawn apart from the face itself). The band's planes are matched to their edge by the
@@ -542,6 +547,41 @@ function stoppedPieces(board: Board, c: ViewCurve): Piece[] {
   });
   const runouts = runoutPieces(board, c).map((p) => ({ ...p, edge: p.edge.map(name) }));
   return [...band, ...runouts];
+}
+
+/**
+ * fu 1158 (a) (pocket floors spec F3, F4): a recess with a ROUND FLOOR of radius r as ONE convex piece per convex piece of its
+ * plan (the plan is convex: a handhold's slot or a cut-out's rounded rectangle). Down from the turn (r above the floor) the
+ * walls move inward by δ(s) = r − √(r² − s²), s the depth below the turn; δ is convex, so its chorded form (the quarter round's
+ * chords, as an arc of radius r is chorded) is the MAX of its chords' lines, each extended — and every wall plane moved inward
+ * by each line is one half-space: the piece is their intersection with the floor's slab. Above the turn every line is ≤ 0, so
+ * the untilted walls hold there. Tilted planes are no arc chords (`onArc` false: bodyMesh reads `curve` as a wall's chord);
+ * every face the piece makes carries `cove` (the edge rule). r past its bounds (a fault) builds as stored.
+ */
+function floorPieces(board: Board, c: ViewCurve, span: CurveSpan, k: number, slabs: { n: V3; d: number }[]): Piece[] {
+  const r = span.floor!;
+  const max = span.stopLo;   // routed from the max face: the floor at lo, s grows downward
+  const turn = max ? span.lo + r : span.hi - r;
+  // s = σ·z + τ (depth below the turn); s = 0 at the turn, r at the floor.
+  const sigma = max ? -1 : 1;
+  const tau = max ? turn : -turn;
+  const n = arcChords({ radius: r, sweep: Math.PI / 2 } as LocalArc, CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
+  const pts = Array.from({ length: n + 1 }, (_, j) => { const t = (j / n) * (Math.PI / 2); return j === n ? [r, r] : [r * Math.sin(t), r * (1 - Math.cos(t))]; });
+  const lines = pts.slice(0, n).map(([s0, d0], j) => { const [s1, d1] = pts[j + 1]!; const m = (d1! - d0!) / (s1! - s0!); return { m, d0: d0!, s0: s0! }; });
+  return splitPieces(board, c).map((p) => {
+    const tilted: { n: V3; d: number }[] = [];
+    p.planes.forEach((h) => {
+      for (const L of lines) {
+        // n·X + d − (d0 + m(σz + τ − s0)) ≥ 0
+        const nn: V3 = [h.n[0], h.n[1], h.n[2]];
+        nn[k] = nn[k]! - L.m * sigma;
+        const dd = h.d - L.d0 - L.m * (tau - L.s0);
+        const l = Math.hypot(nn[0], nn[1], nn[2]);
+        tilted.push({ n: [nn[0] / l, nn[1] / l, nn[2] / l], d: dd / l });
+      }
+    });
+    return { planes: [...slabs, ...p.planes, ...tilted], onArc: [...slabs.map(() => false), ...p.onArc, ...tilted.map(() => false)], cove: true as const };
+  });
 }
 
 /** A body clipped by every kept half-plane of a CLIP plan: one body or none. */
@@ -601,10 +641,11 @@ function subtractPieces(faces: BodyFace[], pieces: readonly Piece[], curve: stri
       piece.planes.forEach((h, i) => {
         if (rest.length === 0) return;
         const edge = piece.edge?.[i] ?? null;
-        const tag = edge !== null
+        const tag0 = edge !== null
           // A stopped profile's outline face (T6 fix 1): `curve` on arc chords only (bodyMesh reads it as a chord face).
           ? { ...(piece.onArc[i] ? { curve } : {}), ...(piece.runout ? { runout: piece.runout } : {}), profileEdge: edge, ...(piece.stop ? { stop: true as const } : {}) }
           : piece.onArc[i] ? (piece.runout ? { curve, runout: piece.runout, ...(piece.stop ? { stop: true as const } : {}) } : { curve }) : {};
+        const tag = piece.cove ? { ...tag0, cove: curve } : tag0;
         const outside = clip(rest, { n: [-h.n[0], -h.n[1], -h.n[2]], d: -h.d }, tag);
         if (outside.length >= 4) frags.push(outside);
         rest = outside === rest ? [] : clip(rest, h, tag);
@@ -1060,6 +1101,8 @@ export function curvedEdges(board: Board, bodies: readonly Body[], joins?: Smoot
     for (const f of faces) {
       if (Math.abs(Math.abs(f.n[k]!) - 1) > BODY_EPS) continue;
       if (f.sweep !== undefined) continue;
+      // fu 1158 (a) (pocket floors spec F5): a round floor's flat is tangent to the round: bodyEdges judges its outline (covePair).
+      if (f.cove !== undefined) continue;
       const c = f.verts[0]![k]!;
       if (skipPlane(k, c)) continue;
       let g = groups.find((x) => Math.abs(x.c - c) <= BODY_EPS);
@@ -1153,7 +1196,12 @@ export function curvedEdges(board: Board, bodies: readonly Body[], joins?: Smoot
   const profilePair = a2Pair && sweptPair ? (a: BodyFace, b: BodyFace) => a2Pair(a, b) || sweptPair(a, b) : a2Pair ?? sweptPair;
   // A round rect tenon's arc (fu 926, inv 16), the same rule as the plain path's.
   const tenonPair = tenonSmoothPair(board);
-  const smoothPair = profilePair && tenonPair ? (a: BodyFace, b: BodyFace) => profilePair(a, b) || tenonPair(a, b) : profilePair ?? tenonPair;
+  const smoothPair0 = profilePair && tenonPair ? (a: BodyFace, b: BodyFace) => profilePair(a, b) || tenonPair(a, b) : profilePair ?? tenonPair;
+  // fu 1158 (a) (pocket floors spec F5): two faces of one round-floored recess meet without a crease (walls, round, floor:
+  // all tangent). Asked only of a part holding one, so every other part's edges are byte for byte what they were.
+  const coved = board.curves.some((c) => c.recess?.floor !== undefined);
+  const covePair = coved ? (a: BodyFace, b: BodyFace) => a.cove !== undefined && a.cove === b.cove : undefined;
+  const smoothPair = smoothPair0 && covePair ? (a: BodyFace, b: BodyFace) => smoothPair0(a, b) || covePair(a, b) : smoothPair0 ?? covePair;
   // The fast path's section seams (above), decided by the swept rule alone: two section faces of one profile.
   const loops = new Map(swept.map((p) => [p.id, loopLength(board, swept, p.id)]));
   const seams = fast && sweptPair ? sectionSeams(bodies, sweptPair, (id) => loops.get(id) ?? null) : null;
@@ -1425,8 +1473,9 @@ function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   const all: SmoothJoin[] = [];
   const edges = curvedEdges(board, b, all).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
   // A round rect tenon's suppressed facets are not a profile's joins (their one reader, `profileSilhouettes`, assumes a profile):
-  // its silhouettes come from its own stadium (`rectTenonDrawing.ts`).
-  const tenonFace = (f: BodyFace) => f.rtenon !== undefined || f.ttenon !== undefined;
+  // its silhouettes come from its own stadium (`rectTenonDrawing.ts`). Nor are a round floor's (fu 1158 (a), `covePair`): it
+  // lies inside the stock below its mouth, and its round is tangent to walls and floor, so it has no silhouette of its own.
+  const tenonFace = (f: BodyFace) => f.rtenon !== undefined || f.ttenon !== undefined || f.cove !== undefined;
   const joins = all.some((j) => tenonFace(j.f1) || tenonFace(j.f2)) ? all.filter((j) => !tenonFace(j.f1) && !tenonFace(j.f2)) : all;
   if (joins.length > 0) joinsOf.set(b, deepFreeze(joins));
   return edges;

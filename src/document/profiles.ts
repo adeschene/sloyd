@@ -580,7 +580,8 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
   if (noOpening) out.push({ kind: 'no-opening' });
   // fu 1156 (a) (pocket-mouth spec M2): round a recess's or pocket's mouth the profile's depth down the wall must stop SHORT
   // of the floor (a wall is left for the bearing, or the round meets the floor with a step); it builds nothing until it does.
-  if (opening?.recess && !(reachDepth(p)[1] < opening.recess.depth)) out.push({ kind: 'past-floor' });
+  // fu 1158 (a) (pocket floors spec F9): a round floor's wall turns r above the floor; the bearing rides only the straight wall.
+  if (opening?.recess && !(reachDepth(p)[1] < opening.recess.depth - (opening.recess.floor ?? 0))) out.push({ kind: 'past-floor' });
   if (swept && !noOpening) {
     const [reach, depth] = reachDepth(p);
     const path = profilePath(stored, p, popts);

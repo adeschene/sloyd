@@ -22,11 +22,20 @@ export function segmentWords(c: CurveCut): string {
 /** A fault in words (spec §2.5, P4): THE one home (invariant 19), read by the bench line and the Properties note.
  *  Lower-case, no full stop. */
 export function curveFaultText(f: CurveFault): string {
-  return f.kind === 'runs-off' ? `runs past ${edgeName(f.edge!)}` : f.kind === 'crosses-itself' ? 'crosses itself' : 'cuts right through the part';
+  return f.kind === 'runs-off' ? `runs past ${edgeName(f.edge!)}` : f.kind === 'crosses-itself' ? 'crosses itself'
+    // fu 1158 (a) (pocket floors spec F2).
+    : f.kind === 'floor-too-big' ? 'its round floor is deeper than the recess or tighter than its corners' : 'cuts right through the part';
 }
 
 const other = (through: Dimension, d: Dimension): Dimension => uvDims(through).find((x) => x !== d)!;
 const radiusOf = (span: number, rise: number) => (span * span / 4 + rise * rise) / (2 * rise);
+
+/** fu 1158 (a) (pocket floors spec F11): a recess's round floor in the size words, or nothing for a flat one. */
+const floorWords = (r: NonNullable<CurveCut['recess']>, f: (x: number) => string) => (r.floor === undefined ? '' : `, ${f(r.floor)} round floor`);
+/** fu 1158 (a) (pocket floors spec F11): the bit a round floor is routed with — a core-box bit as wide as the slot when the
+ *  floor is round right across (r = half the narrower side), else a bowl-and-tray bit of that corner radius. */
+const floorBit = (r: number, narrow: number, f: (x: number) => string) =>
+  (2 * r >= narrow - 1e-9 ? `a ${f(narrow)} core-box bit` : `a bowl-and-tray bit with a ${f(r)} corner radius`);
 
 /**
  * One curve as a bench line (spec §4.1, P2, P7): THE ONE home of these strings (invariant 19). The derived radius in
@@ -215,7 +224,7 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
   // fu 365 (recesses spec R11): a recess — its size, depth and face, its centre as a handhold's, then the shop order.
   if (hold && c.recess) {
     const edge = edgeName({ dim: other(c.through, hold.along), side: hold.side });
-    return `Recess ${f(hold.length)} × ${f(hold.width)}, ${f(c.recess.depth)} deep in the ${c.through} ${c.recess.face} face, centred ${f(hold.at)} from the ${hold.along} ${hold.from} ${endWord(hold.along)} and ${f(hold.inset)} in from ${edge}: rout with a ${f(hold.width)} straight bit between stops`;
+    return `Recess ${f(hold.length)} × ${f(hold.width)}, ${f(c.recess.depth)} deep in the ${c.through} ${c.recess.face} face${floorWords(c.recess, f)}, centred ${f(hold.at)} from the ${hold.along} ${hold.from} ${endWord(hold.along)} and ${f(hold.inset)} in from ${edge}: rout with ${c.recess.floor === undefined ? `a ${f(hold.width)} straight bit` : floorBit(c.recess.floor, hold.width, f)} between stops`;
   }
   if (hold) {
     const edge = edgeName({ dim: other(c.through, hold.along), side: hold.side });
@@ -227,7 +236,7 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
   if (cut) {
     const edge = edgeName({ dim: other(c.through, cut.along), side: cut.side });
     const centre = `centred ${f(cut.at)} from the ${cut.along} ${cut.from} ${endWord(cut.along)} and ${f(cut.inset)} in from ${edge}`;
-    if (c.recess) return `Pocket ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep in the ${c.through} ${c.recess.face} face, ${f(cut.radius)} corners, ${centre}: rout with a straight bit no wider than ${f(2 * cut.radius)}`;
+    if (c.recess) return `Pocket ${f(cut.length)} × ${f(cut.width)}, ${f(c.recess.depth)} deep in the ${c.through} ${c.recess.face} face${floorWords(c.recess, f)}, ${f(cut.radius)} corners, ${centre}: rout with ${c.recess.floor === undefined ? `a straight bit no wider than ${f(2 * cut.radius)}` : floorBit(c.recess.floor, Math.min(cut.width, cut.length), f)}`;
     return `Cut-out ${f(cut.length)} × ${f(cut.width)}, ${f(cut.radius)} corners${through}, ${centre}: bore each corner with a ${f(2 * cut.radius)} bit, saw between`;
   }
   return `Curve cut through the ${c.through}: ${segmentWords(c)}`;

@@ -1,6 +1,7 @@
 import {
   bowFields, archFields, cornerFields, curveFaults, holeFaults, uvDims, deriveCurveKind, CURVE_EPS, profileFields,
 } from '../document/document';
+import { handholdFields } from '../document/curves';
 import type { Board, CurveCut, Dimension } from '../document/document';
 import { freeFields, runsOffEdges } from '../document/curves';
 import { bandFaults, bandFaultText, bandOn, sideIndex } from '../document/banding';
@@ -17,7 +18,7 @@ import { mortiseIntoCurveText } from '../document/rectTenonText';
 import { curveWord, distinctFaults, edgeName, faultKey } from '../document/holeText';
 
 export type Draft = Omit<CurveCut, 'id'>;
-export type Control = 'Rise' | 'Span' | 'Radius' | 'Start' | 'Size' | 'Reach' | 'Depth' | 'Fillet' | 'Quirk' | 'Offsets' | 'Slot length' | 'Slot width' | 'Opening length' | 'Opening width' | 'Corner radius' | 'Centre' | 'Inset';
+export type Control = 'Rise' | 'Span' | 'Radius' | 'Start' | 'Size' | 'Reach' | 'Depth' | 'Fillet' | 'Quirk' | 'Offsets' | 'Slot length' | 'Slot width' | 'Opening length' | 'Opening width' | 'Corner radius' | 'Centre' | 'Inset' | 'Floor radius';
 /** The remedy a refusal names: a free curve's offsets have no one direction to move (fu 364: raising a depth can be the cure). */
 const remedy = (c: Control) => (c === 'Offsets' ? 'change the offsets' : c === 'Centre' || c === 'Inset' ? 'move it in' : `reduce the ${c}`);
 
@@ -98,6 +99,8 @@ export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, co
   if (added?.kind === 'crosses-itself') return 'The curve would cross itself — change the offsets first.';
   // fu 365 (recesses spec R5): a recess reaching the far face.
   if (added?.kind === 'too-deep') return `Goes through the ${next.through} — reduce the Depth first.`;
+  // fu 1158 (a) (pocket floors spec F2): a round floor deeper than the recess, or tighter than its corners (or ends).
+  if (added?.kind === 'floor-too-big') return `The round floor would be deeper than the recess or tighter than its ${handholdFields(next) ? 'ends' : 'corners'} — reduce the Floor radius first.`;
   if (added) {
     // A select change (no control) names the field that sizes this kind: a Bow has no Span (its Rise), a corner its
     // Radius (finding 3).
