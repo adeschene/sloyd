@@ -10381,3 +10381,21 @@ amended). No schema change.
 **MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `9d9d0d8a`, the merged tree identical to the
 branch, build clean; `index-iWinVyBt.js` (CSS unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact,
 old bundle 404 in-network. Curl only.
+
+## Profiles round openings that meet (fu 1156 (c), (d)) — 2026-12-21
+
+Claude's pick under "Choose another feature-sized follow-up and build it". Measured on master first: a roundover and a
+chamfer round the same opening on the same face both built, with no fault, the volume removed less than the sum (the second
+cut mostly air); and a 1/4" roundover round one opening, with a second opening 1/8" away, built with no fault, its band
+running into air. Both are now faults, kept and building nothing (no schema change): `overlap` for two runs round one
+opening on one face, and the new `meets-opening` when a run's band at the built reach reaches another opening open on its
+face. The test (`bandMeets`) is containment both ways between the swept band's wave and each other opening's loop, closed
+so that touching meets; the argument that convex pieces need no edge-crossing test is in its doc comment, and one test (a
+wide opening whose corners all lie outside the band) pins the direction that argument leans on.
+
+The browser check found what the tests had not: with a profile round a centred cut-out, the Add curve menu lost Handhold,
+Recess, Cut-out and Pocket without a word, because each centred preset landed in the profiled opening. R6 slides such a
+preset to a quarter of the length (min end first), only when a profile is all that stops it, and says where; a mutant that
+skipped the recheck of the slid place survived until a test blocked the min quarter too. The slid details ran past the
+panel's edge, so the Add curve menu's details now wrap. Two openings that overlap with no profile on either are not
+faulted at all (pre-existing, measured; residue 1166 (e)).
