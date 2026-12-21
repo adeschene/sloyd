@@ -230,7 +230,7 @@ describe('ramp stops: identity, faults, normalising, loading (D3, D5, D6, D7)', 
     return migrateDocument(JSON.parse(JSON.stringify(raw))).boards[0] as Board;
   };
   it('schema 78; the loader keeps a ramp and drops a malformed one', () => {
-    expect(CURRENT_VERSION).toBe(85);
+    expect(CURRENT_VERSION).toBe(86);
     const r = profile(dims, spec());
     expect(load([r]).profiles[0]).toEqual(r);
     // Since schema 80 (lamb's tongue spec T7) an unknown stop STRING refuses the project; a non-string is malformed.

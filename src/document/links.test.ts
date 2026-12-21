@@ -234,11 +234,11 @@ describe('links see curves (curves spec §6.2)', () => {
 });
 
 describe('the link note\'s claim (fu 411)', () => {
-  it('only name, position, turn and Mirrored (and the ids) are a part\'s own — Properties says "every edit but name, position, turn and Mirrored"', () => {
+  it('only name, position, turn, angle in plan and Mirrored (and the ids) are a part\'s own — Properties says "every edit but name, position, turn, angle in plan and Mirrored"', () => {
     // If this fails, a field became own or shared: reword the note in Properties.tsx to match.
     const own = (Object.keys(LINK_FIELDS) as (keyof typeof LINK_FIELDS)[]).filter((k) => LINK_FIELDS[k] === 'own').sort();
     // `mirrored` (fu 432) is the Mirrored checkbox's, which changes this part alone (mirrored links Task 3).
-    expect(own).toEqual(['id', 'mirrored', 'name', 'position', 'rotation', 'shape']);
+    expect(own).toEqual(['id', 'mirrored', 'name', 'position', 'rotation', 'shape', 'swing']);
   });
 });
 

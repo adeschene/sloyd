@@ -2395,6 +2395,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (the rotation `m = T · Ry(τ)` about the PIVOT — `m = T` for a square-set lean, inv 59 — the centre of the pre-lean box's top face; `apply` / `applyDir` / `inverse` /
     `inverseDir` on WORLD points of the pre-lean placement; null for no lean), `leans` (the cheap predicate), `withinBound`,
     `chooseFace`, `seamFree`, `leanFlip` and `pivotKeptPosition` all live there.
+    - **A level part's SWING is the same map** (fu 475, schema 86; spec `2026-12-21-sloyd-diagonal-stretchers-design.md` D1–D7).
+      `Board.swing` is the TANGENT of a flat or on-edge part's angle in plan past its quarter turn, the way `Rotation` turns, non-zero
+      and within ±1; never on an upright part. It is OWN, not shared (`LINK_FIELDS`), as `rotation` is: linked braces sit at their own
+      angles, and `mirrorFeatures` never touches it. `leanMap` turns it about the box's CENTRE on all three axes (`pivotOffset`;
+      `partAxis` reads the pivot as a point on the axis), so a resize keeps the plan centre and the bottom. A mirror negates it
+      (`mirrorSwing`, beside every `inverseTurn`); a quarter turn, the part's or an assembly's, leaves it. **`leans` means "off the
+      world axes"** (`tilts` or `swings`), so whatever assumes a square part refuses or skips a swung one; `tilts` is a leaning leg,
+      asked only by Bore leg sockets and its follow, Level the ends, the Lean section and the Turn that keeps a world lean. A posture
+      change to upright is refused while the part, or a linked copy, has a swing. The loader drops a bad one, never the part. The
+      words for a swung part come from `offAxisText.ts`.
     - **Stored only when non-zero, only on an UPRIGHT part, always seam-free.** The loader drops a lean on any other posture, a
       non-finite slope, a bound past `|x|, |z| ≤ 1` and `hypot ≤ 1` (1e-9), a bad `face` and a zero lean, and stores `seamFree(lean)`;
       it refuses nothing on content. **A zero lean is no lean**: `leanMap` returns null at `x === 0 && z === 0` (σ = atan2(0, 0)
@@ -2886,8 +2896,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       between each axis's lowest and highest world Y by more than 1e-9 (else `<Leg> doesn't reach that height.`); they must differ in EXACTLY one of
       X and Z by more than 1e-6 (else `These legs aren't square to each other at that height — a stretcher must run straight along
       the front, back or sides.`), and the axis is then made EXACTLY axis-aligned — its cross coordinate the two points' midpoint,
-      Y = h — so both sockets are bored along one exact line and the joints seat at 1e-9 by construction. Diagonal and X rungs
-      refuse (fu 475).
+      Y = h — so both sockets are bored along one exact line and the joints seat at 1e-9 by construction.
+    - **A DIAGONAL** (fu 475, schema 86) is Add stretcher's alone: `rungLine` still refuses the pair, and Add apron relies on it;
+      `lineBetween` then runs the line through the two legs' own axis points (`diagonalLine`, `RungLine.u`). The rung is a level part
+      with a swing (`headingOf`: the exact ratio, never through degrees); a square line's numbers are byte for byte as before. T1a asks
+      the SOCKET's mouth to lie on the leg's face, not the whole section, else the corner words. The shoulder clears the farthest wood of
+      the leg inside the rung's section (`farthestWithin`): the leg's own edge can stand further out than all four corner lines. Fit
+      again writes the turn and swing, and clears the swing when the legs are square again. The default height steps past a rung the
+      new one would cross (`crossesRung`): an X's two diagonals share no leg.
     - **The fit** (`fitOn`, Add's and Fit's one computation): `D` the axis points' distance; the stock length `L` = `D` rounded
       DOWN to the drag grid (`snapStep`: 1/16", 1 mm, `floorToGrid`), centred, so each tip stops `(D − L)/2` short of its leg's
       axis; each end's shoulder station is the largest distance, over the four lines parallel to the axis through the section's

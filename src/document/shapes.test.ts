@@ -25,8 +25,8 @@ describe('shapes', () => {
   it('resolveBoard reads EVERY shared field of the table from the shape, and only own fields from the part', () => {
     const b = resolveBoard(new Map([['s1', leg]]), user('a', 5, 90))!;
     for (const k of SHARED_KEYS) expect(b[k]).toEqual(leg[k]);
-    // `mirrored` is an OPTIONAL own field (fu 432): absent on an unmirrored user, never `undefined`.
-    const own = Object.entries(LINK_FIELDS).filter(([k, v]) => v === 'own' && k !== 'mirrored').map(([k]) => k);
+    // `mirrored` (fu 432) and `swing` (fu 475) are OPTIONAL own fields: absent on a user without one, never `undefined`.
+    const own = Object.entries(LINK_FIELDS).filter(([k, v]) => v === 'own' && k !== 'mirrored' && k !== 'swing').map(([k]) => k);
     // `lean`, `tenons` and `dovetails` are OPTIONAL shared fields (splayed legs spec §3.1, round tenons spec §3.1, dovetails spec §3.4): this shape has none, so each stays absent.
     expect(Object.keys(b).sort()).toEqual([...own, ...SHARED_KEYS.filter((k) => k !== 'lean' && k !== 'tenons' && k !== 'dovetails' && k !== 'rectTenons' && k !== 'mortises' && k !== 'miterSlots' && k !== 'miterKeys' && k !== 'biscuitSlots' && k !== 'glueUp')].sort());
   });

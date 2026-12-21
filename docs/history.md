@@ -10430,3 +10430,13 @@ autonomously", with a standing yes to merge and deploy). Two roundovers round ne
 roundover, could overlap with no fault. The rule faults only the opening's run against an edge profile, so no edge profile's
 judgement moved. Mutation found four gaps in the first tests, among them a short stopped profile facing the middle of an
 opening's straight side, and showed a corner-to-corner test passing only because its second opening was not an opening.
+
+## Diagonal stretchers (fu 475) — 2026-12-21
+
+The second round of the autonomous run. A level part could turn by quarter turns only, so the round is really two: an angle in
+plan for any level part (schema 86), then Add stretcher between legs that are not square to each other. The angle went through the
+lean's one map, so the mesh, snaps, section and drawings took it with almost no code; the review of the first spec found the
+places where "almost" was wrong (bounds that would have turned twice, a pivot half a thickness high, an apron that relies on the
+refusal). Measuring first, with the real bore and fault code, set the limits: 1-3/4" legs take a 5/8" tenon to 30° by 0.009", and
+45° never, so a square table's X stays refused. The planner's four corner lines also turned out not to be enough for a shoulder:
+at 30° the leg's own edge stands inside the rung's width and further out than all four.

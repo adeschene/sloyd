@@ -49,7 +49,7 @@ describe('schema 45: the HardwareType.domino marker (fu 899)', () => {
 /** Schema 46 (DF 700 sizes spec, fu 916): eight more sizes of the same keys. No step. */
 describe('schema 46: the DF 700 sizes (fu 916)', () => {
   const NEW = ['8x80', '8x100', '10x80', '10x100', '12x100', '12x140', '14x100', '14x140'] as const;
-  it('this build writes 48', () => expect(CURRENT_VERSION).toBe(85));
+  it('this build writes 48', () => expect(CURRENT_VERSION).toBe(86));
   it.each(NEW)('%s: a mortise and a marker naming it are kept', (z) => {
     const d = migrateDocument(raw({ boards: [part({ mortises: [mort({ domino: z })] })], hardwareTypes: [type({ domino: z })] }, 46));
     expect((d.boards[0] as Board).mortises![0]!.domino).toBe(z);
@@ -58,12 +58,12 @@ describe('schema 46: the DF 700 sizes (fu 916)', () => {
   it('a v45 file with DF 500 Dominos loads with every mark and marker, unchanged but for version', () => {
     const over = { boards: [part({ mortises: [mort({ domino: '5x30' })] })], hardwareTypes: [type({ domino: '5x30' })] };
     const a = migrateDocument(raw(over, 45));
-    expect(a.version).toBe(85);
+    expect(a.version).toBe(86);
     expect(JSON.stringify(a)).toBe(JSON.stringify(migrateDocument(raw(over, 46))));
     expect((a.boards[0] as Board).mortises![0]!.domino).toBe('5x30');
     expect(a.hardwareTypes[0]!.domino).toBe('5x30');
   });
   it('a v52 file is refused', () => {
-    expect(() => migrateDocument(raw({}, 86))).toThrow(DocumentError);
+    expect(() => migrateDocument(raw({}, 87))).toThrow(DocumentError);
   });
 });

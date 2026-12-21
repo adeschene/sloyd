@@ -855,7 +855,7 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       <SelectionWeight />
       {linkedCount > 0 && (
         <div className="link-block">
-          <p>Linked with {linkedCount} other {linkedCount === 1 ? 'part' : 'parts'}: every edit but name, position, turn and Mirrored changes all {linkedCount + 1}.</p>
+          <p>Linked with {linkedCount} other {linkedCount === 1 ? 'part' : 'parts'}: every edit but name, position, turn, angle in plan and Mirrored changes all {linkedCount + 1}.</p>
           <div className="row">
             {linkedHere && <button onClick={() => selectLinked(board.id)}>Select linked</button>}
             <EditLock><button onClick={() => unlinkBoards([board.id])}>Unlink</button></EditLock>
