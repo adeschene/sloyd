@@ -12,4 +12,8 @@ everything after that went through the real UI. Both are left in place. No paid 
 | 3 | Plans | PASS: `Along joints` starts checked; the exploded figure is the along-joints spread, its balloons in place |
 | 4 | `fu 1142 check: keyed box`, Explode 50%, `Along joints` on | PASS: the four parts move straight out; the kerfs show in the mitered ends, and the stored project holds keys on all four |
 
-Not looked at in the browser: a staked stool (its seat's one reach is pinned by test), biscuits, splines, cam locks (by test).
+**Before the last fix.** These checks ran at `12dcbb49`. The rule for choosing between several ways out then changed (`0328a5ff`: a SHORT way
+counts too, so a panel thicker than a third of its frame comes straight off), and they were not repeated: the bookcase's and the
+frames' moves are pinned by test at the final code, the look is review 1169.
+
+Not looked at in the browser: a rabbeted frame and panel, a staked stool (its seat's one reach is pinned by test), biscuits, splines, cam locks (by test).

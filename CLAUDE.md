@@ -179,7 +179,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 44. **`axisFrame` is the ONE turn table**; never `board[dim] - u` at a call site; features mirror by FLAG FLIPS.
 45. **A link is a SHAPE its users point to** (`LINK_FIELDS`, `resolveBoard`, `linksToShapes`, `linkPlan`).
 46. **The tree has ONE composition, ONE walk (`worldParts`); every edit goes back through `treeEdit.ts`.**
-47. **Exploded is read-only** (`edit()`, `undo`, `redo` are the gate); drawings come from `drawView`.
+47. **Exploded is read-only** (`edit()`, `undo`, `redo` are the gate); drawings come from `drawView`; directions along joints only from `jointDirections` (`housings.ts` read by the explode only, fu 1142).
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles and tenons become geometry; bodies stay CONVEX.**
 49. **A custom material's KIND is in its id**; a document carries exactly the materials it uses (`pruneMaterials`), and their project prices (fu 265, `projectPrices.ts`; per board size by `sameSize`, never a stock id, fu 1136 (a)).
 50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only (`pinHoles`). Each later hole feature's ONE home, in full in `docs/invariants-condensed.md`: a pointed end (`holePieces`, `pointReach`, `pointHonoured`), a far-side counterbore (`pieceRole`, `'exit'`), an open row (`openNotch`, `notchClipped`), a reamed row (`radiusAlong`/`widest`/`coneSilhouettes`/`coneGenerator`), plugged ends (`pluggedEnds`), heads that meet (`headsMeet`), a pin's crossing (`withCrossings`; Plans and the part diagram only through `cavitySpan`, `boreSpan`, `crossingLoops`).

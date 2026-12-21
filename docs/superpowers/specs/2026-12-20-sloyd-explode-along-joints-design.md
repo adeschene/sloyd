@@ -1,6 +1,6 @@
 # Sloyd — explode along joints (fu 257)
 
-Date: 2026-12-20. Status: BUILT on branch `explode-joints-257`, not merged, not deployed. Claude's pick under "Choose another
+Date: 2026-12-20. Status: BUILT on branch `explode-joints-257`, MERGED and DEPLOYED 2026-12-21 in `09100e7a`. **Extended by `2026-12-21-sloyd-explode-every-joint-design.md` (fu 1142 (a)):** E2's unrecognised kinds and the joints made of plain cuts are now covered, and E4's sum is held to one reach per joint (X7). Claude's pick under "Choose another
 feature-sized follow-up and build it"; every ruling below (E1–E7) is Claude's call under the user's standing "use your best
 judgement", recorded with its reason.
 

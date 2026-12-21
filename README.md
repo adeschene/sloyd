@@ -94,7 +94,7 @@ built around hand woodworking.
   assemblies or the project and multiplied with copies. The cut list has a Hardware section, and Buying counts packs.
 - **Plans**: a printable sheet of dimensioned third-angle elevations (front, plan, side) of the piece and of
   each assembly, with an exploded isometric numbered to match the cut list, lettered feature callouts, and a hatched
-  section view when the viewport has a section. The viewport has an **Explode** slider; the model is read-only while it
+  section view when the viewport has a section. The viewport has an **Explode** slider (**Along joints** slides jointed parts apart the way they were assembled); the model is read-only while it
   is spread.
 - **Views**: Front, Side, Top and Iso buttons over the viewport; **Save image** downloads a clean PNG of the view.
   **Saved views** keep a camera, section, explode and hidden parts in the project.
