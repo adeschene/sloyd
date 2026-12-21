@@ -10377,3 +10377,7 @@ Plans stays as it was (residue). Ten mutations, all red. The browser check found
 depth, built as the row's trailing label the way a rectangular cut's is, sat beside the far-edge run and read `2"  1/4" deep` as
 one number; a rectangular cut has no far-edge run, so never met it. The depth stays in the bench line under the figure (D3
 amended). No schema change.
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `9d9d0d8a`, the merged tree identical to the
+branch, build clean; `index-iWinVyBt.js` (CSS unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact,
+old bundle 404 in-network. Curl only.
