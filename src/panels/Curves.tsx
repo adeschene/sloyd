@@ -133,10 +133,15 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   );
   // fu 366 (compound curves spec C1, C5): an Arch, notch or Free curve traces onto the next face (a cabriole's second face);
   // once the part holds that twin exactly, the row says so instead.
+  // A trace that would fault on this part (a thin apron's) is withheld, not offered and refused (the Add presets' rule); judged
+  // once per stored part and curve. Its other refusals (holes, profiles, bands, mortises, the store's) stay on the click.
   const shaped = arch ?? free;
-  const trace = shaped ? tracedCurve(curve) : null;
-  const twin = trace ? tracedTwin(board, curve) : undefined;
-  const traceEdge = shaped ? edgeName({ dim: curve.through, side: shaped.side }) : '';
+  const { trace, twin, fits } = useMemo(() => {
+    const t = tracedCurve(curve);
+    return { trace: t, twin: t ? tracedTwin(board, curve) : undefined, fits: !!t && curveFaults(board, t).length === 0 };
+  }, [board, curve]);
+  const twinFields = twin ? archFields(twin) ?? freeFields(twin) : null;
+  const traceEdge = edgeName({ dim: curve.through, side: twinFields?.side ?? shaped?.side ?? 'min' });
   const label = arch ? (arch.rise === arch.span / 2 ? 'Half-round notch' : 'Arch') : bow ? 'Bow' : corner ? 'Rounded corner' : free ? 'Free curve' : 'Curve cut';
 
   const throughSelect = (onThrough: (to: Dimension) => void) => (
@@ -264,9 +269,9 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
       {note && <p className="field-note">{note}</p>}
       {stored.length > 0 && <p className="field-note" role="status">{cap(curveFaultText(stored[0]!))} at this size.</p>}
       {fields}
-      {trace && (twin
+      {twin
         ? <p className="field-note">{`Traced on ${traceEdge} too.`}</p>
-        : <button type="button" className="link-button" onClick={() => setError(traceRefusal(board, trace, bandTypes) ?? addCurves(board.id, [trace]))}>{`Trace on ${traceEdge}`}</button>)}
+        : trace && fits && <button type="button" className="link-button" onClick={() => setError(traceRefusal(board, trace, bandTypes) ?? addCurves(board.id, [trace]))}>{`Trace on ${traceEdge}`}</button>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>
   );

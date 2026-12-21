@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
-import { archCurve, bowCurve, freeCurve, tracedCurve, type FreeFields } from '../document/curves';
-import type { Board, CurveCut } from '../document/document';
+import { archCurve, bowCurve, freeCurve, mirrorCurveCut, tracedCurve, type FreeFields } from '../document/curves';
+import type { Board, CurveCut, Mortise } from '../document/document';
 import { Properties } from './Properties';
 
 /** fu 366 (compound curves spec C1, C4, C5): Trace on the next face. */
@@ -39,11 +39,30 @@ describe('Trace on the next face', () => {
       bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 28, rise: 0.25 })]));
     expect(screen.getAllByRole('button', { name: /^Trace on/ }).map((b) => b.textContent)).toEqual(['Trace on the thickness max side']);
   });
-  it('a twin that would run past the thinner dimension is refused in the curve\'s words, nothing stored', async () => {
-    const user = userEvent.setup();
+  it('a twin that would run past the thinner dimension is withheld: no button (spec C4)', () => {
     open(leg([freeCurve(F)], { thickness: 1 }));
+    expect(screen.queryByRole('button', { name: /^Trace on/ })).toBeNull();
+    expect(screen.queryByText(/^Traced on/)).toBeNull();
+  });
+  it('a mirrored leg\'s pair is still a pair: no button, and the note names the twin\'s own side', () => {
+    const b = leg([freeCurve(F), tracedCurve(freeCurve(F))!]);
+    open({ ...b, curves: b.curves.map((c) => (c.through === 'thickness' ? mirrorCurveCut(c, 'width') : c)) });
+    expect(screen.queryByRole('button', { name: /^Trace on/ })).toBeNull();
+    expect(screen.getByText('Traced on the thickness min side too.')).toBeInTheDocument();
+    expect(screen.getByText('Traced on the width max side too.')).toBeInTheDocument();
+  });
+  it('a trace that would fault on this part is withheld (a thin apron), not offered and refused', () => {
+    open(createBoard({ id: 'apron', name: 'Apron', length: 30, width: 5, thickness: 0.75,
+      curves: [{ id: 'c0', ...freeCurve({ ...F, start: 3, span: 24, offsets: [{ at: 9, depth: 1 }, { at: 15, depth: 1.5 }, { at: 21, depth: 0.75 }] }) }] }));
+    expect(screen.queryByRole('button', { name: /^Trace on/ })).toBeNull();
+  });
+  it('a trace whose waste reaches a mortise is refused in the mortise\'s words, nothing stored', async () => {
+    const user = userEvent.setup();
+    // On the width max face, near the thickness min side: clear of the front curve (width 0 to 1-5/16" at 8"), inside its twin's.
+    const m: Mortise = { id: 'm1', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 8, acrossFrom: 'min', inset: 0.3, long: 2, short: 0.25, depth: 0.25 };
+    open(leg([freeCurve(F)], { mortises: [m] } as Partial<Board>));
     await user.click(screen.getByRole('button', { name: 'Trace on the thickness min side' }));
     expect(stored()).toHaveLength(1);
-    expect(screen.getByRole('alert')).toHaveTextContent(/^Runs past the thickness max side — change the offsets first\.$/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Puts mortise 1 into /);
   });
 });

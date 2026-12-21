@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, partGeometry } from './document';
 import type { Board, CurveCut } from './types';
-import { archCurve, archFields, bowCurve, cornerCurve, freeCurve, freeFields, localSegments, tracedCurve, tracedTwin, type FreeFields } from './curves';
+import { archCurve, archFields, bowCurve, cornerCurve, freeCurve, freeFields, localSegments, mirrorCurveCut, tracedCurve, tracedTwin, type FreeFields } from './curves';
 import { bodyVolume } from './bodies';
 import { curveLineEntries, curveLines } from './curveText';
 import { IMPERIAL } from '../units/length';
@@ -118,5 +118,26 @@ describe('bench lines (spec C6): a traced pair is one line', () => {
     // A 1" thickness: the twin cuts past it (1.3" deep), so the pair is faulted and each keeps its line.
     const thin = leg([freeCurve(front('thickness')), freeCurve(front('width'))], { thickness: 1 });
     expect(curveLineEntries(thin, IMPERIAL).map((e) => e.ids)).toEqual([['c0'], ['c1']]);
+  });
+});
+
+describe('a mirrored leg keeps its pairs (spec C5, C6: either diagonal)', () => {
+  const four = () => leg([front('thickness'), back('thickness'), front('width'), back('width')].map((f) => freeCurve(f)));
+  const mirrored = (b: Board, d: 'width' | 'thickness') => ({ ...b, curves: b.curves.map((c) => mirrorCurveCut(c, d)) });
+  it.each(['width', 'thickness'] as const)('mirrored along the %s: each curve still finds its twin, the lines still collapse, naming the twin\'s own side', (d) => {
+    const b = mirrored(four(), d);
+    expect(tracedTwin(b, b.curves[0]!)?.id).toBe('c2');
+    expect(tracedTwin(b, b.curves[1]!)?.id).toBe('c3');
+    const entries = curveLineEntries(b, IMPERIAL);
+    expect(entries.map((e) => e.ids)).toEqual([['c0', 'c2'], ['c1', 'c3']]);
+    // Along the width the through-thickness curves flip their side, their twins keep theirs; along the thickness, the reverse.
+    const twinSide = d === 'width' ? ['min', 'max'] : ['max', 'min'];
+    expect(entries[0]!.text).toContain(`; traced on the thickness ${twinSide[0]} side too (a compound curve`);
+    expect(entries[1]!.text).toContain(`; traced on the thickness ${twinSide[1]} side too`);
+  });
+  it('the trace as written is preferred over the other diagonal', () => {
+    const c = freeCurve(front('thickness'));
+    const b = leg([c, tracedCurve(c, true)!, tracedCurve(c)!]);
+    expect(tracedTwin(b, b.curves[0]!)?.id).toBe('c2');
   });
 });

@@ -340,10 +340,11 @@ export function curveLineEntries(board: Board, units: Units): { ids: string[]; t
   // printed where the first stands; the part's first such line carries the shop order. A faulted curve keeps its own line.
   let compound = false;
   for (const c of board.curves) {
-    if (skip.has(c) || collapsed.has(c) || squareSpan(c) || curveFaulted(board, c)) continue;
+    if (skip.has(c) || collapsed.has(c) || squareSpan(c) || spanOf(c) || profileFields(c) || curveFaulted(board, c)) continue;
     const twin = tracedTwin(board, c);
     if (!twin || skip.has(twin) || collapsed.has(twin) || curveFaulted(board, twin)) continue;
-    const t = (archFields(c) ?? freeFields(c))!;
+    // The twin's OWN side: on a mirrored leg it is the other diagonal's (`tracedTwin`).
+    const t = (archFields(twin) ?? freeFields(twin))!;
     const order = compound ? '' : ' (a compound curve: saw one face, tape the offcuts back on, saw the other)';
     compound = true;
     collapsed.set(c, { ids: [c.id, twin.id], text: `${curveLine(board, c, units)}; traced on ${edgeName({ dim: c.through, side: t.side })} too${order}` });
