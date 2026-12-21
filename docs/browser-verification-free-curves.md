@@ -11,5 +11,6 @@ apron` (a 30 × 5 × 3/4 board), LEFT in place.
 | 4 | Top view: a fair curve through the offsets; perspective on the cut face: shaded as one surface, no facet lines, lines through the thickness only at the curve's two ends | PASS (the look owed, fu 1147) |
 | 5 | Plans: the part drawn with the curve smooth; the key `A  Free curve, 24" span, offsets 15/16" at 6", 2-1/4" at 12", 1-1/4" at 18"` | PASS |
 | 6 | A Roundover moved to the curved side is refused: `A profile can't follow a free curve yet — keep it off that edge.`; it stays on the width max side | PASS |
+| 7 | (after the shared drop predicate, reloaded) Section → Front at 1": the plane passes through the curve; the two kept end pieces and, flipped, the cut wood read cleanly, no stray caps | PASS |
 
 No console errors.

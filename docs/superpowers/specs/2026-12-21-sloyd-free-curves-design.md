@@ -89,4 +89,4 @@ offsets in the viewport; Generate/Refine authoring one; a fairness check (curvat
 - 18 mutants red (smooth flags, crossing, rebase, loader, snap marks, profile and band faults, caps, the offsets refusal,
   Start and Span, the solver's sign, the parametrisation, shading normals, the knot flag, the copy).
 - 22 mutants red in all (the 18 above; the shared predicate skipped by the decider; its near-equal rule; the chord budget).
-- Full suite: see the round's record in `docs/follow-ups.md` fu 364 (run at the final commit).
+- Full suite at `1cf3164c`: 855 files, 22558 passed + 3 todo; build clean.
