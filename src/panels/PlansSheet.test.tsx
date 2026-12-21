@@ -666,6 +666,11 @@ describe('PlansSheet Hardware table (hardware-from-holes §5, fu 406)', () => {
     expect(views.textContent).toBe('Saved views');
     expect(views.querySelector('input')).toBeDisabled();
     views.remove();
+    // fu 257's Along joints box (unchecked: the viewport's mode starts centre): asserted, then removed, the same way.
+    const along = container.querySelector('.plans-along')!;
+    expect(along.textContent).toBe('Along joints');
+    expect(along.querySelector('input')).not.toBeChecked();
+    along.remove();
     expect(createHash('sha256').update(container.innerHTML).digest('hex')).toBe('ed7e03c1d56070da8c5a1fb5b1d5bb53ac0c44d6f0d8379b1c58fdb1bd55f528');
   });
 });
