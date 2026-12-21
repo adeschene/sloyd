@@ -1482,6 +1482,7 @@ src/
 │   │                     cut the old expression; a COMPOUND one, inv 59, through compoundWedges: both cross faces, each side's polygon on
 │   │                     its own face, a face's min view — else its max — opened when neither exists; fu 472)
 │   │                     a face biscuit slot's HTML note (faceBiscuitNote) under its own face's view when open, else the first view (BB-R9); it opens no view
+│   │                     OPENINGS (fu 1154 (e), opening dimensions spec D1–D7): `DiagramView.openings?` (`DiagramOpening`: box from each min end, three runs per axis), a cut-out's, handhold's or pocket's read only through `cutoutFields`/`handholdFields` (`openingBox`, strictly inside the face) in a view drawing its waste; PartDiagram.tsx `openingLeader` appends one row and one column after every existing leader; no depth (a pocket's stays in its bench line, D3)
 │   ├── nesting.ts        buildNesting, shelf FFD; formatDims (invs 19, 22, 23); packOnto (by-the-piece boards,
 │                         grain locked, largest size opened first) and grainFootprint
 │   ├── materials.ts      custom materials (inv 49): validateCustomMaterial(s), mintMaterialId, MaterialCatalog — Fu 1099 (b): a round tenon's `wedgeMaterial` is a use (parts and Shapes).

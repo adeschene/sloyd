@@ -10360,3 +10360,20 @@ the radius across the switch (1154 (d)). A round floor needs rounded corners; a 
 did), so a square opening had none (its corners now are), and the browser check found Plans listing both square openings as
 "not shown" (the drawing tagged only arc chords; fixed). One surviving mutant was a reader check its segment check already
 covered: removed.
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `f1607f08`, the merged tree identical to the
+branch and `npm run build` run on it before the image (last round's lesson); `index-BiSnwKa1.js` (CSS unchanged), SCHEMA 85;
+sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
+
+## Dimensioned openings on the part diagram (fu 1154 (e), 1150 (f), 1152 (e)) — 2026-12-21
+
+Claude's pick under "Choose another feature-sized follow-up and build it" (spec `2026-12-21-sloyd-opening-dimensions-design.md`,
+D1–D8 Claude's calls). Three rounds had left the same gap: a cut-out, handhold or pocket was drawn on the part diagram but
+located only in the bench line's words (`centred 4" from …`), while a rectangular cut beside it got leaders. Now each opening
+gets one row and one column of leaders, edge to opening, the opening, opening to edge, read only through `cutoutFields` /
+`handholdFields` and appended after every existing leader (a diagram without one is unchanged; a new optional
+`DiagramView.openings`). The oracle in the tests is the drawn waste's own box, on all twelve through/along pairs from both ends.
+Plans stays as it was (residue). Ten mutations, all red. The browser check found the one thing the tests could not: a pocket's
+depth, built as the row's trailing label the way a rectangular cut's is, sat beside the far-edge run and read `2"  1/4" deep` as
+one number; a rectangular cut has no far-edge run, so never met it. The depth stays in the bench line under the figure (D3
+amended). No schema change.
