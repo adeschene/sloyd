@@ -1,6 +1,6 @@
 # Sloyd — handholds (fu 1146 (b), narrowed)
 
-Date: 2026-12-21. Status: BUILT on branch `handholds-1146b` (not merged, not deployed). Claude's pick under "Choose another feature-sized follow-up
+Date: 2026-12-21. Status: DEPLOYED 2026-12-21 (merge `b3fb849f`, `index-CAY0qZkS.js`, no schema change). Claude's pick under "Choose another feature-sized follow-up
 and build it"; every ruling below (H1–H10) is Claude's call under the user's standing "use your best judgement", recorded
 with its reason. The look and the words are owed to the user.
 

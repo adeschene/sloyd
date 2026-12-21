@@ -10220,3 +10220,23 @@ red, 2 equivalent; full suite at `330eec27` 857 files / 22581 + 3 todo; browser 
 
 **MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `5f403873`, `index-CrSxLYy8.js` (CSS
 unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
+
+## Handholds (fu 1146 (b), narrowed) — 2026-12-21
+
+Claude's pick under "Choose another feature-sized follow-up and build it": the inner cut-out fu 364's residue recorded.
+Measured before anything was written: a stadium loop in the middle of a tote end already built exactly (68.4177 in³
+against the exact 68.4110, the chords' shortfall), watertight, kept by the loader, and left the outer edge's roundover and
+band alone. The same four segments with the arcs bowing the other way built a rectangle with two half-round bites, 1.16 in³
+off, with NO fault: so one writer (`handholdCurve`) and one reader (`handholdFields`), pinned by a volume test that the
+flipped winding turns red. The rest was authoring and words: a Handhold row (Slot length and Slot width, since the part's
+own Size fields already say Length and Width), + Add curve ▸ Handhold, a bench line with the shop order (bore each end,
+saw between), a Plans key, "runs into the handhold". The field's own "Must be greater than zero" made a planned width
+refusal unreachable; a mutation survivor showed a dead remedy branch; both removed.
+
+The advisor's close-out asked for H7 measured rather than asserted: a turn is placement (the stored curve untouched); a
+stretch past the opening moves it +δ exactly and one through it is refused; a roundover all round plus a handhold is
+watertight and exact; no other curve's Kind select offers Handhold. All four pinned. Full suite at `9bb62d0b` 859 files /
+22605 + 3 todo; browser 7/7.
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `b3fb849f`, `index-CAY0qZkS.js` (CSS
+unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
