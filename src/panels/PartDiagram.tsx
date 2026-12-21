@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import type { DiagramCut, DiagramView, Span } from '../document/document';
+import type { DiagramCut, DiagramOpening, DiagramView, Span } from '../document/document';
 import { bandOn, fitView, DRAW_WIDTH } from './diagramScale';
 import { labelWidth, labelHeight, packRow, LABEL_ASCENT, LABEL_SIZE } from './diagramLabels';
 
@@ -105,6 +105,13 @@ const stopLeader = (cut: DiagramCut, span: Span): Leader | null =>
   cut.lengthLabel === undefined
     ? null
     : { key: `${cut.id}-stop`, span, before: cut.stopMinLabel, band: cut.lengthLabel, after: cut.stopMaxLabel };
+
+/** An opening's leader along one axis (opening dimensions spec D2, D3): edge to opening, the opening, opening to edge; no depth
+ *  (a pocket's stays in its bench line). */
+const openingLeader = (o: DiagramOpening, axis: 'h' | 'v'): Leader => {
+  const [before, band, after] = axis === 'h' ? o.hLabels : o.vLabels;
+  return { key: `${o.id}-open-${axis}`, span: o[axis], before, band, after };
+};
 
 const present = <T,>(x: T | null): x is T => x !== null;
 
@@ -230,13 +237,18 @@ export function PartDiagram({ view }: { view: DiagramView }) {
   // Position leaders first, in their existing order, so every unstopped
   // diagram draws exactly as before; a stopped cut's stop leader is appended
   // in the OTHER orientation (its stops run along the cut's run axis).
+  // fu 1154 (e) (opening dimensions spec D2, D5): each opening's row and column come AFTER every existing leader, so a
+  // diagram with no opening draws exactly as before and an existing cut keeps its row.
+  const openings = view.openings ?? [];
   const rowLeaders: Leader[] = [
     ...hCuts.map((c) => positionLeader(c, c.h)),
     ...vCuts.map((c) => stopLeader(c, c.h)).filter(present),
+    ...openings.map((o) => openingLeader(o, 'h')),
   ];
   const rawColumns: Leader[] = [
     ...vCuts.map((c) => positionLeader(c, c.v)),
     ...hCuts.map((c) => stopLeader(c, c.v)).filter(present),
+    ...openings.map((o) => openingLeader(o, 'v')),
   ];
   const colLeaders = rawColumns.map((l) => orientColumn(view, l));
   // The left gutter: one COL-wide column per vertical leader, plus a fixed

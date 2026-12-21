@@ -33,8 +33,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 ## Status
 
 - **Production: `f1607f08` (master: merge of `square-corners-1154a`: fu 1154 (a) + (d), square corners on cut-outs and pockets), bundle `index-BiSnwKa1.js`, CSS `index-C6JtDS78.css`, SCHEMA 85** (2026-12-21; `docs/rounds.md`).
-- **Rollback:** NOT free: any earlier build REFUSES every project saved at 85 (nearest `7e42db30`/`19e53851`, `index-DFzVE1bp.js`, schema 84): export first. Each older schema boundary strands more (84 `7e42db30`; from 83, `163fc75f` → `76252d2d` → `2e3986cb` free; 83 `2e3986cb`, 82 `556a142d`, 81 `b3fb849f`, 80 `7138e138`, …): `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1163 from the 2026-12-20/21 rounds). Latest closures: 1154 (a) + (d) (square corners) 2026-12-21, merge `f1607f08`, SCHEMA 85 (residue 1162, review 1163 owed); 1158 (a) + 1152 (d) (rounded pocket floors) 2026-12-21, merge `7e42db30`, SCHEMA 84 (residue 1160, review 1161 owed). Every closure: `docs/rounds.md`.
+- **Rollback:** NOT free: any earlier build REFUSES every project saved at 85 (nearest `7e42db30`/`19e53851`, `index-DFzVE1bp.js`, schema 84): export first. Each older schema boundary strands more: `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1165). Every closure, with its residue and review numbers: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -182,7 +182,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 47. **Exploded is read-only** (`edit()`, `undo`, `redo` are the gate); drawings come from `drawView`.
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles and tenons become geometry; bodies stay CONVEX.**
 49. **A custom material's KIND is in its id**; a document carries exactly the materials it uses (`pruneMaterials`), and their project prices (fu 265, `projectPrices.ts`; per board size by `sameSize`, never a stock id, fu 1136 (a)).
-50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only (the part diagram reads `pinHoles`, fu 1105). A pointed blind hole's cone (or brad spur) is its last piece (`holePieces`); `pointReach` its ONE reach (a twist cone at `pointAngle`, 135°/90°, else 118°, fu 1082); `pointHonoured` decides where a stored point is used. A far-side (exit) counterbore (fu 572, schema 65) is a third piece, role `'exit'`, found by `pieceRole` (`[0]` stays the entry head by design); `exit-blind` is judged before the entry reach test. An OPEN row's hole (fu 331, schema 69) may cross ONE edge of its face: `openNotch` is the ONE predicate; `holeInStock` is unchanged; its air reaches nothing in D4.3 (`notchClipped`, fu 1098). A REAMED row (fu 449, schema 70) carries `taper` (°); `radiusAlong`/`widest`/`coneSilhouettes`/`coneGenerator` its ONE homes; it matches no other joint; entering an end cut, `slideToCut` follows its generator (fu 1099 (e)). A PLUGGED counterbore end (fu 1085) is drawn FILLED in the finished views through ONE decider, `pluggedEnds` (`openPieces`, `airHoles` for guide hits and `stockProbe`, `holeFaults.ts`); the part diagram draws it open; a hole not in the stock draws open; a plug's top is long grain (`crossGrainPlan`, fu 1100 (b), (c)). Heads that MEET (fu 1091) are drawn and snapped as their UNION through ONE decider, `headsMeet` (`holes.ts`); `holePieces` and every judging reader unchanged. A pin's crossing of its socket or mortise (fu 1122) is ONE home, `withCrossings`; Plans and the part diagram read it only through `cavitySpan`, `boreSpan`, `crossingLoops` (fu 1122 D6).
+50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only (`pinHoles`). Each later hole feature's ONE home, in full in `docs/invariants-condensed.md`: a pointed end (`holePieces`, `pointReach`, `pointHonoured`), a far-side counterbore (`pieceRole`, `'exit'`), an open row (`openNotch`, `notchClipped`), a reamed row (`radiusAlong`/`widest`/`coneSilhouettes`/`coneGenerator`), plugged ends (`pluggedEnds`), heads that meet (`headsMeet`), a pin's crossing (`withCrossings`; Plans and the part diagram only through `cavitySpan`, `boreSpan`, `crossingLoops`).
 51. **The section cut is view state with ONE writer (`setSection`)**; caps only from `sectionCaps`; a plug in another wood is its `plugs`, every plug's glue line its `plugLines`, every plug's piece its `plugPieces` (neither in `outline`) (fu 1100 (a), (j)).
 52. **Length ↔ text only through `units/length.ts`, with the document's `Units`**; stored values are inches.
 53. **`curves.ts` makes outlines, `curveFaults` decides**; profiles through `geometryBoard`; `shoulders.ts` the ONE shoulder home; a chamfer's RAMP stop (fu 893) is `CurveSpan.ramp`, set only by `profileSpan` (on a swept run built at a straight stop chord, `stopRampPieces`, read via `stopRamp`, fu 1134 (b)); a LAMB'S TONGUE (fu 1134 (a)) is a ramp with `CurveSpan.tongue`, its scale only `stopScale`; a SPLINE segment (fu 364) is built AS its chords (`LocalSpline`), a Free curve read only by `freeFields`, written only by `freeCurve`; a trace on the next face written only by `tracedCurve` (fu 366); a handhold (an inner loop) written only by `handholdCurve`, read only by `handholdFields` (fu 1146 (b)); a recess (a handhold form with `recess`) becomes geometry only through `recessView` (fu 365); a cut-out (a rounded rectangle; square at radius 0, fu 1154 (a)) written only by `cutoutCurve`, read only by `cutoutFields`, bound by `cutoutFits`, a pocket with `recess` (fu 1150 (c)); a profile round an opening runs `{ around }`, `openingCurve` its ONE predicate, its path's chords never the outer loop (fu 1150 (b)); round a pocket's mouth on its face, above its floor (`past-floor`, fu 1156 (a)); a round floor only through `floorPieces`, faces `cove` (fu 1158 (a)); `outlineDropped` is THE loader drop predicate (`crosses-itself`).
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 22796 tests (3 todo) across 869 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 22870 tests (3 todo) across 873 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -244,7 +244,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1163; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1165; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
