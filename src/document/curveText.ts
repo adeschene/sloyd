@@ -2,7 +2,7 @@ import type { Board, CurveCut, Dimension, ProfileCut, ProfileEnd, ProfileSide } 
 import { formatLength, type Units } from '../units/length';
 import { edgeName, endWord } from './holeText';
 import {
-  archFields, bowFields, cornerFields, curveFaults, freeFields, spanOf, squareSpan, uvDims, type CurveFault,
+  archFields, bowFields, cornerFields, curveFaults, freeFields, spanOf, squareSpan, tracedTwin, uvDims, type CurveFault,
 } from './curves';
 import { endPos, endToEnd, geometryBoard, oneSide, profileAsymmetric, profileFields, profileToFields, runDim, viewProfileFaults, type ProfileFault, type ProfileFields } from './profiles';
 import { faceOutline, sideStretch } from './profilePath';
@@ -335,6 +335,19 @@ export function curveLineEntries(board: Board, units: Units): { ids: string[]; t
         for (const x of four) { done.add(x.c); if (x !== four[0]) skip.add(x.c); }
       }
     }
+  }
+  // fu 366 (compound curves spec C6): a curve and its exact trace on the next face (`tracedTwin`), both unfaulted, are ONE line,
+  // printed where the first stands; the part's first such line carries the shop order. A faulted curve keeps its own line.
+  let compound = false;
+  for (const c of board.curves) {
+    if (skip.has(c) || collapsed.has(c) || squareSpan(c) || curveFaulted(board, c)) continue;
+    const twin = tracedTwin(board, c);
+    if (!twin || skip.has(twin) || collapsed.has(twin) || curveFaulted(board, twin)) continue;
+    const t = (archFields(c) ?? freeFields(c))!;
+    const order = compound ? '' : ' (a compound curve: saw one face, tape the offcuts back on, saw the other)';
+    compound = true;
+    collapsed.set(c, { ids: [c.id, twin.id], text: `${curveLine(board, c, units)}; traced on ${edgeName({ dim: c.through, side: t.side })} too${order}` });
+    skip.add(twin);
   }
   // Q7: curves, then straight profiles (the view's curves, in that order), then swept profiles, each in stored order.
   return [

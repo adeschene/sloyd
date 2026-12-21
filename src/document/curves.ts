@@ -882,6 +882,25 @@ export function freeFields(c: Omit<CurveCut, 'id'>): FreeFields | null {
   return read(0, u, c.vFrom, c.uFrom) ?? read(1, v, c.uFrom, c.vFrom);
 }
 
+/** fu 366 (compound curves spec C1, C3): an Arch's, a Half-round notch's or a Free curve's TRACE on the next face — the same
+ *  curve reflected across the plane where the part's two cross dimensions swap: `through` and the curve's edge dimension trade
+ *  places; `along`, `side`, `from`, `start`, `span` and the rise or the offsets are kept (so the twin meets the curve at the same
+ *  corner, a cabriole's knee). Written through the kinds' own writers; null for any other kind (a Bow or a corner places itself). */
+export function tracedCurve(c: Omit<CurveCut, 'id'>): Omit<CurveCut, 'id'> | null {
+  const next = (along: Dimension): Dimension => uvDims(c.through).find((d) => d !== along)!;
+  const a = archFields(c);
+  if (a) return archCurve({ ...a, through: next(a.along) });
+  const fr = freeFields(c);
+  return fr ? freeCurve({ ...fr, through: next(fr.along) }) : null;
+}
+
+/** The part's curve that is `c`'s trace EXACTLY (`sameCurve`, inv 40's field table), never `c` itself; undefined when none. */
+export function tracedTwin(board: Pick<Board, 'curves'>, c: CurveCut): CurveCut | undefined {
+  const t = tracedCurve(c);
+  if (!t) return undefined;
+  return board.curves.find((x) => x !== c && x.id !== c.id && sameCurve(x, t));
+}
+
 /** An Arch's Free curve (F3): offsets at its quarter stations, 3/4 of its rise, its rise, 3/4 of its rise. */
 const freeOfArch = (a: ArchFields): FreeFields => ({ through: a.through, along: a.along, side: a.side, from: a.from, start: a.start, span: a.span,
   offsets: [{ at: a.start + a.span / 4, depth: 0.75 * a.rise }, { at: a.start + a.span / 2, depth: a.rise }, { at: a.start + (3 * a.span) / 4, depth: 0.75 * a.rise }] });

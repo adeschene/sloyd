@@ -111,6 +111,15 @@ export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, co
   return holeRefusal(board, post);
 }
 
+/** fu 366 (compound curves spec C4): a curve's trace on the next face judged as an Add is — the curve's own faults (no stored
+ *  curve), a hole it would put into the waste, then a profile, band or mortise fault it would ADD; null when it may be added
+ *  (the store's own joint refusal, `addCurves`, still follows). */
+export function traceRefusal(board: Board, trace: Draft, bandTypes: readonly BandType[]): string | null {
+  const after: Board = { ...board, curves: [...board.curves, { ...trace, id: '__trace' }] };
+  return refusalFor(board, null, trace, null, after) ?? profileRefusal(board, after)
+    ?? bandCurveRefusal(board, after, bandTypes) ?? mortiseRefusal(board, after, bandTypes);
+}
+
 /** Stopped chamfers spec C4: an End to end chamfer on a straight side is an Angles chamfer. */
 const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is an Angles chamfer — stop it short of an end, or add it under Angles.';
 /** The refusal for a profile fault an edit would ADD (P12; b1's Q6): THE one home, read by the Profiles row and by Curves
