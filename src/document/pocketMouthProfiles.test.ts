@@ -52,6 +52,13 @@ describe('the faults (spec M1, M2)', () => {
     expect(faults(part(pocket(cutoutCurve(CUT), 'max', 0.25), [prof()]))).toEqual([{ kind: 'past-floor' }]);
     expect(faults(part(pocket(cutoutCurve(CUT), 'max', 0.1875), [prof()]))).toEqual([{ kind: 'past-floor' }]);
   });
+  it('the rule reads the depth DOWN the wall, not the reach across the face (an asymmetric chamfer)', () => {
+    const c = pocket(cutoutCurve(CUT), 'max', 0.375);
+    const wide = prof({ kind: 'chamfer', size: 0.5, depth: 0.125 });
+    expect(faults(part(c, [wide]))).toEqual([]);
+    expect(volume(part(c)) - volume(part(c, [wide]))).toBeCloseTo(volume(part(cutoutCurve(CUT))) - volume(part(cutoutCurve(CUT), [wide])), 9);
+    expect(faults(part(c, [prof({ kind: 'chamfer', size: 0.125, depth: 0.4375 })]))).toEqual([{ kind: 'past-floor' }]);
+  });
   it('a past-floor run builds nothing (the plain pocket\'s wood)', () => {
     const c = pocket(cutoutCurve(CUT), 'max', 0.25);
     expect(volume(part(c, [prof()]))).toBeCloseTo(volume(part(c)), 9);
