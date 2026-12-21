@@ -8,7 +8,7 @@ import { bodyPlanes } from './holes';
 import { toWorld } from './snapPoints';
 import type { Segment } from './cuts';
 import {
-  arcChords, arcPoint, curveOutline, distToSegment, localSegments, spanOf, twiceArea, uvDims, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, type LocalArc, type P2,
+  arcChords, arcPoint, curveOutline, cutoutFields, distToSegment, localSegments, spanOf, twiceArea, uvDims, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, type LocalArc, type P2,
 } from './curves';
 
 type V3 = [number, number, number];
@@ -28,6 +28,9 @@ const ON_CHORD = 1e-7;
 export interface DrawEdge { p: V3; q: V3; path?: { pts: V3[]; at: number[]; k: number }; curve?: string }
 
 const v3 = (p: Segment[0]): V3 => [p.length, p.width, p.thickness];
+/** A model chord an edge may lie on: an arc's (with its fine path's numbers), or (fu 1154 (a)) a square cut-out's side. */
+type Chord = { P: P2; Q: P2; ui: number; vi: number; k: number; curve: string }
+  & ({ line: true } | { arc: LocalArc; n: number; m: number; j: number });
 const memo = new WeakMap<readonly Segment[], readonly DrawEdge[]>();
 
 /** Fine pieces per model chord: the drawing tolerance's count spread over the model's chords, never past 96 per arc. */
@@ -56,12 +59,16 @@ export function curveDrawEdges(board: Board): readonly DrawEdge[] {
   const edges = partGeometry(board).edges;
   const hit = memo.get(edges);
   if (hit) return hit;
-  const chords = board.curves.flatMap((c) => {
+  const chords = board.curves.flatMap((c): Chord[] => {
     const [u, v] = uvDims(c.through);
     const ui = DIMENSION_ORDER.indexOf(u);
     const vi = DIMENSION_ORDER.indexOf(v);
     const k = DIMENSION_ORDER.indexOf(c.through);
-    return localSegments(board, c).flatMap((s) => {
+    // fu 1154 (a) (square corners spec S9): a square cut-out has no arcs, so its four sides carry its tag (straight: no fine
+    // path), or Plans finds nothing of it to key; every other curve's lines are as before (untagged).
+    const square = cutoutFields(c)?.radius === 0;
+    return localSegments(board, c).flatMap((s): Chord[] => {
+      if (square && s.kind === 'line') return [{ line: true as const, P: s.a, Q: s.b, ui, vi, k, curve: c.id }];
       if (s.kind !== 'arc') return [];
       const n = arcChords(s, CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
       const m = perChord(s, n);
@@ -82,6 +89,7 @@ export function curveDrawEdges(board: Board): readonly DrawEdge[] {
       const b: P2 = [q[ch.ui]!, q[ch.vi]!];
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) <= 1e-9) continue;
       if (distToSegment(a, ch.P, ch.Q) > ON_CHORD || distToSegment(b, ch.P, ch.Q) > ON_CHORD) continue;
+      if ('line' in ch) return { p, q, curve: ch.curve };
       const fa = fractionOn(ch.arc, ch.n, ch.j, ch.P, ch.Q, a);
       const fb = fractionOn(ch.arc, ch.n, ch.j, ch.P, ch.Q, b);
       const lo = Math.min(fa, fb);

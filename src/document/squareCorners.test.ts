@@ -13,6 +13,8 @@ import { openingCurve, openingWord } from './profilePath';
 import { IMPERIAL } from '../units/length';
 import { unmatchedEdges } from './featuredJointFixtures';
 import { PROFILE_REFUSAL, profileRefusal } from '../panels/curveRefusal';
+import { curveDrawEdges } from './curveDrawing';
+import { buildDiagrams } from './diagram';
 
 // fu 1154 (a) (square corners spec): a 4" x 2" opening with SQUARE corners, centred on a 16 x 6 x 3/4 part.
 const F: CutoutFields = { through: 'thickness', along: 'length', from: 'min', side: 'min', at: 8, inset: 3, length: 4, width: 2, radius: 0 };
@@ -119,6 +121,25 @@ describe('geometry, holes, snaps, stretch (spec S9)', () => {
     const q = stretchPlan(docOf(part(cutoutCurve(F))), ['e'], 0, 20, 12);
     if (!q || 'refused' in q) throw new Error(JSON.stringify(q));
     expect(cutoutFields((q.doc.boards[0] as Board).curves[0]!)).toEqual(F);
+  });
+});
+
+describe('drawings (spec S9; found in the browser check: Plans listed a square one as not shown)', () => {
+  it('a square cut-out\'s four sides carry its tag on both faces; a pocket\'s at its mouth and its floor; no fine path', () => {
+    const tagged = (b: Board) => curveDrawEdges(b).filter((e) => e.curve === 'h');
+    const cut = tagged(part(cutoutCurve(F)));
+    expect(cut.length).toBe(8);
+    expect(cut.every((e) => e.path === undefined)).toBe(true);
+    expect([...new Set(cut.map((e) => e.p[2]))].sort()).toEqual([0, 0.75]);
+    expect([...new Set(tagged(part(pocket())).map((e) => e.p[2]))].sort()).toEqual([0.5, 0.75]);
+    // A plain four-line loop not in the writer's form is untagged, as every other curve's lines.
+    const c = cutoutCurve(F);
+    const rolled = { ...c, start: c.segments[0]!.to, segments: [...c.segments.slice(1), { type: 'line', to: c.segments[0]!.to }] } as Omit<CurveCut, 'id'>;
+    expect(tagged(part(rolled))).toEqual([]);
+  });
+  it('the part diagram draws a square cut-out in the min view and a pocket in its own face\'s', () => {
+    expect(buildDiagrams(part(cutoutCurve(F)), IMPERIAL).filter((v) => v.curves.length > 0).map((v) => `${v.face}|${v.from}`)).toEqual(['thickness|min']);
+    expect(buildDiagrams(part(pocket()), IMPERIAL).filter((v) => v.curves.length > 0).map((v) => `${v.face}|${v.from}`)).toEqual(['thickness|max']);
   });
 });
 
