@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import workbenchRaw from '../../document/fixtures/simple-workbench.sloyd?raw';
 import { EXPLODE_INNER, explodeOffsets } from '../../document/explode';
-import { housings } from '../../document/housings';
+import { housedDirections, housings, type WayOut } from '../../document/housings';
 import { flatDocument, worldParts } from '../../document/tree';
 import { groupItems, setMirrored, turnInstance } from '../../document/treeOps';
 import { migrateDocument } from '../../document/document';
@@ -134,6 +134,34 @@ describe('hand-cut housings', () => {
     noOverlap(d);
     const o = moves(d, 'L');
     expect([o['L'], o['R'], o['T'], o['B']]).toEqual([[-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, -1, 0]]);
+  });
+});
+
+describe('X6: which way out a part takes', () => {
+  const [L, R, U, F]: WayOut[] = [{ k: 0, sign: -1 }, { k: 0, sign: 1 }, { k: 1, sign: 1 }, { k: 2, sign: 1 }];
+  const none = () => false;
+  it('one way out speaks first, and a housing it serves adds nothing though that housing\'s own furthest is another', () => {
+    expect(housedDirections([{ ways: [L!, F!], away: [-2, 0, 9] }, { ways: [L!], away: [-2, 0, 0] }], none)).toEqual([L]);
+  });
+  it('a named joint\'s direction serves a housing the same way', () => {
+    const its = [{ ways: [L!, F!], away: [-2, 0, 9] }];
+    expect(housedDirections(its, none)).toEqual([F]);
+    expect(housedDirections(its, (w) => w.k === 0 && w.sign === -1)).toEqual([]);
+  });
+  it('of several ways open in every housing, the one furthest from the partners; with none, each its own furthest', () => {
+    expect(housedDirections([{ ways: [L!, U!, F!], away: [-1, 5, 1] }, { ways: [L!, U!, F!], away: [-1, 5, 1] }], none)).toEqual([U]);
+    expect(housedDirections([{ ways: [L!, F!], away: [-1, 0, 5] }, { ways: [R!, U!], away: [1, 5, 0] }], none)).toEqual([F, U]);
+  });
+  it('a rabbeted back on ONE side: it leaves sideways, the way it stands furthest from that side, and the side the other way', () => {
+    const d = carve(design(['Side', [0, 0, 0], [0.75, 72, 11.25]], ['Back', [0.375, 0, 0], [31, 72, 0.25]]), 'Side', [0.375, 0, 0], [0.75, 72, 0.25]);
+    noOverlap(d);
+    expect(housings(worldParts(d), none)[0]!.ways).toHaveLength(2);
+    expect(moves(d, 'Side')).toEqual({ Side: [-1, 0, 0], Back: [1, 0, 0] });
+  });
+  it('a strip in a step, level with it every way: the way its centre stands off most', () => {
+    const d = carve(design(['Step', [0, 0, 0], [10, 2, 2]], ['Strip', [0, 1, 0.5], [10, 1, 1.5]]), 'Step', [0, 1, 0.5], [10, 2, 2]);
+    noOverlap(d);
+    expect(housings(worldParts(d), none)).toEqual([{ a: 0, b: 1, ways: [{ k: 1, sign: -1 }] }]);
   });
 });
 

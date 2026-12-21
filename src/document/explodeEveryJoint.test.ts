@@ -82,6 +82,18 @@ describe('X2, X3: a carcase with butted shelves', () => {
   });
 });
 
+describe('X3: one cam-locked end', () => {
+  it('the shelf backs off the side it is locked to, the side off the shelf', () => {
+    const c = carcass();
+    let doc: SloydDocument = { ...c.doc, boards: c.doc.boards.filter((b) => b.id !== 'right') };
+    const p = ok(camJointPlan(doc, ['shelf', 'left'], null, null));
+    doc = mapWorld(doc, (w) => w.map((b) => { const e = p.writes.find((x) => x.id === b.id); return e ? { ...b, holes: e.holes } : b; }));
+    const m = moves(doc);
+    near(m['Shelf']!, [1, 0, 0]);
+    near(m['Left side']!, [-1, 0, 0]);
+  });
+});
+
 describe('X4: a pin adds nothing', () => {
   it('a pinned box-jointed drawer comes apart exactly as the unpinned one', () => {
     const d = boxJointedDrawer();
