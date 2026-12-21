@@ -567,7 +567,9 @@ interface SweptWaste {
   ramp: StopRamp | null;
   /** Per station (`stations`' order): its inward normal when it is a b2 stop, else null; and the section's points. */
   stopAt: (P2 | null)[];
-  /** Whether the path's START and END (`path.ends`' two, by position) are b2 stops: the first and last chords' ends there. */
+  /** Whether the path's START and END (`path.ends`' two, by position) are b2 stops: the first and last chords' ends there.
+   *  At a non-stop end the value cannot be observed (a through end's cap is off the part, a B1 station's inside its cutter's
+   *  air; measured, sweptRamps.test.ts); it is positional by construction, never read off `stopAt`. */
   endStops: [boolean, boolean];
   pts: P2[];
 }

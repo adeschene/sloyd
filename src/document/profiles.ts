@@ -779,9 +779,10 @@ export function profileView<T extends Pick<Board, Dimension | 'curves'> & { prof
   if (hit) return hit as T;
   const dims = b as T & { profiles: readonly ProfileCut[] };
   const asCurve = (p: ProfileCut, fallback: boolean): ViewCurve => {
-    // fu 893 (D3): a swept-shaped stop that falls back builds the router's run-out, never a ramp (`ramp-swept` on its shape;
-    // fu 1134 (b), swept ramps spec S6: kept, as the fallen-back row still carries the swept judgement's fault).
-    const span = profileSpan(dims, fallback && p.runout !== undefined ? { ...p, runout: undefined } : p);
+    // fu 893 (D3): a swept-shaped stop that falls back builds the router's run-out where its row carries `ramp-swept` (a stop on
+    // an arc chord: `stopOnArc`, the fault's own test); fu 1134 (b), swept ramps spec S6: with both stops on straight chords
+    // there is no such fault, and the straight build's ramp is exact, so it builds.
+    const span = profileSpan(dims, fallback && p.runout !== undefined && stopOnArc(dims, p) ? { ...p, runout: undefined } : p);
     const c: ViewCurve = { ...profileAsCurve(p), ...(span ? { span } : {}) };
     viewSources.set(c, { board: dims, profile: p, straight: true, fallback });
     return c;

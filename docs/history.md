@@ -10166,8 +10166,12 @@ L²/2R, which measures 0.04" for a 1/2" ramp on a 3" radius. No schema change.
 
 Two findings came out of the work:
 
-- The test suite's existing D3 pin overturned the first S6. That draft built the ramp on a fallen-back stop. But the fallen-back
-  row still carries the swept fault, so it would have built a ramp while saying it needs a straight edge. S6 now keeps the
-  router's run-out.
+- S6 changed twice. The first draft built the ramp on every fallen-back stop. The existing D3 pin overturned it: its fixture's
+  stop sits on a corner arc, so the row carries the swept fault and would have built a ramp while saying it needs a straight
+  edge. The second draft then stripped the ramp on every fallback, which went too far. The advisor's close-out asked about a
+  notch mid-run: such a run falls back with both stops straight and no fault, so the row showed Ramp, gave no reason, and built
+  the router's run-out. The strip now uses the fault's own test, `stopOnArc`.
 - Mutation found that no test had a stop moved onto the arch by the BUILT path's end-chord zone while the judged path kept it
-  straight. A stop 0.01" short of the arch now pins it. 13 mutants, all red.
+  straight. A stop 0.01" short of the arch now pins it. The positional `endStops` fix has
+  no red test, and none is possible: a wrong value at a non-stop end can't be observed. A through end's cap lies off the part,
+  and a B1 station's lies inside its cutter's air (no difference in 20,000 points). 15 mutants red, those two survive by design.

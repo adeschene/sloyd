@@ -2045,7 +2045,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (a through end rounding a corner arc) keeps the router's run-out. A stop whose chord is an ARC on the judged OR the built path
     (`PathEnd.onArc`, set only by `stopEnd`) is the AUTHORING fault `ramp-swept` (decided on the shape in `profileFaults`, never
     in a straight or phase-1 judgement, so a ramp never changes a stop's fallback; a stored one is noted, that swept stop builds
-    the router's, and a fallen-back one's view span carries no ramp). `runout` is in `PROFILE_FIELDS` (inv 40) and `curveValues` appends `,ramp:L`.
+    the router's, and a fallen-back one's view span carries no ramp; a fallen-back run with both stops straight carries it,
+    since a2's straight ramp is exact there). `runout` is in `PROFILE_FIELDS` (inv 40) and `curveValues` appends `,ramp:L`.
     **A LAMB'S TONGUE (fu 1134 (a), schema 80, spec `2026-12-20-sloyd-lambs-tongue-design.md`) is `runout: 'tongue'`, carried by
     `profileSpan` as `CurveSpan.ramp` (L = 3 × the larger leg) WITH `CurveSpan.tongue: true`;** every ramp reader reads it as a ramp of
     that length, and only the shape asks `tongue`: `stopScale` is the ONE home of a hand stop's scale (the ramp's 1 − u, the

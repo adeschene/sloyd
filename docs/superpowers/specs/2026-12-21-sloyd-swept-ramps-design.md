@@ -30,10 +30,13 @@ a table top's corner, or on the straight part of an arched apron, cannot have ha
   tests (`sweptWasteMeets`, `sweptWasteMeetsBox`) run each stop's line out by max(BEARING + reach, L).
 - **S5. Shading.** `stopRunoutNormals` takes the stop's ramp: a tongue's named faces read the true surface's normal in the
   frame (T4's formula with x, s from the frame); a ramp's faces are plain cuts (flat), as on a straight run.
-- **S6. A fallen-back stop keeps the router (fu 893 D3 unchanged).** A swept-shaped stop that falls back to straight (Q10)
-  builds the router's run-out, never a ramp. *Why:* the first draft built the ramp there (a straight build, where a ramp is
-  exact), but `profilesFinal.test.ts`' D3 pin showed the fallen-back row still carries the swept judgement's
-  `ramp-swept` (its stop on an arc): it would have built a ramp while saying it needs a straight edge. fu 1134 (f) stays.
+- **S6. A fallen-back stop builds its ramp unless a stop is on an arc.** A swept-shaped stopped run that falls back to its
+  straight build (Q10) carries the ramp when both stops sit on straight chords (no `ramp-swept`; a2's straight ramp is exact
+  there), and builds the router's run-out when a stop is on an arc chord (its row carries `ramp-swept`: fu 893's D3, kept).
+  *Why:* the first draft built the ramp on every fallback; the D3 pin (`tightStop`, a stop on a corner arc) showed a row that
+  says the ramp needs a straight edge while building one. Stripping on every fallback (the second draft) was too broad: a
+  notch mid-run falls back with both stops straight and NO fault, so the row showed Ramp, said nothing, and built the router's
+  (found at the advisor's close-out, pinned in `sweptRamps.test.ts` S6). The strip reads the fault's own test, `stopOnArc`.
 - **S7. Words** (owed to a copy review, fu 1145): a two-side run's bench line ends `(stopped, ramped)` / `(stopped, lamb's
   tongue)` as a one-side run's does (it said `(stopped)` whatever the stops); a swept key `, stopped, ramped` /
   `, stopped, lamb's tongue` (it said `, stopped`). The fault: `has a ramp stop on a curve, which needs a straight edge`
@@ -46,5 +49,6 @@ a table top's corner, or on the straight part of an arched apron, cannot have ha
 
 ## 3. Non-goals (fu 1144)
 
-(a) A ramp or tongue that follows a curved edge. (b) A ramp at a B1 station. (c) A fallen-back swept stop's ramp (1134 (f), S6).
+(a) A ramp or tongue that follows a curved edge. (b) A ramp at a B1 station. (c) A fallen-back swept stop with a stop on an arc keeps the router's while its row shows Ramp (1134 (f), S6; its row
+carries the fault).
 Not here either: a typed ramp length (1134 (c)), a different stop at each end (1134 (d)).

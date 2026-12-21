@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
+import { cornerCurve } from './curves';
 import { boardBodies, type Body } from './bodies';
-import { canonicalRun, geometryBoard, profileFaults } from './profiles';
+import { canonicalRun, geometryBoard, profileFaults, stopFallsBack } from './profiles';
 import { isSwept, profilePath } from './profilePath';
 import { sweptAirTester, sweptWasteMeetsBox } from './sweep';
 import { sweptLine } from './curveText';
@@ -103,6 +104,33 @@ describe('S1: the built path is judged too', () => {
   });
 });
 
+describe('S6: a fallen-back stop', () => {
+  // A 36 × 20 top with a 0.4" notch in its width-min side at 14" (tighter than a 3/8" chamfer's bearing): a stopped chamfer
+  // along that side is swept-shaped, too tight as swept, and falls back to its straight build (Q10).
+  const notch = { id: 'n', through: 'thickness' as const, uFrom: 'min' as const, vFrom: 'min' as const, start: [14, 0] as [number, number],
+    segments: [{ type: 'arc' as const, to: [14.4, 0] as [number, number], side: 'left' as const, rise: 0.2 }, { type: 'line' as const, to: [14, 0] as [number, number] }] };
+  const notched = (lo: number, hi: number, runout: 'ramp' | 'tongue') => {
+    const p: ProfileCut = { id: 's', face: 'max', kind: 'chamfer', size: 0.375, facing: 'face', runout,
+      run: { start: { side: { across: 'width', from: 'min' }, from: 'min', at: lo }, end: { side: { across: 'width', from: 'min' }, from: 'min', at: hi } } };
+    return { b: createBoard({ id: 't', name: 'T', length: 36, width: 20, thickness: T, curves: [notch], profiles: [p] }), p };
+  };
+  const span = (b: Board) => (geometryBoard(b).curves.find((c) => c.id === 's') as ViewCurve).span;
+  it('both stops on straight chords: no ramp fault, and the straight build carries the ramp (the row says what is built)', () => {
+    for (const [kind, L] of [['ramp', 0.75], ['tongue', 1.125]] as const) {
+      const { b, p } = notched(5, 25, kind);
+      expect(stopFallsBack(b, p)).toBe(true);
+      expect(profileFaults(b, p).map((f) => f.kind)).toEqual(['too-tight']);
+      expect(span(b)).toEqual({ lo: 5, hi: 25, stopLo: true, stopHi: true, ramp: L, ...(kind === 'tongue' ? { tongue: true } : {}) });
+    }
+  });
+  it('a stop on the notch\'s arc: the fault, and the router\'s run-out (fu 893 D3)', () => {
+    const { b, p } = notched(5, 14.2, 'ramp');
+    expect(stopFallsBack(b, p)).toBe(true);
+    expect(profileFaults(b, p).map((f) => f.kind)).toEqual(['too-tight', 'ramp-swept']);
+    expect(span(b)).toEqual({ lo: 5, hi: 14.2, stopLo: true, stopHi: true });
+  });
+});
+
 describe('S3, S4: the bodies and the probes against the definition', () => {
   for (const [name, make, stops] of [['the two-side top', top, TOP_STOPS], ['the arched apron', arch, ARCH_STOPS]] as const) {
     for (const kind of ['ramp', 'tongue'] as const) {
@@ -164,6 +192,69 @@ describe('S3: the frame form equals a2\'s on a straight side', () => {
           expect(pl.d).toBeCloseTo(a2[i]!.planes[j]!.d, 12);
         });
       });
+    }
+  });
+});
+
+describe('S4: a run with one through end and one ramped stop (endStops by position, not by station)', () => {
+  // The arched apron, its arched side from the length-min end THROUGH to a Stop at 29": one stop, at the path's END. The
+  // through end's band is the routed one's; the stop's ramp is the definition.
+  const run = canonicalRun({ length: 30, width: 5, thickness: T }, 'max', { start: { side: { across: 'width', from: 'min' }, through: 'min' }, end: { side: { across: 'width', from: 'min' }, from: 'max', at: 1 } });
+  const make = (runout?: 'ramp' | 'tongue'): Board => ({ ...apronArch, profiles: [chamfer(run, runout)] });
+  it('the fixture: swept, ends [through, stop], no fault', () => {
+    const b = make('ramp');
+    expect(isSwept(b, b.profiles[0]!)).toBe(true);
+    expect(profilePath(b, b.profiles[0]!, { build: true })!.ends!.map((e) => e.kind)).toEqual(['through', 'stop']);
+    expect(profileFaults(b, b.profiles[0]!)).toEqual([]);
+  });
+  for (const kind of ['ramp', 'tongue'] as const) {
+    it(`${kind}: the stop is the definition, the through end is the routed run's`, () => {
+      const b = make(kind), routed = make();
+      const view = geometryBoard(b), rv = geometryBoard(routed);
+      const air = sweptAirTester(view, view.profiles[0]!), rair = sweptAirTester(rv, rv.profiles[0]!);
+      const bodies = boardBodies(b), rbodies = boardBodies(routed);
+      const L = kind === 'tongue' ? 0.75 : 0.5, tol = kind === 'tongue' ? 0.01 : 1e-6;
+      let asked = 0;
+      for (const p of samples(ARCH_STOPS[1]!, 700, L)) {
+        if (!inStock(b, p)) continue;
+        const [waste, margin] = definition(ARCH_STOPS[1]!, p, kind);
+        if (margin < tol) continue;
+        asked += 1;
+        expect(isWood(bodies, p), `bodies at ${p}`).toBe(!waste);
+        expect(air(p), `air at ${p}`).toBe(waste);
+      }
+      expect(asked).toBeGreaterThan(400);
+      for (let i = 0; i < 400; i += 1) {
+        const [a, c, d] = r3(i + 1);
+        const p: V3 = [0.001 + a * 1.5, 0.001 + c * 0.5, T - d * 0.4];
+        expect(air(p), `through-end air at ${p}`).toBe(rair(p));
+        expect(isWood(bodies, p), `through-end bodies at ${p}`).toBe(isWood(rbodies, p));
+      }
+    });
+  }
+});
+
+describe('S2, S4: a B1 station beside a ramped stop keeps the router\'s run-out', () => {
+  // A 36 × 20 top with 2" corners: a chamfer from the width-min side's through end, rounding the corner arc (a B1 station),
+  // to a Stop at 30". Near the station the ramped run's air and bodies are the routed run's, point for point.
+  // `SweptWaste.endStops` at a NON-stop end cannot be observed (measured 2026-12-21: a through end's cap lies off the part,
+  // a B1 station's inside its cutter's air), so a mutant setting it true there survives; it is positional by construction.
+  const corners = (['min', 'max'] as const).flatMap((u) => (['min', 'max'] as const).map((v) => ({ id: `c${u}${v}`, ...cornerCurve({ through: 'thickness', uFrom: u, vFrom: v, radius: 2 }) })));
+  const mk = (runout?: 'ramp' | 'tongue'): Board => createBoard({ id: 't', name: 'T', length: 36, width: 20, thickness: T, curves: corners,
+    profiles: [chamfer({ start: { side: { across: 'width', from: 'min' }, through: 'min' }, end: { side: { across: 'width', from: 'min' }, from: 'min', at: 30 } }, runout)] });
+  it('ends [station, stop], no fault; near the station ramp = tongue = routed', () => {
+    const r = mk(), rv = geometryBoard(r), rair = sweptAirTester(rv, rv.profiles[0]!), rb = boardBodies(r);
+    for (const k of ['ramp', 'tongue'] as const) {
+      const b = mk(k);
+      expect(profilePath(b, b.profiles[0]!, { build: true })!.ends!.map((e) => e.kind)).toEqual(['station', 'stop']);
+      expect(profileFaults(b, b.profiles[0]!)).toEqual([]);
+      const v = geometryBoard(b), air = sweptAirTester(v, v.profiles[0]!), bb = boardBodies(b);
+      for (let i = 0; i < 600; i += 1) {
+        const [a, c, d] = r3(i + 1);
+        const p: V3 = [a * 4, c * 4, T - d * 0.4];
+        expect(air(p), `air at ${p}`).toBe(rair(p));
+        expect(isWood(bb, p), `bodies at ${p}`).toBe(isWood(rb, p));
+      }
     }
   });
 });
