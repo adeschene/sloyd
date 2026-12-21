@@ -7,7 +7,9 @@ import { fromWorld, toWorld } from './snapPoints';
 import { partBounds } from './worldBounds';
 import { partAxis } from './legSockets';
 import { sectionCaps } from './section';
-import { mapWorld, postureRefusal } from './treeEdit';
+import { mapWorld, postureRefusal, writeBackFlat } from './treeEdit';
+import { linksToShapes } from './linksToShapes';
+import { flatDocument } from './document';
 import { leanNote } from './featureKeys';
 import { offAxisWords } from './offAxisText';
 import type { Board, SloydDocument } from './types';
@@ -86,6 +88,9 @@ describe('a level part at an angle in plan (fu 475, spec D1-D7)', () => {
     expect(Math.max(...zs) - Math.min(...zs)).toBeCloseTo(2 / C, 9);
     const ys = pts.map((p) => p[1]);
     near([Math.min(...ys), Math.max(...ys)], [5, 6]);
+    // The same part at another angle is another cap, though nothing else about it moved (the cap cache's key).
+    const other = sectionCaps(rail({ swing: S / 2 }), { axis: 'side', at: 22, flip: false })!.pieces.flat().map((p) => p[2]);
+    expect(Math.max(...other) - Math.min(...other)).toBeCloseTo(2 * Math.hypot(1, S / 2), 9);
   });
 });
 
@@ -123,6 +128,33 @@ describe('storing it (schema 86)', () => {
     expect(worldParts(next)[0]!.swing).toBe(0.25);
     expect((next.definitions[0]!.boards[0] as Board).swing).toBe(-0.25);
     near(worldParts(next)[0]!.position, worldParts(doc)[0]!.position);
+  });
+});
+
+describe('writers that rebuild a part keep it', () => {
+  it('linking parts by role leaves each its own angle', () => {
+    const doc = docWith(rail({ id: 'a', name: 'A' }), rail({ id: 'b', name: 'B', position: [0, 9, 0], swing: -S }));
+    const out = linksToShapes(doc, new Map([[doc.boards[0]!, 'x'], [doc.boards[1]!, 'x']]));
+    expect(out.shapes).toHaveLength(1);
+    expect(worldParts(out).map((b) => b.swing)).toEqual([S, -S]);
+  });
+  it('writing a whole flat result back leaves linked parts theirs', () => {
+    const { swing: _s, ...plain } = rail();
+    const { id: _i, name: _n, position: _p, rotation: _r, ...fields } = plain;
+    const doc = migrateDocument(JSON.parse(JSON.stringify({ ...createDocument(), shapes: [{ id: 's', ...fields }], boards: [
+      { id: 'a', name: 'A', position: [0, 0, 0], rotation: 0, shape: 's', swing: S },
+      { id: 'b', name: 'B', position: [0, 9, 0], rotation: 0, shape: 's', swing: -S }] })));
+    const flat = flatDocument(doc).boards as Board[];
+    const out = writeBackFlat(doc, flat, flat.map((b) => ({ ...b, length: 20 })));
+    expect(out.shapes).toHaveLength(1);
+    expect(worldParts(out).map((b) => [b.length, b.swing])).toEqual([[20, S], [20, -S]]);
+  });
+  it('two placements whose parts differ only in the angle stop sharing a definition', () => {
+    const at = (id: string, x: number) => ({ id, name: id, definition: 'd', position: [x, 0, 0], rotation: 0 });
+    const doc = { ...createDocument(), definitions: [{ id: 'd', boards: [rail()], instances: [], hardware: [] }], instances: [at('i', 0), at('j', 60)] } as unknown as SloydDocument;
+    const flat = flatDocument(doc).boards as Board[];
+    const out = writeBackFlat(doc, flat, flat.map((b, k) => (k === 1 ? { ...b, swing: -S } : b)));
+    expect(worldParts(out).map((b) => b.swing)).toEqual([S, -S]);
   });
 });
 

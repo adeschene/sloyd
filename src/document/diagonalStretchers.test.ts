@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, flatDocument, worldParts } from './document';
 import { checkDesign } from './designCheck';
+import { boardCenter } from './geometry';
 import { degreesOf } from './lean';
 import { defaultHeight, refitPlan, rungLine, stretcherEnds, stretcherOf, stretcherPlan } from './stretchers';
 import { STRETCHER_NOT_SQUARE } from './stretcherText';
@@ -102,6 +103,23 @@ describe('Fit again on a diagonal (spec D8a)', () => {
     const before = part(doc, id);
     const patch = refit(doc, id).plan.rungs[0]!.patch;
     expect(patch).toMatchObject({ length: before.length, position: before.position, rotation: before.rotation, swing: before.swing });
+  });
+  it('bores a typed depth exact, and moves the rung toward the end that stops short', () => {
+    const { doc, id } = add(table(), 'A', 'D');
+    const ends = (d: SloydDocument) => stretcherEnds(worldParts(d), part(d, id))!.map((e) => e.depth);
+    const [d0, d1] = ends(doc);
+    const typed = mapWorld(doc, (w) => w.map((b) => (b.id === id ? { ...b, tenons: b.tenons!.map((t) => (t.end === 'min' ? { ...t, depth: 0.75 } : t)) } : b)));
+    const next = refit(typed, id).doc;
+    expect(d0).toBeGreaterThan(0.8);
+    expect(ends(next)[0]).toBeCloseTo(0.75, 9);
+    // The untyped end takes its share of the length's 1/16 in rounding, and no more.
+    expect(Math.abs(ends(next)[1]! - d1!)).toBeLessThanOrEqual(1 / 32 + 1e-9);
+    expect(stretcherOf(worldParts(next), part(next, id))!.seated).toBe(true);
+    // The rung's middle, along its own line: half the difference of the two tips further from the min end's leg.
+    const mid = (d: SloydDocument) => boardCenter(part(d, id));
+    const [a, b] = [mid(doc), mid(next)];
+    expect(Math.hypot(b[0] - a[0], b[2] - a[2])).toBeGreaterThan(0.05);
+    expect((b[2] - a[2]) / (b[0] - a[0])).toBeCloseTo(22.25 / 46.25, 6);
   });
   it('follows a leg to a new angle, and back to square', () => {
     const doc0: SloydDocument = { ...createDocument(), boards: [leg('A', 0, 0), leg('D', 40, 0)] };
