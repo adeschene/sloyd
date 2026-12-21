@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `163fc75f` (master: merge of `pocket-mouth-profiles`: fu 1156 (a) + 1152 (d) narrowed, profiles round a pocket's mouth), bundle `index-TQ9K7LMj.js`, CSS `index-C6JtDS78.css`, SCHEMA 83** (2026-12-21; `docs/rounds.md`).
 - **Rollback:** to `76252d2d` (`index-CrIrMzjE.js`) free (no schema change; a run round a pocket loads there faulted, the pocket kept), and on to `2e3986cb` (`index-srb7JnoK.js`) free (it refuses a project holding a run round an opening: content-keyed). Past it NOT free: any earlier build REFUSES every project saved at 83 (nearest `556a142d`, `index-Uypgx0J2.js`, schema 82): export first. Each older schema boundary strands more (82 `556a142d`, 81 `b3fb849f`, 80 `7138e138`, 79 `fca476db`, …): `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. BUILT, not merged: `pocket-floors` (fu 1158 (a), round pocket floors, SCHEMA 84: rollback past it NOT free). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1159 from the 2026-12-20/21 rounds). Latest closures: 1156 (a) + 1152 (d) narrowed (profiles round a pocket's mouth) 2026-12-21, merge `163fc75f`, no schema change (residue 1158, review 1159 owed); 1150 (b) narrowed (profiles round an opening) 2026-12-21, merge `76252d2d`, no schema change (residue 1156, review 1157 owed). Every closure: `docs/rounds.md`.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1159 from the 2026-12-20/21 rounds). Latest closures: 1156 (a) + 1152 (d) narrowed (profiles round a pocket's mouth) 2026-12-21, merge `163fc75f`, no schema change (residue 1158, review 1159 owed); 1150 (b) narrowed (profiles round an opening) 2026-12-21, merge `76252d2d`, no schema change (residue 1156, review 1157 owed). Every closure: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 22792 tests (3 todo) across 869 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 22796 tests (3 todo) across 869 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import type { Board, CurveCut, ProfileCut } from '../document/document';
-import { cutoutCurve } from '../document/curves';
+import { cutoutCurve, curveFaults, handholdCurve } from '../document/curves';
 import { Properties } from './Properties';
 
 // fu 1158 (a) (pocket floors spec F10): a recess's row has a Floor radius; 0 is flat (no key), past its bound refused.
@@ -19,9 +19,9 @@ const open = (c: CurveCut, profiles: ProfileCut[] = []) => {
   render(<Properties />);
 };
 const recess = () => (useStore.getState().doc.boards[0] as Board).curves[0]!.recess;
-const type = async (text: string) => {
+const type = async (text: string, label = 'Floor radius') => {
   const user = userEvent.setup();
-  const input = screen.getByLabelText('Floor radius');
+  const input = screen.getByLabelText(label);
   await user.clear(input);
   await user.type(input, `${text}{Enter}`);
 };
@@ -48,5 +48,42 @@ describe('the Floor radius field', () => {
     expect(recess()).toEqual({ face: 'max', depth: 0.5 });
     await type('3/16');
     expect(recess()).toEqual({ face: 'max', depth: 0.5, floor: 0.1875 });
+  });
+});
+
+describe('every writer refuses a floor the edit would make too big (spec F2), and stores nothing', () => {
+  const REFUSED = /^The round floor would be deeper than the recess or tighter than its (ends|corners) — reduce the Floor radius first\.$/;
+  const curve = () => (useStore.getState().doc.boards[0] as Board).curves[0]!;
+  const finger = (): CurveCut => ({
+    ...handholdCurve({ through: 'thickness', along: 'length', from: 'min', side: 'min', at: 8, inset: 3, length: 4, width: 1 })!,
+    id: 'h', recess: { face: 'max', depth: 0.5, floor: 0.5 },
+  });
+  it('Depth shallower than the floor radius', async () => {
+    open(pocket({ face: 'max', depth: 0.5, floor: 0.25 }));
+    const was = curve();
+    await type('1/8', 'Depth');
+    expect(screen.getByText(REFUSED)).toBeTruthy();
+    expect(curve()).toEqual(was);
+  });
+  it("a pocket's Corner radius tighter than the floor", async () => {
+    open(pocket({ face: 'max', depth: 0.5, floor: 0.5 }));
+    const was = curve();
+    await type('1/4', 'Corner radius');
+    expect(screen.getByText(REFUSED)).toBeTruthy();
+    expect(curve()).toEqual(was);
+  });
+  it("a finger pull's Slot width narrower than twice the floor", async () => {
+    open(finger());
+    const was = curve();
+    await type('3/4', 'Slot width');
+    expect(screen.getByText(REFUSED)).toBeTruthy();
+    expect(curve()).toEqual(was);
+  });
+  it("a finger pull's Ends turned to Rounded corners (the bound becomes the corner radius)", async () => {
+    open(finger());
+    const was = curve();
+    await userEvent.setup().selectOptions(screen.getByLabelText('Ends'), 'Rounded corners');
+    expect(screen.getByText(REFUSED)).toBeTruthy();
+    expect(curve()).toEqual(was);
   });
 });

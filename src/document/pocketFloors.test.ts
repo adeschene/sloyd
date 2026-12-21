@@ -175,11 +175,13 @@ describe('the drawings take a round floor (dev check 2026-12-21: Plans threw)', 
   // A cove's suppressed seams are not a profile's joins: profileSilhouettes read one and found no profile (a null .curve).
   const floored = (profiles: Board['profiles'] = []) => createBoard({ id: 'e', name: 'P', length: 16, width: 6, thickness: T,
     curves: [{ ...rec(cutoutCurve({ ...cut(4, 2, 0.25), at: 11 })!, 'max', 0.5, 0.25), id: 'h' }, { ...rec(handholdCurve({ ...hold(4, 1), at: 4 })!, 'max', 0.5, 0.5), id: 'g' }], profiles });
-  it('every view draws, plain and sectioned, with no profile and with a mouth profile', () => {
+  it('every view draws, plain, with hidden lines and sectioned through the pocket both ways, with no profile and with a mouth profile', () => {
     for (const b of [floored(), floored([{ id: 'p', face: 'max', kind: 'roundover', size: 0.125, fillet: 0, facing: 'face', run: { around: 'h' } }])]) {
       for (const v of [FRONT, SIDE, TOP, ISO]) {
         expect(() => drawView([b], v)).not.toThrow();
         expect(() => drawView([b], v, undefined, { hiddenLines: true })).not.toThrow();
+        expect(() => drawView([b], v, undefined, { section: { axis: 'front', at: 3.9, flip: false } })).not.toThrow();
+        expect(() => drawView([b], v, undefined, { section: { axis: 'side', at: 11, flip: false } })).not.toThrow();
       }
     }
   });

@@ -17,6 +17,8 @@ user's Chrome (Claude driving). Dev project `fu 1158 (a) check: round-floored po
 | 9 | Cut list | both bench lines; no console errors | PASS |
 | 10 | A third recess, the refusal of step 4 again | refused on its own row; the rows above keep their values | PASS |
 
+After the browser check (the advisor's close-out): Depth, Corner radius, Slot width and Ends each refuse an edit that would make the floor too big, storing nothing (`pocketFloorRow.test.tsx`, red with the refusal removed).
+
 10/10 PASS after one fix. Console: no errors but step 8's first try.
 
 **The fix (step 8).** `covePair` suppresses the cove's seams, and `bodyEdges` pushes every suppressed stretch to the part's
@@ -26,6 +28,7 @@ face tagged `cove`, where it already left out a round tenon's facets. Pinned red
 view, plain and with hidden lines, with and without a mouth profile; `profileSilhouettes` over a floored part is empty).
 The diagram smoke test passed throughout: the cut-list diagram does not read silhouettes, so only Plans could show it.
 
-**Not a finding.** At step 4 the first screenshot seemed to show the pocket row's Floor radius as 3/4"; the zoomed view right
-after showed 1/4" (the stored value, as its bench line said), and step 10 repeated the sequence with every row right: a misread
-of the low-resolution screenshot.
+**Seen once, not reproduced.** At step 4 the first (low-resolution) screenshot seemed to show the POCKET row's Floor radius as
+3/4" while the recess row held the refused draft; the stored value stayed 1/4" (its bench line said so) and the zoomed view
+taken right after showed 1/4". Step 10 repeated the sequence on a third curve and every row read right, but the row above was
+then the finger pull, not the pocket, so the conditions were not identical. Recorded here; not filed as a defect.
