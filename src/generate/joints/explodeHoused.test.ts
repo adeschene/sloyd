@@ -139,10 +139,10 @@ describe('hand-cut housings', () => {
     expect(m['Panel']).toEqual([0, 0, -1]);
     expect([m['L'], m['R'], m['Top']]).toEqual([[-1, 0, 0], [1, 0, 0], [0, 1, 0]]);
   });
-  it.each([2, 6])('a frame lapped at its corners pulls apart in its own plane, its stiles %s" wide', (w) => {
-    let d = design(['L', [0, 0, 0], [w, 20, 1]], ['R', [16 - w, 0, 0], [w, 20, 1]], ['T', [0, 20 - w, 0], [16, w, 1]], ['B', [0, 0, 0], [16, w, 1]]);
+  it.each([[2, 1], [3.5, 0.75]])('a frame lapped at its corners pulls apart in its own plane: %s" stiles, %s" thick', (w, t) => {
+    let d = design(['L', [0, 0, 0], [w, 20, t]], ['R', [16 - w, 0, 0], [w, 20, t]], ['T', [0, 20 - w, 0], [16, w, t]], ['B', [0, 0, 0], [16, w, t]]);
     for (const [s, x] of [['L', 0], ['R', 16 - w]] as const) for (const [r, y] of [['T', 20 - w], ['B', 0]] as const) {
-      d = carve(carve(d, s, [x, y, 0], [x + w, y + w, 0.5]), r, [x, y, 0.5], [x + w, y + w, 1]);
+      d = carve(carve(d, s, [x, y, 0], [x + w, y + w, t / 2]), r, [x, y, t / 2], [x + w, y + w, t]);
     }
     noOverlap(d);
     const o = moves(d, 'L');
