@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import { createBoard, createDocument, migrateDocument, partGeometry } from './document';
+import type { Board, CurveCut } from './types';
+import {
+  curveAs, curveFaults, curveKindChoice, curveOutline, defaultArch, defaultFree, freeCurve, freeFields, localSegments, mirrorCurveCut,
+  twiceArea, type FreeFields, type P2,
+} from './curves';
+import { bodyVolume } from './bodies';
+import { resizeEnd } from './resizeEnd';
+import { worldCurves, curvesCarried } from './curveWorld';
+import { curveChords } from './caps';
+import { curveLine } from './curveText';
+import { snapPointsFor } from './snapPoints';
+import { IMPERIAL } from '../units/length';
+import { fallbackCause, geometryBoard, profileFaults, runsStraight } from './profiles';
+import { endToEnd, loop } from './sweepFixtures';
+import { bandFaults } from './banding';
+import { BUILT_IN_BAND } from './bandModel';
+import { partFeatures } from './featureKeys';
+
+const dims = { length: 30, width: 4, thickness: 0.75 };
+const F: FreeFields = { through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 24,
+  offsets: [{ at: 9, depth: 1 }, { at: 15, depth: 1.5 }, { at: 21, depth: 0.75 }] };
+const part = (c: Omit<CurveCut, 'id'>, more: Partial<Board> = {}) => createBoard({ ...dims, ...more, curves: [{ ...c, id: 'c1' }] });
+const splineChords = (b: Pick<Board, 'length' | 'width' | 'thickness'>, c: Omit<CurveCut, 'id'>) =>
+  localSegments(b, c).filter((s) => s.kind === 'spline');
+
+describe('free curves (fu 364): the stored form and its reader', () => {
+  it('freeFields reads back exactly what freeCurve writes, along either in-face dimension', () => {
+    expect(freeFields(freeCurve(F))).toEqual(F);
+    const across: FreeFields = { ...F, along: 'width', side: 'max', from: 'max', start: 0.5, span: 3, offsets: [{ at: 2, depth: 1 }] };
+    expect(freeFields(freeCurve(across))).toEqual(across);
+  });
+  it('freeFields refuses stations out of order, outside the span, or a depth of zero', () => {
+    const at = (offsets: FreeFields['offsets']) => freeFields(freeCurve({ ...F, offsets }));
+    expect(at([{ at: 15, depth: 1 }, { at: 9, depth: 1 }])).toBeNull();
+    expect(at([{ at: 3, depth: 1 }])).toBeNull();
+    expect(at([{ at: 27, depth: 1 }])).toBeNull();
+    expect(at([{ at: 9, depth: 0 }])).toBeNull();
+    expect(at([{ at: 9, depth: 1 }])).not.toBeNull();
+  });
+});
+
+describe('free curves (fu 364): the batten (spec F1, F2)', () => {
+  it('passes exactly through the start, every offset and the end, smooth at every chord join', () => {
+    const chords = splineChords(dims, freeCurve(F));
+    expect(chords.filter((s) => s.knot).map((s) => s.a)).toEqual([[3, 0], [9, 1], [15, 1.5], [21, 0.75]]);
+    expect(chords[chords.length - 1]!.b).toEqual([27, 0]);
+    const o = curveOutline(dims, freeCurve(F));
+    const n = chords.length;
+    // The outline: n spline chords then the line back; every interior join of the spline is smooth and on the curve.
+    expect(o.pts.length).toBe(n + 1);
+    expect(o.smooth.slice(1, n)).toEqual(Array(n - 1).fill(true));
+    expect(o.arcEdge.slice(0, n)).toEqual(Array(n).fill(true));
+    expect(o.arcEdge[n]).toBe(false);
+  });
+  it('a single offset in the middle gives a curve symmetric about it (chord length parametrisation, natural ends)', () => {
+    const chords = splineChords(dims, freeCurve({ ...F, offsets: [{ at: 15, depth: 1.5 }] }));
+    const n = chords.length;
+    expect(n % 2).toBe(0);
+    for (let k = 0; k < n; k += 1) {
+      const a = chords[k]!, b = chords[n - 1 - k]!;
+      expect(a.a[0] + b.b[0]).toBeCloseTo(30, 12);
+      expect(a.a[1]).toBeCloseTo(b.b[1], 12);
+    }
+  });
+  it('a wild batten is held to SPLINE_CHORDS_MAX chords, every knot still exact', () => {
+    const wild = freeCurve({ ...F, offsets: [{ at: 4, depth: 3.9 }, { at: 4.1, depth: 0.1 }, { at: 4.2, depth: 3.9 }, { at: 26, depth: 0.1 }] });
+    const chords = splineChords(dims, wild);
+    expect(chords.length).toBeLessThanOrEqual(96);
+    expect(chords.filter((s) => s.knot).map((s) => s.a)).toEqual([[3, 0], [4, 3.9], [4.1, 0.1], [4.2, 3.9], [26, 0.1]]);
+  });
+});
+
+describe('free curves (fu 364): the part it cuts', () => {
+  it('builds no facet lines: its only lines through the thickness are the Arch preset\'s (inv 16)', () => {
+    // Every chord is an outline edge on each face (as an arc's are); a line THROUGH the thickness sits only where the curve
+    // meets the straight edge, as the Arch's does.
+    type E = readonly [Record<string, number>, Record<string, number>];
+    const across = (es: readonly E[]) => es.filter(([p, q]) => Math.abs(p.thickness! - q.thickness!) > 1e-9).map(([p]) => `${p.length!.toFixed(9)},${p.width!.toFixed(9)}`).sort();
+    const free = across(partGeometry(part(defaultFree(dims)!)).edges as unknown as E[]);
+    const arch = across(partGeometry(part(defaultArch(dims)!)).edges as unknown as E[]);
+    expect(free.length).toBeGreaterThan(0);
+    expect(free).toEqual(arch);
+  });
+  it('keeps exactly the wood outside the outline, in convex bodies (inv 48)', () => {
+    const c = freeCurve(F);
+    const g = partGeometry(part(c));
+    const kept = g.bodies.reduce((v, b) => v + (b.box ? (b.box.length[1] - b.box.length[0]) * (b.box.width[1] - b.box.width[0]) * (b.box.thickness[1] - b.box.thickness[0]) : bodyVolume(b)), 0);
+    const waste = (Math.abs(twiceArea(curveOutline(dims, c).pts)) / 2) * dims.thickness;
+    expect(kept).toBeCloseTo(dims.length * dims.width * dims.thickness - waste, 9);
+  });
+  it('is fault-free, and a batten swung past the far edge between offsets runs off it (measured: it reaches 5.4")', () => {
+    expect(curveFaults(dims, freeCurve(F))).toEqual([]);
+    const deep = freeCurve({ ...F, offsets: [{ at: 9, depth: 2 }, { at: 10, depth: 0.05 }, { at: 11, depth: 2 }] });
+    expect(curveFaults(dims, deep).map((f) => f.kind)).toContain('runs-off');
+    expect(curveFaults(dims, deep).map((f) => f.kind)).not.toContain('crosses-itself');
+  });
+  it('an overshoot that crosses the closing line is crosses-itself, and the loader drops it (the decider\'s half of that rule)', () => {
+    // Measured: from (3, 0) through 0.05 at 4 to 3 at 5, the batten dips 0.02 below the edge before the first offset.
+    const wild = freeCurve({ ...F, offsets: [{ at: 4, depth: 0.05 }, { at: 5, depth: 3 }] });
+    expect(curveFaults(dims, wild)).toEqual([{ kind: 'runs-off', edge: { dim: 'width', side: 'min' } }, { kind: 'crosses-itself' }]);
+    const raw = JSON.parse(JSON.stringify({ ...createDocument('T'), boards: [part(wild)] }));
+    expect((migrateDocument(raw).boards[0] as Board).curves).toEqual([]);
+  });
+});
+
+describe('free curves (fu 364): load, mirror, resize, kind change', () => {
+  const load = (b: Board) => migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('T'), boards: [b] }))).boards[0] as Board;
+  it('round-trips through the loader unchanged', () => {
+    const b = part(freeCurve(F));
+    expect(load(b).curves).toEqual(b.curves);
+  });
+  it('the loader drops a malformed spline and keeps the rest of the part', () => {
+    const bad = (through: unknown) => ({ ...freeCurve(F), segments: [{ type: 'spline', to: [27, 0], through }, { type: 'line', to: [3, 0] }] }) as never;
+    for (const t of [[], [[9]], [[9, NaN]], 'x', Array.from({ length: 15 }, (_, i) => [4 + i, 1]), [[3, 0]]]) {
+      expect(load(part(bad(t))).curves).toEqual([]);
+    }
+  });
+  it('a mirror is a flag flip: the reflected outline, read back as the same offsets from the other end', () => {
+    const c: CurveCut = { ...freeCurve(F), id: 'c1' };
+    const m = mirrorCurveCut(c, 'length');
+    expect(freeFields(m)).toEqual({ ...F, from: 'max' });
+    const reflect = (p: P2): P2 => [30 - p[0], p[1]];
+    const a = splineChords(dims, c).map((s) => reflect(s.a));
+    const b = splineChords(dims, m).map((s) => s.a);
+    expect(b.length).toBe(a.length);
+    b.forEach((p, i) => { expect(p[0]).toBeCloseTo(a[i]![0], 12); expect(p[1]).toBeCloseTo(a[i]![1], 12); });
+  });
+  it('a resize at the far end leaves it; at its own end moves it whole, offsets included (F9)', () => {
+    const b = part(freeCurve(F));
+    const grown = structuredClone(b);
+    resizeEnd(grown, 0, 1, 2);
+    expect(freeFields(grown.curves[0]!)).toEqual(F);
+    const max = part(freeCurve({ ...F, from: 'max' }));
+    resizeEnd(max, 0, 1, 2);
+    expect(freeFields(max.curves[0]!)).toEqual({ ...F, from: 'max', start: 5, offsets: F.offsets.map((o) => ({ ...o, at: o.at + 2 })) });
+  });
+  it('Arch ↔ Free curve keeps start and span; a Free curve kept as itself', () => {
+    const arch = defaultArch(dims)!;
+    const free = curveAs('free', arch, dims)!;
+    expect(curveKindChoice(free, dims)).toBe('free');
+    expect(freeFields(free)!.offsets.map((o) => o.at)).toEqual([9, 15, 21]);
+    expect(curveAs('free', free, dims)).toBe(free);
+    expect(curveAs('arch', free, dims)).toEqual(arch);
+  });
+});
+
+describe('free curves (fu 364): readers outside the geometry', () => {
+  it('Generate and Refine carry it: no design form (F10)', () => {
+    const b = part(freeCurve(F));
+    expect(worldCurves(b)).toBeNull();
+    expect(curvesCarried(b)).toBe(true);
+  });
+  it('counts as SPLINE_CHORDS_MAX chords against the size limits (F11)', () => {
+    expect(curveChords([freeCurve(F)])).toBe(96 + 1);
+  });
+  it('the bench line names the offsets from the Start\'s end', () => {
+    expect(curveLine(part(freeCurve(F)), { ...freeCurve(F), id: 'c1' }, IMPERIAL)).toBe('Free curve on the width min side, from 3" to 27" from the length min end: offsets 1" in at 9", 1-1/2" in at 15", 3/4" in at 21"');
+  });
+  it('snaps to its ends and its offsets, never to a chord end (F7)', () => {
+    const plain = new Set(snapPointsFor(createBoard(dims)).map((p) => JSON.stringify(p.at)));
+    const added = snapPointsFor(part(freeCurve(F))).filter((p) => !plain.has(JSON.stringify(p.at)))
+      .map((p) => `${p.kind} ${p.at.join(',')}`).sort();
+    // 2 ends ('corner') + 3 offsets ('edge-mid'), on each of the two faces square to the thickness; no chord end.
+    expect(added).toEqual(['corner 27,0,0', 'corner 27,0.75,0', 'corner 3,0,0', 'corner 3,0.75,0', 'edge-mid 15,0,1.5', 'edge-mid 15,0.75,1.5',
+      'edge-mid 21,0,0.75', 'edge-mid 21,0.75,0.75', 'edge-mid 9,0,1', 'edge-mid 9,0.75,1']);
+  });
+});
+
+describe('free curves (fu 364): no profile or band follows one (F5)', () => {
+  const W_MIN = { across: 'width', from: 'min' } as const;
+  it('an End to end roundover along it runs straight, its cause named', () => {
+    const b = part(freeCurve(F), { profiles: [endToEnd('p1', W_MIN)] });
+    const v = geometryBoard(b);
+    const c = v.curves.find((x) => x.id === 'p1')!;
+    expect(runsStraight(c)).toBe(true);
+    expect(fallbackCause(c)).toBe('free-curve');
+  });
+  it('an All round roundover is kept faulted', () => {
+    const b = part(freeCurve(F), { profiles: [loop('p1')] });
+    expect(profileFaults(b, b.profiles[0]!).map((f) => f.kind)).toContain('free-curve');
+  });
+  it('a profile on the edge across from it is untouched', () => {
+    const b = part(freeCurve(F), { profiles: [endToEnd('p1', { across: 'width', from: 'max' })] });
+    expect(profileFaults(b, b.profiles[0]!)).toEqual([]);
+  });
+  it('a tape band along it faults; one on another side does not', () => {
+    const b = part(freeCurve(F), { bands: [{ side: W_MIN, type: BUILT_IN_BAND.id }, { side: { across: 'width', from: 'max' }, type: BUILT_IN_BAND.id }] });
+    expect(bandFaults(b, [BUILT_IN_BAND])).toEqual([{ side: W_MIN, kind: 'free-curve' }]);
+  });
+});
+
+describe('free curves (fu 364): the Plans key (F6)', () => {
+  it('names its span and offsets from its own start, never its place', () => {
+    const at = (fr: FreeFields) => partFeatures(part(freeCurve(fr)), IMPERIAL).map((x) => x.text);
+    expect(at(F)).toContain('Free curve, 24" span, offsets 1" at 6", 1-1/2" at 12", 3/4" at 18"');
+    const moved = { ...F, start: 4, offsets: F.offsets.map((o) => ({ ...o, at: o.at + 1 })) };
+    expect(at(moved)).toEqual(at(F));
+  });
+});

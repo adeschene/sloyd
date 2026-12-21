@@ -13,10 +13,12 @@ import { faceOutline, sideStretch, type OutlineChord } from './profilePath';
 import type { BandType, Board, FlatDocument, ProfileSide, Region, SolidBand, TapeBand } from './types';
 import { EPS } from './tolerance';
 
-export type BandFaultKind = 'needs-straight' | 'no-side' | 'too-thick' | 'tape-narrow';
+export type BandFaultKind = 'needs-straight' | 'no-side' | 'too-thick' | 'tape-narrow' | 'free-curve';
 export interface BandFault { side: ProfileSide; kind: BandFaultKind }
 const FAULT_TEXT: Record<BandFaultKind, string> = {
   'needs-straight': 'needs a straight edge', 'no-side': 'no such edge', 'too-thick': 'leaves no core', 'tape-narrow': 'narrower than the part',
+  // fu 364 (free curves spec F5).
+  'free-curve': "can't follow a free curve yet",
 };
 /** THE band fault words (spec §3.4). */
 export const bandFaultText = (k: BandFaultKind) => FAULT_TEXT[k];
@@ -205,6 +207,8 @@ const judge = memoised((part: Board, types: readonly BandType[]): Judged => {
     const idx = stretchIndices(st.from, st.to, outline.chords.length);
     chords[i] = idx;
     const only = outline.chords[idx[0]!]!;
+    // fu 364 (free curves spec F5): no band follows a free curve in v1 (tape over its chords would show facets).
+    if (idx.some((k) => outline.chords[k]!.spline)) { faults.push({ side, kind: 'free-curve' }); continue; }
     const straight = idx.length === 1 && !only.arc && only.curve === undefined
       && Math.abs(chordLength(only) - sideLength(part, side)) <= EPS;
     if (bt.thickness > 0 && !straight) { faults.push({ side, kind: 'needs-straight' }); continue; }

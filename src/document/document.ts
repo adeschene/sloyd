@@ -27,7 +27,7 @@ import { withBiscuitSlots } from './biscuitSlots';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
-import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, curveOutline, halfCircleSlack, segmentsCross, twiceArea } from './curves';
+import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, SPLINE_THROUGH_MAX, curveOutline, halfCircleSlack, segmentsCross, twiceArea } from './curves';
 import { mirrorCutAlong } from './mirrorCut';
 import { dropUnresolved, repairTree } from './treeRepair';
 import { positionAxisOf, horizontalOf } from './geometry';
@@ -1289,7 +1289,7 @@ function validateCurveCuts(raw: unknown, seen: Set<string> = new Set()): CurveCu
     if (Array.isArray(segsRaw)) {
       for (const s of segsRaw) {
         const t = (s as Record<string, unknown> | null)?.type;
-        if (typeof t === 'string' && t !== 'line' && t !== 'arc') refuseUnknownSegment(t);
+        if (typeof t === 'string' && t !== 'line' && t !== 'arc' && t !== 'spline') refuseUnknownSegment(t);
       }
     }
     if (!VALID_DIMENSIONS.includes(c.through as Dimension)) continue;
@@ -1305,6 +1305,13 @@ function validateCurveCuts(raw: unknown, seen: Set<string> = new Set()): CurveCu
       const to: [number, number] = [s.to[0], s.to[1]];
       if (s.type === 'line') {
         segments.push({ type: 'line', to });
+      } else if (s.type === 'spline') {
+        // fu 364 (free curves spec F1): 1–SPLINE_THROUGH_MAX finite points, no two consecutive points of the batten alike.
+        const through = s.through;
+        if (!Array.isArray(through) || through.length === 0 || through.length > SPLINE_THROUGH_MAX || !through.every(pair)) { ok = false; break; }
+        const pts = [at, ...(through as [number, number][]), to];
+        if (pts.some((p, k) => k > 0 && Math.hypot(p[0] - pts[k - 1]![0], p[1] - pts[k - 1]![1]) <= CURVE_EPS)) { ok = false; break; }
+        segments.push({ type: 'spline', to, through: (through as [number, number][]).map((p) => [p[0], p[1]] as [number, number]) });
       } else if (s.type === 'arc') {
         const chord = Math.hypot(to[0] - at[0], to[1] - at[1]);
         const hasRise = s.rise !== undefined;

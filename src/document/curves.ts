@@ -13,6 +13,9 @@ export const CURVE_TOLERANCE = 0.005;
 export const CURVE_SEGMENTS_MAX = 24;
 /** Segments per stored curve, at most: a hand-edited file with more is dropped on load, not expanded (Review Focus 3). */
 export const CURVE_SEGMENTS_STORED_MAX = 64;
+/** fu 364 (free curves spec F1, F2): a spline's stored through points, at most; and its chords, at most. */
+export const SPLINE_THROUGH_MAX = 14;
+export const SPLINE_CHORDS_MAX = 96;
 
 /**
  * Every field of `CurveCut` that decides "same curve": all but `id` (spec §6.1). A TABLE CHECKED AGAINST THE TYPE
@@ -27,7 +30,9 @@ export const CURVE_KEYS = Object.keys(CURVE_FIELDS) as (keyof typeof CURVE_FIELD
 const num = (n: number) => (Object.is(n, -0) ? '-0' : String(n));
 const segText = (s: CurveSegment) => (s.type === 'line'
   ? `L${num(s.to[0])},${num(s.to[1])}`
-  : `A${num(s.to[0])},${num(s.to[1])},${s.side},${s.rise !== undefined ? `r${num(s.rise)}` : `R${num(s.radius!)}`}`);
+  : s.type === 'spline'
+    ? `S${num(s.to[0])},${num(s.to[1])};${s.through.map((p) => `${num(p[0])},${num(p[1])}`).join(';')}`
+    : `A${num(s.to[0])},${num(s.to[1])},${s.side},${s.rise !== undefined ? `r${num(s.rise)}` : `R${num(s.radius!)}`}`);
 const FIELD_TEXT: { [K in keyof typeof CURVE_FIELDS]: (v: CurveCut[K]) => string } = {
   through: (v) => v, uFrom: (v) => v, vFrom: (v) => v,
   start: (v) => `${num(v[0])},${num(v[1])}`,
@@ -63,7 +68,9 @@ export function sameCurve(a: Omit<CurveCut, 'id'>, b: Omit<CurveCut, 'id'>): boo
 
 /** A deep copy: no two parts ever hold one array. */
 export function copyCurve(c: CurveCut): CurveCut {
-  return { ...c, start: [c.start[0], c.start[1]], segments: c.segments.map((s) => ({ ...s, to: [s.to[0], s.to[1]] }) as CurveSegment) };
+  return { ...c, start: [c.start[0], c.start[1]], segments: c.segments.map((s) => (s.type === 'spline'
+    ? { ...s, to: [s.to[0], s.to[1]], through: s.through.map((p) => [p[0], p[1]] as [number, number]) }
+    : { ...s, to: [s.to[0], s.to[1]] }) as CurveSegment) };
 }
 
 /**
@@ -109,7 +116,60 @@ export interface LocalArc {
   sweep: number;
   segment: number;
 }
-export type LocalSeg = LocalLine | LocalArc;
+/** fu 364 (free curves spec F2): ONE straight chord of a spline, its `k`th of `n`. The spline IS its chords: every reader of
+ *  the true outline reads them as straight pieces; only a join between two of one spline's chords is smooth. */
+interface LocalSpline { kind: 'spline'; a: P2; b: P2; segment: number; k: number; n: number; /** `a` is a stored point (the start or a through point). */ knot: boolean }
+export type LocalSeg = LocalLine | LocalArc | LocalSpline;
+
+/**
+ * fu 364 (free curves spec F1, F2): the natural cubic spline through `pts` (at least two, consecutive ones distinct),
+ * parametrised by chord length, as the points of its chords: each knot returned EXACTLY, each span between knots cut into
+ * equal parameter steps so a chord's sagitta is within `tolerance` (h²·|x''|max / 8), the total held to `max` (each span's
+ * count scaled down, at least one). Deterministic, and equivariant under a reflection or translation of the points.
+ */
+function splinePoints(pts: readonly P2[], tolerance = CURVE_TOLERANCE, max = SPLINE_CHORDS_MAX): { pts: P2[]; knots: Set<number> } {
+  const n = pts.length - 1;
+  const h = Array.from({ length: n }, (_, i) => Math.hypot(pts[i + 1]![0] - pts[i]![0], pts[i + 1]![1] - pts[i]![1]));
+  // Second derivatives M (per coordinate) with M0 = Mn = 0: the tridiagonal system, by the Thomas algorithm.
+  const M: P2[] = pts.map(() => [0, 0]);
+  if (n >= 2) {
+    const m = n - 1;
+    const diag: number[] = [], upper: number[] = [], rhs: P2[] = [];
+    for (let i = 1; i <= m; i += 1) {
+      diag.push(2 * (h[i - 1]! + h[i]!));
+      upper.push(h[i]!);
+      const s = (k: 0 | 1) => 6 * ((pts[i + 1]![k] - pts[i]![k]) / h[i]! - (pts[i]![k] - pts[i - 1]![k]) / h[i - 1]!);
+      rhs.push([s(0), s(1)]);
+    }
+    for (let i = 1; i < m; i += 1) {
+      const w = h[i]! / diag[i - 1]!;    // the sub-diagonal entry of row i is h[i]
+      diag[i] = diag[i]! - w * upper[i - 1]!;
+      rhs[i] = [rhs[i]![0] - w * rhs[i - 1]![0], rhs[i]![1] - w * rhs[i - 1]![1]];
+    }
+    for (let i = m - 1; i >= 0; i -= 1) {
+      const nx = i + 1 < m ? M[i + 2]! : ([0, 0] as P2);
+      M[i + 1] = [(rhs[i]![0] - upper[i]! * nx[0]) / diag[i]!, (rhs[i]![1] - upper[i]! * nx[1]) / diag[i]!];
+    }
+  }
+  const curv = (i: number) => Math.max(Math.hypot(M[i]![0], M[i]![1]), Math.hypot(M[i + 1]![0], M[i + 1]![1]));
+  const want = h.map((len, i) => Math.max(1, Math.ceil(len * Math.sqrt(curv(i) / (8 * tolerance)) - 1e-9)));
+  const total = want.reduce((x, y) => x + y, 0);
+  const counts = total <= max ? want : want.map((w) => Math.max(1, Math.floor((w * max) / total)));
+  const out: P2[] = [[pts[0]![0], pts[0]![1]]];
+  const knots = new Set<number>([0]);
+  for (let i = 0; i < n; i += 1) {
+    const p = pts[i]!, q = pts[i + 1]!, L = h[i]!;
+    for (let j = 1; j < counts[i]!; j += 1) {
+      const t = (j / counts[i]!) * L;
+      const A = (L - t) / L, B = t / L;
+      const C = ((A * A * A - A) * L * L) / 6, D = ((B * B * B - B) * L * L) / 6;
+      out.push([A * p[0] + B * q[0] + C * M[i]![0] + D * M[i + 1]![0], A * p[1] + B * q[1] + C * M[i]![1] + D * M[i + 1]![1]]);
+    }
+    knots.add(out.length);
+    out.push([q[0], q[1]]);
+  }
+  return { pts: out, knots };
+}
 
 /**
  * The minor arc from a to b bowing toward `side` of its chord (spec §2.2): rise → radius (R = (c²/4 + h²) / 2h) or
@@ -148,7 +208,11 @@ export function localSegments(board: Pick<Board, Dimension>, c: Omit<CurveCut, '
   c.segments.forEach((s, i) => {
     const to = map(s.to);
     if (s.type === 'line') out.push({ kind: 'line', a: at, b: to, segment: i });
-    else out.push(arcOf(at, to, reflected ? flipSide(s.side) : s.side, s.rise !== undefined ? { rise: s.rise } : { radius: s.radius! }, i));
+    else if (s.type === 'spline') {
+      const { pts, knots } = splinePoints([at, ...s.through.map(map), to]);
+      const n = pts.length - 1;
+      for (let k = 0; k < n; k += 1) out.push({ kind: 'spline', a: pts[k]!, b: pts[k + 1]!, segment: i, k, n, knot: knots.has(k) });
+    } else out.push(arcOf(at, to, reflected ? flipSide(s.side) : s.side, s.rise !== undefined ? { rise: s.rise } : { radius: s.radius! }, i));
     at = to;
   });
   return out;
@@ -170,7 +234,7 @@ export function arcPoint(arc: LocalArc, t: number): P2 {
 
 /** A segment's unit direction of travel where it starts (`end` false) or ends (`end` true). */
 function tangent(s: LocalSeg, end: boolean): P2 {
-  if (s.kind === 'line') { const d = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); return [(s.b[0] - s.a[0]) / d, (s.b[1] - s.a[1]) / d]; }
+  if (s.kind === 'line' || s.kind === 'spline') { const d = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); return [(s.b[0] - s.a[0]) / d, (s.b[1] - s.a[1]) / d]; }
   const p = end ? s.b : s.a;
   const r: P2 = [(p[0] - s.centre[0]) / s.radius, (p[1] - s.centre[1]) / s.radius];
   return s.sweep > 0 ? [-r[1], r[0]] : [r[1], -r[0]];
@@ -198,8 +262,10 @@ export function curveOutline(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'i
     const tIn = tangent(prev, true);
     const tOut = tangent(s, false);
     pts.push(s.a);
-    smooth.push(Math.abs(tIn[0] * tOut[1] - tIn[1] * tOut[0]) <= CURVE_EPS);
+    // fu 364 (F2): a join inside one spline is smooth by construction (its chords sample one C2 curve).
+    smooth.push((s.kind === 'spline' && s.k > 0) || Math.abs(tIn[0] * tOut[1] - tIn[1] * tOut[0]) <= CURVE_EPS);
     if (s.kind === 'line') { arcEdge.push(false); return; }
+    if (s.kind === 'spline') { arcEdge.push(true); return; }
     const n = arcChords(s, tolerance, max);
     arcEdge.push(true);
     for (let k = 1; k < n; k += 1) { pts.push(arcPoint(s, k / n)); arcEdge.push(true); smooth.push(true); }
@@ -271,7 +337,7 @@ export function bowsInto(segs: readonly LocalSeg[], arc: LocalArc): 'wood' | 'wa
 /** A point's distance to one TRUE segment (spec §3.1: never the chords). An arc: |p − C| − R when the ray from the centre
  *  through p meets the arc (that point lies on the crown's side of the chord), else the nearer end. */
 function segDistance(s: LocalSeg, p: P2): number {
-  if (s.kind === 'line') return distToSegment(p, s.a, s.b);
+  if (s.kind === 'line' || s.kind === 'spline') return distToSegment(p, s.a, s.b);
   const d = Math.hypot(p[0] - s.centre[0], p[1] - s.centre[1]);
   if (d > 0) {
     const q: P2 = [s.centre[0] + ((p[0] - s.centre[0]) * s.radius) / d, s.centre[1] + ((p[1] - s.centre[1]) * s.radius) / d];
@@ -315,7 +381,7 @@ export function wasteContains(segs: readonly LocalSeg[], p: P2, mode: 'closed' |
 }
 
 /** Whether a straight side lies along the face rectangle's boundary (both ends on one side line). */
-function onRectBoundary(board: Pick<Board, Dimension>, through: Dimension, s: LocalLine): boolean {
+function onRectBoundary(board: Pick<Board, Dimension>, through: Dimension, s: { a: P2; b: P2 }): boolean {
   const [u, v] = uvDims(through);
   const on = (k: 0 | 1, val: number) => Math.abs(s.a[k] - val) <= CURVE_EPS && Math.abs(s.b[k] - val) <= CURVE_EPS;
   return on(0, 0) || on(0, board[u]) || on(1, 0) || on(1, board[v]);
@@ -463,7 +529,7 @@ export function curvePlan(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id'>
   let at = 0;
   for (const s of segs) {
     startAt.push(at);
-    if (s.kind === 'line') { at += 1; continue; }
+    if (s.kind === 'line' || s.kind === 'spline') { at += 1; continue; }   // a spline chord never clips (`clips` below)
     const n = arcChords(s, CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
     for (let k = 0; k < n; k += 1) arcOfEdge[at + k] = s;
     at += n;
@@ -557,7 +623,7 @@ function segSegHits(p0: P2, p1: P2, a: P2, b: P2): P2[] {
 
 /** Every point where a closed segment meets the true outline. */
 function boundaryHits(segs: readonly LocalSeg[], p0: P2, p1: P2): P2[] {
-  return segs.flatMap((s) => (s.kind === 'line' ? segSegHits(p0, p1, s.a, s.b) : segArcHits(p0, p1, s)));
+  return segs.flatMap((s) => (s.kind === 'arc' ? segArcHits(p0, p1, s) : segSegHits(p0, p1, s.a, s.b)));
 }
 
 /** A disc meets the waste (closed: touching meets) — a hole whose axis runs along `through` (spec §6.3). */
@@ -623,7 +689,7 @@ export function wasteOnSegment(segs: readonly LocalSeg[], a: P2, b: P2): number 
   return inside;
 }
 
-export type CurveFaultKind = 'runs-off' | 'cuts-through';
+export type CurveFaultKind = 'runs-off' | 'cuts-through' | 'crosses-itself';
 export interface CurveFault { kind: CurveFaultKind; edge?: { dim: Dimension; side: CutFrom } }
 
 /** The arc's points at 0°, 90°, 180°, 270° about its centre that lie on it: with its ends, its extremes in u and v. */
@@ -702,6 +768,21 @@ export function curveFaults(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id
       samples.push(at(cuts[k]!), at((cuts[k]! + cuts[k + 1]!) / 2));
     }
   }
+  // fu 364 (free curves spec F4): an outline holding a spline is judged for crossing itself (two non-adjacent chords cross),
+  // before the waste tests, which assume a simple outline. A curve of arcs and lines only is never asked, so it reads as before.
+  if (segs.some((s) => s.kind === 'spline')) {
+    // On the outline the model BUILDS (arcs as their chords), as the loader judges it (fu 878 G-b): the loader drops a crossing
+    // outline, so this fault is the decider's half of that rule and every writer is refused it (curveRefusal).
+    const pts = curveOutline(board, c).pts;
+    const n = pts.length;
+    for (let i = 0; i < n && !out.some((f) => f.kind === 'crosses-itself'); i += 1) {
+      for (let j = i + 2; j < n; j += 1) {
+        if (i === 0 && j === n - 1) continue;
+        if (segmentsCross(pts[i]!, pts[(i + 1) % n]!, pts[j]!, pts[(j + 1) % n]!)) { out.push({ kind: 'crosses-itself' }); break; }
+      }
+    }
+    if (out.some((f) => f.kind === 'crosses-itself')) return out;
+  }
   const inside = samples.map((p) => wasteContains(segs, p, 'closed'));
   if (inside.every(Boolean)) { out.push({ kind: 'cuts-through' }); return out; }
   // Runs of `true`, around the loop: count the starts (a true after a false).
@@ -747,6 +828,48 @@ export function archFields(c: Omit<CurveCut, 'id'>): ArchFields | null {
   }
   return null;
 }
+
+/** fu 364 (free curves spec F3): a Free curve — the Arch's placement with offsets instead of a rise: each offset's `at` is a
+ *  station from `from`'s end of `along` (as `start` is), strictly between `start` and `start + span` and increasing; its
+ *  `depth` is how far in from the `side` edge the batten passes there (> 0). */
+interface FreeOffset { at: number; depth: number }
+export interface FreeFields { through: Dimension; along: Dimension; side: CutFrom; from: CutFrom; start: number; span: number; offsets: FreeOffset[] }
+export const FREE_OFFSETS_MAX = 8;
+
+/** The ONE writer of a Free curve: `[spline to the span's end through the offsets, line back to the start]`, the Arch's shape. */
+export function freeCurve(f: FreeFields): Omit<CurveCut, 'id'> {
+  const [u] = uvDims(f.through);
+  const end = f.start + f.span;
+  if (f.along === u) {
+    return { through: f.through, uFrom: f.from, vFrom: f.side, start: [f.start, 0],
+      segments: [{ type: 'spline', to: [end, 0], through: f.offsets.map((o) => [o.at, o.depth] as [number, number]) }, { type: 'line', to: [f.start, 0] }] };
+  }
+  return { through: f.through, uFrom: f.side, vFrom: f.from, start: [0, f.start],
+    segments: [{ type: 'spline', to: [0, end], through: f.offsets.map((o) => [o.depth, o.at] as [number, number]) }, { type: 'line', to: [0, f.start] }] };
+}
+
+/** The ONE reader of a Free curve; null for any other stored form (the row then shows the bench line and Remove). */
+export function freeFields(c: Omit<CurveCut, 'id'>): FreeFields | null {
+  if (c.segments.length !== 2) return null;
+  const [s, l] = c.segments as [CurveSegment, CurveSegment];
+  if (s.type !== 'spline' || l.type !== 'line' || l.to[0] !== c.start[0] || l.to[1] !== c.start[1]) return null;
+  if (s.through.length === 0 || s.through.length > FREE_OFFSETS_MAX) return null;
+  const [u, v] = uvDims(c.through);
+  const read = (k: 0 | 1, along: Dimension, side: CutFrom, from: CutFrom): FreeFields | null => {
+    const j = k === 0 ? 1 : 0;
+    if (c.start[j] !== 0 || s.to[j] !== 0 || !(s.to[k] > c.start[k])) return null;
+    const offsets = s.through.map((p) => ({ at: p[k], depth: p[j] }));
+    let last = c.start[k];
+    for (const o of offsets) { if (!(o.at > last) || !(o.depth > 0)) return null; last = o.at; }
+    if (!(s.to[k] > last)) return null;
+    return { through: c.through, along, side, from, start: c.start[k], span: s.to[k] - c.start[k], offsets };
+  };
+  return read(0, u, c.vFrom, c.uFrom) ?? read(1, v, c.uFrom, c.vFrom);
+}
+
+/** An Arch's Free curve (F3): offsets at its quarter stations, 3/4 of its rise, its rise, 3/4 of its rise. */
+const freeOfArch = (a: ArchFields): FreeFields => ({ through: a.through, along: a.along, side: a.side, from: a.from, start: a.start, span: a.span,
+  offsets: [{ at: a.start + a.span / 4, depth: 0.75 * a.rise }, { at: a.start + a.span / 2, depth: a.rise }, { at: a.start + (3 * a.span) / 4, depth: 0.75 * a.rise }] });
 
 /** A Bow's fields. `from` (fu 877 F3) is present whenever the stored flag on `along` is max: a mirror (`mirrorCurveCut`) flips
  *  the flag, so a MAX-measured Bow is the same wood as a MIN-measured one only mirrored, and `bowCurve` writes the flag back so
@@ -874,6 +997,8 @@ function cornerAt(b: Pick<Board, Dimension>, p: CurvePlacement): Omit<CurveCut, 
 /** "Arch": through the thickness, on the min side of the in-face dimension that is not the length, 3" in from each
  *  length end, rise min(1-1/2", ¼ of that dimension). Null when no span is left. */
 export function defaultArch(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null { return archAt(b, PRESET); }
+/** fu 364 (F3) "Free curve": the Arch preset's placement and span, offsets at its quarter stations (3/4 rise, rise, 3/4 rise). */
+export function defaultFree(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null { const a = archAt(b, PRESET); return a ? freeCurve(freeOfArch(archFields(a)!)) : null; }
 /** "Half-round notch": 2" wide (rise 1), centred along the length. Null on a part under 2" long. */
 export function defaultNotch(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null { return notchAt(b, PRESET); }
 /** "Bow": the whole width min side, rise min(1/2", ¼ of the width) (P2: written at the edge's length). */
@@ -886,17 +1011,17 @@ export function defaultCorners(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'>[
   return (['min', 'max'] as const).flatMap((uf) => (['min', 'max'] as const).map((vf) => cornerCurve({ through: 'thickness', uFrom: uf, vFrom: vf, radius: r })));
 }
 
-export type CurveKind = 'arch' | 'bow' | 'corner';
+export type CurveKind = 'arch' | 'bow' | 'corner' | 'free';
 export function deriveCurveKind(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): CurveKind | null {
-  return archFields(c) ? 'arch' : bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : null;
+  return archFields(c) ? 'arch' : bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : freeFields(c) ? 'free' : null;
 }
 
 /** The kinds a curve row's Kind select offers (fu 367); a notch is an Arch at rise = span / 2 exactly (the row's label rule). */
-export type CurveKindChoice = 'arch' | 'notch' | 'bow' | 'corner';
+export type CurveKindChoice = 'arch' | 'notch' | 'bow' | 'corner' | 'free';
 export function curveKindChoice(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): CurveKindChoice | null {
   const a = archFields(c);
   if (a) return a.rise === a.span / 2 ? 'notch' : 'arch';
-  return bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : null;
+  return bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : freeFields(c) ? 'free' : null;
 }
 
 /** A representable curve's placement (presets-batch spec §4): an Arch's own; a Bow's from its stored end (the min end, or
@@ -909,6 +1034,8 @@ export function curvePlacement(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension
   if (w) return { through: w.through, along: w.along, side: w.side, from: w.from ?? 'min' };
   const k = cornerFields(c);
   if (k) return { through: k.through, along: uvDims(k.through)[0], side: k.vFrom, from: k.uFrom };
+  const fr = freeFields(c);
+  if (fr) return { through: fr.through, along: fr.along, side: fr.side, from: fr.from };
   return null;
 }
 
@@ -920,6 +1047,14 @@ export function curveAs(kind: CurveKindChoice, c: Omit<CurveCut, 'id'>, b: Pick<
   if (!p) return null;
   if (curveKindChoice(c, b) === kind) return c;
   const a = archFields(c);
+  // fu 364 (F3): Arch ↔ Free curve keeps start and span: an Arch's offsets at its quarter stations, a Free curve's Arch at its
+  // deepest offset (held to a half circle).
+  const fr = freeFields(c);
+  if (kind === 'free') { const arch = a ? archFields(archCurve({ ...a, rise: Math.min(a.rise, a.span / 2) })) : archFields(archAt(b, p) ?? c); return arch ? freeCurve(freeOfArch(arch)) : null; }
+  if (fr && (kind === 'arch' || kind === 'notch')) {
+    const rise = kind === 'notch' ? fr.span / 2 : Math.min(fr.span / 2, Math.max(...fr.offsets.map((o) => o.depth)));
+    return archCurve({ through: fr.through, along: fr.along, side: fr.side, from: fr.from, start: fr.start, span: fr.span, rise });
+  }
   if (kind === 'arch') return a ? archCurve({ ...a, rise: a.span / 4 }) : archAt(b, p);
   if (kind === 'notch') return a ? archCurve({ ...a, rise: a.span / 2 }) : notchAt(b, p);
   if (kind === 'bow') return bowAt(b, p);
@@ -928,7 +1063,7 @@ export function curveAs(kind: CurveKindChoice, c: Omit<CurveCut, 'id'>, b: Pick<
 
 /** A curve kind in words for a fault ("hole 3 runs into the arch"); null is a curve no preset describes. Lives here, not in
  *  curveText.ts, which imports holeText (an import cycle otherwise). */
-export const curveKindWord = (k: CurveKind | null) => (k === 'arch' ? 'the arch' : k === 'bow' ? 'the bow' : k === 'corner' ? 'the rounded corner' : 'a curve cut');
+export const curveKindWord = (k: CurveKind | null) => (k === 'arch' ? 'the arch' : k === 'bow' ? 'the bow' : k === 'corner' ? 'the rounded corner' : k === 'free' ? 'the free curve' : 'a curve cut');
 
 const flipFrom = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 

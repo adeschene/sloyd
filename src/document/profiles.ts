@@ -386,7 +386,7 @@ function runoutLegal(p: Pick<ProfileCut, 'kind' | 'run'> & { runout?: unknown })
  *  Angles chamfer's wood, so authoring refuses it (an ADDED fault) and a stored one is noted; it never changes a build — it
  *  is decided on the SHAPE (`isSwept`), so a swept-shaped run never has it and no fallback (`fallsBack`, `stopFallsBack`)
  *  or swept build (`builtSwept`) ever reads it, and a view curve builds whatever its faults. */
-export type ProfileFault = { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' };
+export type ProfileFault = { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' } | { kind: 'ramp-swept' } | { kind: 'tongue-swept' } | { kind: 'free-curve' };
 /** A one-side run's extent along its side, End to end included ([0, L]); null for a run chunk a2 does not build. */
 function extentOf(board: Pick<Board, Dimension>, p: ProfileCut): [number, number] | null {
   if (!oneSide(p.run)) return null;
@@ -595,6 +595,9 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
       return !!bc && skeletonFits(board, bc, bandReach(keptSection(stored, p)));
     };
     if (arcTight || vanishes || (!runsOff && !!chain && (!skeletonFits(board, chain, reach) || !builds()))) out.push({ kind: 'too-tight' });
+    // fu 364 (free curves spec F5): no profile follows a free curve in v1 (a sweep of its chords would show facets). A swept
+    // fault, so by Q10/I1 a stop or End to end whose straight form is clean runs straight; an All round run stays faulted.
+    if (path && path.chords.some((c) => c.spline)) out.push({ kind: 'free-curve' });
   }
   if (stopOff) out.push({ kind: 'stop-off' });
   // C4: decided on the SHAPE, never on `swept` (false on every straight judgement), so it is the same whatever `straight`

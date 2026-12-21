@@ -1329,7 +1329,7 @@ describe('a stopped profile\'s run-out faces shade as the cutter\'s surface (pro
       const arcs: [P2, P2][][] = [];
       let at0 = 0;
       for (const seg of localSegments(b, c)) {
-        if (seg.kind === 'line') { at0 += 1; continue; }
+        if (seg.kind !== 'arc') { at0 += 1; continue; }
         const n = arcChords(seg, CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
         arcs.push(Array.from({ length: n }, (_, k): [P2, P2] => [pts[at0 + k]!, pts[(at0 + k + 1) % pts.length]!]));
         at0 += n;

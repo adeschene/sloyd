@@ -411,8 +411,11 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
     const [u, v] = uvDims(c.through);
     const inFace = (q: P2) => q[0] >= -1e-9 && q[0] <= board[u] + 1e-9 && q[1] >= -1e-9 && q[1] <= board[v] + 1e-9;
     for (const s of localSegments(board, c)) {
-      if (s.kind !== 'arc') continue;
-      const marks: [P2, SnapKind][] = [[s.a, 'corner'], [s.b, 'corner'], [s.crown, 'edge-mid'], [s.centre, 'face-center']];
+      // fu 364 (free curves spec F7): a spline's ends ('corner') and its through points ('edge-mid'); never a chord's own end.
+      const marks: [P2, SnapKind][] = s.kind === 'arc' ? [[s.a, 'corner'], [s.b, 'corner'], [s.crown, 'edge-mid'], [s.centre, 'face-center']]
+        : s.kind === 'spline' ? [...(s.knot ? [[s.a, s.k === 0 ? 'corner' : 'edge-mid'] as [P2, SnapKind]] : []), ...(s.k === s.n - 1 ? [[s.b, 'corner'] as [P2, SnapKind]] : [])]
+          : [];
+      if (marks.length === 0) continue;
       for (const [q, kind] of marks) {
         if (!inFace(q)) continue;
         // A stopped profile (P17): marks on an end face only where it runs out through that end; its arc ends sit on the stops.

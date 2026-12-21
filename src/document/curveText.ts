@@ -2,7 +2,7 @@ import type { Board, CurveCut, Dimension, ProfileCut, ProfileEnd, ProfileSide } 
 import { formatLength, type Units } from '../units/length';
 import { edgeName, endWord } from './holeText';
 import {
-  archFields, bowFields, cornerFields, curveFaults, localSegments, spanOf, squareSpan, uvDims, type CurveFault, type LocalArc,
+  archFields, bowFields, cornerFields, curveFaults, freeFields, spanOf, squareSpan, uvDims, type CurveFault,
 } from './curves';
 import { endPos, endToEnd, geometryBoard, oneSide, profileAsymmetric, profileFields, profileToFields, runDim, viewProfileFaults, type ProfileFault, type ProfileFields } from './profiles';
 import { faceOutline, sideStretch } from './profilePath';
@@ -10,10 +10,19 @@ import { faceName } from './angleText';
 import { cap } from './textCase';
 import { bowPlace, cornerPlace } from './curvePlace';
 
+/** A stored path's pieces in words (the fallback for a curve no preset reads): "N arcs and M lines", and, for a path
+ *  holding a spline (fu 364), ", and K free curves". Counted on the STORED segments. */
+export function segmentWords(c: CurveCut): string {
+  const n = (t: CurveCut['segments'][number]['type']) => c.segments.filter((s) => s.type === t).length;
+  const arcs = n('arc'), lines = n('line'), splines = n('spline');
+  const base = `${arcs} arc${arcs === 1 ? '' : 's'} and ${lines} line${lines === 1 ? '' : 's'}`;
+  return splines === 0 ? base : `${base}, and ${splines} free curve${splines === 1 ? '' : 's'}`;
+}
+
 /** A fault in words (spec §2.5, P4): THE one home (invariant 19), read by the bench line and the Properties note.
  *  Lower-case, no full stop. */
 export function curveFaultText(f: CurveFault): string {
-  return f.kind === 'runs-off' ? `runs past ${edgeName(f.edge!)}` : 'cuts right through the part';
+  return f.kind === 'runs-off' ? `runs past ${edgeName(f.edge!)}` : f.kind === 'crosses-itself' ? 'crosses itself' : 'cuts right through the part';
 }
 
 const other = (through: Dimension, d: Dimension): Dimension => uvDims(through).find((x) => x !== d)!;
@@ -44,6 +53,8 @@ export function profileFaultText(f: ProfileFault): string {
     case 'ramp-swept': return 'has a ramp stop on a curve, which needs a straight edge';
     // fu 1134 (a) (lamb's tongue spec T6, T8).
     case 'tongue-swept': return "has a lamb's tongue stop on a curve, which needs a straight edge";
+    // fu 364 (free curves spec F5).
+    case 'free-curve': return "can't follow a free curve yet";
   }
 }
 
@@ -60,6 +71,8 @@ export function runsStraightNote(kind: ProfileFault['kind']): string {
     case 'chamfer-full': return RUNS_STRAIGHT_NOTE;
     // Never a cause either: decided on the shape, never by the swept judgement's fit.
     case 'ramp-swept': case 'tongue-swept': return RUNS_STRAIGHT_NOTE;
+    // fu 364 (F5): the cause a stop or End to end along a free curve runs straight.
+    case 'free-curve': return "Runs straight: a profile can't follow a free curve yet.";
   }
 }
 /**
@@ -77,7 +90,7 @@ export function profileFaultNote(f: ProfileFault): string {
     case 'runs-off': return `${cap(t)} at this size.`;
     // C4: not a size's doing (a station never becomes through), so no clause.
     case 'chamfer-full': return `${cap(t)}.`;
-    case 'ramp-swept': case 'tongue-swept': return `${cap(t)}.`;
+    case 'ramp-swept': case 'tongue-swept': case 'free-curve': return `${cap(t)}.`;
   }
 }
 
@@ -180,10 +193,14 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
     }
     return `${base} ${radius}`;
   }
-  const segs = localSegments(board, c);
-  const arcs = segs.filter((s): s is LocalArc => s.kind === 'arc').length;
-  const lines = segs.length - arcs;
-  return `Curve cut through the ${c.through}: ${arcs} arc${arcs === 1 ? '' : 's'} and ${lines} line${lines === 1 ? '' : 's'}`;
+  // fu 364 (free curves spec F6): the stations from the same end as the Start, each offset's depth first (a tape and a square).
+  const free = freeFields(c);
+  if (free) {
+    const edge = edgeName({ dim: other(c.through, free.along), side: free.side });
+    const offsets = free.offsets.map((o) => `${f(o.depth)} in at ${f(o.at)}`).join(', ');
+    return `Free curve on ${edge}, from ${f(free.start)} to ${f(free.start + free.span)} from the ${free.along} ${free.from} ${endWord(free.along)}: offsets ${offsets}${through}`;
+  }
+  return `Curve cut through the ${c.through}: ${segmentWords(c)}`;
 }
 
 /**
