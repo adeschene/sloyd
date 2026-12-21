@@ -882,6 +882,54 @@ export function freeFields(c: Omit<CurveCut, 'id'>): FreeFields | null {
   return read(0, u, c.vFrom, c.uFrom) ?? read(1, v, c.uFrom, c.vFrom);
 }
 
+/** fu 1146 (b) (handholds spec H1, H2): a slot with round ends cut right through `through`. Its length runs along `along`;
+ *  its centre is `at` from `from`'s end of `along` and `inset` from the `side` side of the other in-face dimension; `length`
+ *  is end to end, `width` across (the ends' radius is width / 2, derived). Length > width > 0. */
+export interface HandholdFields { through: Dimension; along: Dimension; from: CutFrom; side: CutFrom; at: number; inset: number; length: number; width: number }
+
+/** THE ONE writer of a handhold: `[line, arc, line, arc]`, the straight sides along `along`, each arc a half circle bowing
+ *  OUTWARD. The winding is the trap (measured: arcs bowing inward build a rectangle with two half-round bites, no fault): with
+ *  `along` as u the loop runs counter-clockwise and outward is RIGHT of travel; with `along` as v the coordinates swap, the
+ *  loop runs clockwise and outward is LEFT. */
+export function handholdCurve(f: HandholdFields): Omit<CurveCut, 'id'> {
+  const [u] = uvDims(f.through);
+  const h = (f.length - f.width) / 2, r = f.width / 2;
+  const a0 = f.at - h, a1 = f.at + h, c0 = f.inset - r, c1 = f.inset + r;
+  if (f.along === u) {
+    return { through: f.through, uFrom: f.from, vFrom: f.side, start: [a0, c0], segments: [
+      { type: 'line', to: [a1, c0] }, { type: 'arc', to: [a1, c1], side: 'right', rise: r },
+      { type: 'line', to: [a0, c1] }, { type: 'arc', to: [a0, c0], side: 'right', rise: r }] };
+  }
+  return { through: f.through, uFrom: f.side, vFrom: f.from, start: [c0, a0], segments: [
+    { type: 'line', to: [c0, a1] }, { type: 'arc', to: [c1, a1], side: 'left', rise: r },
+    { type: 'line', to: [c1, a0] }, { type: 'arc', to: [c0, a0], side: 'left', rise: r }] };
+}
+
+/** THE ONE reader of a handhold: the writer's exact form (within `CURVE_EPS`), else null. */
+export function handholdFields(c: Omit<CurveCut, 'id'>): HandholdFields | null {
+  if (c.segments.length !== 4) return null;
+  const [l1, a1, l2, a2] = c.segments as [CurveSegment, CurveSegment, CurveSegment, CurveSegment];
+  if (l1.type !== 'line' || a1.type !== 'arc' || l2.type !== 'line' || a2.type !== 'arc') return null;
+  const [u, v] = uvDims(c.through);
+  const onU = c.start[1] === l1.to[1];
+  // k: the coordinate along `along`; j: the one across.
+  const k = onU ? 0 : 1, j = onU ? 1 : 0;
+  const s = c.start;
+  const width = a1.to[j] - s[j], length = l1.to[k] - s[k] + width, r = width / 2;
+  if (!(width > 0) || !(length > width)) return null;
+  const f: HandholdFields = { through: c.through, along: onU ? u : v, from: onU ? c.uFrom : c.vFrom, side: onU ? c.vFrom : c.uFrom,
+    at: (s[k] + l1.to[k]) / 2, inset: s[j] + r, length, width };
+  const w = handholdCurve(f);
+  const near = (p: readonly number[], q: readonly number[]) => Math.abs(p[0]! - q[0]!) <= CURVE_EPS && Math.abs(p[1]! - q[1]!) <= CURVE_EPS;
+  if (!near(w.start, c.start)) return null;
+  for (let i = 0; i < 4; i += 1) {
+    const x = w.segments[i]!, y = c.segments[i]!;
+    if (x.type !== y.type || !near(x.to, y.to)) return null;
+    if (x.type === 'arc' && y.type === 'arc' && (x.side !== y.side || y.rise === undefined || Math.abs(y.rise - r) > CURVE_EPS)) return null;
+  }
+  return f;
+}
+
 /** fu 366 (compound curves spec C1, C3): an Arch's, a Half-round notch's or a Free curve's TRACE on the next face — the same
  *  curve reflected across the plane where the part's two cross dimensions swap: `through` and the curve's edge dimension trade
  *  places; `along`, `side`, `from`, `start`, `span` and the rise or the offsets are kept (so the twin meets the curve at the same
@@ -1043,6 +1091,13 @@ function cornerAt(b: Pick<Board, Dimension>, p: CurvePlacement): Omit<CurveCut, 
 export function defaultArch(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null { return archAt(b, PRESET); }
 /** fu 364 (F3) "Free curve": the Arch preset's placement and span, offsets at its quarter stations (3/4 rise, rise, 3/4 rise). */
 export function defaultFree(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null { const a = archAt(b, PRESET); return a ? freeCurve(freeOfArch(archFields(a)!)) : null; }
+/** fu 1146 (b) (handholds spec H5) "Handhold": through the thickness, along the length, centred on the face; 4" × 1" narrowed to
+ *  fit (length at most half the length, width at most a third of the width). Null when it cannot be longer than it is wide. */
+export function defaultHandhold(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null {
+  const length = Math.min(4, b.length / 2), width = Math.min(1, b.width / 3);
+  if (!(length > width)) return null;
+  return handholdCurve({ through: 'thickness', along: 'length', from: 'min', side: 'min', at: b.length / 2, inset: b.width / 2, length, width });
+}
 /** "Half-round notch": 2" wide (rise 1), centred along the length. Null on a part under 2" long. */
 export function defaultNotch(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null { return notchAt(b, PRESET); }
 /** "Bow": the whole width min side, rise min(1/2", ¼ of the width) (P2: written at the edge's length). */
@@ -1055,9 +1110,9 @@ export function defaultCorners(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'>[
   return (['min', 'max'] as const).flatMap((uf) => (['min', 'max'] as const).map((vf) => cornerCurve({ through: 'thickness', uFrom: uf, vFrom: vf, radius: r })));
 }
 
-export type CurveKind = 'arch' | 'bow' | 'corner' | 'free';
+export type CurveKind = 'arch' | 'bow' | 'corner' | 'free' | 'handhold';
 export function deriveCurveKind(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): CurveKind | null {
-  return archFields(c) ? 'arch' : bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : freeFields(c) ? 'free' : null;
+  return archFields(c) ? 'arch' : bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : freeFields(c) ? 'free' : handholdFields(c) ? 'handhold' : null;
 }
 
 /** The kinds a curve row's Kind select offers (fu 367); a notch is an Arch at rise = span / 2 exactly (the row's label rule). */
@@ -1107,7 +1162,7 @@ export function curveAs(kind: CurveKindChoice, c: Omit<CurveCut, 'id'>, b: Pick<
 
 /** A curve kind in words for a fault ("hole 3 runs into the arch"); null is a curve no preset describes. Lives here, not in
  *  curveText.ts, which imports holeText (an import cycle otherwise). */
-export const curveKindWord = (k: CurveKind | null) => (k === 'arch' ? 'the arch' : k === 'bow' ? 'the bow' : k === 'corner' ? 'the rounded corner' : k === 'free' ? 'the free curve' : 'a curve cut');
+export const curveKindWord = (k: CurveKind | null) => (k === 'arch' ? 'the arch' : k === 'bow' ? 'the bow' : k === 'corner' ? 'the rounded corner' : k === 'free' ? 'the free curve' : k === 'handhold' ? 'the handhold' : 'a curve cut');
 
 const flipFrom = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 

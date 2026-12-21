@@ -17,9 +17,9 @@ import { mortiseIntoCurveText } from '../document/rectTenonText';
 import { curveWord, distinctFaults, edgeName, faultKey } from '../document/holeText';
 
 export type Draft = Omit<CurveCut, 'id'>;
-export type Control = 'Rise' | 'Span' | 'Radius' | 'Start' | 'Size' | 'Reach' | 'Depth' | 'Fillet' | 'Quirk' | 'Offsets';
+export type Control = 'Rise' | 'Span' | 'Radius' | 'Start' | 'Size' | 'Reach' | 'Depth' | 'Fillet' | 'Quirk' | 'Offsets' | 'Slot length' | 'Slot width' | 'Centre' | 'Inset';
 /** The remedy a refusal names: a free curve's offsets have no one direction to move (fu 364: raising a depth can be the cure). */
-const remedy = (c: Control) => (c === 'Offsets' ? 'change the offsets' : `reduce the ${c}`);
+const remedy = (c: Control) => (c === 'Offsets' ? 'change the offsets' : c === 'Centre' || c === 'Inset' ? 'move it in' : `reduce the ${c}`);
 
 /** The dimension a cut-through crosses, for the refusal's words: an Arch's or Bow's depth dimension (the in-face one
  *  that is not `along`); otherwise the smaller of u and v. */

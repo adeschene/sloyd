@@ -2,7 +2,7 @@ import type { Board, CurveCut, Dimension, ProfileCut, ProfileEnd, ProfileSide } 
 import { formatLength, type Units } from '../units/length';
 import { edgeName, endWord } from './holeText';
 import {
-  archFields, bowFields, cornerFields, curveFaults, freeFields, spanOf, squareSpan, tracedTwin, uvDims, type CurveFault,
+  archFields, bowFields, cornerFields, curveFaults, freeFields, handholdFields, spanOf, squareSpan, tracedTwin, uvDims, type CurveFault,
 } from './curves';
 import { endPos, endToEnd, geometryBoard, oneSide, profileAsymmetric, profileFields, profileToFields, runDim, viewProfileFaults, type ProfileFault, type ProfileFields } from './profiles';
 import { faceOutline, sideStretch } from './profilePath';
@@ -199,6 +199,12 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
     const edge = edgeName({ dim: other(c.through, free.along), side: free.side });
     const offsets = free.offsets.map((o) => `${f(o.depth)} in at ${f(o.at)}`).join(', ');
     return `Free curve on ${edge}, from ${f(free.start)} to ${f(free.start + free.span)} from the ${free.along} ${free.from} ${endWord(free.along)}: offsets ${offsets}${through}`;
+  }
+  // fu 1146 (b) (handholds spec H6): the size, the centre by a tape and a square, then the shop order (bore each end, saw between).
+  const hold = handholdFields(c);
+  if (hold) {
+    const edge = edgeName({ dim: other(c.through, hold.along), side: hold.side });
+    return `Handhold ${f(hold.length)} × ${f(hold.width)}${through}, centred ${f(hold.at)} from the ${hold.along} ${hold.from} ${endWord(hold.along)} and ${f(hold.inset)} in from ${edge}: bore each end with a ${f(hold.width)} bit, saw between`;
   }
   return `Curve cut through the ${c.through}: ${segmentWords(c)}`;
 }
