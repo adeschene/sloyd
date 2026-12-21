@@ -39,8 +39,8 @@ describe('the stored key (fu 926)', () => {
     expect(JSON.stringify(t)).toBe(JSON.stringify({ ...T }));
   });
   it('the schema is 52 and a newer file is refused', () => {
-    expect(CURRENT_VERSION).toBe(81);
-    expect(() => migrateDocument({ ...createDocument('x'), version: 82 })).toThrow(DocumentError);
+    expect(CURRENT_VERSION).toBe(82);
+    expect(() => migrateDocument({ ...createDocument('x'), version: 83 })).toThrow(DocumentError);
   });
   it('links keep round apart (Review Focus 1)', () => {
     expect(sameRectTenon(R, T)).toBe(false);

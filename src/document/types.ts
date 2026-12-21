@@ -231,6 +231,10 @@ export interface CurveCut {
   vFrom: CutFrom;
   start: [number, number];
   segments: CurveSegment[];
+  /** Schema 82 (fu 365, recesses spec R1): a BLIND curve — routed `depth` (inches, > 0) into the `face` side of `through`,
+   *  its floor flat; absent, it runs right through. Only on a handhold form (`handholdFields`); the geometry reads it only
+   *  through `recessView`. */
+  recess?: { face: CutFrom; depth: number };
 }
 
 

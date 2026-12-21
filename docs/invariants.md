@@ -2073,6 +2073,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     only by `handholdFields` (the writer's exact form, else null). The winding is the trap: arcs bowing inward build a rectangle
     with two half-round bites and NO fault, so no other code builds the loop. It has no side placement: no Kind select, no
     conversion to or from a side curve, no design form (a part holding one is carried).
+    A RECESS (fu 365, recesses spec R1–R13, schema 82) is a handhold form carrying `recess: { face, depth }`: routed that deep into
+    that face of `through`, its floor flat. `recessView` is THE place it becomes geometry (a square span marked `recess`), read by
+    `boardBodies`, `holeFaults`, `snapPoints` and the part diagram; `jointSpan` (a square span NOT marked `recess`) is what those
+    readers skip as a joint's waste, never `squareSpan`. A recess reaching the far face is `too-deep`; a mirror along `through`
+    flips its face; a malformed one drops the WHOLE curve on load (dropping the field would cut it through).
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

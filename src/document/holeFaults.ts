@@ -3,7 +3,7 @@ import { DIMENSION_ORDER } from './geometry';
 import { hasPlugs } from './plugs';
 import { clippedRegion } from './cuts';
 import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
-import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
+import { circleMeetsWaste, deriveCurveKind, jointSpan, localSegments, recessView, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners, camRowIds } from './camBolt';
 import { clipSegment } from './hulls';
@@ -823,8 +823,10 @@ export function intoCurve(board: Board, h: Hole, entry?: CutEntry | null): Fault
   return null;
 }
 function pieceIntoCurve(board: Board, h: Hole, woodBox?: Region): FaultCurve | null {
-  for (const c of board.curves) {
-    if (squareSpan(c)) continue;
+  for (const stored of board.curves) {
+    // fu 365 (recesses spec R4, R6): a recess is judged on its view (its span along `through`); a joint's waste is skipped.
+    const c = recessView(board, stored);
+    if (jointSpan(c)) continue;
     const [u, v] = uvDims(c.through);
     const iu = idx(u);
     const iv = idx(v);
@@ -846,12 +848,12 @@ function pieceIntoCurve(board: Board, h: Hole, woodBox?: Region): FaultCurve | n
     // A stopped profile (P14): the hole's extent along `through` must also meet the band extended by BEARING + reach at each stop.
     const sp = spanOf(c);
     if (hit && sp) {
-      const reach = runoutReach(board, c as ViewCurve);
+      const reach = squareSpan(c) ? 0 : runoutReach(board, c as ViewCurve);
       const k = idx(c.through);
       const [a, z] = box ? box[c.through] : h.axis === c.through ? span(h) : [h.centre[k]! - h.radius, h.centre[k]! + h.radius];
       hit = z >= sp.lo - (sp.stopLo ? reach : 0) - HOLE_EPS && a <= sp.hi + (sp.stopHi ? reach : 0) + HOLE_EPS;
     }
-    if (hit) { const p = profileFields(c); return { id: c.id, kind: deriveCurveKind(c, board), ...(p ? { profile: p.kind } : {}) }; }
+    if (hit) { const p = profileFields(stored); return { id: c.id, kind: deriveCurveKind(stored, board), ...(p ? { profile: p.kind } : {}) }; }
   }
   // A swept profile (profile runs b1, §4.1, P14): only those boardBodies builds; keyed by its id through `curve` (P7). A
   // tilted bore takes the box footprint test on its true box (spec §6.3, conservative; sweptWasteMeetsBox is closed).

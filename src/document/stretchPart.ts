@@ -8,7 +8,7 @@ import { rebaseHoles } from './holeRebase';
 import { hasCompoundCut, throughOf, touchedRegion } from './angleCuts';
 import { HOLE_COUNT_MAX, holeRegion } from './holes';
 import { honouredHoles } from './holeFaults';
-import { curveOutline, uvDims } from './curves';
+import { curveOutline, recessView, spanOf, uvDims } from './curves';
 import { endPos, runDim } from './profiles';
 import { tenonZone } from './roundTenons';
 import { hasRectTenons } from './rectTenons';
@@ -216,7 +216,11 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   // only lengthens the extrusion, so it passes unchanged (controller Ruling 2). Otherwise its span is its outline's
   // (chord vertices on the true arc, `curveOutline`) on whichever of u, v is `d`.
   const curveSide = b.curves.map((c) => {
-    if (c.through === d) return 'prism' as const;
+    // fu 365 (recesses spec R12): a recess along `d` has a span (its view's); a line through it is refused, else it rides its face.
+    if (c.through === d) {
+      const sp = spanOf(recessView(b, c));
+      return sp && side([sp.lo, sp.hi]) === 'crosses' ? 'crosses' as const : 'prism' as const;
+    }
     const i = uvDims(c.through)[0] === d ? 0 : 1;
     let lo = Infinity;
     let hi = -Infinity;

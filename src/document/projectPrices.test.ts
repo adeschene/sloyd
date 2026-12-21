@@ -61,7 +61,7 @@ describe('D8: schema 79 and the loader', () => {
   const load = (prices: unknown, materials: CustomMaterial[] = [], boards: Board[] = [walnut]) =>
     migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('T'), boards, materials, prices }))).prices;
   it('this build writes 79; createDocument holds none', () => {
-    expect(CURRENT_VERSION).toBe(81);
+    expect(CURRENT_VERSION).toBe(82);
     expect(createDocument('T').prices).toEqual([]);
   });
   it('keeps well-formed entries in order; drops malformed ones, unknown materials and later duplicates; a non-array is []', () => {

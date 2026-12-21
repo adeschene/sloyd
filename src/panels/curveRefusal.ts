@@ -96,6 +96,8 @@ export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, co
   if (added?.kind === 'cuts-through') return `Removes more than the ${cutDim(board, next)} — ${remedy(control ?? (freeFields(next) ? 'Offsets' : 'Rise'))} first.`;
   // fu 364 (free curves spec F4): a free curve whose batten would cross itself.
   if (added?.kind === 'crosses-itself') return 'The curve would cross itself — change the offsets first.';
+  // fu 365 (recesses spec R5): a recess reaching the far face.
+  if (added?.kind === 'too-deep') return `Goes through the ${next.through} — reduce the Depth first.`;
   if (added) {
     // A select change (no control) names the field that sizes this kind: a Bow has no Span (its Rise), a corner its
     // Radius (finding 3).

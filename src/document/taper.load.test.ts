@@ -18,7 +18,7 @@ const rowsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board)
 const tenonsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board).tenons;
 
 describe('schema 70: the stored taper (spec §3, §9)', () => {
-  it('CURRENT_VERSION is 70', () => expect(CURRENT_VERSION).toBe(81));
+  it('CURRENT_VERSION is 70', () => expect(CURRENT_VERSION).toBe(82));
   it('a row taper is kept; a fixed point through a second load', () => {
     const d = migrateDocument(raw({ taper: 6 }));
     expect(rowsIn(d)[0]!.taper).toBe(6);
@@ -50,7 +50,7 @@ describe('schema 70: the stored taper (spec §3, §9)', () => {
     const b = migrateDocument(raw({}, {}, 70));
     expect(JSON.stringify({ ...a, version: 0 })).toBe(JSON.stringify({ ...b, version: 0 }));
   });
-  it('a 78 file is refused', () => expect(() => migrateDocument(raw({}, null, 82))).toThrow(/newer version/));
+  it('a 78 file is refused', () => expect(() => migrateDocument(raw({}, null, 83))).toThrow(/newer version/));
   it('is part of the row and the tenon (inv 40)', () => {
     expect(sameHoleRow(ROW, { ...ROW, taper: 6 })).toBe(false);
     const { id: _id, ...r } = { ...ROW, taper: 6 };
