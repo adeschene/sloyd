@@ -1,6 +1,7 @@
 import type { Board, Shape, SloydDocument, StoredBoard } from './types';
 import { nextId } from './ids';
 import { sameShared, sharedOf } from './links';
+import { swingOf } from './lean';
 import { worldParts, partAt } from './tree';
 
 /**
@@ -46,7 +47,7 @@ export function linksToShapes(doc: SloydDocument, legacy: Map<StoredBoard, strin
     const id = convert.get(b);
     if (id === undefined) return b;
     // A mirror candidate (linkByRole, mirrored-links spec §5.1) is the Shape's mirrored user: its flag rides on the record.
-    return { id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: id, ...((b as Board).mirrored === true ? { mirrored: true } : {}) };
+    return { id: b.id, name: b.name, position: b.position, rotation: b.rotation, ...swingOf(b), shape: id, ...((b as Board).mirrored === true ? { mirrored: true } : {}) };
   });
   return {
     ...doc,

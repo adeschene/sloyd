@@ -8,7 +8,7 @@ import type { Units } from '../../units/length';
 import { boxOf } from './pocket';
 import { tenonSection } from './recipes';
 import { findSites } from './sites';
-import { leans } from '../../document/lean';
+import { leans, swings } from '../../document/lean';
 import type { Site } from './sites';
 
 /**
@@ -139,7 +139,8 @@ const LEANING_TEXT: Record<JoineryEntry, (name: string) => string> = {
  */
 export function leaningRefusal(entry: JoineryEntry, flat: FlatDocument): string | null {
   const b = flat.boards.find(leans);
-  return b ? LEANING_TEXT[entry](b.name) : null;
+  // A level part at an angle in plan is off the axes for the same reason (diagonal stretchers spec D10).
+  return b ? LEANING_TEXT[entry](b.name).replace('a leaning part', swings(b) ? 'a part at an angle in plan' : 'a leaning part') : null;
 }
 
 const COMPOUND_TEXT: Record<JoineryEntry, (name: string) => string> = {

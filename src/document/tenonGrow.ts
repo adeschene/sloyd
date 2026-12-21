@@ -1,3 +1,4 @@
+import { offAxisWords } from './offAxisText';
 import type { Board, RectTenon, SloydDocument } from './types';
 import { displayNames, partAt, sideAt, worldParts } from './tree';
 import { storageKey, writeBackParts } from './treeEdit';
@@ -44,7 +45,7 @@ export function growForTenon(
   const nameOf = (b: Board) => names.get(b.id) ?? b.name;
   const users = part.shape === undefined ? [part] : [part, ...world.filter((w) => w.shape === part.shape && w.id !== part.id)];
   const leaning = users.find(leans);
-  if (leaning) return rectTenonLeaning(nameOf(leaning));
+  if (leaning) return offAxisWords(leaning, rectTenonLeaning(nameOf(leaning)));
 
   // A shrink on a tenon with a KEPT `clear` fault (controller ruling, fix 1): the trimmed band lies inside the old clear
   // zone, so with no clear fault nothing there can be clipped; with one, the feature in it could be. Refused before any resize.

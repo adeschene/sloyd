@@ -177,7 +177,8 @@ export function leanMap(b: Board): LeanMap | null {
   // lean (the loader never stores one, Global Constraints): σ = atan2(0, 0) would twist a seamFree face by 90°. A flat
   // board's width is horizontal too, so without the posture clause it got a map while `leans` said no, and modules gated
   // on one drew it upright while others bounded, snapped or noted it as leaning.
-  if (!leans(b) || !b.lean) return null;
+  if (swings(b)) return swingMap(b, b.swing!);
+  if (!tilts(b) || !b.lean) return null;
   const [wx, wz] = worldSlopes(b);
   // τ is computed for every lean only for the null contract (unreachable once `leans` held: an upright part's faces are
   // horizontal); only the TURNED branch below reads its value. A square-set map never does.
@@ -203,8 +204,25 @@ export function leanMap(b: Board): LeanMap | null {
     const twist: Mat3 = [[c, 0, -s], [0, 1, 0], [s, 0, c]];
     m = mul(tilt, twist);
   }
+  return mapAbout([0, 1, 2].map((i) => b.position[i]! + pivotOffset(b)[i]!) as Vec3, m);
+}
+
+/** The map's pivot less `position`: a leaning part's is its pre-lean box's top-face centre, a swung part's its box's centre
+ *  (`partAxis` reads the pivot as a point ON the part's axis). `section.ts` caps in the pivot's frame through it. */
+export function pivotOffset(b: Board): Vec3 {
   const [e0, e1, e2] = boardExtents(b);
-  const pivot: Vec3 = [b.position[0] + e0 / 2, b.position[1] + e1, b.position[2] + e2 / 2];
+  return [e0 / 2, swings(b) ? e1 / 2 : e1, e2 / 2];
+}
+
+/** A swung part's map (diagonal stretchers spec D2): a turn about the vertical by `atan(s)`, the way `rotateVec` turns. A
+ *  mirror conjugates it exactly (`s` negated), and it commutes with every quarter turn, so an assembly's turn leaves it. */
+function swingMap(b: Board, s: number): LeanMap {
+  const c = 1 / Math.hypot(1, s);
+  const pivot = [0, 1, 2].map((i) => b.position[i]! + pivotOffset(b)[i]!) as Vec3;
+  return mapAbout(pivot, [[c, 0, s * c], [0, 1, 0], [0 - s * c, 0, c]]);
+}
+
+function mapAbout(pivot: Vec3, m: Mat3): LeanMap {
   const about = (v: Vec3): Vec3 => [pivot[0] + v[0], pivot[1] + v[1], pivot[2] + v[2]];
   const from = (p: Vec3): Vec3 => [p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]];
   return {
@@ -217,10 +235,38 @@ export function leanMap(b: Board): LeanMap | null {
   };
 }
 
-/** Whether `b` leans: `leanMap(b)` would be non-null, without building it (a zero lean is no lean; only an upright part
- *  carries one, §3.2). The ONE predicate: `leanMap` begins by asking it (final review I3). */
-export function leans(b: Board): boolean {
+/** Whether an UPRIGHT part leans over (splayed legs §3.2; a zero lean is no lean). What Bore leg sockets, Level the ends, the
+ *  Lean section and the lean's own words ask. */
+export function tilts(b: Board): boolean {
   return b.lean !== undefined && (b.lean.x !== 0 || b.lean.z !== 0) && b.posture === 'upright';
+}
+
+/** Whether a LEVEL part sits at an angle in plan (diagonal stretchers spec D1). An upright part never does. */
+export function swings(b: Board): boolean {
+  return b.swing !== undefined && b.swing !== 0 && b.posture !== 'upright';
+}
+
+/** Whether `b` is placed OFF the world axes, leaning over (`tilts`) or at an angle in plan (`swings`): exactly when
+ *  `leanMap(b)` is non-null, without building it. The ONE predicate: `leanMap` begins by asking it (final review I3), and
+ *  whatever assumes a part square to the axes asks it, so a swung part is refused wherever a leaning one is (spec D3). */
+export function leans(b: Board): boolean {
+  return tilts(b) || swings(b);
+}
+
+/** `b`'s swing as fields to spread onto a record: no key for a part with none (never `swing: undefined`). */
+export const swingOf = (b: { swing?: number }): { swing?: number } => (b.swing === undefined ? {} : { swing: b.swing });
+
+/** Whether `s` may be stored as a swing: finite, not 0, within 45° (the loader's test and the writer's). */
+export function isSwing(s: unknown): s is number {
+  return typeof s === 'number' && Number.isFinite(s) && s !== 0 && Math.abs(s) <= 1 + BOUND_EPS;
+}
+
+/** A plan angle in degrees, the way `Rotation` turns, as a quarter turn and the swing past it (spec D7): the NEAREST quarter
+ *  turn (the lower on a tie), `swing` absent when it reads as square (under 1e-9). */
+export function planAngle(deg: number): { rotation: Rotation; swing: number | undefined } {
+  const quarters = Math.ceil(deg / 90 - 0.5 - BOUND_EPS);
+  const s = slopeOf(deg - quarters * 90);
+  return { rotation: ((((quarters % 4) + 4) % 4) * 90) as Rotation, swing: Math.abs(s) <= BOUND_EPS ? undefined : s };
 }
 
 /**
@@ -235,7 +281,8 @@ export function pivotKeptPosition(board: Board, changes: Partial<Board>): [numbe
   const after = boardExtents({ ...board, ...changes });
   return [
     board.position[0] + (before[0] - after[0]) / 2,
-    board.position[1] + (before[1] - after[1]),
+    // A swung part is level: it keeps its bottom, as an unswung one's resize does (diagonal stretchers spec D2a).
+    swings(board) ? board.position[1] : board.position[1] + (before[1] - after[1]),
     board.position[2] + (before[2] - after[2]) / 2,
   ];
 }

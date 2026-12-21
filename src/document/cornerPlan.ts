@@ -11,6 +11,7 @@ import { TOUCH } from './checkTolerances';
 import { mirrorDim } from './frames';
 import { SHARED_KEYS, sharedOf } from './links';
 import { resolveBoard } from './shapes';
+import { offAxisWords } from './offAxisText';
 import { displayNames, flatDocument, instancesOn, parentPath, partAt, worldParts } from './tree';
 import { biscuitJoints } from './splines';
 import { storageKey, writeBackParts } from './treeEdit';
@@ -652,7 +653,7 @@ export function planCorners<P, F extends string>(
   // it refuses with the plain-stock lean sentence before any test that reads that box further.
   for (const { ends } of corners) {
     const leaning = ends.find((e) => leans(e.part));
-    if (leaning) return copy.plainStock(nameOf(leaning.part), 'lean');
+    if (leaning) return offAxisWords(leaning.part, copy.plainStock(nameOf(leaning.part), 'lean'));
   }
   // Touching neighbours (fu 891): an end at the shared plane of two flush assemblies keeps only the corner it is flush
   // in, BEFORE the per-candidate tests (two drawers in two assemblies would otherwise refuse as `containers`).

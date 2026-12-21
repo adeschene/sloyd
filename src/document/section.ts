@@ -2,7 +2,7 @@ import type { Board } from './types';
 import type { V3 } from './angleCuts';
 import { hasPlugs } from './plugs';
 import { axisFrame, boardExtents, DIMENSION_ORDER, fromWorldOffset, toWorldOffset } from './geometry';
-import { leanMap, leans, type LeanMap } from './lean';
+import { leanMap, leans, pivotOffset, tilts, type LeanMap } from './lean';
 import { partBounds } from './worldBounds';
 import { clipConvex, geometryKey, partGeometry, BODY_EPS, type BodyFace } from './bodies';
 import { HOLE_EPS, type Hole, holePieces, holePrism, holeRegion, holeRing, insidePrism, minusPrism, pieceRole, ringInside, tiltedHole, type Plane } from './holes';
@@ -458,8 +458,7 @@ function leaningMap(board: Board): LeanMap | null {
  */
 function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, flip: boolean): LocalCap | null {
   const frame = axisFrame(board);
-  const ext = boardExtents(board);
-  const half = [ext[0] / 2, ext[1], ext[2] / 2];   // pivot − position (leanMap's pivot: the top face's centre)
+  const half = pivotOffset(board);   // pivot − position (leanMap's own pivot)
   // Board-local → pre-lean world − pivot, per world axis j: b0[j] + scale[j] · p[li[j]] (affine per axis, as sectionCaps).
   const li: number[] = [], b0: number[] = [], scale: number[] = [];
   for (let j = 0; j < 3; j += 1) {
@@ -550,9 +549,10 @@ const exact = (v: number) => (Object.is(v, -0) ? '-0' : String(v));
 function leaningCap(board: Board, map: LeanMap, s: Section, offset?: readonly number[]): LocalCap | null {
   const k = AXIS_INDEX[s.axis];
   const u = s.at - (offset?.[k] ?? 0) - map.pivot[k]!;
-  const lean = board.lean!;
+  const lean = board.lean;
+  const how = lean && tilts(board) ? `${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}` : `swing${exact(board.swing!)}`;
   const key = `lean|${k}|${s.flip ? 'near' : 'far'}|${board.id}`;
-  const geo = `${capKey(board)}|${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}|${board.rotation}|${board.posture}`;
+  const geo = `${capKey(board)}|${how}|${board.rotation}|${board.posture}`;
   const hit = LOCAL_CAPS.get(key);
   if (hit) LOCAL_CAPS.delete(key);
   if (hit && hit.geo === geo && Object.is(hit.u, u)) { LOCAL_CAPS.set(key, hit); return hit.cap; }

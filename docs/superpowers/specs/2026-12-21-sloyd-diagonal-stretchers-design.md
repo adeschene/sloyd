@@ -23,7 +23,7 @@ no pair of a three-legged stool's legs can take a rung (fu 481).
 
 - **D1. What is stored.** `Board.swing?: number`: the TANGENT of the angle from the part's quarter-turned frame, about the
   vertical, on a flat or on-edge part; 0 < |swing| <= 1 (45 degrees: past it, the next quarter turn is nearer), absent
-  otherwise. A slope, as a lean's (`lean.ts`: degrees exist only in display and typing). Positive carries world +X toward +Z.
+  otherwise. A slope, as a lean's (`lean.ts`: degrees exist only in display and typing). Positive turns the way `Rotation` does (+X toward −Z), so the angle in plan is `rotation + atan(swing)`.
 - **D2. The map.** `leanMap` returns the plan rotation for a swung part: `m = Ry`, pivot the CENTRE of its pre-swing box (all three
   axes: `partAxis` reads the pivot as a point on the part's axis, so a lean's top-face pivot would put a socket half a thickness
   high). `position` stays the PRE-swing min corner (inv 2, inv 57). Readers that compose the map get the swing from it; these need

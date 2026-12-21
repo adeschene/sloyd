@@ -8,7 +8,7 @@ import { nextId } from './ids';
 import { uniqueName } from './names';
 import { holeRowValues, mm, socketPinKeys } from './holes';
 import { camRowIds } from './camBolt';
-import { leans, leanTwist } from './lean';
+import { leans, leanTwist, tilts } from './lean';
 import { holeFaults, type HoleFaultKind } from './holeFaults';
 import { socketFaultWords } from './holeText';
 import { worldBodies } from './drawing';
@@ -308,7 +308,7 @@ function enters(leg: Board, row: HoleRow, s: V3, w: V3, length: number): boolean
 /** Whether `leg` leans TURNED with a non-zero twist (`leanTwist`, lean.ts' ONE twist computation; it reads the slopes, never
  *  `square`, so the square-set test is here). A turned lean with zero twist (rake-only, splay-only) is the square-set map. */
 function turnedLeg(leg: Board): boolean {
-  if (!leans(leg) || !leg.lean || leg.lean.square) return false;
+  if (!tilts(leg) || !leg.lean || leg.lean.square) return false;
   return Math.abs(leanTwist(leg, leg.lean) ?? 0) > EPS;
 }
 

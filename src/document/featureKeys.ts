@@ -15,7 +15,7 @@ import { curveFaulted, curveLineEntries, filletWords, segmentWords, profileName,
 import { endToEnd, geometryBoard, profileFields, viewProfileFaults } from './profiles';
 import { BAND_SIDES, bandFaults, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
-import { degreesOf, leanMap, resultantDeg, sightlineDeg, worldSlopes } from './lean';
+import { degreesOf, leanMap, resultantDeg, sightlineDeg, swings, worldSlopes } from './lean';
 import { tenonFaults } from './roundTenons';
 import { tenonDiameterText, tenonTaperWords, tenonPinWords, tenonWedgeWords } from './tenonText';
 import { rectTenonFaults } from './rectTenons';
@@ -421,6 +421,8 @@ function leanPart(word: string, slope: number, plus: string, minus: string): str
  * SVG label (inv 19), so the whole string is built here and the panel only lists it.
  */
 export function leanNote(b: Board): string | null {
+  // A level part at an angle in plan (diagonal stretchers spec D2): its angle, never a rake and splay of 0.
+  if (swings(b)) return `${b.name}: ${degreesOf(Math.abs(b.swing!)).toFixed(1)}° off square in plan`;
   if (!leanMap(b)) return null;
   const [wx, wz] = worldSlopes(b);
   const rake = leanPart('rake', wz, 'toward the front', 'toward the back');

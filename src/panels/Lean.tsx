@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store/store';
 import type { LeanWorld } from '../store/store';
-import { leans, resultantDeg, sightlineDeg, worldSlopes, degreesOf } from '../document/lean';
+import { tilts, resultantDeg, sightlineDeg, worldSlopes, degreesOf } from '../document/lean';
 import { levelCutOf, levelledOnFloor } from '../document/levelEnds';
 import type { Board } from '../document/document';
 import { AngleField } from './AngleField';
@@ -48,13 +48,13 @@ export function Lean({ boards }: { boards: Board[] }) {
   const splayMag = shared(degs.map((d) => Math.abs(d.splay)));
   const rakeDir = sharedSign(degs.map((d) => d.rake));
   const splayDir = sharedSign(degs.map((d) => d.splay));
-  const leaning = boards.some(leans);
+  const leaning = boards.some(tilts);
   // Set (square-set legs §3.2): the shared setting of the leaning parts, '' when they differ.
-  const sets = boards.filter(leans).map((b) => (b.lean?.square === true ? 'square' : 'turned'));
+  const sets = boards.filter(tilts).map((b) => (b.lean?.square === true ? 'square' : 'turned'));
   const setValue = sets.every((x) => x === sets[0]) ? (sets[0] ?? 'turned') : '';
   // Spec §5 staleness: a part leans, carries a recognised level cut, and is not level for the lean it has, or its foot is off the floor (units-free, fu 463).
   // Any selected part (fu 445 (1): Level the ends takes them all).
-  const stale = boards.some((b) => leans(b) && b.angleCuts.some((c) => levelCutOf(c) !== null) && !levelledOnFloor(b));
+  const stale = boards.some((b) => tilts(b) && b.angleCuts.some((c) => levelCutOf(c) !== null) && !levelledOnFloor(b));
   const [wx, wz] = worldSlopes(boards[0]!);
   // The readout is the bench pair for ONE lean: shown when the selected parts share both numbers. Both are sign-free (`hypot`,
   // `atan2` of magnitudes), so they are shared when the world slopes' MAGNITUDES agree: a symmetric pair (±12°) reads one pair

@@ -68,6 +68,12 @@ export function mirrorDim(b: Board): Dimension {
   return axisFrame({ ...b, rotation: 0 })[0]!.dim;
 }
 
+/** A swing reflected (diagonal stretchers spec D4): `S · Ry(a) · S = Ry(−a)`, so negated, beside the turn's `inverseTurn`; no
+ *  key for a part with none. It is placement, so `mirrorFeatures` (a linked user's hand) leaves it alone. */
+export function mirrorSwing(b: Board): { swing?: number } {
+  return b.swing === undefined ? {} : { swing: -b.swing };
+}
+
 /**
  * A part reflected across x = 0 of its container (spec §3): M R(s) = R(-s) M,
  * and M F = F M_d0 for the turn-0 frame F, so the turn is negated, the cuts, angle cuts, hole rows and curves are
@@ -80,6 +86,7 @@ export function mirrorPart(b: Board): Board {
   return {
     ...mirrorFeatures(b),
     rotation: inverseTurn(b.rotation),
+    ...mirrorSwing(b),
     position: [0 - (b.position[0] + ex), b.position[1], b.position[2]],
   };
 }
@@ -145,7 +152,7 @@ export function halfTurnInPlace(b: Board): Board {
  * `inverseTurn(2a + r)`. This has no production caller; it is kept for tests (frames.test.ts, roleLinks.test.ts).
  */
 export function mirrorInPlace(b: Board): Board {
-  return { ...mirrorFeatures(b), rotation: inverseTurn(b.rotation) };
+  return { ...mirrorFeatures(b), rotation: inverseTurn(b.rotation), ...mirrorSwing(b) };
 }
 
 /** A nested instance reflected across x = 0 of its container (spec §3):

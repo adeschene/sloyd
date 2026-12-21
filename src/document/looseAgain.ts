@@ -1,3 +1,4 @@
+import { offAxisWords } from './offAxisText';
 import type { Board, DominoSize, Mortise, SloydDocument } from './types';
 import { flatDocument, worldParts } from './tree';
 import { assertCovers, buttJoints, jointKey, sharedOutsideSelection, storageGroupOf, stripPerGroup, type ButtJoint } from './biscuits';
@@ -22,9 +23,9 @@ function finder(doc: SloydDocument, ids: readonly string[]): ButtJoint[] | strin
   const flat = flatDocument(doc);
   const found = buttJoints(flat, ids);
   if (typeof found !== 'string') return found;
-  const lean = flat.boards.find((b) => ids.includes(b.id) && leans(b) && buttLeaning(b.name) === found);
+  const lean = flat.boards.find((b) => ids.includes(b.id) && leans(b) && offAxisWords(b, buttLeaning(b.name)) === found);
   if (!lean) throw new Error(`looseAgain: buttJoints refused for a reason other than a lean: ${found}`);
-  return looseLeaning(lean.name);
+  return offAxisWords(lean, looseLeaning(lean.name));
 }
 
 /** The shared-storage refusal (spec §4 step 2, C9) over the parts written, or null. */

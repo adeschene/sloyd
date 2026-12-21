@@ -5,7 +5,7 @@ import type { Vec3 } from './frames';
 import type { Point } from './cuts';
 import type { V3 } from './angleCuts';
 import { axisFrame, DIMENSION_ORDER } from './geometry';
-import { leanMap, leans } from './lean';
+import { leanMap, leans, tilts } from './lean';
 import { levelFaces, overlapArea } from './leanContacts';
 import { REST_AREA, TOUCH } from './checkTolerances';
 import { fromWorld, toWorld } from './snapPoints';
@@ -93,7 +93,7 @@ export function partAxis(b: Board): WorldAxis {
 /** A leaning leg's axis in the world: `partAxis`, pointing UP. Null for a part that does not lean (Bore leg sockets only
  *  bores for leaning legs). */
 function legAxis(leg: Board): WorldAxis | null {
-  if (!leans(leg)) return null;
+  if (!tilts(leg)) return null;
   const { p, u } = partAxis(leg);
   return { p, u: u[1] < 0 ? [0 - u[0], 0 - u[1], 0 - u[2]] : u };
 }
@@ -120,7 +120,7 @@ export function legsUnder(world: readonly Board[], seat: Board): Board[] {
   const downs = faces.filter((f) => !f.up);
   if (downs.length === 0) return [];
   const ups = faces.filter((f) => f.up);
-  return world.filter((w) => w.id !== seat.id && leans(w) && (levelFaces(w).some((u) => u.up
+  return world.filter((w) => w.id !== seat.id && tilts(w) && (levelFaces(w).some((u) => u.up
     && downs.some((d) => Math.abs(u.y - d.y) <= TOUCH && overlapArea(u.poly, d.poly) > REST_AREA))
     || (tenonInSeat(w, downs, ups) && levelForLean(w))));
 }

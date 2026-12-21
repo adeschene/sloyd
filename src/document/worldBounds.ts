@@ -24,8 +24,8 @@ export function partBounds(b: Board): Bounds {
   const lean = leanMap(b);
   if (!lean) return boardsBounds([b])!;
   // `toWorld`'s two steps with the lean's map built once per part: the pre-lean placement (`toWorld` of the part
-  // without its lean), then `apply`.
-  const { lean: _lean, ...upright } = b;
+  // without its lean or swing), then `apply`.
+  const { lean: _lean, swing: _swing, ...upright } = b;
   const world = (p: Point) => lean.apply(toWorld(upright, p));
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];

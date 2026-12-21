@@ -1,3 +1,4 @@
+import { offAxisWords } from './offAxisText';
 import type { Board, CutFrom, Dimension, HoleRow, ProfileCut, ProfileSide, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { axisDimensions, boardExtents, endFacing, type Bounds } from './geometry';
@@ -138,7 +139,7 @@ export function findCamJoint(doc: SloydDocument, ids: [string, string]): CamJoin
 
   // 2. A leaning part's box is its pre-lean placement (inv 57 R2): no contact can be read off it.
   const leaning = parts.find(leans);
-  if (leaning) return CAM_JOINT_LEAN(nameOf(leaning));
+  if (leaning) return offAxisWords(leaning, CAM_JOINT_LEAN(nameOf(leaning)));
   // 3. One container, not reached through a mirrored instance (as `legRefusal` in `stretchers.ts`): any instance on the
   // chain, not the parity.
   const container = parentPath(parts[0].id);

@@ -9,7 +9,7 @@ import type {
 import type { SharedField } from './links';
 import { validSection, type Section } from './section';
 import type { LengthDisplay } from '../units/length';
-import { dissolveShapes, pruneShapes, isShaped } from './shapes';
+import { dissolveShapes, pruneShapes, isShaped, resolveBoard, shapeMap } from './shapes';
 import { linksToShapes } from './linksToShapes';
 import { ROOT_STORAGE_ID } from './treeEdit';
 import { nextId } from './ids';
@@ -31,7 +31,7 @@ import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, SPLINE_THROUGH_MAX, cutoutFields,
 import { mirrorCutAlong } from './mirrorCut';
 import { dropUnresolved, repairTree } from './treeRepair';
 import { positionAxisOf, horizontalOf } from './geometry';
-import { seamFree, withinBound } from './lean';
+import { isSwing, seamFree, withinBound } from './lean';
 import { lineThrough } from './lineModel';
 
 export * from './types';
@@ -572,8 +572,12 @@ export type { Section, SectionAxis } from './section';
  * and so may a pocket. No step. Harm a v84 build would do: its `cutoutFields` reads no four-line loop, so its
  * `validateCurveCuts` DROPS a square pocket's whole curve, silently, and the next autosave writes the part without it (a through
  * one it keeps as a plain curve). So a v85 file must be refused by a v84 build.
+ * v86 (fu 475, diagonal stretchers spec D1, D6): a level part's `swing`, its angle in plan past its quarter turn. No step; a
+ * swing that is not finite, is 0, is past 45° or sits on an upright part is dropped, the part kept. Harm a v85 build would do: it
+ * rebuilds a part field by field and drops `swing`, so every diagonal part snaps square to its frame, its joints come apart, and
+ * the next autosave erases the angle. So a v86 file must be refused by a v85 build.
  */
-export const CURRENT_VERSION = 85;
+export const CURRENT_VERSION = 86;
 
 export class DocumentError extends Error {
   /**
@@ -1976,7 +1980,7 @@ function validateBoard(raw: unknown, index: number, seen: Set<string>, known: Re
   }
 
   const name = typeof b.name === 'string' ? b.name.trim() : '';
-  const own = { id: takeId(b.id, seen), name: name || 'Board', position, rotation: validRotation(b.rotation) };
+  const own = { id: takeId(b.id, seen), name: name || 'Board', position, rotation: validRotation(b.rotation), ...(isSwing(b.swing) ? { swing: b.swing } : {}) };
   // Schema 21 (mirrored links spec §3): a SHAPED part may be its Shape's mirror image, kept only when literally `true`.
   // A plain part's stray flag is never read (its features are already in its own hand).
   if (!shared) return { ...own, shape: b.shape as string, ...(b.mirrored === true ? { mirrored: true as const } : {}) };
@@ -2306,5 +2310,17 @@ export function migrateDocument(raw: unknown): SloydDocument {
   // restated); then a part naming a missing shape is dropped (5), unused
   // shapes go (6) and a one-user shape dissolves (7).
   doc = repairTree(doc, { copyShared: d.version < 11 });
-  return pruneMaterials(dissolveShapes(pruneShapes(dropUnresolved(doc))));
+  return pruneMaterials(dissolveShapes(pruneShapes(dropStraySwings(dropUnresolved(doc)))));
+}
+
+/** A swing on an UPRIGHT part is dropped, the part kept (diagonal stretchers spec D6, schema 86). A shaped part's posture is its
+ *  Shape's, so this runs once every part resolves. */
+function dropStraySwings(doc: SloydDocument): SloydDocument {
+  const shapes = shapeMap(doc);
+  const fix = (bs: StoredBoard[]) => bs.map((b): StoredBoard => {
+    if (b.swing === undefined || resolveBoard(shapes, b)?.posture !== 'upright') return b;
+    const { swing: _swing, ...rest } = b;
+    return rest as StoredBoard;
+  });
+  return { ...doc, boards: fix(doc.boards), definitions: doc.definitions.map((d) => ({ ...d, boards: fix(d.boards) })) };
 }
