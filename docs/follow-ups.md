@@ -23,7 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
-- **fu 475 (diagonal and X stretchers, and an angle in plan for any level part; the autonomous backlog run):** BUILT 2026-12-21 on branch `diagonal-stretchers-475`, SCHEMA 86; browser check `docs/browser-verification-diagonal-stretchers.md`. Owed: copy and look review 1172; residue 1171.
+- **fu 475 (diagonal and X stretchers, and an angle in plan for any level part, three-legged stools (481); the autonomous backlog run):** DEPLOYED 2026-12-21 in `a0cc4086` (`index-iKiGrljw.js`), SCHEMA 86; browser check `docs/browser-verification-diagonal-stretchers.md`. Owed: copy and look review 1172; residue 1171.
 - **fu 1166 (a) + (b) (a profile's band round an opening running into another profile's band; the autonomous backlog run):** DEPLOYED 2026-12-21 in `1bee1cc3` (`index-DeVrn9Yf.js`), no schema change; browser check `docs/browser-verification-opening-bands.md`. Owed: copy review 1170.
 - **fu 1142 (a) (explode along every joint: splines, biscuits, keys, cam locks, and the dados, rabbets, laps and cut tenons Add joinery makes; Claude's pick):** BUILT 2026-12-21 on branch `explode-every-joint-1142`, no schema change, MERGED and DEPLOYED 2026-12-21 in `f7b453a5` (`index-CALHJBzC.js`, CSS `index-D6NoN8X2.css` unchanged); browser check `docs/browser-verification-explode-every-joint.md`. Owed: the look, Claude's calls X1–X8 (spec), review 1169; residue 1168 (record-only).
 - **fu 1156 (c) + (d) (profiles round openings that meet; Claude's pick):** DEPLOYED 2026-12-21 in `541f9f15` (`index-Bkz1qHtz.js`), no schema change. Owed: copy and look review 1167 (the refusal's remedy wording on an opening move, the slid presets' detail, the wrapped Add curve menu). Residue 1166 record-only.
@@ -8073,6 +8073,7 @@ unleaned part turns by quarter turns only. A diagonal or X stretcher needs a hor
 posture, or a lean-like placement for a flat part), and its sockets would enter a leg's corner region, not one face.
 **Status:** open (feature-sized; needs a spec).
 **Status:** BUILT 2026-12-21 on branch `diagonal-stretchers-475` (spec `docs/superpowers/specs/2026-12-21-sloyd-diagonal-stretchers-design.md`, every ruling Claude's call; schema 86, `Board.swing`; invs 57, 60): any level part takes an Angle in plan, Add stretcher joins two upright legs at any angle whose socket fits a face, X stretchers stagger themselves, Fit again follows. Browser check `docs/browser-verification-diagonal-stretchers.md`. A SQUARE table's X stays refused (45° meets the leg's corner). Residue 1171; reviews 1172.
+**Status:** MERGED and DEPLOYED 2026-12-21 in `a0cc4086` (`index-iKiGrljw.js`, SCHEMA 86).
 
 **476. H stretchers: a rung between two rungs (spec §2, §11).** Add stretcher takes two UPRIGHT parts; an H stretcher's middle rung
 joins two level rungs, its sockets bored across a rung's section, its length from the two rungs' faces (no leaning axis to cross).
@@ -8117,6 +8118,7 @@ and deploy owed. The other joints and canted aprons are fu 673–675; the rest 6
 rung is a diagonal one (fu 475) and Add stretcher refuses each pair with the not-square sentence.
 **Status:** open (feature-sized; after fu 475).
 **Status:** BUILT 2026-12-21 with fu 475 (no code of its own), on branch `diagonal-stretchers-475`: measured on legs at 90°, 210° and 330°, 1-1/2" to 2", splayed 0°, 6° and 10°, 1/2" and 5/8" tenons. All three rungs join and seat, one square and two at 30°, with no overlaps, but for a 5/8" tenon in a 1-1/2" leg (any splay) and in a 1-3/4" leg at 10°, refused in words. A splay not set square to the sides is refused first (Lean ▸ square to the sides), as for four legs. Pinned in `diagonalStretchers.test.ts`.
+**Status:** closed; DEPLOYED 2026-12-21 in `a0cc4086` with fu 475.
 
 **482. Stretchers copy review (for the user).** Every new string is in `stretcherText.ts` (its ONE home), quoted in the spec or the
 plan's Global Constraints as the builder's calls: (1) the refusals — `Set <Leg> square to the sides first (Lean).` (spec Amended
