@@ -1,6 +1,6 @@
 # Sloyd — cut-outs and pockets (fu 1150 (c) and 1152 (a), narrowed)
 
-Date: 2026-12-21. Status: BUILDING on branch `cutouts-1150c`. Claude's pick under "Choose another feature-sized follow-up and
+Date: 2026-12-21. Status: BUILT on branch `cutouts-1150c` (not merged, not deployed). Claude's pick under "Choose another feature-sized follow-up and
 build it"; every ruling below (C1–C12) is Claude's call under the user's standing "use your best judgement", recorded with its
 reason. The look and the words are owed to the user.
 

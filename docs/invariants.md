@@ -2078,6 +2078,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `boardBodies`, `holeFaults`, `snapPoints` and the part diagram; `jointSpan` (a square span NOT marked `recess`) is what those
     readers skip as a joint's waste, never `squareSpan`. A recess reaching the far face is `too-deep`; a mirror along `through`
     flips its face; a malformed one drops the WHOLE curve on load (dropping the field would cut it through).
+    A CUT-OUT (fu 1150 (c), cut-outs spec C1–C12, schema 83) is a rounded rectangle: `[line, arc] × 4`, quarter arcs stored by
+    `radius`, bowing outward by the handhold's winding rule; written ONLY by `cutoutCurve`, read ONLY by `cutoutFields`, and
+    `cutoutFits` is THE bound (a radius above zero, each straight side longer than `CURVE_EPS`) shared by the row and the reader,
+    so the loader never drops what the row stored. With `recess` it is a POCKET; the loader keeps a recess only on a handhold's
+    or a cut-out's form.
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;
