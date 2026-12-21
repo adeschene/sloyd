@@ -79,8 +79,11 @@ function infoOf(view: SweepView, p: ProfileCut): SweptInfo | null {
   // path, off the chord by its sagitta; the band is built on the chord: planChain reads the cover). The cover is in plan order,
   // the path in the face's (reversed for face min).
   const outline = faceOutline(view)!;
-  const chordNormal = path.chords.map((_, i): P2 => {
-    const ch = outline.chords[path.cover[p.face === 'max' ? i : n - 1 - i]!.chord]!;
+  const chordNormal = path.chords.map((pc, i): P2 => {
+    // fu 1150 (b) (opening profiles spec O4): round an opening the path's own chords are the model's (no cover); back in
+    // plan order (a and b swapped for face min).
+    const ch = path.opening !== undefined ? (p.face === 'max' ? pc : { a: pc.b, b: pc.a })
+      : outline.chords[path.cover[p.face === 'max' ? i : n - 1 - i]!.chord]!;
     const l = Math.hypot(ch.b[0] - ch.a[0], ch.b[1] - ch.a[1]);
     return [-(ch.b[1] - ch.a[1]) / l, (ch.b[0] - ch.a[0]) / l];
   });

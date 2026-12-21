@@ -178,6 +178,13 @@ describe('edits that carry the opening (spec O9)', () => {
 });
 
 describe('the readers build without throwing (spec O8)', () => {
+  it('the edge lines (found by the browser check: the smooth rule read the outline cover)', () => {
+    for (const face of ['max', 'min'] as const) {
+      const b = part(cutoutCurve(CUT), [prof({ face })]);
+      expect(() => partGeometry(b).edges).not.toThrow();
+      expect(partGeometry(b).edges.length).toBeGreaterThan(0);
+    }
+  });
   it('snap points and the part diagram', () => {
     const b = part(cutoutCurve(CUT), [prof()]);
     expect(snapPointsFor(b).length).toBeGreaterThan(0);
