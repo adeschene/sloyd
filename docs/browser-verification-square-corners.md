@@ -1,6 +1,6 @@
 # Browser verification — square corners on cut-outs and pockets (fu 1154 (a), (d))
 
-2026-12-21, branch `square-corners-1154a` (`4c9fa916` and its reader fix-up, then the drawing fix below), dev server
+2026-12-21, branch `square-corners-1154a` (`4c9fa916` and its reader fix-up, then the drawing fix below, `8f8426f7`; full suite green at `447df172`), dev server
 `localhost:5199` in the user's Chrome (Claude driving through claude-in-chrome; values read from the page's own store and the
 DOM). Dev project `fu 1154 (a) check: square corners` (new, LEFT in place): one 16" × 6" × 3/4" panel with a square cut-out
 (centre 4") and a square pocket (centre 12", 1/4" deep).
