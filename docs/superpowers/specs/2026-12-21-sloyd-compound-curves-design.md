@@ -1,6 +1,6 @@
 # Sloyd — compound curves (fu 366, narrowed)
 
-Date: 2026-12-21. Status: BUILT on branch `compound-curves-366` (NOT merged, NOT deployed: that waits for the user's word). Claude's pick under "choose a feature-sized task or a set
+Date: 2026-12-21. Status: BUILT on branch `compound-curves-366`, MERGED and DEPLOYED 2026-12-21 in `5f403873` (`index-CrSxLYy8.js`; no schema change). Claude's pick under "choose a feature-sized task or a set
 of related follow-ups to work on, use your best judgement when it comes to questions, and build it"; every ruling below
 (C1–C8) is Claude's call under that standing "use your best judgement", recorded with its reason. The look is owed to the
 user's eye.

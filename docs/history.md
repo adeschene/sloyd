@@ -10200,3 +10200,23 @@ survived the sweep (both sides moved together) until the fold rule got its own p
 
 **MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `7f8c8854`, `index-CwNaTfKw.js` (CSS
 unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
+
+## Compound curves (fu 366, narrowed) — 2026-12-21
+
+Claude's pick under "choose a feature-sized task or a set of related follow-ups to work on, use your best judgement … and
+build it". The note on fu 366 ("a cabriole leg is two curves on two faces — allowed, nothing designed for it") was taken at
+its word and measured before anything was written: a 28 × 2-3/4 × 2-3/4 leg with front and back Free curves on two adjacent
+faces already built EXACTLY (the bodies' volume against an independent integral of the two faces' kept widths, for every
+subset of the four curves), watertight, under the chord caps; its cost is the product of the two axes' chords (1,156
+bodies, 0.41 s to mesh, 0.44 s to draw). An independent integral first disagreed by 40 in³; the cause was the check (a max-side
+curve's local v is measured from min), not the geometry. So the round was authoring and words: `Trace on <edge>` writes a
+curve's twin on the next face (`tracedCurve`), and a traced pair is one bench line with the shop order.
+
+The advisor's close-out review found two holes the single-leg checks never exercised: a leg mirrored along a cross
+dimension flips one curve's side and not its twin's, so the pair was lost and the row offered a trace onto a face already
+holding the other pattern; and the button showed on every thin apron, where it could only be refused. Both measured, then
+fixed (`tracedTwin` on either diagonal; a trace that would fault is withheld), with a mortise refusal pinned. 13 mutants
+red, 2 equivalent; full suite at `330eec27` 857 files / 22581 + 3 todo; browser 7/7.
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `5f403873`, `index-CrSxLYy8.js` (CSS
+unchanged), no schema change; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
