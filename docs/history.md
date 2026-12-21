@@ -10342,3 +10342,8 @@ suppressed seams were pushed to the part's smooth joins, whose one reader (`prof
 cut-list diagram smoke test had passed because diagrams never read silhouettes. `smoothJoins` now leaves out a cove face, as
 it already did a round tenon's; pinned red-first over every view. Full suite at `0c544853` 869 files / 22788 + 3 todo (one
 unimported export fixed after); browser 10/10 after the fix.
+
+**MERGED and DEPLOYED 2026-12-21** on the user's "Yes, merge and deploy": merge `7e42db30`. The first image build failed: `tsc -b`
+rejected an unused import left in the last test edit (the local build check had been piped through grep, which hid its exit
+code). Production was untouched; the fix went on master as `19e53851` and that deployed: `index-DFzVE1bp.js` (CSS unchanged),
+SCHEMA 84; sha256 local = in-network = edge, edge CSP intact, old bundle 404 in-network. Curl only.
