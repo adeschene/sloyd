@@ -3001,6 +3001,24 @@ describe('App D keeps a dimension (placed-dimensions spec §3)', () => {
   };
   const dims = () => useStore.getState().doc.dimensions;
 
+  it('A marks a side and keeps the angle; Ctrl+A stays Select all; typed letters elsewhere are left alone (fu 1204)', async () => {
+    const user = await setup(1);
+    await user.keyboard('{Control>}a{/Control}');
+    expect(useStore.getState().tapeSide).toBeNull();
+    await user.keyboard('a');
+    expect(useStore.getState().tapeSide).not.toBeNull();
+    const { tapeAnchor, tapeHover } = useStore.getState();
+    const c = pairDiffering(boardSnapPoints(worldParts(useStore.getState().doc)[0]!), 1)[0];
+    expect(c.at).toEqual(tapeAnchor!.at);
+    // Off the line the first two make, square to it.
+    const run = tapeHover!.at.map((v, i) => v - c.at[i]!);
+    const k = run.findIndex((v) => Math.abs(v) < 1e-9);
+    const at = c.at.map((v, i) => (i === k ? v + 7 : v)) as [number, number, number];
+    await act(async () => { useStore.getState().setTapeHover({ kind: 'guide', at, owner: { type: 'guide', id: 'g' } }); });
+    await user.keyboard('A');
+    expect(dims()).toHaveLength(1);
+    expect(dims()[0]!.axis).toBe('angle');
+  });
   it('keeps a dimension along the one axis the points differ on', async () => {
     const user = await setup(1);
     await user.keyboard('d');
@@ -3024,7 +3042,7 @@ describe('App D keeps a dimension (placed-dimensions spec §3)', () => {
     expect(dims().map((d) => d.axis)).toEqual(['aligned']);
     const box = screen.getByLabelText('Guide distance from anchor') as HTMLInputElement;
     await user.click(box);
-    expect(document.querySelector('.tape-readout-hint')!.textContent).toMatch(/Shift\+D keeps the straight distance$/);
+    expect(document.querySelector('.tape-readout-hint')!.textContent).toMatch(/Shift\+D keeps the straight distance · A marks one side of an angle$/);
     await user.keyboard('{Shift>}D{/Shift}');
     expect(dims().map((d) => d.axis)).toEqual(['aligned', 'aligned']);
     expect(box.value).toBe('');
@@ -3046,7 +3064,7 @@ describe('App D keeps a dimension (placed-dimensions spec §3)', () => {
     const box = screen.getByLabelText('Guide distance from anchor') as HTMLInputElement;
     await user.click(box);
     expect(document.activeElement).toBe(box);
-    expect(document.querySelector('.tape-readout-hint')!.textContent).toMatch(/D keeps it as a dimension$/);
+    expect(document.querySelector('.tape-readout-hint')!.textContent).toMatch(/D keeps it as a dimension · A marks one side of an angle$/);
     await user.keyboard('d');
     expect(dims()).toHaveLength(1);
     expect(box.value).toBe('');

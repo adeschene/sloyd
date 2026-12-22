@@ -12,7 +12,7 @@ import {
 import { capEditSentence, capFault } from '../document/caps';
 import { sectionAxisIndex, validSection } from '../document/document';
 import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, RectTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
-import type { DimAxis, DimView } from '../document/types';
+import type { DimAnchor, DimAxis, DimView } from '../document/types';
 import { isMetric, type LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
@@ -91,7 +91,7 @@ import { pruneMaterials, upsertMaterials, materialUses, validateCustomMaterial, 
 import { MAX_ROW } from '../document/row';
 import { clickTarget } from './assemblyPick';
 import { rekeyViews } from '../document/views';
-import { anchorFor, dimensionAxis, dimensionShown, dimensionValue, dimensionViews, printView, rekeyDimensions, turnDimensions, DIM_EPS } from '../document/placedDims';
+import { anchorFor, angleOf, dimensionAxis, dimensionShown, dimensionValue, dimensionViews, printView, rekeyDimensions, resolveAnchor, turnDimensions, DIM_EPS } from '../document/placedDims';
 
 const HISTORY_LIMIT = 50;
 
@@ -131,6 +131,38 @@ export function keepTapeDimension(straight = false): boolean {
   if ('refusal' in d) setTapeNotice(d.refusal);
   else if (addDimension(tapeAnchor, tapeHover, d.axis)) setTapeNotice(null);
   // A false from addDimension is a refusal the store decided itself (exploded, mid-gesture): the tool is unavailable there, no notice.
+  return true;
+}
+
+/** The ONE reader of `tapeSide` (angle dimensions spec §4): where the marked side's point is now, while the Tape's anchor IS the corner it was
+ *  marked against (`===`) and its part is still there; else null. */
+export function shownTapeSide(s: Pick<StoreState, 'tapeSide' | 'tapeAnchor' | 'doc'>): [number, number, number] | null {
+  return s.tapeSide && s.tapeAnchor === s.tapeSide.corner ? resolveAnchor(worldParts(s.doc), s.tapeSide.at) : null;
+}
+
+/** A's refusals (angle dimensions spec §4). Draft words (copy review fu 1217). */
+const TAPE_ANGLE_TYPED = 'Clear the typed distance to mark an angle.';
+const TAPE_ANGLE_LOCKED = 'Unlock the axis to mark an angle.';
+const TAPE_ANGLE_CORNER = 'That point is the corner of the angle; pick one away from it.';
+const TAPE_ANGLE_FLAT = 'Those points are in one line, so there is no angle.';
+
+/**
+ * The A key (angle dimensions spec §4): the Tape's anchor is the angle's CORNER. The first point marks one side, the next keeps the angle, and
+ * the marked point again unmarks it. The ONE action behind both A handlers, as `keepTapeDimension` is behind D's; false when A does not apply.
+ */
+export function keepTapeAngle(): boolean {
+  const s = useStore.getState();
+  const { tool, tapeAnchor: corner, tapeHover: hover } = s;
+  if (tool !== 'tape' || !corner || !hover) return false;
+  if (s.tapeTyped.trim() !== '') { s.setTapeNotice(TAPE_ANGLE_TYPED); return true; }
+  if (s.tapeAxis) { s.setTapeNotice(TAPE_ANGLE_LOCKED); return true; }
+  const apart = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!) > DIM_EPS;
+  const side = shownTapeSide(s);
+  if (!apart(corner.at, hover.at)) s.setTapeNotice(TAPE_ANGLE_CORNER);
+  else if (!side) { s.setTapeSide(hover); s.setTapeNotice(null); }
+  else if (!apart(side, hover.at)) { s.setTapeSide(null); s.setTapeNotice(null); }
+  else if (angleOf([], { apex: { at: corner.at }, a: { at: side }, b: { at: hover.at } }) === 'flat') s.setTapeNotice(TAPE_ANGLE_FLAT);
+  else if (s.keepAngle(hover)) s.setTapeNotice(null);
   return true;
 }
 
@@ -510,6 +542,18 @@ interface StoreState {
    */
   tapeNotice: { text: string; anchor: SnapPoint | null; hover: SnapPoint | null; axis: TapeAxis | null; typed: string } | null;
   setTapeNotice: (text: string | null) => void;
+
+  /**
+   * An angle's first side, marked with A (angle dimensions spec §4). VIEW state, not a held point (inv 24 NOT engaged, no held-point writer
+   * mentions it): it keeps an ANCHOR, not a world position, and the `tapeAnchor` object it was marked against. Read ONLY through
+   * `shownTapeSide`, which drops it once the anchor is any other object or the point's part is gone; `setTapeAnchor`, a new start, is the one
+   * site that clears it.
+   */
+  tapeSide: { corner: SnapPoint; at: DimAnchor } | null;
+  /** Mark `point` as the side, or unmark with null; nothing for a point on a part that is not there. */
+  setTapeSide: (point: SnapPoint | null) => void;
+  /** Keep the angle at the anchor between the marked side and `point`; false when there is none to keep. The mark goes, the anchor stays. */
+  keepAngle: (point: SnapPoint) => boolean;
   /** The last edit refused for crossing a size limit (code review R7, `caps.ts`), in the person's words; cleared by the next
    *  edit that applies, by a new document, or by `dismissCapRefused`. App shows it as a banner. */
   capRefused: string | null;
@@ -2678,6 +2722,7 @@ export const useStore = create<StoreState>((set, get) => {
     capRefused: null,
     dismissCapRefused: () => { if (get().capRefused !== null) set({ capRefused: null }); },
     tapeNotice: null,
+    tapeSide: null,
     hoveredDimension: null,
     selectedDimension: null,
 
@@ -2705,7 +2750,9 @@ export const useStore = create<StoreState>((set, get) => {
 
     cancelGrab: () => set({ grabbed: null }),
 
-    setTapeAnchor: (point) => set({ tapeAnchor: point }),
+    // A new anchor starts afresh, the same point picked again too: its candidate is the same object, so `shownTapeSide` alone would bring
+    // back the side marked before an Escape.
+    setTapeAnchor: (point) => set({ tapeAnchor: point, tapeSide: null }),
 
     // Nulls the anchor AND the axis — the axis lives exactly as long as the
     // anchor it locks (see the `tapeAxis` declaration). It does NOT null the
@@ -5141,6 +5188,27 @@ export const useStore = create<StoreState>((set, get) => {
       const dim = { id: nextId(), a: na, b: nb, axis };
       if (!((dimensionValue(parts, dim) ?? 0) > DIM_EPS)) return false;
       edit((doc) => ({ ...doc, dimensions: [...doc.dimensions, dim] }));
+      return true;
+    },
+
+    setTapeSide: (point) => {
+      const corner = get().tapeAnchor;
+      const at = point && corner ? anchorFor(worldParts(get().doc), point) : null;
+      set({ tapeSide: corner && at ? { corner, at } : null });
+    },
+
+    // Angle dimensions spec §4. Every refusal sits BEFORE edit() (inv 4). Touches neither the held points nor the selection.
+    keepAngle: (point) => {
+      const { tapeSide, tapeAnchor } = get();
+      if (readOnly() || get().gesturing || !tapeSide || tapeAnchor !== tapeSide.corner) return false;
+      const parts = worldParts(get().doc);
+      const apex = anchorFor(parts, tapeAnchor);
+      const b = anchorFor(parts, point);
+      if (!apex || !b) return false;
+      const dim = { id: nextId(), axis: 'angle' as const, apex, a: tapeSide.at, b };
+      if (typeof angleOf(parts, dim) === 'string') return false;
+      edit((doc) => ({ ...doc, dimensions: [...doc.dimensions, dim] }));
+      set({ tapeSide: null });
       return true;
     },
 

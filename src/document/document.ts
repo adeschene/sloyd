@@ -583,8 +583,11 @@ export type { Section, SectionAxis } from './section';
  * v88 (fu 615, 617, placed dimensions 2 spec P1): a placed dimension's `view`, and its `axis: 'aligned'`. No step; a `view` that is not
  * one is dropped, the dimension kept. Harm a v87 build would do: its `validateDimensions` DROPS an aligned dimension for its unknown axis
  * and rebuilds the rest without `view`, both silently, and the next autosave erases them. So a v88 file must be refused by a v87 build.
+ * v89 (fu 1204, angle dimensions spec V1): a placed dimension that is an angle (`axis: 'angle'`, a third anchor `apex`). No step; one
+ * with a malformed anchor is dropped. Harm a v88 build would do: its `validateDimensions` DROPS every angle for its unknown axis, silently,
+ * and the next autosave erases them. So a v89 file must be refused by a v88 build.
  */
-export const CURRENT_VERSION = 88;
+export const CURRENT_VERSION = 89;
 
 export class DocumentError extends Error {
   /**
@@ -1846,7 +1849,7 @@ function validAnchor(raw: unknown): DimAnchor | null {
 }
 
 /**
- * Placed dimensions (schema 33, spec §2.3). Drops a malformed entry (a non-string id, an axis other than x/y/z, an anchor that is
+ * Placed dimensions (schema 33, spec §2.3; angles schema 89). Drops a malformed entry (a non-string id, an unknown axis, an anchor that is
  * none of the three shapes, a `frac` other than 0, 0.5 or 1, a non-finite number); ids by `takeId` in their own scope. A
  * well-formed entry is KEPT even when its part is gone: `part` is a hint resolved at read time, never repaired (inv 33).
  */
@@ -1858,6 +1861,11 @@ export function validateDimensions(raw: unknown): PlacedDimension[] {
     if (typeof item !== 'object' || item === null) continue;
     const e = item as Record<string, unknown>;
     if (typeof e.id !== 'string') continue;
+    if (e.axis === 'angle') {
+      const [apex, a, b] = [validAnchor(e.apex), validAnchor(e.a), validAnchor(e.b)];
+      if (apex && a && b) out.push({ id: takeId(e.id, seen), axis: 'angle', apex, a, b });
+      continue;
+    }
     if (e.axis !== 'x' && e.axis !== 'y' && e.axis !== 'z' && e.axis !== 'aligned') continue;
     const a = validAnchor(e.a);
     const b = validAnchor(e.b);

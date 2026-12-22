@@ -751,8 +751,11 @@ export type DimAnchor =
   /** A fixed world point, inches (a guide point, a line, a crossing, a stepped offset). */
   | { at: [number, number, number] };
 
-/** A dimension the user placed (schema 33, spec §2). Its value is never stored: `|resolve(b)[axis] − resolve(a)[axis]|`. */
-export interface PlacedDimension {
+/** A dimension the user placed (schema 33, spec §2): a length, or an angle (schema 89, fu 1204). Its value is never stored (inv 65). */
+export type PlacedDimension = LengthDimension | AngleDimension;
+
+/** `|resolve(b)[axis] − resolve(a)[axis]|`. */
+export interface LengthDimension {
   id: string;
   a: DimAnchor;
   b: DimAnchor;
@@ -760,6 +763,16 @@ export interface PlacedDimension {
   axis: DimAxis;
   /** The sheet view it prints in (schema 88, fu 615); absent, or one it cannot print in: the first of `dimensionViews`. */
   view?: DimView;
+  apex?: undefined;
+}
+/** The angle at `apex` between `a` and `b` (schema 89, fu 1204; angle dimensions spec §2). No `view`: its plane is parallel to one at most. */
+export interface AngleDimension {
+  id: string;
+  axis: 'angle';
+  apex: DimAnchor;
+  a: DimAnchor;
+  b: DimAnchor;
+  view?: undefined;
 }
 export type DimAxis = TapeAxis | 'aligned';
 export type DimView = 'front' | 'side' | 'top';

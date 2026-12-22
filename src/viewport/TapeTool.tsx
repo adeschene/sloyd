@@ -13,7 +13,7 @@ import type { SnapPoint } from '../document/document';
 // is `1-1/2`" in the codebase, which is the class of duplication the three
 // `document -> units` edges were each opened to avoid.
 import { parseLength } from '../units/length';
-import { useStore } from '../store/store';
+import { shownTapeSide, useStore } from '../store/store';
 import { visibleBoards, visibleGuides } from '../store/visibility';
 import { CLICK_DRAG_SLOP_PX } from './pointer';
 import { PICK_RADIUS_PX, pickGuided } from './snapPick';
@@ -22,6 +22,7 @@ import { projectorFor } from './projector';
 import { SCENE_EXTENT } from './extent';
 import { SnapMarker, SNAP_COLORS } from './SnapMarker';
 import { ConstructionLine } from './GuideLines';
+import { DimLine } from './DimLine';
 
 /**
  * The measuring line's colour — the guide marker's hue, so the two read as
@@ -376,6 +377,13 @@ export function TapeTool({ showGuides = true, hidden = false }: { showGuides?: b
     [anchor?.at[0], anchor?.at[1], anchor?.at[2], lineEnd?.[0], lineEnd?.[1], lineEnd?.[2]],
   );
 
+  // An angle's marked side (angle dimensions spec §4), keyed as a string so the selector's result is stable.
+  const sideKey = useStore((s) => JSON.stringify(shownTapeSide(s)));
+  const sideLine = useMemo(() => {
+    const side = JSON.parse(sideKey) as [number, number, number] | null;
+    return anchor && side ? { side, points: [anchor.at, side] } : null;
+  }, [anchor, sideKey]);
+
   // `hidden`: the capture's clean frame (standard-views spec §3.2). The listeners and held points stay
   // live (invariant 24: a capture moves nothing and writes no held point).
   if (tool !== 'tape' || hidden) return null;
@@ -388,6 +396,8 @@ export function TapeTool({ showGuides = true, hidden = false }: { showGuides?: b
       {lineAt && <ConstructionLine line={lineAt} preview />}
       {anchor && <SnapMarker point={anchor} />}
       {hovered && <SnapMarker point={hovered} />}
+      {sideLine && <DimLine points={sideLine.points} lineWidth={2} dashed dashSize={0.4} gapSize={0.4} color={TAPE_COLOR} />}
+      {sideLine && <SnapMarker point={{ at: sideLine.side, kind: 'guide' }} />}
       {preview && (
         // The guide hue, at FULL marker size — honest on both counts. This is
         // not a resting guide (RESTING_PX is what says "placed, not picked"),

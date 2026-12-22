@@ -48,7 +48,7 @@ import { joineryRefusal as decideJoineryRefusal } from './generate/joints/tapers
 import { FEATURE_CHECK_FAILED } from './generate/joints/featureZones';
 import { narrowSites } from './generate/joints/alreadyJoined';
 import { storage } from './storage';
-import { keepTapeDimension, useStore } from './store/store';
+import { keepTapeAngle, keepTapeDimension, useStore } from './store/store';
 
 /** How soon a failed autosave is tried again (review L2, D2). Every edit also tries again, after the usual debounce. */
 const AUTOSAVE_RETRY_MS = 5000;
@@ -860,6 +860,12 @@ export default function App() {
       // The key is NOT in the type-anywhere capture (`canBeginLength`: digits, '.' and '-' only).
       // `keepTapeDimension` is the ONE action, shared with TapeReadout's focused-box twin.
       if ((e.key === 'd' || e.key === 'D') && !e.ctrlKey && !e.metaKey && !e.altKey && keepTapeDimension(e.shiftKey)) {
+        e.preventDefault();
+        return;
+      }
+
+      // A marks an angle's side, then keeps the angle (angle dimensions spec §4), as D does a length. Ctrl+A is Select all, below.
+      if ((e.key === 'a' || e.key === 'A') && !e.ctrlKey && !e.metaKey && !e.altKey && keepTapeAngle()) {
         e.preventDefault();
         return;
       }

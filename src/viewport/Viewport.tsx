@@ -328,7 +328,7 @@ function withDimLabels(gl: THREE.WebGLRenderer, camera: THREE.Camera, width: num
   if (!ctx) return null;
   const ratio = gl.getPixelRatio();
   ctx.font = labelFont(ratio);
-  const boxes = layoutDimLabels(dims, doc.units, projectorFor(camera, width, height), ratio, (t) => ctx.measureText(t).width);
+  const boxes = layoutDimLabels(dims, projectorFor(camera, width, height), ratio, (t) => ctx.measureText(t).width);
   if (boxes.length === 0) return null;
   ctx.drawImage(src, 0, 0);
   paintDimLabels(ctx, boxes, ratio);

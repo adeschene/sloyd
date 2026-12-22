@@ -28,7 +28,7 @@ describe('dimLineUnder (fu 618)', () => {
   // 10 px to the inch, y up, so a line is where its inches say.
   const flat: Projector = (at) => ({ x: at[0] * 10, y: -at[1] * 10, depth: 0 });
   const seg = (id: string, a: [number, number, number], b: [number, number, number], leg?: [number, number, number]): DrawnDim =>
-    ({ id, seg: [a, b], legPts: [b, leg ?? b], leg: leg !== undefined, value: 1, ticks: [], mid: a });
+    ({ id, line: [a, b], legs: leg ? [[b, leg]] : [], text: '1', ticks: [], mid: a });
   const x = seg('x', [0, 0, 0], [10, 0, 0]);
 
   it('takes a line within the radius, anywhere along it, and none past its ends', () => {
@@ -46,7 +46,7 @@ describe('dimLineUnder (fu 618)', () => {
   it('the dashed leg counts, where there is one', () => {
     const l = seg('l', [0, 0, 0], [10, 0, 0], [10, 8, 0]);
     expect(dimLineUnder([l], flat, { x: 102, y: -50 }, 5)).toBe('l');
-    expect(dimLineUnder([{ ...l, leg: false }], flat, { x: 102, y: -50 }, 5)).toBeNull();
+    expect(dimLineUnder([{ ...l, legs: [] }], flat, { x: 102, y: -50 }, 5)).toBeNull();
   });
   it('one running behind the camera is picked where it shows, never across the gap', () => {
     const half: Projector = (at) => (at[0] > 5 ? null : flat(at));
@@ -64,7 +64,7 @@ describe('placedDimsDrawn (the ONE derivation the viewport and Save image share)
   it('draws every dimension with nothing hidden', () => {
     const drawn = placedDimsDrawn(twoDims(), []);
     expect(drawn.map((d) => d.id)).toEqual(['dA', 'dB']);
-    expect(drawn[0]!.value).toBeCloseTo(10);
+    expect(drawn[0]!.text).toBe(formatLength(10, IMPERIAL));
   });
 
   it('skips a dimension anchored on a hidden part and keeps the rest', () => {
@@ -78,16 +78,14 @@ describe('placedDimsDrawn (the ONE derivation the viewport and Save image share)
   });
 });
 
-const dim = (mid: [number, number, number], value: number): DrawnDim => ({
-  id: 'd', seg: [mid, mid], legPts: [mid, mid], value, ticks: [], mid, leg: false,
-});
+const dim = (mid: [number, number, number], text: string): DrawnDim => ({ id: 'd', line: [mid, mid], legs: [], text, ticks: [], mid });
 const project: Projector = (at) => ({ x: at[0] * 10, y: at[1] * 10, depth: 0 });
 const measure = (t: string) => t.length * 14;
 const H = 12 * 1.3 + 4;
 
 describe('layoutDimLabels (device-pixel label boxes, centred on the projected midpoint)', () => {
   it('at ratio 1: the formatted text, the CSS box, centred on the point', () => {
-    const [box] = layoutDimLabels([dim([3, 4, 0], 2)], IMPERIAL, project, 1, measure);
+    const [box] = layoutDimLabels([dim([3, 4, 0], '2"')], project, 1, measure);
     expect(box!.text).toBe(formatLength(2, IMPERIAL));
     expect(box!.w).toBeCloseTo(measure(box!.text) + 12);
     expect(box!.h).toBeCloseTo(H);
@@ -96,7 +94,7 @@ describe('layoutDimLabels (device-pixel label boxes, centred on the projected mi
   });
 
   it('at ratio 2: position, padding, border and line height all scale', () => {
-    const [box] = layoutDimLabels([dim([3, 4, 0], 2)], IMPERIAL, project, 2, measure);
+    const [box] = layoutDimLabels([dim([3, 4, 0], '2"')], project, 2, measure);
     expect(box!.x + box!.w / 2).toBeCloseTo(60);
     expect(box!.y + box!.h / 2).toBeCloseTo(80);
     expect(box!.w).toBeCloseTo(measure(box!.text) + 24);
@@ -104,12 +102,11 @@ describe('layoutDimLabels (device-pixel label boxes, centred on the projected mi
   });
 
   it('reads the document units (mm)', () => {
-    const [box] = layoutDimLabels([dim([3, 4, 0], 2)], METRIC, project, 1, measure);
-    expect(box!.text).toBe(formatLength(2, METRIC));
+    expect(placedDimsDrawn({ ...twoDims(), units: METRIC }, [])[0]!.text).toBe(formatLength(10, METRIC));
   });
 
   it('gives no box for a midpoint the camera cannot see', () => {
-    expect(layoutDimLabels([dim([3, 4, 0], 2)], IMPERIAL, () => null, 1, measure)).toEqual([]);
+    expect(layoutDimLabels([dim([3, 4, 0], '2"')], () => null, 1, measure)).toEqual([]);
   });
 });
 
@@ -158,7 +155,7 @@ describe('an aligned dimension in the viewport (fu 617)', () => {
   const drawn = (b: [number, number, number]) => placedDimsDrawn({ ...createDocument(), dimensions: [{ id: 's', a: { at: [0, 0, 0] }, b: { at: b }, axis: 'aligned' }] }, [])[0]!;
   it('point to point with no leg, its value at the middle, its ticks level and square to it', () => {
     const d = drawn([2, 6, 3]);
-    expect([d.seg, d.mid, d.value, d.leg]).toEqual([[[0, 0, 0], [2, 6, 3]], [1, 3, 1.5], 7, false]);
+    expect([d.line, d.mid, d.text, d.legs]).toEqual([[[0, 0, 0], [2, 6, 3]], [1, 3, 1.5], formatLength(7, IMPERIAL), []]);
     for (const [lo, hi] of d.ticks) {
       const t = hi.map((v, i) => v - lo[i]!);
       expect(t[1]).toBe(0);
@@ -168,4 +165,35 @@ describe('an aligned dimension in the viewport (fu 617)', () => {
     expect(d.ticks.map(([lo, hi]) => lo.map((v, i) => (v + hi[i]!) / 2))).toEqual([[0, 0, 0], [2, 6, 3]]);
   });
   it('an upright one ticks along X', () => expect(drawn([0, 5, 0]).ticks[0]!.map((p) => p.slice(1))).toEqual([[0, 0], [0, 0]]));
+});
+
+describe('an angle in the viewport (fu 1204)', () => {
+  const drawn = (a: [number, number, number], b: [number, number, number]) =>
+    placedDimsDrawn({ ...createDocument(), dimensions: [{ id: 'g', axis: 'angle', apex: { at: [1, 1, 1] }, a: { at: a }, b: { at: b } }] }, []);
+  const off = (p: readonly number[]) => Math.hypot(p[0]! - 1, p[1]! - 1, p[2]! - 1);
+  it('an arc about the corner from side to side, inside the shorter one, its sides dashed, the label at its middle', () => {
+    const [d] = drawn([11, 1, 1], [1, 5, 1]);
+    expect(d!.text).toBe('90°');
+    for (const p of d!.line) expect(off(p)).toBeCloseTo(2.4, 9);
+    const [p0, p1] = [d!.line[0]!, d!.line.at(-1)!];
+    [[3.4, 1, 1], [1, 3.4, 1]].forEach((want, i) => want.forEach((v, k) => expect([p0, p1][i]![k]).toBeCloseTo(v, 9)));
+    expect(d!.mid[0]).toBeCloseTo(1 + 2.4 * Math.SQRT1_2, 9);
+    expect(d!.mid[1]).toBeCloseTo(1 + 2.4 * Math.SQRT1_2, 9);
+    expect(d!.legs).toEqual([[[1, 1, 1], [11, 1, 1]], [[1, 1, 1], [1, 5, 1]]]);
+    expect(d!.ticks).toHaveLength(2);
+  });
+  it('never wider than 3 in; an obtuse one goes the short way round', () => {
+    const [d] = drawn([101, 1, 1], [1 - 60, 1 + 80, 1]);
+    expect(off(d!.mid)).toBeCloseTo(3, 9);
+    expect(d!.text).toBe('126.9°');
+    for (const p of d!.line) expect(p[1]).toBeGreaterThanOrEqual(1 - 1e-9);
+    expect(d!.line.at(-1)![0]).toBeCloseTo(1 - 1.8, 9);
+  });
+  it('one with its points in one line is not drawn', () => expect(drawn([2, 1, 1], [5, 1, 1])).toEqual([]));
+  it('is picked along its arc and its sides, not across it', () => {
+    const flat: Projector = (at) => ({ x: at[0] * 10, y: -at[1] * 10, depth: 0 });
+    const ds = drawn([11, 1, 1], [1, 5, 1]);
+    const pick = (x: number, y: number) => dimLineUnder(ds, flat, { x: x * 10, y: -y * 10 }, 5);
+    expect([pick(1 + 2.4 * Math.SQRT1_2, 1 + 2.4 * Math.SQRT1_2), pick(9, 1), pick(1, 4.5), pick(1.9, 1.9), pick(6, 4)]).toEqual(['g', 'g', 'g', null, null]);
+  });
 });

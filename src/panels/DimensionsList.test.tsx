@@ -46,6 +46,17 @@ describe('DimensionsList (placed-dimensions spec §5)', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('(hidden)');
   });
 
+  it('an angle: its value, then its part, or both sides and the corner; and why it is not drawn (fu 1204)', () => {
+    const c = (n: 0 | 1, w: 0 | 1) => ({ part: 'r1', frac: { length: n, width: w, thickness: 0 as const } });
+    const one = { id: 'g', axis: 'angle' as const, apex: c(0, 0), a: c(1, 0), b: c(0, 1) };
+    st().replaceDocument(docWith([one, { ...one, id: 'h', apex: { at: [0, 29, 0] } }, { ...one, id: 'i', b: c(1, 0) }, { ...one, id: 'j', apex: { ...c(0, 0), part: 'gone' } }]));
+    render(<DimensionsList />);
+    const rows = screen.getAllByRole('listitem').map((x) => x.textContent!.replace('✕', '').trim());
+    expect(rows).toEqual(['Angle 90° Top', 'Angle 90° Top to Top, corner on a point', 'Angle Top (its points are in one line)', 'Angle Top to Top, corner on a deleted part (part deleted)']);
+    act(() => st().setHidden('r1', true));
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Angle 90° Top (hidden)');
+  });
+
   it('its text selects it and lets it go (fu 618)', async () => {
     render(<DimensionsList />);
     const text = screen.getByRole('button', { name: 'Y 29" a point to Top' });

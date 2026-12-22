@@ -1,5 +1,5 @@
 import type { DimAxis, DimLine } from '../document/dimensions';
-import type { PlacedLine } from '../document/placedDims';
+import type { PlacedAngle, PlacedLine } from '../document/placedDims';
 import { labelWidth } from './diagramLabels';
 
 /** More surviving chain segments than this and the chain is omitted (spec §5.3). */
@@ -163,9 +163,9 @@ export function packPlaced(lines: readonly PlacedLine[], scale: number, room: { 
 export const runningNote = (view: string, packed: readonly PackedLine[]) =>
   (packed.some((p) => p.datum !== undefined) ? `${view}: dimensions sharing one line are each measured from its circle` : null);
 
-type NotDrawn = readonly PlacedLine[];
-/** A dimension as the sheet's notes name it: its axis letter, or `straight` (fu 617). */
-const axisName = (l: PlacedLine) => (l.axis === 'aligned' ? 'straight' : l.axis.toUpperCase());
+type NotDrawn = readonly (PlacedLine | PlacedAngle)[];
+/** A dimension as the sheet's notes name it: its axis letter, `straight` (fu 617) or `angle` (fu 1204). */
+const axisName = (l: PlacedLine | PlacedAngle) => ('apex' in l ? 'angle' : l.axis === 'aligned' ? 'straight' : l.axis.toUpperCase());
 const notDrawn = (view: string, dropped: NotDrawn, why: (n: number) => string): string | null => {
   if (dropped.length === 0) return null;
   const n = dropped.length;

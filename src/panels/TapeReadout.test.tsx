@@ -120,14 +120,14 @@ describe('TapeReadout lines (construction-lines spec §3.2, plan A1)', () => {
 
     it('the hint offers the line with a hover, the distance without', () => {
       oblique();
-      expect(hint()).toBe('Enter for a line through both points, or type a distance · Shift+D keeps the straight distance');
+      expect(hint()).toBe('Enter for a line through both points, or type a distance · Shift+D keeps the straight distance · A marks one side of an angle');
       act(() => useStore.getState().setTapeHover(null));
       expect(hint()).toBe('Type a distance, Enter to place');
     });
 
     it('the hint says an already-stored line is there', () => {
       oblique(true);
-      expect(hint()).toBe('That line is already there; type a distance · Shift+D keeps the straight distance');
+      expect(hint()).toBe('That line is already there; type a distance · Shift+D keeps the straight distance · A marks one side of an angle');
     });
 
     it('a typed 3 with a hover still adds a guide point', async () => {
@@ -256,7 +256,7 @@ describe('TapeReadout placed dimensions (spec §3)', () => {
 
   it('the hint gains the D suffix for an aligned pair and not for an oblique one', () => {
     mount(1);
-    expect(hintText()).toMatch(/ · D keeps it as a dimension$/);
+    expect(hintText()).toMatch(/ · D keeps it as a dimension · A marks one side of an angle$/);
   });
   it('no suffix for an oblique pair with no lock', () => {
     mount(2);
@@ -298,7 +298,7 @@ describe('TapeReadout placed dimensions (spec §3)', () => {
     act(() => { useStore.getState().setTapeTyped(''); });
     expect(shownTapeNotice(useStore.getState())).toBeNull();
     expect(screen.queryByTestId('tape-readout-error')).toBeNull();
-    expect(hintText()).toMatch(/ · D keeps it as a dimension$/);
+    expect(hintText()).toMatch(/ · D keeps it as a dimension · A marks one side of an angle$/);
   });
   it('a notice shows in the error slot and clears when the axis changes', () => {
     mount(2);
@@ -306,5 +306,40 @@ describe('TapeReadout placed dimensions (spec §3)', () => {
     expect(screen.getByTestId('tape-readout-error')).toHaveTextContent('Lock an axis');
     act(() => { useStore.getState().setTapeAxis('y'); });
     expect(screen.queryByText('Lock an axis (X, Y or Z) to keep a dimension.')).toBeNull();
+  });
+});
+
+describe('TapeReadout angles (angle dimensions spec §4)', () => {
+  const at = (x: number, y: number, z: number): import('../document/document').SnapPoint => ({ kind: 'guide', at: [x, y, z], owner: { type: 'guide', id: 'g' } });
+  const s = () => useStore.getState();
+  const hintText = () => document.querySelector('.tape-readout-hint')!.textContent;
+  const start = () => {
+    s().replaceDocument(createDocument('T'));
+    act(() => { s().setTool('tape'); s().setTapeAnchor(at(0, 0, 0)); s().setTapeHover(at(3, 4, 0)); });
+    render(<TapeReadout />);
+    return screen.getByLabelText('Guide distance from anchor');
+  };
+
+  it('A in the empty box marks a side, says so, reads the angle to the next point, and keeps it', async () => {
+    const box = start();
+    await userEvent.type(box, 'a');
+    expect(box).toHaveValue('');
+    expect(hintText()).toBe('One side marked · hover the other side and press A');
+    act(() => s().setTapeHover(at(0, 7, 0)));
+    expect(hintText()).toBe('One side marked · A keeps the angle, 36.9°');
+    await userEvent.type(box, 'A');
+    expect(s().doc.dimensions).toHaveLength(1);
+    expect(hintText()).not.toContain('One side marked');
+  });
+  it('with text in the box A is a character, and nothing is marked', async () => {
+    const box = start();
+    await userEvent.type(box, '2a');
+    expect(box).toHaveValue('2a');
+    expect(s().tapeSide).toBeNull();
+  });
+  it('an axis lock offers no angle', () => {
+    start();
+    act(() => s().setTapeAxis('x'));
+    expect(hintText()).not.toContain('angle');
   });
 });
