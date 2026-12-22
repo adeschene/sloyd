@@ -8,7 +8,9 @@ import { mortiseFaults, mortiseGroove, mortisesOf } from './mortises';
 import { mortiseJointsOf } from './mortiseJoints';
 import { checkDesign } from './designCheck';
 import { flatDocument, worldParts } from './tree';
-import { axisFrame } from './geometry';
+import { axisFrame, endFacing } from './geometry';
+import { miterFields } from './angleCuts';
+import { findSites } from '../generate/joints/sites';
 import { cutLabel, cutRegion } from './cuts';
 import { partBounds } from './worldBounds';
 import { linkByRole } from './roleLinks';
@@ -18,7 +20,7 @@ import { applyDovetails, dovetailPlan } from './dovetails';
 import { slidingEndTaken } from './slidingDovetailText';
 
 /** Frame and panel in one action (fu 1223): docs/superpowers/specs/2026-12-22-sloyd-frame-and-panel-design.md. */
-type Plan = { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null };
+type Plan = { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null; stops: number };
 const docOf = (...boards: Board[]): SloydDocument => ({ ...createDocument('d'), boards });
 const S = { width: 2.5, thickness: 0.75 };
 const stile = (id: string, x: number, o: Partial<Board> = {}) => createBoard({ id, name: `Stile ${id}`, ...S, length: 24, posture: 'upright', position: [x, 0, 0], ...o });
@@ -580,7 +582,7 @@ describe('rabbets (fu 1226 (c); docs/superpowers/specs/2026-12-22-sloyd-rabbeted
     expect(refused(door(), DOOR, { room: 0.375 })).toBe('The room for the panel must be zero or more, and less than the rabbets are deep.');
     expect(refused(door(), DOOR, { lip: 0.0625 })).toBe('The lip must be at least 1/8" thick.');
     expect(refused(door(), DOOR, { lip: 0.6875 })).toBe('Stile l is too thin for the panel to lie behind that lip — try a thinner lip or panel, or line the parts up.');
-    expect(typeof rab(door(), DOOR, { lip: 0.625 })).toBe('object');
+    expect(typeof rab(door(), DOOR, { lip: 0.625, stops: 'none' })).toBe('object');
     expect(refused(door({ thickness: 0.25 }), DOOR, { lip: 0.125 })).toBe('Stile l would keep less than 1/8" of wood beside its joints — use thicker parts, or line the parts up.');
     expect(refused(docOf(stile('l', 0), stile('r', 14.5), rail('t', 22.875, { width: 1.125 }), rail('b', 0)), DOOR)).toBe('Rail t is too narrow: beside its rabbets, its tenons would be under 1/2" wide.');
     expect(refused(docOf(stile('l', 1.75, { width: 0.75 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR)).toBe('Stile l is too narrow for a tenon that holds — type a shorter one, or make it wider.');
@@ -636,8 +638,68 @@ describe('rabbets (fu 1226 (c); docs/superpowers/specs/2026-12-22-sloyd-rabbeted
     const d: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: four().boards, instances: [], hardware: [] }],
       instances: [0, 1].map((k) => ({ id: `i${k}`, name: `Door ${k}`, definition: 'D', position: [30 * k, 2, 0], rotation: 90 * k })) as SloydDocument['instances'] };
     const p = rab(d, FOUR.map((id) => `i0/${id}`)) as Plan;
-    expect(p.doc.definitions[0]!.boards).toHaveLength(13);
+    expect(p.doc.definitions[0]!.boards).toHaveLength(8 + 5 + 20);
     expect(mortiseJointsOf(worldParts(p.doc))).toHaveLength(24);
     expect(findings(p.doc).filter((v) => v.kind === 'overlap')).toEqual([]);
+  });
+
+  describe('the stops (fu 1232 (a); docs/superpowers/specs/2026-12-22-sloyd-glazing-stops-design.md)', () => {
+    const stopsOf = (d: SloydDocument) => worldParts(d).filter((b) => /^Stop/.test(b.name));
+    const spans = (d: SloydDocument) => stopsOf(d).map((b) => box(d, b.name));
+    it('mitered: the rabbet filled behind the pane, flush with the opening and the back, 45° with the long side outward', () => {
+      const p = framed(door({ material: 'oak' }), DOOR);
+      expect(p.stops).toBe(4);
+      expect(spans(p.doc)).toEqual([[2.125, 2.125, 0, 14.875, 2.5, 0.375], [2.125, 21.5, 0, 14.875, 21.875, 0.375], [2.125, 2.125, 0, 2.5, 21.875, 0.375], [14.5, 2.125, 0, 14.875, 21.875, 0.375]]);
+      for (const [i, b] of stopsOf(p.doc).entries()) {
+        expect([b.material, b.grain, b.width, b.thickness]).toEqual(['oak', 'length', 0.375, 0.375]);
+        expect(b.angleCuts.map((c) => miterFields(c, b))).toEqual((['min', 'max'] as const).map((end) => ({ end, across: 'width', ratio: 1, longSide: endFacing(b, i < 2 ? 1 : 0, i % 2 === 0 ? -1 : 1) })));
+      }
+    });
+    it('square: the ones along the rails run full, the others between them', () => {
+      const p = framed(door(), DOOR, { stops: 'square' });
+      expect(spans(p.doc)).toEqual([[2.125, 2.125, 0, 14.875, 2.5, 0.375], [2.125, 21.5, 0, 14.875, 21.875, 0.375], [2.125, 2.5, 0, 2.5, 21.5, 0.375], [14.5, 2.5, 0, 14.875, 21.5, 0.375]]);
+      expect(stopsOf(p.doc).every((b) => b.angleCuts.length === 0)).toBe(true);
+    });
+    it('none, and none in grooves whatever is asked', () => {
+      const p = framed(door(), DOOR, { stops: 'none' });
+      expect([p.stops, stopsOf(p.doc).length, worldParts(p.doc).length]).toEqual([0, 0, 5]);
+      const g = made(door(), DOOR, { stops: 'mitered' });
+      expect([g.stops, stopsOf(g.doc).length]).toEqual([0, 0]);
+    });
+    it('from the other face, and four to every opening between muntins', () => {
+      expect(spans(framed(door(), DOOR, { other: true }).doc).every((x) => x[2] === 0.375 && x[5] === 0.75)).toBe(true);
+      const p = framed(four(), FOUR);
+      expect([p.stops, stopsOf(p.doc).length]).toEqual([20, 20]);
+      expect(spans(p.doc).slice(4, 8).map((x) => [x[0], x[1], x[3], x[4]])).toEqual([[5.625, 2.125, 9.375, 2.5], [5.625, 10, 9.375, 10.375], [5.625, 2.125, 6, 10.375], [9, 2.125, 9.375, 10.375]]);
+    });
+    it('flush with the thinnest part round its own opening, not the frame\'s', () => {
+      const leg = { width: 1.5, thickness: 1.5 };
+      const legs = docOf(stile('l', 0, leg), stile('r', 13.5, leg), rail('t', 21.5, { position: [1.5, 21.5, 0.375] }), rail('b', 5, { position: [1.5, 5, 0.375] }));
+      expect(spans(framed(legs, DOOR).doc).every((x) => x[2] === 0.375 && x[5] === 0.75)).toBe(true);
+      expect(spans(framed(legs, DOOR, { other: true }).doc).every((x) => x[2] === 0.75 && x[5] === 1.125)).toBe(true);
+      // The muntin between the lower two openings set in 1/16" from the back: the upper opening's stops still fill to it.
+      const p = framed(docOf(...door().boards as Board[], rail('m', 10, { width: 3 }), up('d', 7.5, 2.5, 7.5, { thickness: 0.6875, position: [7.5, 2.5, 0.0625] })), [...DOOR, 'm', 'd']);
+      expect(spans(p.doc).map((x) => x[2])).toEqual([...Array(8).fill(0.0625), ...Array(4).fill(0)]);
+    });
+    it('too little behind the pane refuses and names the thinnest part; no stops still frames it', () => {
+      expect(framed(door(), DOOR, { lip: 0.5 }).stops).toBe(4);
+      expect(refused(door(), DOOR, { lip: 0.5625 })).toBe('Stile l leaves less than 1/8" behind the panel for its stops — try a thinner lip or panel, or no stops.');
+      expect(framed(door(), DOOR, { lip: 0.5625, stops: 'none' }).stops).toBe(0);
+      const d = docOf(stile('l', 0), stile('r', 14.5), rail('t', 21.5, { thickness: 0.5, position: [2.5, 21.5, 0.25] }), rail('b', 0));
+      expect(refused(d, DOOR, { lip: 0.3125 })).toMatch(/^Rail t leaves less than/);
+    });
+    it('joinery finds nothing to join at a mitered stop', () => {
+      const p = framed(door(), DOOR);
+      const flat = flatDocument(p.doc).boards;
+      expect(findSites(flatDocument(p.doc)).filter((s) => [s.enter, s.receive].some((i) => /^Stop/.test(flat[i]!.name)))).toEqual([]);
+    });
+    it('in an assembly turned a quarter: the miters come round with it', () => {
+      const d: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: door().boards, instances: [], hardware: [] }],
+        instances: [{ id: 'i', name: 'Door', definition: 'D', position: [30, 0, 0], rotation: 90 }] as SloydDocument['instances'] };
+      const p = rab(d, DOOR.map((id) => `i/${id}`)) as Plan;
+      expect(findings(p.doc)).toEqual(findings(d));
+      expect(stopsOf(p.doc)).toHaveLength(4);
+      for (const b of stopsOf(p.doc)) expect(b.angleCuts.map((c) => miterFields(c, b)!.ratio)).toEqual([1, 1]);
+    });
   });
 });

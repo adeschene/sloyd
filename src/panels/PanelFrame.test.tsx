@@ -89,9 +89,20 @@ describe('Frame and panel', () => {
     type('Lip', '3/16');
     fireEvent.click(screen.getByLabelText('Rabbet the other face'));
     fireEvent.click(button()!);
-    expect(screen.getByText('Framed 1 panel: 4 tenons 1-1/2" long, rabbets 1/2" deep.')).toBeTruthy();
+    expect(screen.getByText('Framed 1 panel: 4 tenons 1-1/2" long, rabbets 1/2" deep, 4 stops.')).toBeTruthy();
     const panel = worldParts(s().doc).find((b) => b.name === 'Panel')!;
     expect([panel.position[2], panel.thickness, panel.width]).toEqual([0.1875, 0.125, 12.875]);
+  });
+  it('stops: with rabbets only, mitered until picked, and none said when none', () => {
+    render(<PanelFrame ids={IDS} />);
+    expect(screen.queryByLabelText('Stops')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Panel held in'), { target: { value: 'rabbets' } });
+    const sel = screen.getByLabelText('Stops') as HTMLSelectElement;
+    expect([sel.value, ...[...sel.options].map((o) => o.text)]).toEqual(['mitered', 'Mitered', 'Square', 'None']);
+    fireEvent.change(sel, { target: { value: 'none' } });
+    fireEvent.click(button()!);
+    expect(screen.getByText('Framed 1 panel: 4 tenons 1-1/2" long, rabbets 3/8" deep.')).toBeTruthy();
+    expect(worldParts(s().doc)).toHaveLength(5);
   });
   it('nothing for three of them, and nothing done while exploded', () => {
     const { container } = render(<PanelFrame ids={IDS.slice(1)} />);

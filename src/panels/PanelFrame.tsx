@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { panelFrameDefaults, panelFrameOf, type PanelFrameFields } from '../document/panelFrames';
 import {
-  PF_FIELD_GROOVE, PF_FIELD_HELD, PF_FIELD_LIP, PF_FIELD_MATERIAL, PF_FIELD_OTHER, PF_FIELD_PANEL, PF_FIELD_RABBET, PF_FIELD_ROOM, PF_FIELD_TENON, PF_HEADING, PF_HELD, PF_PARSE_LENGTH, pfButton, pfCount, pfMade, type PanelHeld,
+  PF_FIELD_GROOVE, PF_FIELD_HELD, PF_FIELD_LIP, PF_FIELD_MATERIAL, PF_FIELD_OTHER, PF_FIELD_PANEL, PF_FIELD_RABBET, PF_FIELD_ROOM, PF_FIELD_STOPS, PF_FIELD_TENON, PF_HEADING, PF_HELD, PF_PARSE_LENGTH, PF_STOPS, pfButton, pfCount, pfMade, type PanelHeld, type PanelStops,
 } from '../document/panelFrameText';
 import { catalogOf } from '../document/materials';
 import { worldParts } from '../document/tree';
@@ -23,6 +23,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const frame = useMemo(() => panelFrameOf(doc, ids), [doc, ids]);
   const heldId = useId();
   const materialId = useId();
+  const stopsId = useId();
   const [held, setHeld] = useState<PanelHeld>('grooves');
   const [typed, setTyped] = useState<Partial<PanelFrameFields>>({});
   const [bad, setBad] = useState<Record<string, boolean>>({});
@@ -43,7 +44,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
     const r = framePanel(ids, f);
     if (r === null) return;
     if (typeof r === 'string') setError(r);
-    else setNote(pfMade(r.panels, r.tenons, r.length, r.muntins, held, f.groove, units));
+    else setNote(pfMade(r.panels, r.tenons, r.length, r.muntins, held, f.groove, r.stops, units));
   };
   return (
     <>
@@ -75,6 +76,14 @@ export function PanelFrame({ ids }: { ids: string[] }) {
           {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
         </select>
       </div>
+      {held === 'rabbets' && (
+        <div className="field">
+          <label htmlFor={stopsId}>{PF_FIELD_STOPS}</label>
+          <select id={stopsId} className="input" value={f.stops} onChange={(e) => change({ stops: e.target.value as PanelStops })}>
+            {(Object.keys(PF_STOPS) as PanelStops[]).map((k) => <option key={k} value={k}>{PF_STOPS[k]}</option>)}
+          </select>
+        </div>
+      )}
       <button className="add-cut" disabled={Object.values(bad).some(Boolean)} onClick={make}>{pfButton(frame.openings)}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
