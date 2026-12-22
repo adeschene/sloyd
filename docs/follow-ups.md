@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 791 (a spline's end outlined in a rabbet; the autonomous backlog run):** DEPLOYED 2026-12-22 in `ce455b7d` (`index-Dd42hccB.js`), schema 88 unchanged; browser check `docs/browser-verification-slot-openings.md`; look review fu 1216.
 - **fu 798 (two rows of splines on a mitered corner; the autonomous backlog run):** DEPLOYED 2026-12-22 in `32ecd2fd` (`index-BT2-WFLj.js`), schema 88 unchanged; browser check `docs/browser-verification-double-splines.md`; copy and look review fu 1215.
 - **fu 849 (biscuits and loose tenons end to end; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cacf70ca` (`index-C53sTf3N.js`), schema 88 unchanged; browser check `docs/browser-verification-end-to-end-joints.md`; copy review fu 1214.
 - **fu 1209 (b) (Cut to fit on an end with no tenon; the autonomous backlog run):** DEPLOYED 2026-12-22 in `66e2feb0` (`index-BXzryNso.js`), schema 88 unchanged; browser check `docs/browser-verification-cut-end-to-fit.md`; copy review fu 1213 (b).
@@ -11087,7 +11088,7 @@ run, leaving at least 1/4" of it whole (`slotCore`); the refusal names what to m
 **791. The kerf's outline on a rabbet's faces as drawn lines (spec §4a, §9).** A through slot opens into a rectangular cut; the kerf's
 outline on the rabbet's own faces is not a drawn line (the mouth, floor and walls are clipped by the grown regions, TS-R14), so the Plans
 sheet shows no kerf where it meets a rabbet. Needs the outline of the slot against each region face.
-**Status:** BUILT 2026-12-22 (`kerf-in-rabbet-791`): `slotDrawing`'s `openings`, in the viewport and every drawing; the lines drawn before are unchanged; look review fu 1216.
+**Status:** DEPLOYED 2026-12-22 in `ce455b7d` (`kerf-in-rabbet-791`): `slotDrawing`'s `openings`, in the viewport and every drawing; the lines drawn before are unchanged; look review fu 1216.
 
 **792. Changing a spline's material in place (spec §2, §9).** Today: Remove the slots, then Spline the miters again. A Properties select on
 one slot would break the pair's both-or-neither rule unless it wrote both halves in one edit (a joint-level action, not a part's).
