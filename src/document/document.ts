@@ -598,8 +598,11 @@ export type { Section, SectionAxis } from './section';
  * that is no length over 0, or beside a step, round ends or a `domino`, DROPS THE ENTRY. Harm a v91 build would do: its `validateMortises`
  * rebuilds each mortise from the keys it knows, so the flare goes silently and the next autosave erases it. So a v92 file must be refused by
  * a v91 build.
+ * v93 (fu 1232 (b), glass spec G2): the built-in material `glass`. No step. Harm a v92 build would do: it does not know the id, so
+ * `validateSharedFields` loads every pane as PINE, silently, and the next autosave writes it back so. So a v93 file must be refused by
+ * a v92 build.
  */
-export const CURRENT_VERSION = 92;
+export const CURRENT_VERSION = 93;
 
 export class DocumentError extends Error {
   /**

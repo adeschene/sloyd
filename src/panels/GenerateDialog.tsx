@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { IMPERIAL, parseLength } from '../units/length';
-import { MATERIALS } from '../document/types';
+import { MATERIALS, isGlass } from '../document/types';
 import { DETAIL_CAPS, STYLES } from '../generate/prompt';
 import type { Detail, GenerateSettings, Style } from '../generate/prompt';
 import { MAX_REPAIRS } from '../generate/run';
@@ -124,7 +124,7 @@ export function GenerateDialog(p: Props) {
           <label htmlFor="gen-material">Primary material</label>
           <select id="gen-material" className="input" value={material} onChange={(e) => setMaterial(e.target.value)}>
             <option value="any">Any</option>
-            {Object.entries(MATERIALS).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
+            {Object.entries(MATERIALS).filter(([k]) => !isGlass(k)).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
           </select>
         </div>
         <div className="field">

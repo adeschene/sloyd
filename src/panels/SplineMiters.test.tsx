@@ -350,6 +350,7 @@ describe('As now on Spline again (fu 792, 793)', () => {
     expect(Array.from(slots().options).map((o) => o.text)).toEqual(['As now', 'Stopped', 'Through']);
     expect(mat().value).toBe('__keep');
     expect(mat().options[0]!.text).toBe('As now');
+    expect(Array.from(mat().options).map((o) => o.value)).not.toContain('glass');
     expect(mat().options[1]!.text).toBe('Same as the part');
   });
   it('As now keeps the kind; Through converts the slots on Again', async () => {

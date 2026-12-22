@@ -56,10 +56,10 @@ describe('schema 48: the loader gate', () => {
     expect('ends' in mortisesOf(load([mort()]))[0]!).toBe(false);
   });
   it('this build writes 55; a v47 file loads as before; a v56 file is refused', () => {
-    expect(CURRENT_VERSION).toBe(92);
+    expect(CURRENT_VERSION).toBe(93);
     const over = { boards: [part({ mortises: [mort({ domino: '5x30' })] })] };
     expect(JSON.stringify(migrateDocument(raw(over, 47)))).toBe(JSON.stringify(migrateDocument(raw(over, 48))));
-    expect(() => migrateDocument(raw({}, 93))).toThrow(DocumentError);
+    expect(() => migrateDocument(raw({}, 94))).toThrow(DocumentError);
   });
 });
 

@@ -6,7 +6,7 @@ import { flatDocument } from '../document/tree';
 import { drawbore, mortiseJoints, pinAtShoulder, pinSense, relationKey, throughRelations, wedgeGrainRisks, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPinFaults, tenonPlace } from '../document/rectTenons';
 import { looseLockedMortises, type LooseLock } from '../document/looseTenons';
-import { catalogOf } from '../document/materials';
+import { catalogOf, woodIds } from '../document/materials';
 import { materialKind } from '../document/types';
 import { dominoMortiseRow, dominoUnpairedRow, LOOSE_ENDS_ROUND, LOOSE_ENDS_SQUARE, looseMortiseRow } from '../document/looseTenonText';
 import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortiseGroove, mortisePinFaults, mortisesOf } from '../document/mortises';
@@ -176,7 +176,7 @@ function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorCh
           <select id={woodId} className="input" value={draft.wedgeMaterial !== undefined && catalog.ids.includes(draft.wedgeMaterial) ? draft.wedgeMaterial : ''}
             onChange={(e) => { const r = onCommit({ wedgeMaterial: e.target.value === '' ? undefined : e.target.value }); onRefused?.(r ?? null); }}>
             <option value="">{WEDGE_WOOD_SAME}</option>
-            {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
+            {woodIds(catalog).map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
           </select>
         </div>
       )}

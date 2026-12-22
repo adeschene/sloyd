@@ -13,7 +13,7 @@ import {
   SPLINE_FIELD_ACROSS, SPLINE_FIELD_MATERIAL, SPLINE_FIELD_SLOTS, SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_MATERIAL_SAME, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
   SPLINE_AGAIN_BUTTON, SPLINE_FIELD_ROWS, SPLINE_AS_NOW, SPLINE_REMOVE_BUTTON, SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote, splineSlotsCount, splinesRemovedNote,
 } from '../document/splineText';
-import { catalogOf } from '../document/materials';
+import { catalogOf, woodIds } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
 import { useRefusal } from './useRefusal';
 
@@ -196,7 +196,7 @@ export function SplineMiters({ ids }: { ids: string[] }) {
           <select id={materialId} className="input" value={material === KEEP ? KEEP_VALUE : material ?? ''} onChange={(e) => { setMaterial(e.target.value === KEEP_VALUE ? KEEP : e.target.value === '' ? null : e.target.value); clear(); }}>
             {offered && <option value={KEEP_VALUE}>{SPLINE_AS_NOW}</option>}
             <option value="">{SPLINE_MATERIAL_SAME}</option>
-            {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
+            {woodIds(catalog).map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
           </select>
         </div>
       </div>

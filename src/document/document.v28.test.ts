@@ -11,7 +11,7 @@ describe('schema 28: CustomMaterial.density (weight spec §3)', () => {
   const part = (material: string) => ({ id: 'b1', name: 'Side', length: 20, width: 6, thickness: 0.75, position: [0, 0, 0], rotation: 0, posture: 'flat', grain: 'length', material, cuts: [], angleCuts: [], holes: [] });
   const at = (version: number, m: object) => migrateDocument({ ...createDocument('T'), version, materials: [m], boards: [part((m as { id: string }).id)] });
 
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(92));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(93));
 
   it('a v27 document loads as its v27 self: no density key anywhere', () => {
     const doc = at(27, ash);
@@ -34,13 +34,13 @@ describe('schema 28: CustomMaterial.density (weight spec §3)', () => {
   });
 
   it('refuses a v29 file', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 93 })).toThrow(/newer version/);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 94 })).toThrow(/newer version/);
   });
 
   it("Generate's design schema and the material keys and labels are byte-identical (inv 49)", () => {
     expect(createHash('sha256').update(JSON.stringify(DESIGN_SCHEMA)).digest('hex'))
       .toBe('9c2234e8dc72d19de6fa68fbc9f3a43e6fb2f277dbd9e96351e57634ce7ff15b');
     expect(Object.entries(MATERIALS).map(([k, m]) => [k, m.label])).toEqual(
-      [['pine', 'Pine'], ['oak', 'Oak'], ['maple', 'Maple'], ['walnut', 'Walnut'], ['cherry', 'Cherry'], ['plywood', 'Plywood'], ['mdf', 'MDF']]);
+      [['pine', 'Pine'], ['oak', 'Oak'], ['maple', 'Maple'], ['walnut', 'Walnut'], ['cherry', 'Cherry'], ['plywood', 'Plywood'], ['mdf', 'MDF'], ['glass', 'Glass']]);
   });
 });

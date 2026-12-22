@@ -1,4 +1,4 @@
-import { isSheetGood, MATERIALS } from './types';
+import { isGlass, isSheetGood, MATERIALS } from './types';
 
 const sheetStockOf = (m: string) => MATERIALS[m]?.sheet;
 
@@ -27,7 +27,8 @@ describe('sheet stock metadata', () => {
 
   it('gives every sheet good a sheet, and no solid material one', () => {
     for (const key of Object.keys(MATERIALS)) {
-      expect(sheetStockOf(key) !== undefined).toBe(isSheetGood(key));
+      // Glass is bought cut to size, so it alone has no sheet (glass spec G1).
+      expect(sheetStockOf(key) !== undefined).toBe(isSheetGood(key) && !isGlass(key));
     }
   });
 });

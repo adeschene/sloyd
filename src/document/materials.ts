@@ -1,5 +1,5 @@
 import {
-  DEFAULT_MATERIAL, DENSITY_MAX, MATERIALS, isCustomMaterialId, materialKind,
+  DEFAULT_MATERIAL, DENSITY_MAX, MATERIALS, isCustomMaterialId, isGlass, materialKind,
   type Board, type BandType, type CustomMaterial, type MaterialKind, type ProjectPrice, type SheetStock, type SloydDocument, type StoredBoard,
 } from './types';
 
@@ -118,6 +118,9 @@ function makeCatalog(customs: readonly CustomMaterial[]): MaterialCatalog {
   };
 }
 
+/** What a spline, key, loose tenon or wedge may be made of (glass spec G4). */
+export const woodIds = (catalog: MaterialCatalog): string[] => catalog.ids.filter((id) => !isGlass(id));
+
 const BUILT_IN = makeCatalog([]);
 const memo = new WeakMap<readonly CustomMaterial[], MaterialCatalog>();
 
@@ -172,6 +175,9 @@ export function materialUses(doc: Pick<SloydDocument, 'boards' | 'definitions' |
   for (const t of doc.bandTypes ?? []) if (t.kind === 'solid') out.add(t.material);
   return out;
 }
+
+/** Whether any part, shape or definition is glass (glass spec G6). */
+export const hasGlass = (doc: Parameters<typeof materialUses>[0]): boolean => [...materialUses(doc)].some(isGlass);
 
 /** Drop custom materials no part, shape or band type uses (spec §2.3). The SAME object when nothing goes (edit()'s no-op test). */
 export function pruneMaterials<T extends MaterialDoc>(doc: T): T {

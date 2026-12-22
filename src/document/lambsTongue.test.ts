@@ -307,7 +307,7 @@ describe("lamb's tongue: identity, faults, normalising, loading (T1, T5, T6, T7)
     return migrateDocument(JSON.parse(JSON.stringify(raw))).boards[0] as Board;
   };
   it('schema 80; the loader keeps a tongue, drops a malformed one, and REFUSES an unknown stop string', () => {
-    expect(CURRENT_VERSION).toBe(92);
+    expect(CURRENT_VERSION).toBe(93);
     const t = profile(dims, spec());
     expect(load([t]).profiles[0]).toEqual(t);
     expect(load([t], 79).profiles[0]).toEqual(t);   // the 79→80 step changes nothing
@@ -320,7 +320,7 @@ describe("lamb's tongue: identity, faults, normalising, loading (T1, T5, T6, T7)
     expect(() => load([{ ...t, size: -1, runout: 'gouge' }])).toThrow(/stops "gouge"/);
   });
   it('a v81 file is refused by the version gate', () => {
-    expect(() => load([], 93)).toThrow();
+    expect(() => load([], 94)).toThrow();
   });
   it("T8: the words: the stop words and the Plans key say lamb's tongue", () => {
     const { b } = stopped(spec());

@@ -33,6 +33,7 @@ describe('the Key the miters section', () => {
     }
     const sel = screen.getByLabelText('Key material') as HTMLSelectElement;
     const opts = Array.from(sel.options).map((o) => o.text);
+    expect(Array.from(sel.options).map((o) => o.value)).not.toContain('glass');
     expect(opts[0]).toBe('Same as the part');
     expect(opts).toContain('Walnut');
     expect(button().disabled).toBe(false);

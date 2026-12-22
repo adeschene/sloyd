@@ -471,6 +471,7 @@ describe('Wedges and Through (through-tenons spec §6.1)', () => {
     const row = () => group('Tenon at the length min end');
     const wood = within(row()).getByLabelText('Wedge wood') as HTMLSelectElement;
     expect([...wood.options].map((o) => o.text).slice(0, 2)).toEqual(['Same as the part', 'Pine']);
+    expect(Array.from(wood.options).map((o) => o.value)).not.toContain('glass');
     expect(wood).toHaveValue('');
     await user.selectOptions(wood, 'walnut');
     expect(rectTenonsOf(stored())[0]!.wedgeMaterial).toBe('walnut');

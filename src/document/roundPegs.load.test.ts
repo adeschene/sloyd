@@ -16,8 +16,8 @@ const loadR = (r: object) => (migrateDocument(raw({ holes: [{ ...ROW, ...r }] })
 
 describe('schema 75: a round pin\'s peg wood (spec D2)', () => {
   it('this build writes 75; a 78 file is refused', () => {
-    expect(CURRENT_VERSION).toBe(92);
-    expect(() => migrateDocument(raw({}, 93))).toThrow(/newer version of Sloyd/i);
+    expect(CURRENT_VERSION).toBe(93);
+    expect(() => migrateDocument(raw({}, 94))).toThrow(/newer version of Sloyd/i);
   });
 
   it('a solid, known pick beside the pin group loads verbatim', () => {

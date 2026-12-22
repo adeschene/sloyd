@@ -28,6 +28,7 @@ describe('the Round tenons row: a wedge (fu 1099 (b))', () => {
     expect([...spread.options].map((o) => o.text)).toEqual(['The width', 'The thickness']);
     await user.selectOptions(spread, 'thickness');
     expect(part().tenons![0]!.wedgeSpread).toBe('thickness');
+    expect(Array.from((row().getByLabelText('Wedge wood') as HTMLSelectElement).options).map((o) => o.value)).not.toContain('glass');
     await user.selectOptions(row().getByLabelText('Wedge wood'), 'walnut');
     expect(part().tenons![0]!.wedgeMaterial).toBe('walnut');
     await user.selectOptions(row().getByLabelText('Tenon wedges'), '0');

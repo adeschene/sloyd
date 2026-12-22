@@ -9,7 +9,7 @@ import {
   KEY_AGAIN_BUTTON, KEY_AS_NOW, KEY_REMOVE_BUTTON, KEY_BUTTON, KEY_COUNT, KEY_FIELD_COUNT, KEY_FIELD_DEPTH, KEY_FIELD_KERF, KEY_FIELD_MATERIAL, KEY_HEADING, KEY_MATERIAL_SAME,
   KEY_PARSE_LENGTH, MITER_KEYS_HEADING, MITER_KEY_REMOVE, keyCornersLine, keyKerfsCount, keyedNote, keysRemovedNote, miterKeyLine,
 } from '../document/keyText';
-import { catalogOf } from '../document/materials';
+import { catalogOf, woodIds } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
 import { AutoField, KEEP_VALUE } from './SplineMiters';
 import { useRefusal } from './useRefusal';
@@ -109,7 +109,7 @@ export function KeyMiters({ ids }: { ids: string[] }) {
           <select id={materialId} className="input" value={material === KEEP ? KEEP_VALUE : material ?? ''} onChange={(e) => { setMaterial(e.target.value === KEEP_VALUE ? KEEP : e.target.value === '' ? null : e.target.value); clear(); }}>
             {offered && <option value={KEEP_VALUE}>{KEY_AS_NOW}</option>}
             <option value="">{KEY_MATERIAL_SAME}</option>
-            {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
+            {woodIds(catalog).map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
           </select>
         </div>
       </div>

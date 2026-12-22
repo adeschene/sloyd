@@ -10,7 +10,7 @@ import {
 import { leans } from '../document/lean';
 import type { Board, Section, V3 } from '../document/document';
 import { bandGlueLines, glueSeams } from '../document/glueSeams';
-import type { BandType } from '../document/types';
+import { isGlass, type BandType } from '../document/types';
 import type { MaterialCatalog } from '../document/materials';
 import { bandedMesh, bandLooks, bandReadSignature, bandViewSignature } from './bandFaces';
 import { drawsVoid, holeVoidGeometry } from './holeVoids';
@@ -98,6 +98,8 @@ const GHOST_OPACITY = 0.22;
  */
 const FADED_OPACITY = 0.15;
 const FADED_EDGE_OPACITY = 0.3;
+/** A pane (glass spec G8). */
+const GLASS_OPACITY = 0.35;
 /** Glue seams (fu 562): this share of the edges' opacity. The user's ruling 2026-12-14: "keep them as strong as the edges". */
 const SEAM_OPACITY = 1;
 const FADED_SATURATION = 0.15;
@@ -573,6 +575,8 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
 
   const kinds = faceGrainKinds(board);
   const family = grainFamily(board.material);
+  // Glass (glass spec G8): see-through, smooth, no figure and no shadow; X-ray's fade wins over it.
+  const glass = !faded && isGlass(board.material);
 
   // A leaning part's group (splayed legs spec §6.2): the lean as a DERIVED rotation about its pivot, composed on top of
   // today's placement — world = T(pivot) · M · T(−pivot) · (today's group at `center`), then the explode offset. Its
@@ -614,7 +618,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   const capNode = cap && (
     <>
       <mesh geometry={cap.fillGeo} onClick={onClick} onDoubleClick={onDoubleClick} userData={PART_MESH_DATA}
-        renderOrder={faded ? FADED_RENDER_ORDER : 0} castShadow={!faded} receiveShadow>
+        renderOrder={faded ? FADED_RENDER_ORDER : 0} castShadow={!faded && !isGlass(board.material)} receiveShadow>
         {/* Keyed on `faded`, as the grain materials are: three bakes `transparent` into the program (the OPAQUE
             define) and a prop change alone does not recompile it, so a cap drawn opaque would stay opaque. */}
         <meshStandardMaterial key={`cap-${faded}`} color={capColor} roughness={0.9} metalness={0} side={THREE.DoubleSide}
@@ -674,7 +678,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
           position={offset}
           // A ghost casts no shadow and receives none — there is no stock here
           // to do either, and a shadow would assert the part is solid.
-          castShadow={!geometries.placeholder && !faded}
+          castShadow={!geometries.placeholder && !faded && !glass}
           receiveShadow={!geometries.placeholder}
           renderOrder={faded ? FADED_RENDER_ORDER : 0}
           raycast={raycast}
@@ -705,17 +709,18 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
             // comes or goes: three.js compiles map use into the shader and
             // a prop change alone would not recompile it.
             <meshStandardMaterial
-              key={`${i}-${kind}-${faded}`}
+              key={`${i}-${kind}-${faded}-${glass}`}
               attach={`material-${i}`}
               // A plug face (fu 1085) in its wood's grain and colour, as a band's look (below); the part's own otherwise.
-              map={faded ? null : grainTexture(wood ? grainFamily(wood) : family, kind)}
+              map={faded || glass ? null : grainTexture(wood ? grainFamily(wood) : family, kind)}
               color={faded ? fadedColor : wood && wood !== board.material ? catalog.color(wood) : color}
-              roughness={0.72}
+              roughness={glass ? 0.15 : 0.72}
               metalness={0}
               emissive={selected ? SELECTED : '#000000'}
               emissiveIntensity={selected ? 0.16 : 0}
-              transparent={faded}
-              opacity={faded ? FADED_OPACITY : 1}
+              transparent={faded || glass}
+              opacity={faded ? FADED_OPACITY : glass ? GLASS_OPACITY : 1}
+              depthWrite={!glass}
               polygonOffset
               polygonOffsetFactor={1}
               polygonOffsetUnits={1}

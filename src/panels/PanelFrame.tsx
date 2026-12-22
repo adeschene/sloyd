@@ -2,8 +2,10 @@ import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { panelFrameDefaults, panelFrameOf, type PanelFrameFields } from '../document/panelFrames';
 import {
-  PF_FIELD_GROOVE, PF_FIELD_HELD, PF_FIELD_LIP, PF_FIELD_OTHER, PF_FIELD_PANEL, PF_FIELD_RABBET, PF_FIELD_ROOM, PF_FIELD_TENON, PF_HEADING, PF_HELD, PF_PARSE_LENGTH, pfButton, pfCount, pfMade, type PanelHeld,
+  PF_FIELD_GROOVE, PF_FIELD_HELD, PF_FIELD_LIP, PF_FIELD_MATERIAL, PF_FIELD_OTHER, PF_FIELD_PANEL, PF_FIELD_RABBET, PF_FIELD_ROOM, PF_FIELD_TENON, PF_HEADING, PF_HELD, PF_PARSE_LENGTH, pfButton, pfCount, pfMade, type PanelHeld,
 } from '../document/panelFrameText';
+import { catalogOf } from '../document/materials';
+import { worldParts } from '../document/tree';
 import { formatLength, parseLength } from '../units/length';
 import { useDocBound } from './docBound';
 import { AutoField } from './SplineMiters';
@@ -20,6 +22,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const framePanel = useStore((s) => s.framePanel);
   const frame = useMemo(() => panelFrameOf(doc, ids), [doc, ids]);
   const heldId = useId();
+  const materialId = useId();
   const [held, setHeld] = useState<PanelHeld>('grooves');
   const [typed, setTyped] = useState<Partial<PanelFrameFields>>({});
   const [bad, setBad] = useState<Record<string, boolean>>({});
@@ -29,6 +32,9 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   if (frame === null && Object.keys(bad).length > 0) setBad({});
   if (frame === null) return note ? <p className="link-note">{note}</p> : null;
   const f: PanelFrameFields = { ...panelFrameDefaults(units, held), ...typed };
+  const catalog = catalogOf(doc);
+  // As the plan reads it: the first rail's when none is picked, or when the project no longer carries the one that was.
+  const material = f.material !== null && catalog.get(f.material) ? f.material : worldParts(doc).find((b) => b.id === frame.rails[0])!.material;
   const change = (p: Partial<PanelFrameFields>) => { setTyped((t) => ({ ...t, ...p })); setError(null); };
   const flag = (k: string) => (r: boolean) => setBad((b) => (b[k] === r ? b : { ...b, [k]: r }));
   // The defaults go with the choice (R2): nothing typed for the one is carried to the other.
@@ -63,6 +69,12 @@ export function PanelFrame({ ids }: { ids: string[] }) {
           <span>{PF_FIELD_OTHER}</span>
         </label>
       )}
+      <div className="field">
+        <label htmlFor={materialId}>{PF_FIELD_MATERIAL}</label>
+        <select id={materialId} className="input" value={material} onChange={(e) => change({ material: e.target.value })}>
+          {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
+        </select>
+      </div>
       <button className="add-cut" disabled={Object.values(bad).some(Boolean)} onClick={make}>{pfButton(frame.openings)}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </>

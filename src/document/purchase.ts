@@ -2,7 +2,7 @@ import type { Board, FlatDocument, SheetStock, SloydDocument, TapeBand } from '.
 import { GLUE_MAX_STRIPS, GLUE_TAG, glueStrips, glueUpStrips, stockFace, type GlueAllowances } from './glueStrips';
 import { tapeRuns } from './banding';
 import { proudCutStock } from './proud';
-import { MATERIALS, isCustomMaterialId, isSheetGood } from './types';
+import { MATERIALS, isCustomMaterialId, isGlass, isSheetGood } from './types';
 import type { HardwareTotal } from './hardware';
 import { catalogOf } from './materials';
 import { isKeyPiece, isLooseTenonPiece, isPegPiece, isSplinePiece, isWedgePiece, type CutList, type CutListGroup } from './cutlist';
@@ -14,7 +14,7 @@ import { wedgeFatText, wedgePlaneNote, wedgeStockLabel } from './wedgeText';
 import { pegPlaneNote, pegStockLabel } from './pegText';
 import { formatLength, formatLengthBare, formatSize, imperialAt, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
-import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT, isCurrencyCode } from '../units/quantity';
+import { formatBoardFeet, formatMoney, formatSquareFeet, INCHES_PER_BOARD_FOOT, INCHES_PER_SQUARE_FOOT, isCurrencyCode } from '../units/quantity';
 import { piecePriceNotes, projectPriceNote, projectPriceOf, projectShop } from './projectPrices';
 
 /** One by-the-piece stock size, inches; `price` per board, or null when not set. */
@@ -24,7 +24,9 @@ export interface StockBoard { id: string; thickness: number; width: number; leng
 export type MaterialBuying =
   | { mode: 'board-foot'; pricePerBoardFoot: number | null; wasteFactor: number; rough?: false }
   | { mode: 'piece'; stock: StockBoard[] }
-  | { mode: 'sheet'; pricePerSheet: number | null };
+  | { mode: 'sheet'; pricePerSheet: number | null }
+  /** Glass, bought cut to size (glass spec G3). */
+  | { mode: 'area'; pricePerSquareFoot: number | null };
 
 /** The browser-level shop settings stored under `sloyd.shop.v1`. NOT document state. */
 export interface ShopSettings {
@@ -119,6 +121,7 @@ export const NOMINAL_DEFAULT_STOCK: readonly StockBoard[] = [
  *  `nominal`: a custom solid sold in nominal sizes (spec §5.4). Pine keeps its own 1× list (6′ and 8′, its own ids)
  *  and adds the nominal list's thicker sizes, so a 2×4 in pine buys a 2×4 (fu 360). */
 export function defaultBuying(material: string, nominal = false): MaterialBuying {
+  if (isGlass(material)) return { mode: 'area', pricePerSquareFoot: null };
   if (isSheetGood(material)) return { mode: 'sheet', pricePerSheet: null };
   if (material === 'pine') {
     return {
@@ -177,6 +180,7 @@ function validateSurfacing(raw: unknown): RoughSize[] | null {
 
 function validateBuying(material: string, raw: unknown): MaterialBuying | null {
   if (!isObj(raw)) return null;
+  if (isGlass(material)) return raw.mode === 'area' && validPrice(raw.pricePerSquareFoot) ? { mode: 'area', pricePerSquareFoot: raw.pricePerSquareFoot } : null;
   if (isSheetGood(material)) {
     return raw.mode === 'sheet' && validPrice(raw.pricePerSheet) ? { mode: 'sheet', pricePerSheet: raw.pricePerSheet } : null;
   }
@@ -1078,6 +1082,17 @@ export function buildPurchase(doc: FlatDocument, list: CutList, browserShop: Sho
       for (const [what, v] of own) lines.push(line(what, v));
       return { material: m, label, mode: 'board-foot', lines, notes: [], layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
     }
+    if (isGlass(m)) {
+      // Glass spec G3: each group's pieces at their own size, by area. Nothing thin is made of it (G4), so a group is all there is.
+      const price = buying.mode === 'area' ? buying.pricePerSquareFoot : null;
+      const costOf = (g: CutListGroup) => (price === null ? null : (g.stockInches / INCHES_PER_SQUARE_FOOT) * price);
+      bought.set(m, groups.reduce((n, g) => n + g.stockInches * g.thickness, 0));
+      const lines = groups.map((g) => {
+        const n = g.rows.reduce((q, r) => q + r.qty, 0);
+        return `${g.label}: ${n} piece${n === 1 ? '' : 's'} cut to size, ${formatSquareFeet(g.stockInches)} · ${priceText(costOf(g), currency)}`;
+      });
+      return { material: m, label, mode: 'area', lines, notes: [], layouts: [], cost: price === null ? null : groups.reduce((n, g) => n + costOf(g)!, 0), unplaceable: 0 };
+    }
     const price = buying.mode === 'sheet' ? buying.pricePerSheet : null;
     let sum = 0;
     let unplaceable = 0;
@@ -1097,7 +1112,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, browserShop: Sho
     const layouts: PurchaseEntry['layouts'] = [];
     const sheet = catalog.get(m)?.sheet;
     // The guard is for the type only: this branch is reached only by a sheet good (`validateBuying` pairs sheet mode with sheet
-    // goods, and a solid material falls to its default board-foot or piece mode above), and every sheet good has a `sheet`.
+    // goods, and a solid material falls to its default board-foot or piece mode above), and every sheet good but glass (above) has a `sheet`.
     const thin = sheet ? [
       ...splinesIn(m).map((ps) => ({ ps, kind: 'splines', what: splineStockLabel(label, ps[0]!.thickness, doc.units) })),
       ...keysIn(m).map((ps) => ({ ps, kind: 'keys', what: keyStockLabel(label, ps[0]!.thickness, doc.units) })),
