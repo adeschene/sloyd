@@ -13,7 +13,7 @@ import { DimensionField } from './DimensionField';
 
 /**
  * The Frame and panel section (fu 1223), in the multi-selection panel (the caller wraps it in `EditLock`, inv 47): shown when the selected parts are two
- * stiles, the rails butted between them and any muntins between two rails (fu 1226 (a)), and nothing else. Every refusal is the store's, verbatim. Once framed, the note
+ * stiles, the rails butted between them and any muntins, upright or across (fu 1226 (a), 1230 (b)), and nothing else. Every refusal is the store's, verbatim. Once framed, the note
  * stands in the section's place until the document next changes, for those parts alone; butted parts are then no frame any more, and mitered ones (fu 1226 (d)) refuse a second panel.
  */
 export function PanelFrame({ ids }: { ids: string[] }) {
@@ -45,6 +45,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   // The defaults go with the choice (R2): nothing typed for the one is carried to the other.
   const choose = (h: PanelHeld) => { setHeld(h); setTyped({}); setBad({}); setError(null); };
   const mitered = frame.mitered === true;
+  const uprights = frame.bars.filter((b) => b.upright).length;
   const raised = f.shape === 'raised'; // never with rabbets: `choose` puts the defaults back
   const length = (label: string, key: 'tenon' | 'stock' | 'bevel') => (
     <AutoField label={label} value={f[key]} show={(v) => formatLength(v, units)} parse={(t) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; }}
@@ -54,12 +55,12 @@ export function PanelFrame({ ids }: { ids: string[] }) {
     const r = framePanel(ids, f);
     if (r === null) return;
     if (typeof r === 'string') setError(r);
-    else setNote({ of, text: pfMade(r.panels, r.tenons, r.length, r.muntins, held, f.groove, r.stops, held === 'grooves' && f.joints === 'stub', r.raised, units) });
+    else setNote({ of, text: pfMade(r.panels, r.tenons, r.length, r.muntins, r.crosses, held, f.groove, r.stops, held === 'grooves' && f.joints === 'stub', r.raised, units) });
   };
   return (
     <>
       <h3>{PF_HEADING}</h3>
-      <p className="field-note">{pfCount(frame.rails.length, frame.openings - frame.rows.length, frame.openings, mitered)}</p>
+      <p className="field-note">{pfCount(frame.rails.length, uprights, frame.bars.length - uprights, frame.openings.length, mitered)}</p>
       <div className="field">
         <label htmlFor={heldId}>{PF_FIELD_HELD}</label>
         <select id={heldId} className="input" value={held} onChange={(e) => choose(e.target.value as PanelHeld)}>
@@ -111,7 +112,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
           </select>
         </div>
       )}
-      <button className="add-cut" disabled={Object.values(bad).some(Boolean)} onClick={make}>{pfButton(frame.openings)}</button>
+      <button className="add-cut" disabled={Object.values(bad).some(Boolean)} onClick={make}>{pfButton(frame.openings.length)}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
   );

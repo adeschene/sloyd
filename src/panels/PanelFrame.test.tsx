@@ -71,6 +71,16 @@ describe('Frame and panel', () => {
     rerender(<PanelFrame ids={[...IDS].reverse()} />);
     expect(screen.getByText(/^Framed 1 panel/)).toBeTruthy();
   });
+  it('cross-pieces: counted, their shorter tenons said apart', () => {
+    const bars = [createBoard({ id: 'u', name: 'Centre', width: 2, thickness: 0.75, length: 19, posture: 'upright', position: [7.5, 2.5, 0] }),
+      ...[2.5, 9.5].map((x, i) => createBoard({ id: `x${i}`, name: `Cross ${i}`, width: 2, thickness: 0.75, length: 5, posture: 'on-edge', position: [x, 11, 0] }))];
+    useStore.setState({ doc: { ...createDocument('Door'), boards: [...parts(), ...bars] } });
+    render(<PanelFrame ids={[...IDS, 'u', 'x0', 'x1']} />);
+    expect(screen.getByText('2 stiles, 2 rails, 1 muntin, 2 cross-pieces, 4 openings')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Frame the panels' }));
+    expect(screen.getByText('Framed 4 panels: 6 tenons 1-1/2" long and 4 in the cross-pieces 13/16" long, grooves 3/8" deep.')).toBeTruthy();
+    expect(s().past).toHaveLength(1);
+  });
   it('three rails: two panels, said so', () => {
     useStore.setState({ doc: { ...createDocument('Door'), boards: [...parts(), createBoard({ id: 'm', name: 'Middle rail', ...S, length: 12, posture: 'on-edge', position: [2.5, 11, 0] })] } });
     render(<PanelFrame ids={[...IDS, 'm']} />);

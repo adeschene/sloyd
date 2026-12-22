@@ -15052,6 +15052,7 @@ opens (no crush allowance). Dev project `Flared mortises (750)`. **Status:** owe
 
 **1230. Muntin residues (fu 1226 (a), 2026-12-22).** (a) Muntins that cross, halved together (a glazed grid; with fu 1226 (c)). (b) A muntin right through a rail, and a rail butted to a muntin (a short cross-piece between a muntin and a stile). (c) A typed length for the muntins' own
 tenons (always Auto today). **Status:** open ((b) first by shop worth).
+**Status:** (b) BUILT 2026-12-22 on branch `cross-pieces-1230` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-cross-pieces-design.md`, every decision Claude's call); no schema change; browser check `docs/browser-verification-cross-pieces.md`; residues fu 1245, review fu 1246. (a) and (c) open.
 
 **1231. Muntins: copy and look review (for the user) (fu 1226 (a), 2026-12-22).** The word `muntin` for the centre upright (some say mullion or centre stile); `2 stiles, 3 rails, 2 muntins, 4 openings`; `Framed 4 panels: 6 tenons 1-1/2" long and 4 in the muntins 1-5/16" long, grooves 3/8" deep.`;
 `Rail is too narrow for the muntins' tenons — try shallower grooves, or a wider rail.`; 1/4" of wood kept between two muntins' mortises in one rail; the refusal says `muntins'` for a single one too. Dev project `Four-panel door (1226)`. **Status:** owed to the user.
@@ -15108,4 +15109,12 @@ panel-raising bit's or a cove's): a hollow is not one part's half-spaces (fu 896
 **Status:** open ((d) and (a) first by shop worth; the rest record-only until wanted).
 
 **1244. Mitered frames: copy and look review (for the user) (fu 1226 (d), 2026-12-22).** `Mitered frame, 1 opening`; the section without `Joints` and `Tenon length`; `Framed 1 panel: rabbets 3/8" deep, 4 stops.`; the note in the section's place once made. Dev projects `Picture frame (1226 d)` and `Two mitered frames (1226 d)`.
+**Status:** owed to the user.
+
+**1245. Cross-piece residues (fu 1230 (b), 2026-12-22).** (a) A centre stile that runs past the top and bottom rails too (each rail in two pieces): three parts butt nothing, so it is no frame. (b) Level cross-pieces either side of a 1-1/2" upright with 3/8" grooves refuse (9/16" of room, 5/8" asked): set apart, stubs, 1/4" grooves or a 1-5/8" upright do;
+one through tenon shared by both, or tenons halved past each other, would let it. (c) Exploded along the joints the inner parts and their panels stay together, as a four-panel door's always did: the stiles and rails go, the cross-pieces do not leave their upright.
+**Status:** open ((c) first by shop worth).
+
+**1246. Cross-pieces: copy and look review (for the user) (fu 1230 (b), 2026-12-22).** `2 stiles, 2 rails, 1 muntin, 3 cross-pieces, 5 openings` (upright ones `muntins`, level ones `cross-pieces`); `Framed 5 panels: 6 tenons 1-1/2" long and 6 in the cross-pieces 13/16" long, …`; the refusal, now one for rails, stiles and muntins:
+`Centre is too narrow for tenons from both sides — set them further apart along it, or try shallower grooves or stub tenons, or make it wider.` / `… for a muntin's tenon — try shallower grooves or stub tenons, or make it wider.`. Dev project `Cross-piece door (1230 b)`.
 **Status:** owed to the user.
