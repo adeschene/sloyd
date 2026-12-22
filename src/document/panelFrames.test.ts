@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
 import type { Board, Cut, SloydDocument } from './types';
@@ -14,7 +15,7 @@ import { applyBoxJoints, boxJointPlan } from './boxJoints';
 import { applyDovetails, dovetailPlan } from './dovetails';
 
 /** Frame and panel in one action (fu 1223): docs/superpowers/specs/2026-12-22-sloyd-frame-and-panel-design.md. */
-type Plan = { doc: SloydDocument; panels: number; tenons: number; length: number };
+type Plan = { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null };
 const docOf = (...boards: Board[]): SloydDocument => ({ ...createDocument('d'), boards });
 const S = { width: 2.5, thickness: 0.75 };
 const stile = (id: string, x: number, o: Partial<Board> = {}) => createBoard({ id, name: `Stile ${id}`, ...S, length: 24, posture: 'upright', position: [x, 0, 0], ...o });
@@ -29,7 +30,7 @@ const findings = (d: SloydDocument) => checkDesign(flatDocument(d), { width: nul
 /** Every tenon seated, no fault on any part, no finding the plain parts did not have, and `per` joints for each rail. */
 function sound(before: SloydDocument, p: Plan) {
   const parts = worldParts(p.doc);
-  expect(mortiseJointsOf(parts)).toHaveLength(p.tenons);
+  expect(mortiseJointsOf(parts)).toHaveLength(p.tenons + (p.muntins?.tenons ?? 0));
   for (const b of parts) {
     for (const t of rectTenonsOf(b)) expect(rectTenonFaults(b, t)).toEqual([]);
     for (const m of mortisesOf(b)) { expect(mortiseFaults(b, m)).toEqual([]); expect(mortiseGroove(b, m)).not.toBeNull(); }
@@ -39,9 +40,33 @@ function sound(before: SloydDocument, p: Plan) {
 const box = (d: SloydDocument, name: string) => { const b = partBounds(worldParts(d).find((x) => x.name === name)!); return [...b.min, ...b.max].map((v) => Math.round(v * 1e6) / 1e6); };
 const by = (d: SloydDocument, id: string) => worldParts(d).find((b) => b.id === id)!;
 
+/** A plan's document as a short hash, its made-up ids by their order. */
+const print = (p: Plan) => {
+  const seen = new Map<string, string>();
+  return createHash('sha256').update(JSON.stringify(p.doc).replace(/(?:id_[a-z0-9]+_\d+|new-\d+)/g, (x) => { if (!seen.has(x)) seen.set(x, `#${seen.size}`); return seen.get(x)!; })).digest('hex').slice(0, 16);
+};
+
+describe('a frame without a muntin is made as it was before there were any (fu 1226 (a); hashes taken on 402b1e8b)', () => {
+  const leg = { width: 1.5, thickness: 1.5 };
+  const mm = (v: number) => v / 25.4;
+  const sm = { width: mm(63), thickness: mm(19) };
+  const linkedStiles = () => linkByRole(docOf(stile('l', 0), stile('r', 14.5, { rotation: 180 }), rail('t', 21.5), rail('b', 0)), new Map([['l', 'x'], ['r', 'x']]));
+  it.each<[string, () => SloydDocument, string[], string]>([
+    ['a door', () => door(), DOOR, 'ea99eda31c5e905d'],
+    ['three rails', () => docOf(...door().boards as Board[], rail('m', 11)), [...DOOR, 'm'], '655b6b79b07e3180'],
+    ['legs running past', () => docOf(stile('l', 0, leg), stile('r', 13.5, leg), rail('t', 21.5, { position: [1.5, 21.5, 0.375] }), rail('b', 5, { position: [1.5, 5, 0.375] })), DOOR, '9b08c51c76c502c5'],
+    ['a horn on one stile', () => docOf(stile('l', 0, { length: 25 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR, 'a3a6cc37f418d765'],
+    ['metric', () => ({ ...docOf(stile('l', 0, { ...sm, length: mm(600) }), stile('r', mm(363), { ...sm, length: mm(600) }), rail('t', 0, { ...sm, length: mm(300), position: [mm(63), mm(537), 0] }),
+      rail('b', 0, { ...sm, length: mm(300), position: [mm(63), 0, 0] })), units: { display: 'metric-mm', precision: 1 } as unknown as SloydDocument['units'] }), DOOR, 'd811793ffb29143c'],
+    ['linked stiles', linkedStiles, DOOR, 'fc61ad70afefd126'],
+    ['an assembly placed twice', () => ({ ...createDocument('d'), definitions: [{ id: 'D', boards: door().boards, instances: [], hardware: [] }],
+      instances: [0, 1].map((k) => ({ id: `i${k}`, name: `Door ${k}`, definition: 'D', position: [30 * k, 2, 0], rotation: k * 90 })) as SloydDocument['instances'] }), DOOR.map((id) => `i0/${id}`), 'f78ec138866b5100'],
+  ])('%s', (_n, d, ids, want) => { expect(print(made(d(), ids))).toBe(want); });
+});
+
 describe('what is a frame (F1, F2)', () => {
   it('two stiles and the rails between them, in any order of selection', () => {
-    expect(panelFrameOf(door(), ['t', 'r', 'b', 'l'])).toEqual({ stiles: ['l', 'r'], rails: ['b', 't'], up: 1, run: 0, through: 2 });
+    expect(panelFrameOf(door(), ['t', 'r', 'b', 'l'])).toEqual({ stiles: ['l', 'r'], rails: ['b', 't'], rows: [[]], openings: 1, up: 1, run: 0, through: 2 });
   });
   it.each<[string, SloydDocument, string[]]>([
     ['three parts', door(), ['l', 'r', 't']],
@@ -249,3 +274,141 @@ describe('linked parts and assemblies (F10, F11)', () => {
     expect(findings(both.doc).filter((v) => v.kind === 'overlap')).toEqual([]);
   });
 });
+
+describe('muntins (fu 1226 (a); docs/superpowers/specs/2026-12-22-sloyd-muntins-design.md)', () => {
+  const linked = (d: SloydDocument, ...groups: string[][]) => linkByRole(d, new Map(groups.flatMap((g, i) => g.map((id) => [id, `role${i}`] as [string, string]))));
+  /** An upright `w` wide between two rails, from `y`, its left edge at `x`. */
+  const muntin = (id: string, x: number, y: number, length: number, o: Partial<Board> = {}) =>
+    createBoard({ id, name: `Muntin ${id}`, width: 2, thickness: 0.75, length, posture: 'upright', position: [x, y, 0], ...o });
+  /** The door with a middle rail `w` wide from y = 10; rails at 0 to 2.5 and 21.5 to 24. */
+  const three = (w: number, ...more: Board[]) => docOf(...door().boards as Board[], rail('m', 10, { width: w }), ...more);
+  const lower = (x: number, id = 'd', o: Partial<Board> = {}) => muntin(id, x, 2.5, 7.5, o);
+  const upper = (x: number, w: number, id = 'u', o: Partial<Board> = {}) => muntin(id, x, 10 + w, 11.5 - w, o);
+  const IDS = [...DOOR, 'm'];
+  const refused = (d: SloydDocument, ids: string[], o: Partial<PanelFrameFields> = {}) => { const p = run(d, ids, o); expect(typeof p).toBe('string'); return p as string; };
+  const tenonLengths = (d: SloydDocument, id: string) => rectTenonsOf(by(d, id)).map((t) => t.length);
+
+  it('read by place, whatever the order they are selected in', () => {
+    const d = three(3, upper(7.5, 3), lower(9, 'e'), lower(4));
+    expect(panelFrameOf(d, ['u', 'e', 'm', 't', 'd', 'l', 'b', 'r'])).toEqual({ stiles: ['l', 'r'], rails: ['b', 'm', 't'], rows: [['d', 'e'], ['u']], openings: 5, up: 1, run: 0, through: 2 });
+  });
+  it('a four-panel door: muntins grooved on both edges, tenoned into both rails, a panel in each opening', () => {
+    const d = three(4, lower(7.5), upper(7.5, 4));
+    const p = made(d, [...IDS, 'd', 'u']);
+    sound(d, p);
+    // The middle rail 4": half of what is left with 1/4" between, less the clearance.
+    expect([p.panels, p.tenons, p.length, p.muntins]).toEqual([4, 6, 1.5, { tenons: 4, length: 1.5 }]);
+    for (const id of ['d', 'u']) {
+      expect(by(p.doc, id).cuts.map((c) => [c.face, c.offset, c.width, c.depth, c.stopMin, c.stopMax])).toEqual([['width', 0.25, 0.25, 0.375, 0, 0], ['width', 0.25, 0.25, 0.375, 0, 0]]);
+      expect(rectTenonsOf(by(p.doc, id)).map((t) => [t.width, t.widthInset, t.thickness, t.haunchFrom])).toEqual(Array(2).fill([1.25, 0.375, 0.25, undefined]));
+    }
+    const boxes = worldParts(p.doc).filter((b) => /^Panel/.test(b.name)).map((b) => box(p.doc, b.name));
+    expect(boxes).toEqual([[2.1875, 2.1875, 0.25, 7.8125, 10.3125, 0.5], [9.1875, 2.1875, 0.25, 14.8125, 10.3125, 0.5],
+      [2.1875, 13.6875, 0.25, 7.8125, 21.8125, 0.5], [9.1875, 13.6875, 0.25, 14.8125, 21.8125, 0.5]]);
+  });
+  it('several in a row, and none in another', () => {
+    const d = three(3, lower(4, 'd', { width: 1.5 }), lower(7.75, 'e', { width: 1.5 }), lower(11.5, 'g', { width: 1.5 }));
+    const p = made(d, [...IDS, 'g', 'd', 'e']);
+    sound(d, p);
+    expect([p.panels, p.muntins!.tenons]).toEqual([5, 6]);
+  });
+  describe('how long their tenons are (N7)', () => {
+    /** The wood left between the middle rail's lower mortise and its upper groove's floor. */
+    const left = (d: SloydDocument, w: number) => w - 0.375 - Math.max(...mortisesOf(by(d, 'm')).map((m) => m.depth!));
+    it.each([[1.75, 1.0625], [2, 1.3125], [2.25, 1.5]])('one side only of a %s" middle rail: short of the groove in its other edge', (w, length) => {
+      const d = three(w, lower(7.5));
+      const p = made(d, [...IDS, 'd']);
+      sound(d, p);
+      expect(p.muntins).toEqual({ tenons: 2, length });
+      expect(left(p.doc, w)).toBeGreaterThanOrEqual(0.25 - 1e-9);
+      expect(tenonLengths(p.doc, 'm')).toEqual([1.5, 1.5]);
+    });
+    it('both sides of it: half each with wood between, also when they miss each other by a hair; well apart, their full room', () => {
+      const at = (x: number) => made(three(3, lower(7.5), upper(x, 3)), [...IDS, 'd', 'u']).muntins!.length;
+      expect(at(7.5)).toBe(1.3125);
+      // Tenons 1-1/4" wide: past each other by 1/32", then by 1/4".
+      expect(at(7.5 + 1.25 + 1 / 32)).toBe(1.3125);
+      expect(at(7.5 - 1.25 - 1 / 32)).toBe(1.3125);
+      expect(at(7.5 + 1.25 + 0.25)).toBe(1.5);
+    });
+    it('a middle rail too narrow for both refuses and is named; for one it is wide enough', () => {
+      expect(refused(three(1.5, lower(7.5), upper(7.5, 1.5)), [...IDS, 'd', 'u'])).toBe("Rail m is too narrow for the muntins' tenons — try shallower grooves, or a wider rail.");
+      expect(made(three(1.5, lower(7.5)), [...IDS, 'd']).muntins!.length).toBe(0.8125);
+    });
+    it('a short length typed for the rails binds them too; a long one does not', () => {
+      const d = three(3, lower(7.5), upper(7.5, 3));
+      const p = made(d, [...IDS, 'd', 'u'], { tenon: 0.5 });
+      sound(d, p);
+      expect([p.length, p.muntins!.length]).toEqual([0.5, 0.5]);
+      expect(made(d, [...IDS, 'd', 'u'], { tenon: 2 }).muntins!.length).toBe(1.3125);
+    });
+  });
+  it('one too narrow for its grooves refuses; a thinner one keeps the panels in line, or refuses', () => {
+    expect(refused(three(3, lower(7.5, 'd', { width: 1.125 })), [...IDS, 'd'])).toMatch(/^Muntin d is too narrow: beside its grooves/);
+    const d = three(3, lower(7.5, 'd', { thickness: 0.625, position: [7.5, 2.5, 0.0625] }));
+    const p = made(d, [...IDS, 'd']);
+    sound(d, p);
+    expect(by(p.doc, 'd').cuts[0]!.offset).toBe(0.1875);
+    expect(refused(three(3, lower(7.5, 'd', { thickness: 0.375, position: [7.5, 2.5, 0.1875] })), [...IDS, 'd'])).toMatch(/^Muntin d would keep less than/);
+  });
+  it('one with a tenon already refuses', () => {
+    const t = { id: 'x', end: 'max' as const, length: 1, width: 1, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+    const d = three(3, muntin('d', 7.5, 2.5, 8.5, { rectTenons: [t] }));
+    expect(panelFrameOf(d, [...IDS, 'd'])).toBeNull(); // its end is no longer on the rail
+    const s = three(3, lower(7.5, 'd', { rectTenons: [t] }));
+    expect(refused(s, [...IDS, 'd'])).toMatch(/Muntin d/);
+  });
+  it.each<[string, SloydDocument, string[]]>([
+    ['one past a rail', docOf(...door().boards as Board[], rail('m', 10, { position: [2.5, 10, 2] }), muntin('d', 7.5, 2.5, 19)), [...IDS, 'd']],
+    ['a cross-piece from a muntin to a stile', docOf(...door().boards as Board[], muntin('d', 7.5, 2.5, 19), rail('x', 10, { length: 5 })), [...DOOR, 'd', 'x']],
+    ['one touching a stile', three(3, lower(2.5)), [...IDS, 'd']],
+    ['two touching', three(3, lower(6), lower(8, 'e')), [...IDS, 'd', 'e']],
+    ['one short of its rail', three(3, muntin('d', 7.5, 2.5, 7)), [...IDS, 'd']],
+    ['one with its width across the frame', docOf(...door().boards as Board[], muntin('d', 7.5, 2.5, 19, { width: 0.75, thickness: 0.7 , rotation: 90 })), [...DOOR, 'd']],
+  ])('not a frame: %s', (_n, d, ids) => { expect(panelFrameOf(d, ids)).toBeNull(); });
+  it('lying flat, and in metric', () => {
+    const flat = (id: string, o: Partial<Board>) => createBoard({ id, name: id, ...S, posture: 'flat', ...o });
+    const f = docOf(flat('l', { length: 24, position: [0, 0, 0] }), flat('r', { length: 24, position: [0, 0, 14.5] }), flat('t', { length: 12, rotation: 90, position: [0, 0, 2.5] }),
+      flat('b', { length: 12, rotation: 90, position: [21.5, 0, 2.5] }), flat('d', { length: 19, position: [2.5, 0, 7.25] }));
+    const p = made(f, [...DOOR, 'd']);
+    sound(f, p);
+    expect([p.panels, p.muntins!.tenons]).toEqual([2, 2]);
+    const m: SloydDocument = { ...three(3, lower(7.5), upper(7.5, 3)), units: { display: 'metric-mm', precision: 1 } as unknown as SloydDocument['units'] };
+    const q = made(m, [...IDS, 'd', 'u']);
+    sound(m, q);
+    // 76.2 mm: (76.2 - 6) / 2 - 2, down to the millimetre.
+    expect(q.muntins!.length * 25.4).toBeCloseTo(33, 9);
+  });
+  describe('linked (N10)', () => {
+    const rails = (...more: Board[]) => linked(docOf(stile('l', 0, { length: 36 }), stile('r', 14.5, { length: 36 }), rail('t', 33.5), rail('b', 0), rail('m', 10, { width: 3 }), rail('k', 22, { width: 3 }), ...more), ['m', 'k']);
+    const all = [...IDS, 'k'];
+    const row = (id: string, x: number, i: number) => muntin(id, x, [2.5, 13, 25][i]!, [7.5, 9, 8.5][i]!);
+    it('muntins share their grooves and tenons; the middle rails too, with the same muntins on every side', () => {
+      const d = linked(three(3, lower(4.5, 'd'), lower(9.5, 'e')), ['d', 'e']);
+      const p = made(d, [...IDS, 'd', 'e']);
+      sound(d, p);
+      expect(p.doc.shapes).toHaveLength(1);
+      const r = rails(row('d', 7.5, 0), row('u', 7.5, 1), row('v', 7.5, 2));
+      const q = made(r, [...all, 'd', 'u', 'v']);
+      sound(r, q);
+      expect(['m', 'k'].map((id) => mortisesOf(by(q.doc, id)).length)).toEqual([2, 2]);
+    });
+    it('middle rails whose muntins stand elsewhere, or in some rows only, refuse: neither is given the other\'s mortises', () => {
+      const said = 'Rail m and Rail k are linked, but the frame cuts them differently — unlink them first.';
+      expect(refused(rails(row('d', 7.5, 0), row('u', 7.5, 1), row('v', 4, 2)), [...all, 'd', 'u', 'v'])).toBe(said);
+      expect(refused(rails(row('d', 7.5, 0)), [...all, 'd'])).toBe(said);
+      // Half over one another: the second mortise would run into the linked one.
+      expect(refused(rails(row('d', 7.5, 0), row('u', 7.5, 1), row('v', 8, 2)), [...all, 'd', 'u', 'v'])).toBe(said);
+    });
+  });
+  it('in an assembly placed twice: stored once, sound in both', () => {
+    const own = three(3, lower(7.5), upper(7.5, 3)).boards;
+    const d: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: own, instances: [], hardware: [] }],
+      instances: [0, 1].map((k) => ({ id: `i${k}`, name: `Door ${k}`, definition: 'D', position: [30 * k, 2, 0], rotation: 90 * k })) as SloydDocument['instances'] };
+    const p = made(d, [...IDS, 'd', 'u'].map((id) => `i0/${id}`));
+    expect(p.doc.definitions[0]!.boards).toHaveLength(11);
+    expect(mortiseJointsOf(worldParts(p.doc))).toHaveLength(20);
+    expect(findings(p.doc).filter((v) => v.kind === 'overlap')).toEqual([]);
+  });
+});
+

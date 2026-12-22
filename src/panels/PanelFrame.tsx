@@ -9,7 +9,7 @@ import { DimensionField } from './DimensionField';
 
 /**
  * The Frame and panel section (fu 1223), in the multi-selection panel (the caller wraps it in `EditLock`, inv 47): shown when the selected parts are two
- * stiles and the rails butted between them, and nothing else. Every refusal is the store's, verbatim. Once framed the parts butt no more, so the
+ * stiles, the rails butted between them and any muntins between two rails (fu 1226 (a)), and nothing else. Every refusal is the store's, verbatim. Once framed the parts butt no more, so the
  * section goes and its note stays until the document next changes.
  */
 export function PanelFrame({ ids }: { ids: string[] }) {
@@ -31,12 +31,12 @@ export function PanelFrame({ ids }: { ids: string[] }) {
     const r = framePanel(ids, f);
     if (r === null) return;
     if (typeof r === 'string') setError(r);
-    else setNote(pfMade(r.panels, r.tenons, r.length, f.groove, units));
+    else setNote(pfMade(r.panels, r.tenons, r.length, r.muntins, f.groove, units));
   };
   return (
     <>
       <h3>{PF_HEADING}</h3>
-      <p className="field-note">{pfCount(frame.rails.length)}</p>
+      <p className="field-note">{pfCount(frame.rails.length, frame.openings - frame.rows.length, frame.openings)}</p>
       <div className="field-grid field-grid-2">
         <DimensionField label={PF_FIELD_PANEL} value={f.panel} units={units} commitUnchanged onCommit={(panel) => change({ panel })} onErrorChange={flag('panel')} />
         <DimensionField label={PF_FIELD_GROOVE} value={f.groove} units={units} commitUnchanged onCommit={(groove) => change({ groove })} onErrorChange={flag('groove')} />
@@ -44,7 +44,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
           error={PF_PARSE_LENGTH} onCommit={(tenon) => change({ tenon })} onErrorChange={flag('tenon')} />
         <DimensionField label={PF_FIELD_ROOM} value={f.room} units={units} commitUnchanged min={0} onCommit={(room) => change({ room })} onErrorChange={flag('room')} />
       </div>
-      <button className="add-cut" disabled={Object.values(bad).some(Boolean)} onClick={make}>{pfButton(frame.rails.length - 1)}</button>
+      <button className="add-cut" disabled={Object.values(bad).some(Boolean)} onClick={make}>{pfButton(frame.openings)}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
   );

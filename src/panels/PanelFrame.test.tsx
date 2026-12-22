@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PanelFrame } from './PanelFrame';
 import { useStore } from '../store/store';
@@ -61,6 +61,19 @@ describe('Frame and panel', () => {
     expect(screen.getByText('2 stiles, 3 rails, 2 openings')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Frame the panels' }));
     expect(screen.getByText('Framed 2 panels: 6 tenons 1-1/2" long, grooves 3/8" deep.')).toBeTruthy();
+  });
+  it('muntins: counted, and their own tenons said when they differ', () => {
+    const upright = (id: string, y: number, length: number, x = 7.5) => createBoard({ id, name: id, width: 2, thickness: 0.75, length, posture: 'upright', position: [x, y, 0] });
+    const rail = (width: number) => createBoard({ id: 'm', name: 'Middle rail', width, thickness: 0.75, length: 12, posture: 'on-edge', position: [2.5, 10, 0] });
+    const set = (w: number) => act(() => useStore.setState({ doc: { ...createDocument('Door'), boards: [...parts(), rail(w), upright('d', 2.5, 7.5), upright('u', 10 + w, 11.5 - w)] } }));
+    set(3);
+    render(<PanelFrame ids={[...IDS, 'm', 'd', 'u']} />);
+    expect(screen.getByText('2 stiles, 3 rails, 2 muntins, 4 openings')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Frame the panels' }));
+    expect(screen.getByText('Framed 4 panels: 6 tenons 1-1/2" long and 4 in the muntins 1-5/16" long, grooves 3/8" deep.')).toBeTruthy();
+    set(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Frame the panels' }));
+    expect(screen.getByText('Framed 4 panels: 10 tenons 1-1/2" long, grooves 3/8" deep.')).toBeTruthy();
   });
   it('nothing for three of them, and nothing done while exploded', () => {
     const { container } = render(<PanelFrame ids={IDS.slice(1)} />);
