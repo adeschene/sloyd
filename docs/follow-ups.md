@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 500 (sliding dovetails; the autonomous backlog run):** DEPLOYED 2026-12-22 in `f2244da3` (`index-kOaQUcCk.js`), **SCHEMA 90**; browser check `docs/browser-verification-sliding-dovetails.md`; copy and look review fu 1218.
 - **fu 1204 (angle dimensions; the autonomous backlog run):** DEPLOYED 2026-12-22 in `b4038d31` (`index-C8R4jS3J.js`), **SCHEMA 89**; browser check `docs/browser-verification-angle-dimensions.md`; copy and look review fu 1217.
 - **fu 791 (a spline's end outlined in a rabbet; the autonomous backlog run):** DEPLOYED 2026-12-22 in `ce455b7d` (`index-Dd42hccB.js`), schema 88 unchanged; browser check `docs/browser-verification-slot-openings.md`; look review fu 1216.
 - **fu 798 (two rows of splines on a mitered corner; the autonomous backlog run):** DEPLOYED 2026-12-22 in `32ecd2fd` (`index-BT2-WFLj.js`), schema 88 unchanged; browser check `docs/browser-verification-double-splines.md`; copy and look review fu 1215.
@@ -8421,7 +8422,7 @@ paring allowance.
 part's height must suit) or a new joint (a sliding dovetail's housing; a splayed box's compound corner).
 **Status:** open (feature-sized). The typed pin width and jig spacing need the user's word first: the dovetails spec records both as the user's rulings ("fixed, never
 typed"; "Not jig spacing"), found again 2026-12-22.
-**Status:** NARROWED, BUILT 2026-12-22 on branch `sliding-dovetail-500` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-sliding-dovetail-design.md`, every decision Claude's call; SCHEMA 90): sliding dovetails, an end on a face, square and level, both walls sloped alike, right through or stopped at one end. Open: a tapered or one-sided sliding dovetail, breadboard ends (an EDGE of a panel), variable spacing, a dovetail at an angle; the typed pin width and jig spacing need the user's word. Copy and look review fu 1218.
+**Status:** NARROWED, DEPLOYED 2026-12-22 in `f2244da3` (`sliding-dovetail-500`; the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-sliding-dovetail-design.md`, every decision Claude's call; SCHEMA 90): sliding dovetails, an end on a face, square and level, both walls sloped alike, right through or stopped at one end. Open: a tapered or one-sided sliding dovetail, breadboard ends (an EDGE of a panel), variable spacing, a dovetail at an angle; the typed pin width and jig spacing need the user's word. Copy and look review fu 1218.
 
 **501. Add joinery, Generate or Refine choosing a dovetail (spec §2, §7, §11; fu 488's twin).** Joinery only LEAVES a dovetailed part
 alone and Generate never authors one: the design schema and `toWireDesign` are byte for byte the same. A joint kind that picks dovetails
