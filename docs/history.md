@@ -10580,4 +10580,6 @@ menu line ran off the panel, and the Lean section told the brace its ends were l
 
 The twenty-third round, and a small one: one more class in the finder that biscuits and loose tenons share. What took thought was not the class but the rounding. A splice is the
 one butt joint whose two halves can be the same part, one turned about, and biscuits rounded from one edge made the two halves differ by 1/32"; loose tenons had met this and
-rounded from the nearer edge, so biscuits here do too. Lamination, the other half of the entry, stays open.
+rounded from the nearer edge, so biscuits here do too. The review before the merge found what the
+tests had not: links refuse a whole action, so a carcase that had always biscuited was refused once two linked boards lay end to end beside it. A new class in a shared finder
+has to be tried in a selection that already worked. Lamination, the other half of the entry, stays open.

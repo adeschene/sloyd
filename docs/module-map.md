@@ -881,7 +881,7 @@ src/
 │   │                     written to every user, Again's too since fu 941; fu 942 I2: step 7's setBy / blamed, and looseTenonPlan keeps the better of
 │   │                     planRetried(…, false) and (…, true) when a Shape user is selected and anything skipped), numbers
 │   │                     only (its sentences looseTenonText.ts'): LooseFields (null = Auto), LOOSE_COUNT_MAX (24, read by the panel), looseTenonPlan (THE
-│   │                     planner, pure: LOOSE_COUNT / LOOSE_NO_JOINT; biscuits.ts buttJoints unchanged, its lean refusal re-said as looseLeaning and any
+│   │                     planner, pure: LOOSE_COUNT / LOOSE_NO_JOINT; openLinkedEnd (fu 849: no open mortise in a linked part's end); biscuits.ts buttJoints and besideSplices (fu 849) shared, its lean refusal re-said as looseLeaning and any
 │   │                     other refusal THROWN (fu 908); per joint already loose-tenoned (before faceBlocked, imported from biscuits.ts), faceBlocked, too
 │   │                     thin (Auto T the largest of the list ≤ across/3, else the smallest whose walls fit), too shallow (h per side), the stops (cutStops,
 │   │                     autoStopNeed over the mortise prism, band strips, the margin; looseInTheWay), too short (N, W); stations symmetricRound'd in

@@ -1,7 +1,7 @@
 import { offAxisWords } from './offAxisText';
-import type { Board, DominoSize, HardwareType, Mortise, SloydDocument } from './types';
+import type { Board, DominoSize, FlatDocument, HardwareType, Mortise, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { buttJoints, faceBlocked, type ButtJoint, type FaceSide } from './biscuits';
+import { besideSplices, buttJoints, faceBlocked, type ButtJoint, type FaceSide } from './biscuits';
 import { buttLeaning } from './biscuitText';
 import { leans } from './lean';
 import {
@@ -32,7 +32,7 @@ import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseDifferentMortise, dominoReusedMeet, dominoReusedMeetStored, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
   dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet, dominoNoRoomPastStored, dominoLinkedMeetStored,
-  looseNoRoomToStagger, looseNoRoomPastStored, type LooseNoRoom, looseCopySkip,
+  looseNoRoomToStagger, looseNoRoomPastStored, type LooseNoRoom, looseCopySkip, looseOpenLinkedEnd,
 } from './looseTenonText';
 import { storageKey } from './treeEdit';
 
@@ -225,6 +225,10 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  * in the same document).
  */
 export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts?: LooseOpts): LoosePlan | string {
+  return besideSplices(flatDocument(doc), ids, (j) => opts?.only?.(j) ?? true, (only) => planBest(doc, ids, f, { ...opts, only }));
+}
+
+function planBest(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts): LoosePlan | string {
   // Fu 953 (spec `2026-12-06-sloyd-corner-skip-readmit-design.md`; final review, the reverse-flow scan): the plan WITHOUT re-admission
   // is planned first (byte for byte as before fu 953); only when it skipped a joint whose blamer it later skipped (`would`) is the plan
   // WITH re-admission tried, and it is kept only when it joins MORE. A tie keeps the first: at an equal count re-admission only SWAPS
@@ -316,6 +320,21 @@ export function faceOffset(j: ButtJoint, stored: readonly (readonly Mortise[])[]
   });
 }
 
+/**
+ * Fu 849: why an end ↔ end joint `j` is skipped for its links, or null. A Shape's users share their mortises, and one cut in an END nothing
+ * meets is an open slot in plain sight: so every user, by its stored place, must have a joint of its own in `found` at that stored end.
+ */
+function openLinkedEnd(doc: SloydDocument, flat: FlatDocument, found: readonly ButtJoint[], j: ButtJoint): string | null {
+  const storedEnd = (s: FaceSide) => (sideAt(doc, s.b.id) && mirrorDim(s.b) === 'length' ? (s.from === 'min' ? 'max' : 'min') : s.from);
+  const place = (b: Board, end: string) => `${storageKey(doc, b.id) ?? b.id}/${end}`;
+  const met = new Set(found.flatMap((x) => x.sides.filter((s) => s.face === 'length').map((s) => place(s.b, storedEnd(s)))));
+  for (const s of j.sides) {
+    const open = s.b.shape === undefined ? undefined : flat.boards.find((b) => b.shape === s.b.shape && !met.has(place(b, storedEnd(s))));
+    if (open) return looseOpenLinkedEnd(s.b.name, open.name);
+  }
+  return null;
+}
+
 /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
  *  key pushed on `retry` (C10). */
 function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, single: ReadonlySet<string>, retry: string[], blameSetter: boolean, readmit: boolean, would?: { readmit: boolean }): LoosePlan | string {
@@ -373,6 +392,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const j of joints) {
     const [A, B] = j.sides;
     if (already.has(pairKey(j.a, j.b))) { skipJoint(j, looseAlreadyJoined); continue; }
+    const open = j.kind === 'end-end' ? openLinkedEnd(doc, flat, found, j) : null;
+    if (open) { skipJoint(j, open); continue; }
     const spares = j.sides.some((s) => s.b.shape !== undefined) ? looseOldMortises(j, claimed) : null;
     const cands = j.sides.map((s, w) => (spares && s.b.shape !== undefined
       ? spares[w]!.filter((m) => !paired.has(`${s.b.id}\u0000${m.id}`)) : [])) as [Mortise[], Mortise[]];

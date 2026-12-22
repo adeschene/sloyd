@@ -15,8 +15,14 @@ Two parts butted end to end (a rail or a stile spliced, a long part made of two)
 - (S3) Biscuit stations are rounded from the NEARER edge (`symmetricRound`, as loose tenons' are; a lone middle biscuit is exact), for this class
   only. Rounded from one edge, two like parts with one turned about came out 1/32" apart, so linked ones were refused and one fence setting would not do for both.
   Two linked parts facing the SAME way still refuse: each needs its slots at a different end.
-- (S4) Loose tenons, Dominos and the joinery's readers take the class with no change of their own: `aprons.ts` keeps only the apron's own
-  contacts, `alreadyJoined.ts` and `looseBuild.ts` only a named site's.
+- (S4) `aprons.ts` keeps only the apron's own contacts; `alreadyJoined.ts` and `looseBuild.ts` only a named site's, and `sites.ts` never makes an
+  end ↔ end site. None of them changes.
+- (S6) **A splice never stops a selection's other joints.** Links and definitions refuse a WHOLE action, so a selection that joined before could be
+  refused for two parts that merely lie end to end (measured: a carcase beside two linked boards). When a plan refuses and there are other joints, it is planned
+  again without the splices, each named as skipped with that refusal (`besideSplices`, both planners). A leaning part at a splice is reported only
+  when nothing else is offered.
+- (S7) **A linked part's loose mortise is never left open in an end.** Loose tenons give every linked part the union of the mortises (fu 938), which on
+  an end would show. A splice is skipped and named unless every linked part has a joint at that stored end (`openLinkedEnd`).
 - (S5) The two "no joint" sentences: `an end or an edge against a face, an edge or an end`.
 
 ## 3. Not here

@@ -7,6 +7,7 @@ import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { biscuitSlotsOf, faceSlotPrism } from './biscuitSlots';
 import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
 import { looseTenonJoints } from './looseTenons';
+import { looseOpenLinkedEnd } from './looseTenonText';
 import { mortiseFaults, mortisesOf } from './mortises';
 import { biscuitJoints } from './splines';
 import { toWorld } from './snapPoints';
@@ -122,5 +123,63 @@ describe('Loose tenon the joints, end to end', () => {
     const flat = flatDocument(after);
     for (const b of flat.boards) for (const m of mortisesOf(b)) { expect(m.face).toBe('length'); expect(mortiseFaults(b, m, after.bandTypes)).toEqual([]); }
     expect(looseTenonJoints(flat)).toHaveLength(1);
+  });
+});
+
+describe('beside other joints, a splice never stops the rest', () => {
+  const T2 = 0.75;
+  const side = (id: string, x: number) => createBoard({ id, name: id, length: 30, width: 11.25, thickness: T2, posture: 'upright', rotation: 90, position: [x, T2, 40] });
+  const flat = (id: string, y: number) => createBoard({ id, name: id, length: 36, width: 11.25, thickness: T2, position: [0, y, 40] });
+  const carcase = () => [flat('Bottom', 0), side('Left', 0), side('Right', 36 - T2), flat('Top', 30 + T2)];
+  const LOOSE = { thickness: null, width: null, depth: null, count: null, rows: null, domino: null, material: null, ends: null };
+  const linked = (boards: Board[]) => {
+    useStore.setState({ doc: docOf(boards), past: [], future: [], selectedIds: [] });
+    useStore.getState().linkBoards(['a', 'b']);
+    return useStore.getState().doc;
+  };
+  const both = (doc: SloydDocument) => {
+    const b = buttBiscuitPlan(doc, all(doc), AUTO), l = looseTenonPlan(doc, all(doc), LOOSE);
+    if (typeof b === 'string' || typeof l === 'string') throw new Error(`refused: ${String(b)} / ${String(l)}`);
+    return { b, l, ends: worldParts(applyLooseTenons(doc, l)).filter((x) => x.id === 'a' || x.id === 'b').map((x) => mortisesOf(x).map((m) => m.from)) };
+  };
+  it('two linked parts the same way round are skipped and named, and no mortise is left open', () => {
+    const { b, l, ends } = both(linked([...carcase(), rail('a', 0), rail('b', 20)]));
+    expect([b.joints, l.joints]).toEqual([4, 4]);
+    expect(b.skipped).toEqual([{ a: 'A', b: 'B', reason: 'A, B are linked, but their joints would give them different biscuit slots — unlink them first' }]);
+    expect(b.skippedIds).toEqual([['a', 'b']]);
+    expect(l.skipped).toEqual([{ a: 'A', b: 'B', reason: looseOpenLinkedEnd('A', 'B') }]);
+    expect(l.skippedIds).toEqual([['a', 'b']]);
+    expect(ends).toEqual([[], []]);
+  });
+  it('a linked mate that meets nothing likewise; one turned about is joined with the rest', () => {
+    const away = both(linked([...carcase(), rail('a', 0), rail('b', 0, { position: [0, 0, 20] }), rail('c', 20)]));
+    expect([away.b.joints, away.l.joints, away.b.skipped.length, away.l.skipped.length, away.ends]).toEqual([4, 4, 1, 1, [[], []]]);
+    const turned = both(linked([...carcase(), rail('a', 0), rail('b', 20, { rotation: 180 })]));
+    expect([turned.b.joints, turned.l.joints, turned.ends]).toEqual([5, 5, [['max'], ['max']]]);
+  });
+  it('alone, the linked pair is refused by biscuits and skipped by loose tenons', () => {
+    const doc = linked([rail('a', 0), rail('b', 20)]);
+    expect(buttBiscuitPlan(doc, ['a', 'b'], AUTO)).toMatch(/linked/);
+    expect(looseTenonPlan(doc, ['a', 'b'], LOOSE)).toMatchObject({ joints: 0, skipped: [{ reason: looseOpenLinkedEnd('A', 'B') }] });
+  });
+  it('a mate in a mirrored assembly meets it with the same stored end', () => {
+    const doc = linked([rail('a', 0), rail('b', 40)]);
+    const { position: _p, ...b } = doc.boards.find((x) => x.id === 'b')!;
+    const mirrored: SloydDocument = { ...doc, boards: doc.boards.filter((x) => x.id === 'a'),
+      definitions: [{ id: 'd', boards: [{ ...b, position: [0, 0, 0] }], instances: [], hardware: [] } as Definition],
+      instances: [{ id: 'i', name: 'I', definition: 'd', position: [40, 0, 0], rotation: 0, mirrored: true }] };
+    const l = looseTenonPlan(mirrored, all(mirrored), LOOSE);
+    if (typeof l === 'string') throw new Error(l);
+    expect([l.joints, l.skipped]).toEqual([1, []]);
+    expect(worldParts(applyLooseTenons(mirrored, l)).map((x) => mortisesOf(x).map((m) => m.from))).toEqual([['max'], ['min']]); // one stored end, seen mirrored
+  });
+  it('a leaning part at a splice says nothing while other joints are offered', () => {
+    const up = (id: string, y: number, over: Partial<Board> = {}) => createBoard({ id, name: id, posture: 'upright', length: 20, width: 5, thickness: T, position: [60, y, 0], ...over });
+    const { b, l } = both(docOf([...carcase(), up('p', 0), up('q', 20, { lean: { x: 0.1, z: 0, face: 'width' } })]));
+    expect([b.joints, b.skipped, l.joints, l.skipped]).toEqual([4, [], 4, []]);
+  });
+  it('a refusal of the other joints stays theirs', () => {
+    const doc = docOf([...carcase(), rail('a', 0), rail('b', 20)]);
+    expect(buttBiscuitPlan(doc, all(doc), { size: null, count: 0 })).toMatch(/^Count is/);
   });
 });

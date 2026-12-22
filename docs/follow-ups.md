@@ -14958,4 +14958,5 @@ between two legs is offered nothing. (b) Copy review (for the user): `Cut the ma
 first.` Dev project `Cut an end to fit (1209 b)`. **Status:** (a) record-only until seen; (b) owed to the user.
 
 **1214. End-to-end joints: copy review (for the user) (fu 849, 2026-12-22).** The two sentences `Select two or more parts that meet square: an end or an edge against a face, an edge or an
-end.` (biscuits and loose tenons), and an end-to-end joint counted as `butt` in `8 joints: 6 butt, 2 edge`. **Status:** owed to the user.
+end.` (biscuits and loose tenons), an end-to-end joint counted as `butt` in `8 joints: 6 butt, 2 edge`, and the loose tenon skip
+`Rail left and Rail right are linked, so Rail right would get an open mortise in an end nothing meets — unlink them first`. **Status:** owed to the user.

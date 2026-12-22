@@ -484,6 +484,7 @@ function stockBox(b: Board): { min: number[]; max: number[] } {
 export function buttJoints(flat: FlatDocument, ids: readonly string[]): ButtJoint[] | string {
   const want = new Set(ids);
   const out: ButtJoint[] = [];
+  let leaning: string | null = null;   // on an end ↔ end contact: said only when nothing else is offered (fu 849), so it never stops the rest
   for (const c of faceContacts(flat)) {
     let [A, B] = [flat.boards[c.a]!, flat.boards[c.b]!];
     if (!want.has(A.id) || !want.has(B.id)) continue;
@@ -506,7 +507,13 @@ export function buttJoints(flat: FlatDocument, ids: readonly string[]): ButtJoin
     // BB-R25: an edge ↔ broad face is not offered when EITHER part is a thin panel (by role, as `sites.ts`): a back laid on the
     // sides' edges (B thin) and an inset back between them (A thin) alike. End classes stay ungated (BB-R15's divider).
     if (kind === 'edge-face' && (A.thickness <= THIN_PANEL || B.thickness <= THIN_PANEL)) continue;
-    for (const x of [A, B]) if (leans(x)) return offAxisWords(x, buttLeaning(x.name));
+    const lean = [A, B].find((x) => leans(x));
+    if (lean) {
+      const words = offAxisWords(lean, buttLeaning(lean.name));
+      if (kind !== 'end-end') return words;
+      leaning ??= words;
+      continue;
+    }
     const plane = sideA === 1 ? ba.max[c.axis]! : ba.min[c.axis]!;
     const runAxis = hi[q]! - lo[q]! > hi[p]! - lo[p]! + EPS ? q : p;
     const corners = [[lo[p]!, lo[q]!], [hi[p]!, lo[q]!], [hi[p]!, hi[q]!], [lo[p]!, hi[q]!]].map(([x, y]) => {
@@ -526,7 +533,7 @@ export function buttJoints(flat: FlatDocument, ids: readonly string[]): ButtJoin
     const sb = faceSide(B, db);
     out.push({ a: A.id, b: B.id, kind, sides: [sa, dot(sa.u, sb.u) < 0 ? { ...sb, dir: -1 } : sb] });
   }
-  return out;
+  return out.length === 0 && leaning !== null ? leaning : out;
 }
 
 /** The judged lens's vertices on face side `s` for a `size` slot at inset `y0`, as `SlotPoint`s from the slot's end at a run end
@@ -719,11 +726,38 @@ function agreeFace(x: readonly BiscuitSlot[], y: readonly BiscuitSlot[]): boolea
  * marked, `uniqueName`: BI-R12). A plan that biscuits nothing has no parts and no types.
  */
 export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields, scope?: PlanScope): ButtPlan | string {
+  return besideSplices(flatDocument(doc), ids, (j) => !scope || scope.only([j.a, j.b]), (only) => buttPlanOf(doc, ids, f, scope, only));
+}
+
+/**
+ * Fu 849: `plan` over every joint `wanted`; when that REFUSES and the joints hold both end ↔ end ones and others, over the others alone, each
+ * end ↔ end one skipped with the refusal as its reason. So parts that lie end to end never stop a selection's other joints (links and
+ * definitions refuse a whole action). Where the others refuse too, theirs is the refusal. Both planners go through it.
+ */
+export function besideSplices<P extends { skipped: { a: string; b: string; reason: string }[]; skippedIds?: [string, string][] }>(
+  flat: FlatDocument, ids: readonly string[], wanted: (j: ButtJoint) => boolean, plan: (only: (j: ButtJoint) => boolean) => P | string,
+): P | string {
+  const p = plan(wanted);
+  if (typeof p !== 'string') return p;
+  const found = buttJoints(flat, ids);
+  if (typeof found === 'string') return p;
+  const splices = found.filter((j) => wanted(j) && j.kind === 'end-end');
+  if (splices.length === 0 || !found.some((j) => wanted(j) && j.kind !== 'end-end')) return p;
+  const rest = plan((j) => wanted(j) && j.kind !== 'end-end');
+  if (typeof rest === 'string') return rest;
+  const reason = p.replace(/\.$/, '');
+  return {
+    ...rest, skipped: [...rest.skipped, ...splices.map((j) => ({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason }))],
+    ...(rest.skippedIds ? { skippedIds: [...rest.skippedIds, ...splices.map((j): [string, string] => [j.a, j.b])] } : {}),
+  };
+}
+
+function buttPlanOf(doc: SloydDocument, ids: readonly string[], f: BiscuitFields, scope: PlanScope | undefined, only: (j: ButtJoint) => boolean): ButtPlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= BUTT_COUNT_MAX)) return BUTT_COUNT;
   const flat = flatDocument(doc);
   const all = buttJoints(flat, ids);
   if (typeof all === 'string') return all;
-  const found = scope ? all.filter((j) => scope.only([j.a, j.b])) : all;
+  const found = all.filter(only);
   if (found.length === 0) return BUTT_NO_JOINT;
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const roundTo = (x: number) => Math.round(x * rules.per) / rules.per;

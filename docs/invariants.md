@@ -5589,7 +5589,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       edge and edge ↔ broad face (over the overlap; not offered when EITHER part is `THIN_PANEL`, 1/2", or thinner, by role as the
       joinery's `sites.ts`, BB-R25; the end classes are ungated, so an inset back's ends are still offered; approved as is by the user 2026-11-06); end ↔ end (fu 849) when
       EITHER part's whole end is in the contact, that part A, its biscuit stations rounded from the nearer edge (`symmetricRound`), so a like part turned about takes
-      the same slots; face ↔ face never. Skips read the CONTACT RECTANGLE, one wall deep (C8): already biscuited, shaped, joined, an edging on the
+      the same slots; a splice never stops a selection's other joints (`besideSplices`, both planners: a refusal is re-planned without the splices, each skipped and named),
+      and a loose-tenoned one is skipped where a linked part's end would show an open mortise (`openLinkedEnd`); face ↔ face never. Skips read the CONTACT RECTANGLE, one wall deep (C8): already biscuited, shaped, joined, an edging on the
       face; then too thin (a part's extent along the normal under depth plus a wall, or the contact's SHORT side under the slot's
       width plus two walls, BB-R26), too narrow (the run between the stops under the chord), in the way, too short for a typed count; then a PLANNED decider fault (BB-R17). Numbers in closed
       form: `short` 4 mm centred EXACTLY across; Auto size the largest that fits EACH joint (C3); stops the miter planner's (`cutStops`
