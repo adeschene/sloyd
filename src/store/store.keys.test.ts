@@ -95,7 +95,7 @@ describe('keyMiters (spec §7.3)', () => {
 
     it('an end already splined is keyed round its slot (fu 802); a typed depth that reaches it refuses', () => {
       const SPLINE: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null };
-      expect(s().splineMiters(['L', 'T'], SPLINE)).toEqual(DONE);
+      expect(s().splineMiters(['L', 'T'], SPLINE)).toEqual({ ...DONE, rows: 1 });
       refuses(FRAME, { ...AUTO, depth: 1 }, keySlotInTheWay('Left', 'max', 'spline'));
       expect(keySlotInTheWay('Left', 'max', 'spline')).toBe('The spline slots in the miter at Left\'s length max end leave no room for the key kerfs — change the Depth or Count, or move the slots first.');
       expect(s().keyMiters(FRAME, AUTO)).toEqual(DONE);
