@@ -12,7 +12,7 @@ import { miterKeysOf } from './miterKeys';
 import { biscuitSlotsOf, faceSlotHull } from './biscuitSlots';
 import { boxOf } from './miterSlotFaults';
 import { growForTenon } from './tenonGrow';
-import { legRefusal } from './stretchers';
+import { containerRefusal, legRefusal } from './stretchers';
 import { fromWorld, toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { EPS } from './tolerance';
@@ -210,13 +210,18 @@ export function cutEndToFitPlan(doc: SloydDocument, boardId: string, end: CutFro
   const target = targetOf(all, part, t);
   if (!target) return null;
   const { w } = worldTenonOf(part, t, 0);
+  // In a mortise or a bore of the target's own: no wood just behind its face there, so the end is seated, not too long.
+  if (!('two' in target) && target.at < -TOUCH) {
+    const behind = w.centre.map((c, i) => c + (target.at + TOUCH) * w.into[i]!) as V3;
+    if (!stockProbe(target.b)(fromWorld(target.b, behind))) return null;
+  }
   const met = 'two' in target ? target.two : [target.b];
   if (holders(all, part, w.centre, w.into).some((b) => !met.some((x) => x.id === b.id))) return null;   // housed, or a miter joint: the mate's face behind the plane is cut away
   const names = displayNames(doc);
   const nameOf = (b: Board) => names.get(b.id) ?? b.name;
   if ('two' in target) return target.two[0].id === target.two[1].id ? CUT_END_CORNER(nameOf(target.two[0])) : CUT_END_TWO(nameOf(target.two[0]), nameOf(target.two[1]));
   const to = target.b;
-  const refused = legRefusal(doc, [part, to], nameOf, cutToFitMirrored, cutToFitContainers(nameOf(part), nameOf(to)));
+  const refused = containerRefusal(doc, [part, to], nameOf, cutToFitMirrored, cutToFitContainers(nameOf(part), nameOf(to)));
   if (refused) return refused;
 
   const { x0, a, b } = faceAcross(part, t, target);

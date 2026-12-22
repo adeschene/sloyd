@@ -17,8 +17,8 @@ room. Judged only while the menu is open.
 - (E1) The target, the plane, the miter written, and links and copies: as fu 739's C1, C3, C5, the end taken as a tenon of no length over
   the whole section (geometry only; it is never stored or judged).
 - (E2) Nothing is offered for an end with a joint of its own (a tenon, dovetail, fingers, miter slots, keys), with more than one cut, already
-  on a face, housed in another part (its wood is just past the end and it is not the target), or on a miter joint (the mate's face
-  behind the joint is cut away).
+  on a face, housed in another part (its wood is just past the end and it is not the target), seated in a mortise or a bore of the target's
+  (no wood just behind its face on the centre line), or on a miter joint (the mate's face behind the joint is cut away).
 - (E3) One rule for a longer end and a shorter one: from the deeper of the old and new end planes to the old end, 1/32" further in, only
   what RUNS OUT through the end may stand: a groove or rabbet, a taper, a bevel, a long edge's chamfer, profile or band. Anything else
   is refused and named: a notch would become a dado, a curve leave a nub, a bore be buried.
@@ -26,7 +26,9 @@ room. Judged only while the menu is open.
 - (E5) A plain miter may be as steep as the part is long; past 45° is refused only as the second slope of a compound one (the file format).
 - (E6) A LEANING part, or one at an angle in plan, is taken: a butt has no shoulders to be square, and a brace is the case that wants it. A
   lean turns about the box, so the far end would move as the part grows: each user's `position` is put back by the difference (`growForTenon`'s
-  `bare`). Checked to 1e-9 on leaning, swung, linked and mirrored parts.
+  `bare`). Checked to 1e-9 on leaning, swung, linked and mirrored parts, in a turned
+  assembly too. A lean TURNED both ways (the default Set), on the part or the target, is fine: sockets refuse it (`legRefusal`), a butt needs only
+  the face's plane (`containerRefusal` alone).
 
 ## 3. Not here
 

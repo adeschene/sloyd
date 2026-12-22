@@ -444,6 +444,12 @@ export function legRefusal(doc: SloydDocument, legs: readonly [Board, Board], na
   // A leg leaning TURNED with a non-zero twist is turned about its length (spec Amended S1): checked first.
   const turned = legs.find(turnedLeg);
   if (turned) return stretcherTurnedLeg(nameOf(turned));
+  return containerRefusal(doc, legs, nameOf, mirrored, containers);
+}
+
+/** `legRefusal`'s container checks alone: what a plain butt asks (fu 1209 (b)), which needs only the face's plane, so a turned lean is fine. */
+export function containerRefusal(doc: SloydDocument, legs: readonly [Board, Board], nameOf: (b: Board) => string,
+  mirrored: (leg: string) => string, containers: string): string | null {
   const container = parentPath(legs[0].id);
   if (parentPath(legs[1].id) !== container) return containers;
   // "Reached through a mirrored instance": any instance on the chain, not the parity (two mirrors are still mirrors).

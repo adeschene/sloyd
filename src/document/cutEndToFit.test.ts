@@ -29,7 +29,7 @@ const rail = (over: Partial<Board> = {}) =>
 const raked = (x: number, z = 0, over: Partial<Board> = {}) => leg({ lean: { x, z, face: chooseFace(createBoard({ posture: 'upright' }), x, z), ...(x !== 0 && z !== 0 ? { square: true as const } : {}) }, ...over });
 const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('Fit'), boards });
 const part = (doc: SloydDocument, id = 'r') => worldParts(doc).find((b) => b.id === id)!;
-const ask = (doc: SloydDocument, end: CutFrom = 'max', id = 'r') => cutEndToFitPlan(doc, id, end, 'new-cut');
+const ask = (doc: SloydDocument, end: CutFrom = 'max', id = 'r') => cutEndToFitPlan(doc, id, end, end === 'max' ? 'new-cut' : 'new-cut-min');
 const plan = (doc: SloydDocument, end: CutFrom = 'max', id = 'r'): CutToFit => {
   const p = ask(doc, end, id);
   if (p === null || typeof p === 'string') throw new Error(String(p));
@@ -50,6 +50,7 @@ const lands = (before: SloydDocument, p: CutToFit, end: CutFrom, id = 'r') => {
   const was = corners(part(before, id), far);
   corners(b, far).forEach((q, i) => q.forEach((v, k) => expect(v).toBeCloseTo(was[i]![k]!, 9)));
   expect(ask(p.doc, end, id)).toBeNull(); // it is on the face now
+  expect(migrateDocument(structuredClone(p.doc))).toEqual(p.doc); // and it opens as it was saved
 };
 const hole = (over: Partial<HoleRow> = {}): HoleRow =>
   ({ id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 'through', along: 'length', alongFrom: 'min', station: 17, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5, ...over });
@@ -210,6 +211,48 @@ describe('cutEndToFitPlan (fu 1209 (b))', () => {
     expect(near(null)).toMatchObject({ targetId: 'leg' });
     expect(near('max')).toMatchObject({ targetId: 'leg' });
     expect(near('min')).toBe(cutEndCrosses('Rail', 'Leg'));
+  });
+});
+
+describe('leaning both ways, turned to the lean (the default Set)', () => {
+  const turned = (x: number, z: number) => ({ x, z, face: chooseFace(createBoard({ posture: 'upright' }), x, z) });
+  it('a leg leaning so is a target', () => {
+    for (const length of [18, 23.4]) {
+      const d = docOf(leg({ lean: turned(0.15, 0.1) }), rail({ length }));
+      lands(d, plan(d), 'max');
+    }
+  });
+  it('a brace leaning so is cut at both ends, level and in an assembly turned a quarter', () => {
+    const slab = (id: string, y: number) => createBoard({ id, name: id, posture: 'flat', length: 60, width: 60, thickness: 1, position: [-30, y, -30] });
+    const parts = [createBoard({ id: 'br', name: 'Brace', posture: 'upright', length: 20, width: 2, thickness: 1.5, position: [0, 10, 0], lean: turned(0.5, 0.3) }), slab('top', 34), slab('shelf', 5)];
+    const nested: SloydDocument = migrateDocument({ ...createDocument('Turned'), boards: [], definitions: [{ id: 'd', boards: parts, instances: [], hardware: [] }],
+      instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [3, 0, 7], rotation: 90 }] });
+    for (const d of [docOf(...parts), nested]) {
+      const id = worldParts(d).find((b) => b.name === 'Brace')!.id;
+      const p = plan(d, 'max', id);
+      lands(d, p, 'max', id);
+      const q = plan(p.doc, 'min', id);
+      lands(p.doc, q, 'min', id);
+    }
+  });
+  it('a rail at an angle in plan in that assembly', () => {
+    const nested: SloydDocument = migrateDocument({ ...createDocument('Turned'), boards: [], definitions: [{ id: 'd', boards: [leg({ thickness: 60, position: [20, 0, -30] }), rail({ swing: 0.3 })], instances: [], hardware: [] }],
+      instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [3, 0, 7], rotation: 90 }] });
+    const id = worldParts(nested).find((b) => b.name === 'Rail')!.id;
+    lands(nested, plan(nested, 'max', id), 'max', id);
+  });
+});
+
+describe('an end seated in a mortise or a bore', () => {
+  const seat = { id: 'm', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: 13.5, long: 3, acrossFrom: 'min' as const, inset: 1.5, short: 0.75, depth: 1 };
+  it('is not offered a cut out of it; an end run into solid wood is', () => {
+    const into = rail({ length: 20.5 });
+    expect(ask(docOf(leg(), into))).toMatchObject({ targetId: 'leg', amount: -0.5 });
+    expect(ask(docOf(leg({ mortises: [seat] }), into))).toBeNull();
+    const bore = hole({ face: 'width', from: 'min', along: 'length', station: 13.5, acrossFrom: 'min', inset: 1.5, diameter: 1, depth: 1 });
+    const peg = rail({ length: 20.5, width: 0.5, thickness: 0.5, position: [0, 13.25, -0.25] });
+    expect(ask(docOf(leg(), peg))).toMatchObject({ targetId: 'leg', amount: -0.5 });
+    expect(ask(docOf(leg({ holes: [bore] }), peg))).toBeNull();
   });
 });
 
