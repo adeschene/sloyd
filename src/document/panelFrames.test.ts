@@ -13,6 +13,7 @@ import { linkByRole } from './roleLinks';
 import { PF_CONTAINERS } from './panelFrameText';
 import { applyBoxJoints, boxJointPlan } from './boxJoints';
 import { applyDovetails, dovetailPlan } from './dovetails';
+import { slidingEndTaken } from './slidingDovetailText';
 
 /** Frame and panel in one action (fu 1223): docs/superpowers/specs/2026-12-22-sloyd-frame-and-panel-design.md. */
 type Plan = { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null };
@@ -323,6 +324,12 @@ describe('muntins (fu 1226 (a); docs/superpowers/specs/2026-12-22-sloyd-muntins-
       expect(left(p.doc, w)).toBeGreaterThanOrEqual(0.25 - 1e-9);
       expect(tenonLengths(p.doc, 'm')).toEqual([1.5, 1.5]);
     });
+    it('an outer rail has no groove on its far edge: its whole width less the clearance and 1/4"', () => {
+      const d = docOf(stile('l', 0), stile('r', 14.5), rail('t', 21.5), rail('b', 0, { width: 1.75 }), muntin('d', 7.5, 1.75, 19.75));
+      const p = made(d, [...DOOR, 'd']);
+      sound(d, p);
+      expect(p.muntins!.length).toBe(1.4375);
+    });
     it('both sides of it: half each with wood between, also when they miss each other by a hair; well apart, their full room', () => {
       const at = (x: number) => made(three(3, lower(7.5), upper(x, 3)), [...IDS, 'd', 'u']).muntins!.length;
       expect(at(7.5)).toBe(1.3125);
@@ -356,7 +363,7 @@ describe('muntins (fu 1226 (a); docs/superpowers/specs/2026-12-22-sloyd-muntins-
     const d = three(3, muntin('d', 7.5, 2.5, 8.5, { rectTenons: [t] }));
     expect(panelFrameOf(d, [...IDS, 'd'])).toBeNull(); // its end is no longer on the rail
     const s = three(3, lower(7.5, 'd', { rectTenons: [t] }));
-    expect(refused(s, [...IDS, 'd'])).toMatch(/Muntin d/);
+    expect(refused(s, [...IDS, 'd'])).toBe(slidingEndTaken('Muntin d'));
   });
   it.each<[string, SloydDocument, string[]]>([
     ['one past a rail', docOf(...door().boards as Board[], rail('m', 10, { position: [2.5, 10, 2] }), muntin('d', 7.5, 2.5, 19)), [...IDS, 'd']],
