@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 624 (placed dimensions off the piece; the autonomous backlog run):** DEPLOYED 2026-12-22 in `54a9bdaa` (`index-BXOACdgk.js`) with fu 1196, no schema change; browser check `docs/browser-verification-far-dimensions.md`. Owed: look and copy review 1195; residue 1194.
 - **fu 618 (select a placed dimension; the autonomous backlog run):** DEPLOYED 2026-12-22 in `47a6fcb5` (`index-BnLMdZXr.js`) with fu 1191, no schema change; browser check `docs/browser-verification-select-dimension.md`. Owed: look and copy review 1193; residue 1192.
 - **fu 623 (running dimension lines; the autonomous backlog run):** DEPLOYED 2026-12-22 in `935c8e96` (`index-BpZKqf21.js`), no schema change; browser check `docs/browser-verification-running-dimensions.md`. Owed: look and copy review 1190; residue 1189.
 - **fu 542 (saved view moves and keys; the autonomous backlog run):** DEPLOYED 2026-12-22 in `1e92bdda` (`index-BHqAox7h.js`), no schema change; browser check `docs/browser-verification-saved-view-moves.md`. Owed: look and copy review 1188; residue 1187.
@@ -9511,7 +9512,7 @@ share a running line. Residue 1189; look and copy review 1190.
 **624. Off-drawing anchors widening the drawing bounds.** A placed dimension with an `{at}` anchor off the piece (a guide point, a line, an offset past
 the piece) is not drawn on the sheet and the figure's notes say so (`it reaches past the drawing`; spec Amended ruling 4), because widening the bounds
 would move every view's alignment. A fix would widen the drawing bounds only when such a dimension exists (a dimension-free sheet byte for byte as before).
-**Status:** open (feature; ask first). **Status:** BUILT 2026-12-22 on `far-dims-624` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-far-dimensions-design.md`, every call Claude's): paper round the drawings rather than wider bounds. Browser check `docs/browser-verification-far-dimensions.md`. Residue 1194; look and copy review 1195.
+**Status:** open (feature; ask first). **Status:** CLOSED 2026-12-22, DEPLOYED in `54a9bdaa` (`index-BXOACdgk.js`), built on `far-dims-624` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-far-dimensions-design.md`, every call Claude's): paper round the drawings rather than wider bounds. Browser check `docs/browser-verification-far-dimensions.md`. Residue 1194; look and copy review 1195.
 
 **625. Key tags avoiding placed rows.** The Plans sheet's key tags (the piece's balloons and keys) do not avoid the placed rows, so a tag can sit on a
 row or a label. Seen only by the browser check; the check doc lists it. Task 6 deferred minor.
@@ -14870,4 +14871,4 @@ there is. (b) The reach (twice the piece's largest size) is fixed. (c) A feature
 `it reaches too far from the piece`. **Status:** open (user; not blocking).
 
 **1196. The cutting line's letters were black on the dark Plans sheet (found 2026-12-22, fu 624's browser check).** `.plans-cut-mark text` had no fill, so each A by the
-arrows was all but invisible on screen; print was right. **Status:** FIXED 2026-12-22 on `far-dims-624`: the text colour, with a value's halo.
+arrows was all but invisible on screen; print was right. **Status:** FIXED 2026-12-22, DEPLOYED in `54a9bdaa`: the text colour, with a value's halo.
