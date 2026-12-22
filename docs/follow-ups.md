@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 804 (keys through an eased corner; the autonomous backlog run):** DEPLOYED 2026-12-22 in `f743a60a` (`index-Cp4hmTV3.js`), schema 88 unchanged; browser check `docs/browser-verification-eased-keys.md`; look review fu 1208.
 - **fu 802 (keys with a spline or biscuits on one miter; the autonomous backlog run):** DEPLOYED 2026-12-22 in `c9f7e283` (`index-BUQHYgXr.js`), schema 88 unchanged; browser check `docs/browser-verification-keys-with-slots.md`; copy and look review fu 1206.
 - **fu 615, 617, 820 (dimension views, straight dimensions, the hole note; the autonomous backlog run):** DEPLOYED 2026-12-22 in `fa005049` (`index-BWqxSu2m.js`), SCHEMA 88; browser check `docs/browser-verification-dimension-views.md`; copy and look review fu 1203.
 - **fu 863 (doubled joints on the hardware line; the autonomous backlog run):** DEPLOYED 2026-12-22 in `d1776ed4` (`index-DsOr6pN-.js`), no schema change; browser check `docs/browser-verification-doubled-lines.md`; copy review fu 1202.
@@ -11180,7 +11181,7 @@ residue 1205, copy and look review 1206.
 **804. A kerf through a chamfered, profiled, banded or rounded corner edge (spec §2).** Each is refused (`breaks-out` or `meets`): a
 chamfer or roundover puts the edge vertex on a removed side (CONSERVATIVE, C11). A keyed frame with an eased outside edge is a real
 case; the kerf's wood would be the prism minus the removed region.
-**Status:** BUILT 2026-12-22 on `eased-keys-804` (spec `2026-12-22-sloyd-eased-keys-design.md`; Claude's calls): a profile or a curve may take the corner above the kerf's
+**Status:** DEPLOYED 2026-12-22 in `f743a60a`, built on `eased-keys-804` (spec `2026-12-22-sloyd-eased-keys-design.md`; Claude's calls): a profile or a curve may take the corner above the kerf's
 bottom; the key, its lines, snaps and weight follow it. No schema change. Residue 1207, look review 1208.
 
 **805. The key as a fill in section caps and on the Plans sheet (spec §2, §5; fu 796's sibling).** A section through a key shows the
