@@ -573,7 +573,7 @@ describe('rabbets (fu 1226 (c); docs/superpowers/specs/2026-12-22-sloyd-rabbeted
     const p = framed(docOf(stile('l', 0, { cuts: [g] }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR);
     expect(by(p.doc, 'l').cuts).toEqual([g]);
     // On a rail, whose rabbet runs out at both ends.
-    const q = framed(docOf(stile('l', 0), stile('r', 14.5), rail('t', 21.5), rail('b', 0, { cuts: [{ ...g, stopMin: 0, stopMax: 0 }] })), DOOR);
+    const q = framed(docOf(stile('l', 0), stile('r', 14.5), rail('t', 21.5), rail('b', 0, { cuts: [{ ...g, offset: 0.25, stopMin: 0, stopMax: 0 }] })), DOOR);
     expect(by(q.doc, 'b').cuts.map((c) => c.id)).toEqual(['mine']);
   });
   it('refusals', () => {
