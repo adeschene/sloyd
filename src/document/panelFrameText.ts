@@ -12,6 +12,10 @@ export const PF_FIELD_HELD = 'Panel held in';
 export const PF_HELD: Record<PanelHeld, string> = { grooves: 'Grooves', rabbets: 'Rabbets' };
 /** The strips behind each panel in rabbets (glazing stops spec, fu 1232 (a)). */
 export type PanelStops = 'mitered' | 'square' | 'none';
+/** How a grooved frame's parts are joined (stub frames spec ST1, fu 1226 (b)). */
+export type PanelJoints = 'mortise' | 'stub';
+export const PF_FIELD_JOINTS = 'Joints';
+export const PF_JOINTS: Record<PanelJoints, string> = { mortise: 'Mortise and tenon', stub: 'Stub tenons in the grooves' };
 export const PF_FIELD_STOPS = 'Stops';
 export const PF_STOPS: Record<PanelStops, string> = { mitered: 'Mitered', square: 'Square', none: 'None' };
 export const PF_FIELD_RABBET = 'Rabbet depth';
@@ -26,9 +30,9 @@ const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one
 export const pfCount = (rails: number, muntins: number, openings: number) =>
   `2 stiles, ${some(rails, 'rail')}, ${muntins === 0 ? '' : `${some(muntins, 'muntin')}, `}${some(openings, 'opening')}`;
 /** `muntins` the muntins' own tenons (muntins spec N9), null without any; the same length is said once. */
-export function pfMade(panels: number, tenons: number, tenon: number, muntins: { tenons: number; length: number } | null, held: PanelHeld, groove: number, stops: number, units: Units): string {
+export function pfMade(panels: number, tenons: number, tenon: number, muntins: { tenons: number; length: number } | null, held: PanelHeld, groove: number, stops: number, stub: boolean, units: Units): string {
   const own = muntins !== null && formatLength(muntins.length, units) !== formatLength(tenon, units);
-  return `Framed ${some(panels, 'panel')}: ${tenons + (own || muntins === null ? 0 : muntins.tenons)} tenons ${formatLength(tenon, units)} long${
+  return `Framed ${some(panels, 'panel')}: ${tenons + (own || muntins === null ? 0 : muntins.tenons)} ${stub ? 'stub ' : ''}tenons ${formatLength(tenon, units)} long${
     own ? ` and ${muntins.tenons} in the muntins ${formatLength(muntins.length, units)} long` : ''}, ${held} ${formatLength(groove, units)} deep${stops === 0 ? '' : `, ${some(stops, 'stop')}`}.`;
 }
 
@@ -44,6 +48,7 @@ export const pfThin = (part: string, need: number, held: PanelHeld, units: Units
 export const pfTenonShort = 'The tenons must be longer than the grooves are deep.';
 export const pfStile = (part: string, held: PanelHeld) =>
   (held === 'grooves' ? `${part} is too narrow for a tenon longer than the groove is deep — try shallower grooves.` : `${part} is too narrow for a tenon that holds — type a shorter one, or make it wider.`);
+export const pfBack = (part: string, need: number, units: Units) => `${part} is too narrow: its groove would leave less than ${formatLength(need, units)} of wood behind it.`;
 export const pfRail = (part: string, need: number, held: PanelHeld, units: Units) =>
   `${part} is too narrow: beside its ${held}, its tenons would be under ${formatLength(need, units)} wide.`;
 export const pfMeets = (part: string, held: PanelHeld) => `The ${one(held)} would run into another feature on ${part} — move or remove that feature first.`;

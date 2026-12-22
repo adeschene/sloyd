@@ -140,7 +140,7 @@ describe('updateRectTenon (spec §3.2)', () => {
   });
 
   it('an edit that ADDS a fault refuses; one keeping an existing kept fault goes through', () => {
-    expect(s().updateRectTenon('r', 't-max', { ...F, width: 3 })).toBe(rectTenonFaultText('size'));
+    expect(s().updateRectTenon('r', 't-max', { ...F, width: 3.25 })).toBe(rectTenonFaultText('size'));
     expect(s().past.length).toBe(0);
     // A kept clear fault (an end-grain bore) does not block an edit that adds nothing.
     setup(docOf(rail({ length: 21, holes: [endBore], rectTenons: [T('max')] })));

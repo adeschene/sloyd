@@ -93,6 +93,24 @@ describe('Frame and panel', () => {
     const panel = worldParts(s().doc).find((b) => b.name === 'Panel')!;
     expect([panel.position[2], panel.thickness, panel.width]).toEqual([0.1875, 0.125, 12.875]);
   });
+  it('stub tenons: with grooves only, no Tenon length to type, and said', () => {
+    render(<PanelFrame ids={IDS} />);
+    const sel = () => screen.getByLabelText('Joints') as HTMLSelectElement;
+    expect([sel().value, ...[...sel().options].map((o) => o.text)]).toEqual(['mortise', 'Mortise and tenon', 'Stub tenons in the grooves']);
+    type('Tenon length', 'abc');
+    expect((button() as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(sel(), { target: { value: 'stub' } });
+    expect(screen.queryByLabelText('Tenon length')).toBeNull();
+    expect((button() as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText('Panel held in'), { target: { value: 'rabbets' } });
+    expect(screen.queryByLabelText('Joints')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Panel held in'), { target: { value: 'grooves' } });
+    expect(sel().value).toBe('mortise');
+    fireEvent.change(sel(), { target: { value: 'stub' } });
+    fireEvent.click(button()!);
+    expect(screen.getByText('Framed 1 panel: 4 stub tenons 3/8" long, grooves 3/8" deep.')).toBeTruthy();
+    expect(mortiseJointsOf(worldParts(s().doc))).toEqual([]);
+  });
   it('stops: with rabbets only, mitered until picked, and none said when none', () => {
     render(<PanelFrame ids={IDS} />);
     expect(screen.queryByLabelText('Stops')).toBeNull();

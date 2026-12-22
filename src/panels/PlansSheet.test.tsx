@@ -1029,6 +1029,17 @@ describe('the Plans key: a mortise and tenon keys as one joint only when its tri
     expect(keyLines(other.container)).toEqual(['A Mortise 1/2" × 1/2" × 1-1/16" deep in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side']);
   });
 
+  it('a tongue held by a groove alone says so, when the grooved part is keyed too (fu 1226 (b))', () => {
+    const post = mkBoard({ id: 'pa', name: 'Post', posture: 'upright', length: 24, width: 2.5, thickness: 0.75, cuts: [{ id: 'g', face: 'width', from: 'max', across: 'length', offset: 0.25, width: 0.25, depth: 0.375, stopMin: 0, stopMax: 0 }] });
+    const tongue: RectTenon = { id: 't0', end: 'min', length: 0.375, width: 2.125, widthFrom: 'min', widthInset: 0, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
+    const parts = [post, mkBoard({ id: 'r', name: 'Rail', posture: 'on-edge', length: 12, width: 2.5, thickness: 0.75, position: [2.125, 5, 0], rectTenons: [tongue] })];
+    const both = render(<PlanTrio parts={parts} units={IMPERIAL} label="Both" keyed={new Set(['pa', 'r'])} />);
+    expect(keyLines(both.container)).toEqual(['A Stub tenon 1/4" × 2-1/8", 3/8" long — length includes it, in a groove']);
+    both.unmount();
+    const one = render(<PlanTrio parts={parts} units={IMPERIAL} label="Rail" keyed={new Set(['r'])} />);
+    expect(keyLines(one.container)).toEqual(['A Tenon 1/4" × 2-1/8", 3/8" long — length includes it']);
+  });
+
   it('the sheet: post in a definition, rail in the piece: neither trio prints `Mortise and tenon`; both at the root: one line', () => {
     const def: Definition = { id: 'dp', boards: [postA()], instances: [], hardware: [] };
     act(() => useStore.getState().replaceDocument({ ...createDocument('T'), boards: [rail()],

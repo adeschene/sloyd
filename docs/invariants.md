@@ -4642,7 +4642,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       number a woodworker gauges; null on an end with no tip). So the stored `length` includes both tenons, and the end miter stays
       the ordinary stored `AngleCut`, describing tip and shoulder alike. `rectTenonFaults(b, t)`, in order: `size` (a size, the length
       or an inset not finite and positive, or **`inset + size` not strictly less than the dimension on either axis — a zero shoulder
-      on EITHER side faults**: Amended (build) AT-SD6), `end` (an end `endCutOf` calls `'other'`, or one carrying a round tenon, a
+      on EITHER side faults**: Amended (build) AT-SD6; since fu 1226 (b) a PLAIN tenon, one with no wedges, haunch, pin, round ends or mitered end, may be flush across the WIDTH, on one side or both,
+      `mayBeFlush`, as a sliding dovetail's tail may; never across the thickness), `end` (an end `endCutOf` calls `'other'`, or one carrying a round tenon, a
       dovetail or a box joint), `length` (the shoulders cross, or a shoulder lies outside the part, judged at the four section corners
       and the axis), `clear` (`roundTenons.ts` `featuresMeeting`, shared, not copied: cuts, angle cuts, holes, curves, profiles, bands
       and mortises reaching the slab from the shoulder's extreme corner to the end; and any round-tenon, dovetail or box-joint zone).
@@ -4861,8 +4862,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       not finite or negative, a haunch no wider than zero (the tenon's shoulder on that side less `haunchInset`), or a corner of the haunch's
       end outside the stock (a steep end miter, judged at the four corners). A faulted tenon builds NOTHING (as before); an edit is refused
       only when it ADDS a fault, so **a tenon Length SHRINK that would put `haunchLength` at or past the new length adds a `haunch` fault and
-      is refused**. The zero-shoulder rule (AT-SD6) is UNCHANGED for the tenon: a haunch to the edge is the one place wood meets a part face
-      in the shoulder zone. `clear` widens to the strip. The strip's corners are NOT in `rectTenonCorners` / `onRectTenonSurface` (fewer
+      is refused**. The zero-shoulder rule (AT-SD6) stands for a HAUNCHED tenon: its haunch may run to the edge, the tenon itself not (a plain one may be flush
+      across its width, fu 1226 (b)). `clear` widens to the strip. The strip's corners are NOT in `rectTenonCorners` / `onRectTenonSurface` (fewer
       snaps, never a wrong one; fu 762).
       **On `Mortise`:** `haunchSide: CutFrom` (which end of the frame's `long` edge the step extends, FLAG-RELATIVE like the twist's sign:
       `max` is the `+long` end; mirrors never flip it, because `long` is itself flag-relative, pinned by a WORLD test on `chiralPart`),
@@ -4909,6 +4910,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **RABBETS (fu 1226 (c); spec `2026-12-22-sloyd-rabbeted-frames-design.md`):** `PanelFrameFields.held` chooses them. One ordinary cut per opening and member: the opening widened by the depth on every side, from the lip's line out
       through the member's OWN face (a thicker leg cut right through to it; where two frames share a leg their rabbets may meet at its inside corner, R10, and nothing else may be in the way), on the low side across the frame, on TOP of one lying flat. No haunch ever; each tenon a third of the
       shared thickness in its middle, 1/8" / 3 mm PAST the rabbet, so every mortise is in whole wood and `mortiseGroove` is null there (flush, the wall between would have no thickness).
+      **STUBS (fu 1226 (b); spec `2026-12-22-sloyd-stub-frames-design.md`):** `PanelFrameFields.joints` `'stub'` (grooves only): every tongue as long as the groove is deep, flush with an outer rail's edge, no haunch and no mortise; the grooves run right along, or stop at the outer rail's edge
+      where a leg or a horn runs on. `stubTenonsOf` (`stubTenons.ts`) is THE recogniser, never stored, read by the planner's last check and the Plans' key alone: the groove is air already, so no check, support rule or explode reads it.
       **STOPS (fu 1232 (a); spec `2026-12-22-sloyd-glazing-stops-design.md`):** `PanelFrameFields.stops` (never with grooves): four ordinary strips an opening, filling its rabbets from the panel's back to the rabbeted face of the THINNEST part round that
       opening, mitered (long side outward) or square, in the first rail's wood; nothing records what they hold, and less than 1/8" / 4 mm of room refuses the frame.
       Linked parts are judged by RESULT (and a cut that came through a link is refused as linked before anything reads it as a feature in the way): each member ends with exactly the grooves and the MORTISES planned for it (linked rails with muntins at other places would otherwise be given each other's; a joint seated in a mortise the part already had cuts none and is not counted), every tenon seated, and no part outside the frame changed but another placement of its own parts.

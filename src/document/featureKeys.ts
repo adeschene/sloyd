@@ -21,7 +21,7 @@ import { tenonFaults } from './roundTenons';
 import { tenonDiameterText, tenonTaperWords, tenonPinWords, tenonWedgeWords } from './tenonText';
 import { rectTenonFaults } from './rectTenons';
 import { mortiseAcrossPlace, mortiseFaults } from './mortises';
-import { mortiseTenonKeyText, rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
+import { mortiseTenonKeyText, rectTenonText, mortiseText, stubTenonKeyText, throughRelationText } from './rectTenonText';
 import { drawbore, type MortiseTenonOf, type ThroughRelation } from './mortiseJoints';
 import { dovetailFaults } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
@@ -236,11 +236,11 @@ const jointFeature = (b: Board, kind: FeatureKind, id: string, text: string, fau
  * the odd finger only when the set has one — `oddEnd`, never a comparison of recognised numbers (inv 61); true face-on). No
  * role or position words (the plain wood's direction is the corner's, the same on both), so a corner's two parts print one string and share a letter. A rect tenon `mortiseTenonOf` seats
  * (unfaulted; the trio's lookup, fu 714) keys the mortise-and-tenon joint line (`mortiseTenonKeyText`) with `corner: joint`,
- * its tag and true axis unchanged; otherwise today's tenon line.
+ * its tag and true axis unchanged; one `stubOf` finds held by a groove alone (stub frames spec ST3) says so; otherwise today's tenon line.
  */
 function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
   fingerSetOf?: (set: FingerSet) => FingerSet | undefined,
-  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined, mortiseTenonOf?: MortiseTenonOf, plainOf?: PlainOf): PartFeature[] {
+  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined, mortiseTenonOf?: MortiseTenonOf, plainOf?: PlainOf, stubOf?: (tenonId: string) => boolean): PartFeature[] {
   const f = (n: number) => formatLength(n, units);
   const out: PartFeature[] = [];
   for (const t of b.tenons ?? []) {
@@ -260,7 +260,8 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
       continue;
     }
     const rel = relationOf?.(t.id);
-    out.push(jointFeature(b, 'tenon', t.id, rectTenonText(b, t, units) + (rel ? `, ${throughRelationText(rel, units)}` : ''), faulted, null, axisOf(b, 'length')));
+    const line = rectTenonText(b, t, units) + (rel ? `, ${throughRelationText(rel, units)}` : '');
+    out.push(jointFeature(b, 'tenon', t.id, !faulted && stubOf?.(t.id) ? stubTenonKeyText(line) : line, faulted, null, axisOf(b, 'length')));
   }
   for (const d of dovetailsOf(b)) {
     const lipped = d.lap !== undefined && d.lip !== undefined;
@@ -293,9 +294,10 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   fingerSetOf?: (set: FingerSet) => FingerSet | undefined,
   cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined,
   mortiseTenonOf?: MortiseTenonOf,
-  plainOf?: PlainOf): PartFeature[] {
+  plainOf?: PlainOf,
+  stubOf?: (tenonId: string) => boolean): PartFeature[] {
   const bands = bandFeatures(b, units, bandTypes);
-  const joints = jointFeatures(b, units, relationOf, fingerSetOf, cornerOf, mortiseTenonOf, plainOf);
+  const joints = jointFeatures(b, units, relationOf, fingerSetOf, cornerOf, mortiseTenonOf, plainOf, stubOf);
   /*
    * Miter slots, face biscuit slots and key kerfs, read off the STORED part (the one each decider judges), in today's walk order:
    * miter slots, then face slots, then kerfs. An UNJOINED or faulted slot keeps its own key, byte for byte as before:

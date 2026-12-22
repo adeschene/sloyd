@@ -15025,13 +15025,15 @@ sized by hand. One action on four parts standing as a frame would cut them all a
 **1224. Panel-groove residues (fu 759, 2026-12-22).** (a) A tenon thicker than the groove: the mortise's mouth is then part on the groove's floor and part on the face, still `off-flat`. (b) A tilted or twisted mortise in a
 groove. (c) Loose tenons and Dominos in a grooved frame. (d) An apron into a grooved leg refuses. (e) A shoulder standing on the groove's floor instead of the face beside it. (f) A stub tenon held by the groove
 alone (common on doors with plywood panels) reads with no fault and no finding, but no joint is named in the Plans. **Status:** open ((a), (c), (f) by shop worth; the rest record-only until wanted).
+**Status:** (f) BUILT 2026-12-22 with fu 1226 (b), branch `stub-frames-1226`: the Plans say `Stub tenon …, in a groove`. (a) and (c) open by shop worth; the rest record-only until wanted.
 
 **1225. Tenons in panel grooves: copy and look review (for the user) (fu 759, 2026-12-22).** `Mortise 1/4" × 1-1/4" × 1-9/16" deep …, the depth from the face, 1-3/16" past the groove, the haunch fills the groove`; the refusal
 `Rail's tenon is no longer than Stile's groove is deep — lengthen the tenon.` To judge at the bench: whether the depth is better given from the groove's floor first. Dev project `Panel door (759)`. **Status:** owed to the user.
 
 **1226. Frame and panel residues (fu 1223, 2026-12-22).** (a) A muntin or a centre stile standing between two rails (a four-panel door). (b) Stub tenons held by the groove alone (with fu 1224 (f)). (c) A rabbet for a loose or glazed
 panel in place of the groove. (d) Mitered frames. (e) Taking the whole frame apart in one action (undo, or the rows, today). (f) Linked outer rails refuse: one Shape would need its groove on both edges.
-**Status:** (a) BUILT 2026-12-22 on branch `muntins-1226` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-muntins-design.md`, every decision Claude's call), no schema change; CLOSED, DEPLOYED 2026-12-22 in `d1c49afc`; browser check `docs/browser-verification-muntins.md`; residues fu 1230, review fu 1231. (c) BUILT 2026-12-22 on branch `rabbet-frames-1226` (spec `docs/superpowers/specs/2026-12-22-sloyd-rabbeted-frames-design.md`, every decision Claude's call), no schema change; CLOSED, DEPLOYED 2026-12-22 in `656e29dd`; browser check `docs/browser-verification-rabbeted-frames.md`; residues fu 1232, review fu 1233. (b), (d), (e) and (f) open.
+**Status:** (a) BUILT 2026-12-22 on branch `muntins-1226` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-muntins-design.md`, every decision Claude's call), no schema change; CLOSED, DEPLOYED 2026-12-22 in `d1c49afc`; browser check `docs/browser-verification-muntins.md`; residues fu 1230, review fu 1231. (c) BUILT 2026-12-22 on branch `rabbet-frames-1226` (spec `docs/superpowers/specs/2026-12-22-sloyd-rabbeted-frames-design.md`, every decision Claude's call), no schema change; CLOSED, DEPLOYED 2026-12-22 in `656e29dd`; browser check `docs/browser-verification-rabbeted-frames.md`; residues fu 1232, review fu 1233. (d), (e) and (f) open.
+**Status:** (b) BUILT 2026-12-22 on branch `stub-frames-1226` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-stub-frames-design.md`, every decision Claude's call); no schema change; browser check `docs/browser-verification-stub-frames.md`; residues fu 1238, review fu 1239. (d), (e) and (f) open.
 
 **1227. Frame and panel: copy and look review (for the user) (fu 1223, 2026-12-22).** The section's words (`2 stiles, 3 rails, 2 openings`, `Room for the panel`, `Frame the panels`, `Framed 2 panels: 6 tenons 1-1/2" long, grooves 3/8" deep.`), the
 defaults (1/4" panel, 3/8" groove, 1/16" room, Auto tenon), the panels' names (`Panel`, `Panel (1)`), and one general refusal that could name the part: a stile dovetailed at its end reads `The mortise would run off its face or into another feature — move it or make it smaller.` Dev project `Frame and panel (1223)`. **Status:** owed to the user.
@@ -15074,4 +15076,12 @@ bought: only by joining a pane by hand. (f) The panels Frame and panel makes are
 **Status:** open ((b) and (d) first by shop worth).
 
 **1237. Glazing stops: copy and look review (for the user) (fu 1232 (a), 2026-12-22).** `Stops` with `Mitered` (the default), `Square` and `None`; the parts named `Stop`; `…, rabbets 3/8" deep, 4 stops.`; `Stile leaves less than 1/8" behind the panel for its stops — try a thinner lip or panel, or no stops.` Dev project `Glazing stops (1232 a)`.
+**Status:** owed to the user.
+
+**1238. Stub tenon residues (fu 1226 (b), 2026-12-22).** (a) A stub longer than the groove, in a shallow mortise of its own or a deeper groove at the joint. (b) A finished stub frame turned into a mortised one, or back: undo, or the rows. (c) A panel that is plywood glued in all round is what holds such a door; nothing says the tongues alone are weak on a heavy one.
+(d) A cope and stick frame (a profile on the inner edges, the rails' ends coped to it) in place of a square shoulder. (e) The tenon row in Properties and the cut list say `Tenon`, not `Stub tenon`: they read one part alone. (f) The Add tenon form can make a flush tongue, by typing its width and offset only.
+**Status:** open ((d) first by shop worth, feature-sized; the rest record-only until wanted).
+
+**1239. Stub tenons: copy and look review (for the user) (fu 1226 (b), 2026-12-22).** `Joints` with `Mortise and tenon` (the default) and `Stub tenons in the grooves`; `Framed 4 panels: 10 stub tenons 3/8" long, grooves 3/8" deep.`; `Stub tenon …, in a groove` on the Plans; `Stile is too narrow: its groove would leave less than 1/4" of wood behind it.`;
+the size sentence's `(only a plain one may be flush with its edges)`. Dev project `Stub door (1226 b)`.
 **Status:** owed to the user.

@@ -187,13 +187,13 @@ describe('Add tenon and tenon edits (hand-placed tenons spec §3)', () => {
     act(() => { expect(useStore.getState().addRectTenon('p', 'max', F)).toBeNull(); });
     const before = structuredClone(stored());
     const row = group('Tenon at the length max end');
-    await type(user, within(row).getByLabelText('Tenon width'), '3');
+    await type(user, within(row).getByLabelText('Tenon width'), '3-1/4');
     expect(within(row).getByText(rectTenonFaultText('size'))).toBeInTheDocument();
     expect(stored()).toEqual(before);
   });
   it('a kept fault is noted under the tenon: it builds nothing', () => {
     // A tenon wider than the part leaves no shoulder: kept as stored, noted.
-    open(part({ rectTenons: [{ ...tenon, width: 1.5, widthInset: 0 }] }));
+    open(part({ rectTenons: [{ ...tenon, width: 1.75, widthInset: 0 }] }));
     const row = group('Tenon at the length min end');
     expect(within(row).getByRole('status')).toHaveTextContent(rectTenonFaultText('size'));
     expect(within(row).getByRole('status')).toHaveTextContent('builds nothing');
@@ -464,7 +464,7 @@ describe('Wedges and Through (through-tenons spec §6.1)', () => {
   });
   // fu 1053 (schema 56 spec W7): the wedges' wood and fat end, shown only while Wedges is not None.
   const wedgedPart = (over: Partial<RectTenon> = {}) =>
-    part({ length: 20, rectTenons: [{ ...tenon, length: 1, width: 1, thickness: 0.25, wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16, ...over }] });
+    part({ length: 20, rectTenons: [{ ...tenon, length: 1, width: 1, thickness: 0.25, wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16, widthInset: 0.25, ...over }] });
   it('fu 1053: Wedge wood lists Same as the part then the catalog; a pick stores the id, Same as the part removes it', async () => {
     const user = userEvent.setup();
     open(wedgedPart());
@@ -597,7 +597,7 @@ describe('Wedges and Through (through-tenons spec §6.1)', () => {
   });
   it('a Wedges choice the store refuses shows its sentence', async () => {
     const user = userEvent.setup();
-    open(part({ length: 20, rectTenons: [{ ...tenon, length: 1 / 16, width: 1, thickness: 0.25 }] }));
+    open(part({ length: 20, rectTenons: [{ ...tenon, length: 1 / 16, width: 1, widthInset: 0.25, thickness: 0.25 }] }));
     await user.selectOptions(within(group('Tenon at the length min end')).getByLabelText('Tenon wedges'), '2');
     expect(screen.getByRole('alert')).toHaveTextContent(rectTenonFaultText('wedges'));
     expect(rectTenonsOf(stored())[0]!.wedges).toBeUndefined();

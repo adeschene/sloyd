@@ -147,9 +147,14 @@ describe('a rect tenon on the part diagram (fu 1104)', () => {
   });
 
   it('a faulted tenon draws and opens nothing', () => {
-    const vs = buildDiagrams(apron({ widthInset: 0 }), IMPERIAL);
+    const vs = buildDiagrams(apron({ thicknessInset: 0 }), IMPERIAL);
     expect(vs.map((v) => v.key)).toEqual(['thickness|min']);
     expect(vs.some((v) => 'rectTenons' in v)).toBe(false);
+  });
+  it('one flush with the edge is none: its end is drawn (fu 1226 (b))', () => {
+    const vs = buildDiagrams(apron({ widthInset: 0 }), IMPERIAL);
+    expect(vs.map((v) => v.key)).toEqual(['length|max', 'thickness|min']);
+    expect(vs.every((v) => 'rectTenons' in v)).toBe(true);
   });
 
   it('a part with no rect tenon: no rectTenons key and the same views as before', () => {
