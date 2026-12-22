@@ -6,6 +6,7 @@ import { worldParts } from '../document/tree';
 import { drawView, FRONT, ISO, SIDE, TOP, type Drawing, type P2, type Seg2, type View } from '../document/drawing';
 import type { FingerSetOf } from '../document/fingerCornerKeys';
 import { fingerCorners } from '../document/boxJoints';
+import { plainKey, trioPlainWood } from '../document/plainWood';
 import { planLines } from '../document/planLines';
 import { dimensionView, type DimLine } from '../document/dimensions';
 import type { Units } from '../units/length';
@@ -531,6 +532,8 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
   // Each seated mortise and tenon off the TRIO'S OWN parts (fu 714, spec §3.1; the corners' precedent): one instance per world
   // joint. A part's lookup answers only when BOTH halves are keyed here (builder check 3); else its plain line.
   const mts = useMemo((): Map<string, TrioMortiseTenon> | null => (keyed ? trioMortiseTenons(parts, bandTypes) : null), [parts, bandTypes, keyed]);
+  // What an uneven corner leaves plain (fu 652), off the trio's own parts too: both parts of the corner say it, so they share a letter.
+  const plains = useMemo(() => (keyed ? trioPlainWood(parts, units, fingerSetOf) : null), [parts, units, keyed, fingerSetOf]);
   const features = useMemo(() => {
     if (!keyed) return [];
     const mortiseTenonOf = (b: Board): MortiseTenonOf => (k, id) => {
@@ -539,8 +542,9 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
     };
     return parts.filter((b) => keyed.has(b.id)).flatMap((b) => partFeatures(b, units, bandTypes,
       relationOf && ((id) => relationOf(b.id, id)), slotJointOf && ((id, fam) => slotJointOf(b.id, id, fam)), fingerSetOf && ((set) => fingerSetOf(b, set)),
-      (dim, end) => corners.get(`${b.id}|${dim}-${end}`), mortiseTenonOf(b)));
-  }, [parts, units, keyed, bandTypes, relationOf, slotJointOf, fingerSetOf, corners, mts]);
+      (dim, end) => corners.get(`${b.id}|${dim}-${end}`), mortiseTenonOf(b),
+      (dim, end) => plains?.get(plainKey(b.id, dim, end))));
+  }, [parts, units, keyed, bandTypes, relationOf, slotJointOf, fingerSetOf, corners, mts, plains]);
   // `lay` is a pure function of `views` and `fit`.
   const keys = useMemo(() => planKeys(features,
     [{ view: TOP, d: top.d, at: lay.top }, { view: FRONT, d: front.d, at: lay.front }, { view: SIDE, d: side.d, at: lay.side }],
