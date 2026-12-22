@@ -6,7 +6,7 @@ import { bodyPlanes, type Plane } from './holes';
 import { at, clipSegment, convexPiece, dot, type ConvexPiece } from './hulls';
 import { sub } from './vec';
 import { boxOf } from './miterSlotFaults';
-import { keyEdge, keyPlanes, keyPrism, keyVolume, miterKeyLineSet, type KeyLine } from './miterKeys';
+import { keyEdge, keyPlanes, keyPrism, keyVolume, miterKeyLineSet, miterKeyValues, type KeyLine } from './miterKeys';
 import { unionOutline } from './outline';
 import { DIMENSION_ORDER } from './geometry';
 
@@ -33,9 +33,17 @@ function kerfEased(b: Board, k: MiterKey): boolean {
   return features.some((f) => featureTouchesBox(view, f, box));
 }
 
-/** The prism inside each of the part's bodies, as convex face lists. */
-function keptBodies(b: Board, planes: readonly Plane[]): BodyFace[][] {
-  return partGeometry(b).bodies.flatMap((body) => {
+/** The prism inside each of the part's bodies, as convex face lists. Memoised on the part's shared geometry (`partGeometry`, one object
+ *  per distinct shape wherever it stands) and the kerf's numbers, so a drag frame clips nothing (viewport/keysPerf.test.ts). */
+function keptBodies(b: Board, k: MiterKey): readonly (readonly BodyFace[])[] {
+  const geometry = partGeometry(b);
+  let per = KEPT.get(geometry);
+  if (!per) { per = new Map(); KEPT.set(geometry, per); }
+  const key = miterKeyValues(k);
+  const hit = per.get(key);
+  if (hit) return hit;
+  const planes = keyPlanes(b, k, 0) ?? [];
+  const out = planes.length === 0 ? [] : geometry.bodies.flatMap((body) => {
     let faces: BodyFace[] = body.faces;
     for (const h of planes) {
       faces = clipConvex(faces, h);
@@ -43,10 +51,14 @@ function keptBodies(b: Board, planes: readonly Plane[]): BodyFace[][] {
     }
     return bodyVolume({ box: null, faces }) > MIN_WOOD ? [faces] : [];
   });
+  per.set(key, out);
+  return out;
 }
+const KEPT = new WeakMap<object, Map<string, readonly (readonly BodyFace[])[]>>();
+const PIECES = new WeakMap<readonly (readonly BodyFace[])[], ConvexPiece[]>();
 
 /** The stretches of the segment `a`–`z` (an edge of the prism) lying in the kept bodies, merged where they touch. */
-function keptRuns(bodies: readonly BodyFace[][], a: V3, z: V3): [V3, V3][] {
+function keptRuns(bodies: readonly (readonly BodyFace[])[], a: V3, z: V3): [V3, V3][] {
   const d = sub(z, a), len2 = dot(d, d);
   const t = (p: V3) => dot(sub(p, a), d) / len2;
   const runs: [number, number][] = [];
@@ -69,11 +81,16 @@ export function kerfPieces(b: Board, k: MiterKey): ConvexPiece[] {
   const planes = keyPlanes(b, k, 0);
   if (!planes) return [];
   if (!kerfEased(b, k)) { const p = convexPiece(planes); return p ? [p] : []; }
-  return keptBodies(b, planes).map((faces) => {
+  const kept = keptBodies(b, k);
+  const hit = PIECES.get(kept);
+  if (hit) return hit;
+  const out = kept.map((faces) => {
     const verts: V3[] = [];
     for (const f of faces) for (const v of f.verts) if (!verts.some((q) => Math.hypot(q[0] - v[0], q[1] - v[1], q[2] - v[2]) <= 1e-9)) verts.push(v);
-    return { planes: bodyPlanes(faces), verts, volume: bodyVolume({ box: null, faces }) };
+    return { planes: bodyPlanes(faces), verts, volume: bodyVolume({ box: null, faces: [...faces] }) };
   });
+  PIECES.set(kept, out);
+  return out;
 }
 
 /** A kerf's volume: `keyVolume`, or in eased wood its pieces'. */
@@ -83,8 +100,8 @@ export function kerfWood(b: Board, k: MiterKey): number {
 
 /**
  * A kerf's lines with their face tag: `miterKeyLineSet`'s, but for a CLEAN kerf in eased wood the outline of each of its two walls
- * inside the bodies (so it follows the easing's facets, tagged `outside`), the bottom's two edges along the run, and what the
- * easing left of the corner's edge. No line runs along the easing's facet joints (inv 16).
+ * inside the bodies (so it follows the easing's facets, tagged `outside`), and what the easing left of the prism's three edges along
+ * the run (all of the bottom's two, but where a kept `meets` fault reaches it). No line runs along the easing's facet joints (inv 16).
  */
 export function kerfLineSet(b: Board, k: MiterKey, clean: boolean): KeyLine[] {
   if (!clean || !kerfEased(b, k)) return miterKeyLineSet(b, k, clean);
@@ -94,13 +111,13 @@ export function kerfLineSet(b: Board, k: MiterKey, clean: boolean): KeyLine[] {
   const [miter, , bottom] = planes as [Plane, Plane, Plane];
   const on = (q: Plane, s: readonly V3[]) => s.every((v) => Math.abs(dot(q.n, v) + q.d) <= ON);
   const li = DIMENSION_ORDER.indexOf(g.line);
-  const bodies = keptBodies(b, planes);
+  const bodies = keptBodies(b, k);
   const walls = [prism.near[0][li]!, prism.far[0][li]!].flatMap((t) => {
     const faces = bodies.flatMap((faces) => faces.filter((f) => f.verts.every((v) => Math.abs(v[li]! - t) <= ON)).map((f) => f.verts));
     return unionOutline(faces, li).map((seg): KeyLine => ({ seg, outside: !on(miter, seg) && !on(bottom, seg) }));
   });
-  const edge = keptRuns(bodies, prism.near[0], prism.far[0]).map((seg): KeyLine => ({ seg, outside: true }));
-  return [...walls, ...edge, { seg: [prism.near[1], prism.far[1]], outside: false }, { seg: [prism.near[2], prism.far[2]], outside: true }];
+  const along = (i: 0 | 1 | 2, outside: boolean) => keptRuns(bodies, prism.near[i], prism.far[i]).map((seg): KeyLine => ({ seg, outside }));
+  return [...walls, ...along(0, true), ...along(1, false), ...along(2, true)];
 }
 
 /** A clean kerf's snap points: the corners of its mouth on the outside face and on the corner (P and S of each wall), or in eased

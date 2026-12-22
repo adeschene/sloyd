@@ -14919,6 +14919,7 @@ on Auto. Dev project `Keys and splines check (fu 802)`. **Status:** open (user; 
 **1207. Keys through an eased corner: residue (fu 804, 2026-12-22).** (a) An ANGLES chamfer along a mitered corner: an end with a second cut on it has no usable miter
 (`slotMiter` through `endCutOf`), so Key, Spline, Biscuit and Dowel the miters all skip it, and adding one under keys is refused ("without its end miter"). The Profiles panel
 sends a whole-length chamfer to Angles, so this is the natural way to ask for a chamfered box corner; a chamfer looped round the face, or stopped short of the ends, works. (b) A
-long-edge easing that crosses the run near a face and reaches the kerf's bottom (three keys on an eased frame). (c) A band on the mitered side. **Status:** open (feature-sized; (a) first).
+long-edge easing that crosses the run near a face and reaches the kerf's bottom (three keys on an eased frame). (c) A band on the mitered side. (d) Auto keeps no floor
+on what an easing leaves of the key: 1/2" stock (9/16" deep) with a 3/8" cove leaves about 3/16" on the miter, under fu 802's 1/4". **Status:** open (feature-sized; (a) first).
 **1208. Keys through an eased corner: look review (for the user).** Walnut keys wrapping a 1/4" roundover and a 3/8" cove, in the model, sectioned, exploded and in Plans. Dev project
 `Eased keys check (fu 804)`. **Status:** open (user; not blocking).

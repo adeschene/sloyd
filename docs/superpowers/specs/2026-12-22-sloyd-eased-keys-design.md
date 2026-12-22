@@ -13,8 +13,9 @@ wood at all from a mitered end, were refused too: only the kerf's bounding box t
 ## 2. Decisions
 
 - **E1. The rule: an easing may take anything above the kerf's bottom.** A curve or a profile is judged against the kerf's bottom (Q to S
-  over the run, cut into 16 boxes, closed and conservative), no longer against the prism's box. So the bottom is always whole, the
-  key keeps its glue area at the miter, and an inside easing that takes nothing passes. An easing that reaches the bottom is `meets`, as before.
+  over the run, cut into 16 boxes, closed and conservative), no longer against the prism's box. So the bottom is always
+  whole and an inside easing that takes nothing passes. It does not promise GLUE AREA: at 45° a chamfer runs parallel to the bottom, so one just short of it leaves a
+  sliver of key, drawn as it is (Auto does not deepen for an easing: fu 1207 (d)). An easing that reaches the bottom is `meets`, as before.
   This holds in `miterKeyFaults` only: `slotMeets` takes the boxes as an option, and splines, biscuits and face slots are judged as
   before (inv 68 and 70).
 - **E2. What is left of a kerf has ONE home, `keySolids.ts`:** the prism inside the part's bodies. The bodies hold no kerf, so this is

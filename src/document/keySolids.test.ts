@@ -10,6 +10,7 @@ import { BOX, boxParts } from './splineFixtures';
 import { miterKeyDrawingSegments } from './holeDrawing';
 import { boardSnapPoints } from './snapPoints';
 import { miterCut } from './angleCuts';
+import { keyAgainPlan, KEEP } from './miterAgain';
 import { createBoard } from './document';
 import { useStore } from '../store/store';
 
@@ -112,6 +113,35 @@ describe('an eased kerf is drawn on the wood that is there (fu 804)', () => {
     expect(offered.some((p) => near(p, [0, 1, 0]))).toBe(false);
   });
 
+  it('an easing past the bottom (a kept fault) leaves no line and no snap in the air', () => {
+    const leg = KEY.depth * S2 + 0.02;
+    const b = eased(chamfer(leg));
+    expect(miterKeyFaults(b, KEY)).toEqual(['meets']);
+    for (const v of [...kerfLineSet(b, KEY, true).flatMap((l) => l.seg), ...kerfSnaps(b, KEY)]) expect(v[0] + v[2]).toBeGreaterThan(leg - 1e-6);
+  });
+
+  it('an easing that takes nothing leaves the nine lines', () => {
+    const b = eased(ease('roundover', 0.25, 'max', { loop: true }));
+    const text = (ls: readonly { seg: readonly (readonly number[])[]; outside: boolean }[]) => ls.map((l) => l.seg.map((v) => v.map((x) => (Math.round(x * 1e6) / 1e6 + 0).toFixed(6)).join()).sort().join(' ') + l.outside).sort();
+    expect(text(kerfLineSet(b, KEY, true))).toEqual(text(miterKeyLineSet(b, KEY, true)));
+    expect(kerfWood(b, KEY)).toBeCloseTo(keyVolume(b, KEY), 9);
+  });
+
+  it('a miter that is not 45°: closed walls, and the wood is the prism less the chamfer', () => {
+    const ratio = Math.tan(Math.PI / 6);
+    const flat = side({ profiles: [chamfer(0.125)] });
+    const b: Board = { ...flat, angleCuts: [{ id: 'm', ...miterCut({ end: 'min', across: 'thickness', longSide: 'min', ratio }, flat) }] };
+    expect(miterKeyFaults(b, KEY)).toEqual([]);
+    for (const y of [1, 1.125]) {
+      const wall = kerfLineSet(b, KEY, true).filter((l) => l.seg.every((v) => Math.abs(v[1] - y) < 1e-6)).flatMap((l) => l.seg);
+      expect(wall).toHaveLength(8);
+      for (const v of wall) expect(wall.filter((q) => near(q, v))).toHaveLength(2);
+    }
+    // The wedge of wood runs from the outside face to the miter face x = z·tan 30°: the chamfer x + z = c takes the triangle
+    // (0,0), (c, 0), (c·r/(1+r), c/(1+r)), area c²/(2(1+r)).
+    expect(keyVolume(b, KEY) - kerfWood(b, KEY)).toBeCloseTo((0.125 ** 2 / (2 * (1 + ratio))) * KEY.kerf, 9);
+  });
+
   it('a corner an easing only crosses keeps the rest of its edge', () => {
     // A stop in the middle of the kerf: the chamfer takes the corner over part of the kerf's run.
     const b = side({ miterKeys: [{ ...KEY, kerf: 0.5 }], profiles: [ease('chamfer', 0.0625, 'min', { start: { side: along, from: 'min', at: 1.25 }, end: { side: along, from: 'min', at: 3.75 } })] });
@@ -186,6 +216,37 @@ describe('a keyed box with its corners eased (fu 804)', () => {
     }
     const nums = (d: SloydDocument) => worldParts(d).map((p) => miterKeysOf(p).map(({ id: _id, ...k }) => k));
     expect(nums(a)).toEqual(nums(b));
+  });
+
+  it('a linked box: eased and keyed through the Shape, and Key again changes nothing', () => {
+    const mk = (id: string, rotation: 0 | 90 | 180 | 270, position: [number, number, number]): Board => {
+      const b = createBoard({ id, name: id, posture: 'on-edge', rotation, position, length: 12, width: 4.1, thickness: 0.75 });
+      return { ...b, angleCuts: (['min', 'max'] as const).map((e, i) => ({ id: `m${i}`, ...miterCut({ end: e, across: 'thickness', longSide: 'min', ratio: 1 }, b) })) };
+    };
+    const S = () => useStore.getState();
+    S().replaceDocument({ ...createDocument('T'), boards: [mk('P0', 0, [0, 0, 11.25]), mk('P1', 90, [11.25, 0, 0]), mk('P2', 180, [0, 0, 0]), mk('P3', 270, [0, 0, 0])] });
+    S().linkBoards(['P0', 'P1', 'P2', 'P3']);
+    for (const from of ['min', 'max'] as const) {
+      const s = { across: 'length', from } as const;
+      expect(S().addProfiles('P0', [ease('roundover', 0.25, 'min', { start: { side: s, through: 'min' }, end: { side: s, through: 'max' } })])).toBeNull();
+    }
+    const ids = worldParts(S().doc).map((p) => p.id);
+    const plan = keyPlan(S().doc, ids, AUTO);
+    if (typeof plan === 'string') throw new Error(plan);
+    const keyed = applyKeys(S().doc, plan);
+    expect(keyJoints(flatDocument(keyed)).map((j) => j.pairs.length)).toEqual([2, 2, 2, 2]);
+    for (const p of worldParts(keyed)) for (const k of miterKeysOf(p)) expect(kerfWood(p, k)).toBeLessThan(keyVolume(p, k));
+    const again = keyAgainPlan(keyed, ids, { ...AUTO, material: KEEP });
+    if (typeof again === 'string') throw new Error(again);
+    const nums = (d: SloydDocument) => worldParts(d).map((p) => miterKeysOf(p).map(({ id: _id, ...k }) => k));
+    expect(nums(applyKeys(keyed, again))).toEqual(nums(keyed));
+  });
+
+  it('a part that only moved keeps its clipped pieces (a drag frame clips nothing)', () => {
+    const b = eased(ease('cove', 0.25));
+    const moved: Board = { ...b, position: [1, 2, 3] };
+    expect(kerfPieces(moved, KEY)).toBe(kerfPieces(b, KEY));
+    expect(kerfPieces({ ...b, miterKeys: [{ ...KEY, at: 2 }] }, { ...KEY, at: 2 })).not.toBe(kerfPieces(b, KEY));
   });
 
   it('the key halves and the key\'s weight are the eased ones', () => {
