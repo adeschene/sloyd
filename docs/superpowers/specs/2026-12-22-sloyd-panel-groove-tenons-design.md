@@ -53,4 +53,4 @@ turned half round.
 
 A tenon thicker than the groove; a tilted mortise in a groove; loose tenons in a grooved frame; an action that makes the whole frame (grooves, tenons, mortises and
 panel at once): the likely next step, its own follow-up; a shoulder standing on the groove's floor; a stub tenon held by the groove alone (common on doors; measured in
-this round, its own follow-up).
+this round: it already reads with no fault and no finding, only no joint is named in the Plans).

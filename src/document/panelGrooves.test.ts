@@ -219,4 +219,29 @@ describe('a whole door (acceptance)', () => {
     for (const b of parts) for (const m of b.mortises ?? []) expect(mortiseFaults(b, m)).toEqual([]);
     expect(checkDesign(flatDocument(doc), { width: null, depth: null, height: null, maxParts: 99 })).toEqual([]);
   });
+  it('in metric, off any inch fraction: four joints, no findings', () => {
+    // 19 mm stock 63 mm wide, 6 mm grooves 10 mm deep, tenons 38 mm long and 33 mm wide, haunches 9.5 mm: shorter than the groove is deep.
+    const mm = (n: number): number => n / 25.4;
+    const g = (from: 'min' | 'max') => groove(from, { offset: mm(6.5), width: mm(6), depth: mm(10) });
+    const t = (end: 'min' | 'max', high: boolean) => tenon(end, { length: mm(38), width: mm(33), thickness: mm(6), widthFrom: high ? 'min' : 'max', widthInset: mm(12),
+      thicknessInset: mm(6.5), haunchFrom: high ? 'max' : 'min', haunchInset: 0, haunchLength: mm(9.5) });
+    const stock = { width: mm(63), thickness: mm(19) };
+    const frame = { ...stock, length: mm(600) };
+    let s1 = stile({ ...frame, cuts: [g('max')] });
+    let s2 = stile({ ...frame, id: 'q', name: 'Stile 2', position: [mm(337), 0, 0], cuts: [g('min')] });
+    const top = rail({ ...stock, length: mm(350), position: [mm(25), mm(537), 0], cuts: [g('min')], rectTenons: [t('min', true), t('max', true)] });
+    const foot = rail({ ...stock, length: mm(350), id: 'f', name: 'Foot rail', position: [mm(25), 0, 0], cuts: [g('max')], rectTenons: [t('min', false), t('max', false)] });
+    const panel = createBoard({ id: 'p', name: 'Panel', length: mm(490), width: mm(290), thickness: mm(6), posture: 'upright', position: [mm(55), mm(55), mm(6.5)] });
+    for (const r of [top, foot]) for (const x of r.rectTenons!) {
+      const p = mortiseToFitPlan(docOf(s1, s2, top, foot, panel), r.id, x.id);
+      if (typeof p === 'string') throw new Error(`${r.name} ${x.id}: ${p}`);
+      expect(p.mortise.haunchDepth).toBeCloseTo(mm(10), 9);
+      const add = (s: Board) => withMortises(s, [...(s.mortises ?? []), { ...p.mortise, id: `m-${r.id}` }]);
+      if (p.receiverId === 's') s1 = add(s1); else s2 = add(s2);
+    }
+    const doc = docOf(s1, s2, top, foot, panel), parts = worldParts(doc);
+    expect(mortiseJointsOf(parts)).toHaveLength(4);
+    for (const b of parts) for (const m of b.mortises ?? []) expect(mortiseFaults(b, m)).toEqual([]);
+    expect(checkDesign(flatDocument(doc), { width: null, depth: null, height: null, maxParts: 99 })).toEqual([]);
+  });
 });

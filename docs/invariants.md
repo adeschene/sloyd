@@ -4885,6 +4885,20 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       faults of a step that overshoots are over-reported (CONSERVATIVE, never under-reported). A bore meeting either piece is
       `meets-mortise`, per piece. **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from
       `off-flat`'s mouth tests.**
+      **A MORTISE IN A PANEL GROOVE (fu 759; spec `2026-12-22-sloyd-panel-groove-tenons-design.md`; no schema change).** Nothing is stored: `mortiseGroove(b, m)`
+      (`mortises.ts`) is THE recogniser, off the cuts. The groove is the ONE plain rectangular cut on the mortise's own face and side (not undercut, the mortise
+      not tilted or twisted, no Domino) whose floor holds the whole mouth, the step's too but for what the END exemption lets run out, and which is shallower than the
+      mortise. `mortiseFaults` leaves that one region out of `off-flat`; every other test reads as before. `flatMortiseFaults` is the same decider WITHOUT it
+      (a grooved mortise is `off-flat`): `aprons.ts` and `looseTenonPlan.ts` read it, and `looseTenons.ts` pairs no grooved mortise.
+      **PROHIBITION: the groove exemption (fu 759) covers ONE cut, the one `mortiseGroove` names, and `off-flat` alone, never `breaks-out` or `meets`; never widen it to a second cut, a tilted mortise or a shaped edge, and never plan an apron or a loose tenon by it (`flatMortiseFaults`).**
+      The stored depth stays from the FACE (so a groove cut before or after the mortise makes the same joint, and an over-deep one unseats it); what is DRAWN and cut away
+      begins at the groove's floor (`mortiseShapes`), `MortiseShape.groove` naming the floor and walls. A line lying where a wall of the mortise goes straight on from the
+      groove's is no edge (`flushEdge`, `mortiseLines`, `mouthLines`; the groove's own floor line goes over the mouth in `withoutRunOutSlots`). A step no
+      deeper than the groove draws and cuts nothing: the groove IS the haunch's slot (Mortise to fit then stores `haunchDepth` = the groove's depth, compared, never
+      matched). **The seat:** the shoulder stands on the face BESIDE the groove (`onKeptFace`, `standsBeside`: stock both sides of it, wood under its floor);
+      `grooveSeatFault` refuses a tenon no longer than the groove is deep (`short`) or a shoulder with no stock beside it (`narrow`), at the mouth only. A
+      pin's `leaves-mortise` is measured from the groove's floor. **The rail's own groove** running out through its tenoned end is no `clear` fault while its
+      section misses the tenon and the haunch (`withoutOwnGrooves`, never for a tail): it ends in the shoulder's waste.
       **Geometry (invs 15, 16, 47, 48, 50, 51):** the mortise is still NOT in the bodies. Every hole-like reader takes both pieces: the mesh
       (`grainTiling.ts`: a pocket with a step, WATERTIGHT; `mortiseWatertight.test.ts`), caps (each piece subtracted), probes (both pieces
       are air to `stockProbe`), snap points (both mouths' corners and centres), the Plans drawing (`holeDrawing.ts`) and the memo keys (the
