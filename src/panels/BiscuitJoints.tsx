@@ -14,6 +14,7 @@ import {
 import { MITER_SLOT_REMOVE } from '../document/splineText';
 import type { RowsField } from '../document/biscuitRows';
 import { AutoField } from './SplineMiters';
+import { SmallBiscuits, useSmallBiscuits } from './SmallBiscuits';
 
 /**
  * The Biscuit the joints section (butt biscuits spec §8.1, §8.2), below Biscuit the miters in the multi-selection panel (the
@@ -32,6 +33,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? biscuitSlotsOf(b).length : 0), 0), [doc, ids]);
   // The number beside Again / Remove is what Remove would take, partners included (fu 861); the selection-only count when it refuses.
   const removable = useMemo(() => (held === 0 ? 0 : removableBiscuitCount(doc, ids, 'face') ?? held), [doc, ids, held]);
+  const small = useSmallBiscuits((s) => s.small);
   const [size, setSize] = useState<BiscuitSize | null>(null);
   const [rows, setRows] = useState<RowsField>(null);
   const rowsId = useId();
@@ -49,12 +51,12 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   const refusal = typeof joints === 'string' ? joints : null;
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= BUTT_COUNT_MAX ? Number(t) : null);
   const run = () => {
-    const r = biscuitButts(ids, { size, count, rows });
+    const r = biscuitButts(ids, { size, count, rows, small });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? r.note : null);
   };
   const again = () => {
-    const r = biscuitButtsAgain(ids, { size, count, rows });
+    const r = biscuitButtsAgain(ids, { size, count, rows, small });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? r.note : null);
   };
@@ -99,6 +101,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
         <AutoField label={BISCUIT_FIELD_COUNT} value={count} show={String} parse={parseCount} error={BUTT_COUNT}
           onCommit={(n) => { setCount(n); clear(); }} onErrorChange={setBad} />
       </div>
+      {size === null && <SmallBiscuits onChange={clear} />}
       <button className="add-cut" disabled={refusal !== null || bad} onClick={run}>{BUTT_BUTTON}</button>
       {row}
       {error && <p className="field-error" role="alert">{error}</p>}

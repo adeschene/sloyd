@@ -78,7 +78,7 @@ describe('the Biscuit the joints section', () => {
     act(() => useStore.setState({ biscuitButts: fn }));
     await user.selectOptions(sel, '2');
     await user.click(button());
-    expect(fn).toHaveBeenCalledWith(ALL, { size: null, count: null, rows: 2 });
+    expect(fn).toHaveBeenCalledWith(ALL, { size: null, count: null, rows: 2, small: [] });
   });
 
   it('submits the picked size and count; the note shows the skipped joints; a field change clears it', async () => {
@@ -90,7 +90,7 @@ describe('the Biscuit the joints section', () => {
     await user.type(screen.getAllByLabelText('Count').at(-2)!, '2');
     await user.tab();
     await user.click(button());
-    expect(fn).toHaveBeenCalledWith(ALL, { size: '10', count: 2, rows: null });
+    expect(fn).toHaveBeenCalledWith(ALL, { size: '10', count: 2, rows: null, small: [] });
     expect(screen.getByText(/Skipped Top – Left: too narrow/)).toBeTruthy();
     await user.selectOptions(screen.getAllByLabelText('Size').at(-1)!, 'Auto');
     expect(screen.queryByText(/Skipped Top/)).toBeNull();

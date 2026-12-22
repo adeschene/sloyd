@@ -147,6 +147,44 @@ describe('Biscuit the joints at FF and H9 (spec §5.1–5.3)', () => {
   });
 });
 
+describe('Auto with the small sizes the shop has (fu 860)', () => {
+  const auto = (small: BiscuitSize[]): BiscuitFields => ({ size: null, count: null, small });
+
+  it('takes the largest that fits: H9 on 2", FF where only it fits or only it is ticked; never one where a standard size fits', () => {
+    const at = (w: number, small: BiscuitSize[]) => plan(pair(w), auto(small));
+    expect(at(2, ['H9', 'FF']).sizes).toEqual(['H9']);
+    expect(at(2, ['FF', 'H9']).sizes).toEqual(['H9']); // the order ticked is not the order tried
+    expect(at(2, ['FF']).sizes).toEqual(['FF']);
+    expect(at(1.5, ['H9', 'FF']).sizes).toEqual(['FF']);
+    expect(at(2.5, ['H9', 'FF']).sizes).toEqual(['0']);
+    const doc = pair(1.5);
+    const p = plan(doc, auto(['FF']));
+    expect(p.newTypes.map((t) => t.biscuit)).toEqual(['FF']);
+    joinedFace(doc, p, 'FF', 1);
+  });
+
+  it('none ticked is exactly Auto as before', () => {
+    expect(plan(pair(1.5), auto([])).skipped).toEqual(plan(pair(1.5), AUTO).skipped);
+  });
+
+  it('a joint still skipped names the smallest size tried, and offers only a size not ticked that fits', () => {
+    // 1 1/2": H9 needs 1.8225"; FF fits but is not ticked.
+    expect(plan(pair(1.5), auto(['H9'])).skipped.map((x) => x.reason)).toEqual(['the joint is 1-1/2" long, and an H9 biscuit needs 1-7/8" — an FF biscuit fits; pick it in Size']);
+    // 1 1/4": nothing fits, and both were tried.
+    const none = plan(pair(1.25), auto(['H9', 'FF'])).skipped.map((x) => x.reason);
+    expect(none).toHaveLength(1);
+    expect(none[0]).toContain('an FF biscuit needs');
+    expect(none[0]).not.toContain('pick');
+    // A Count too long for every size: H9 was tried and must not be offered.
+    expect(plan(pair(2), { ...auto(['H9', 'FF']), count: 3 }).skipped.map((x) => x.reason).join()).not.toContain('pick');
+  });
+
+  it('a typed size is that size whatever is ticked', () => {
+    expect(plan(pair(2), { ...auto(['H9']), size: 'FF' }).sizes).toEqual(['FF']);
+    expect(plan(pair(1.5), { ...auto(['FF']), size: 'H9' }).joints).toBe(0);
+  });
+});
+
 describe('Biscuit the miters at FF (spec §5.1, §5.3 C9)', () => {
   const frame = (w: number) => [stile('L', 'Left', 0, -1, { width: w }), stile('R', 'Right', 12 - w, 1, { width: w }), rail('T', 'Top', true, { width: w }), rail('B', 'Bottom', false, { width: w })];
   const FR = ['L', 'R', 'T', 'B'];
@@ -168,5 +206,15 @@ describe('Biscuit the miters at FF (spec §5.1, §5.3 C9)', () => {
 
   it('Auto never plans FF on the miters: the same frame refuses naming #0, the smallest Auto size', () => {
     expect(biscuitPlan(docOf(frame(1.5)), FR, AUTO)).toBe(biscuitTooSmall('Left', 'Top', '0'));
+  });
+
+  it('Auto with FF ticked plans it there, and a standard size where one fits (fu 860)', () => {
+    const p = biscuitPlan(docOf(frame(1.5)), FR, { ...AUTO, small: ['FF'] });
+    expect(typeof p === 'string' ? p : [p.size, p.corners]).toEqual(['FF', 4]);
+    const wide = biscuitPlan(docOf(frame(3)), FR, { ...AUTO, small: ['H9', 'FF'] });
+    const plain = biscuitPlan(docOf(frame(3)), FR, AUTO);
+    if (typeof wide === 'string' || typeof plain === 'string') throw new Error('refused');
+    expect(wide.size).toBe(plain.size);
+    expect(['20', '10', '0']).toContain(wide.size);
   });
 });

@@ -14,8 +14,14 @@ export function biscuitSizeRank(z: BiscuitSize): number {
   return z === '0' ? 0 : z === '10' ? 1 : z === '20' ? 2 : z === 'H9' ? 3 : 4;
 }
 
-/** The sizes Auto may choose from: the standard three, largest first. H9 and FF are chosen by hand only. */
-export const AUTO_BISCUIT_SIZES: readonly BiscuitSize[] = ['20', '10', '0'];
+/** The sizes Auto may choose from: the standard three, largest first. */
+const AUTO_BISCUIT_SIZES: readonly BiscuitSize[] = ['20', '10', '0'];
+/** The face-frame sizes, larger first. Each needs a cutter or joiner of its own, so Auto takes one only when the user has said the shop
+ *  has it (fu 860); else they are chosen by hand. */
+export const SMALL_BISCUIT_SIZES: readonly BiscuitSize[] = ['H9', 'FF'];
+/** Auto's order with the shop's small sizes: they come last, so Auto takes one only where no standard size fits. */
+export const autoBiscuitSizes = (small: readonly BiscuitSize[] | undefined): readonly BiscuitSize[] =>
+  [...AUTO_BISCUIT_SIZES, ...SMALL_BISCUIT_SIZES.filter((z) => small?.includes(z))];
 
 /**
  * The 100 mm blade of the standard joiner, as a radius in inches. Used ONLY for `BISCUIT_ARC_STEP` (the arc sampling step in

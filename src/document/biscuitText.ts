@@ -310,6 +310,8 @@ export const buttSkipped = (a: string, b: string, reason: string) => `Skipped ${
  *  reads at or above its need, and the need is never understated. */
 export const buttTooNarrow = (size: BiscuitSize, run: number, need: number, units: Units) =>
   `the joint is ${formatLength(floorToTick(run, units), units)} long, and ${biscuitSizeWithArticle(size)} biscuit needs ${formatLength(ceilToTick(need, units), units)}`;
+/** Beside Size on Auto: the face-frame sizes the shop has a cutter for (fu 860). */
+export const BISCUIT_AUTO_SMALL = 'Auto may also use';
 /** On Auto only (Rows Auto or 1), appended to a joint's too-narrow reason at #0, Auto's last size (face-frame biscuits spec §5.3;
  *  fu 861 items 6, 8): the small sizes that DO fit this joint with one row, in the order given (the planner passes H9 then FF).
  *  `[]` reads nothing. Decided by the layout's `narrow` flag and a real one-row layout, never by the text. */

@@ -1,7 +1,7 @@
 import type { CustomGeometry } from '../document/labels';
 import type { SloydDocument } from '../document/document';
 import type { ShopSettings } from '../document/purchase';
-import type { BandType, CustomMaterial, HardwareType } from '../document/types';
+import type { BandType, BiscuitSize, CustomMaterial, HardwareType } from '../document/types';
 
 /** The browser settings stores another tab may change (`StorageAdapter.watchSettings`). */
 export type SettingsStore = 'materials' | 'hardware' | 'shop' | 'joint' | 'bands';
@@ -167,6 +167,11 @@ export interface StorageAdapter {
   /** Call `onChange` when ANOTHER tab changes a settings store (a `storage` event for that store's key; `clear()` reports all five,
    *  in `SettingsStore` order). Returns the unsubscribe. */
   watchSettings(onChange: (store: SettingsStore) => void): () => void;
+  /** The face-frame biscuit sizes this shop can cut, which Auto may use (fu 860), larger first; none when nothing usable is stored.
+   *  Never throws. */
+  getSmallBiscuits(): Promise<BiscuitSize[]>;
+  /** False, changing nothing, when storage is unavailable or the write fails. */
+  setSmallBiscuits(sizes: readonly BiscuitSize[]): Promise<boolean>;
   /** The label sheet's last chosen sticker stock, as its id (fu 529), or null when none is stored or the stored value is unusable.
    *  Never throws; reading never writes. The caller judges the id against the stocks it knows (a newer build's reads as none). */
   getLabelStock(): Promise<string | null>;

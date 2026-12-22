@@ -23,7 +23,7 @@ import { biscuitLens, miterSlotsOf, slotFace, slotMiter, withMiterSlots } from '
 import { miterLongSide } from './angleCuts';
 import { miterKeysOf } from './miterKeys';
 import { hasEnteringBore, stockChecks } from './holeFaults';
-import { AUTO_BISCUIT_SIZES, BISCUIT_SIZES, biscuitSpec, isBiscuitSlot } from './biscuitModel';
+import { autoBiscuitSizes, BISCUIT_SIZES, biscuitSpec, isBiscuitSlot, SMALL_BISCUIT_SIZES } from './biscuitModel';
 import { mirrorDim } from './frames';
 import { flatDocument, sideAt } from './tree';
 import { nextId } from './ids';
@@ -51,8 +51,8 @@ import { EPS } from './tolerance';
  */
 
 /** The action's fields (spec §8.1): `null` is Auto. `rows` (doubled biscuits spec §4): absent or `null` is Auto; read by both
- *  planners. */
-export interface BiscuitFields { size: BiscuitSize | null; count: number | null; rows?: RowsField }
+ *  planners. `small`: the face-frame sizes the shop can cut, which Auto may then use (fu 860); absent is none. */
+export interface BiscuitFields { size: BiscuitSize | null; count: number | null; rows?: RowsField; small?: readonly BiscuitSize[] }
 
 /** The plan: every slotted WORLD part (its occurrence id) with its full new world board; `corners` biscuited, `perCorner` biscuits
  *  in each ROW (`null` when Auto gave the corners different counts, KM-R8), the ONE `size` used, `rows` the rows in each corner
@@ -340,7 +340,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   let size: BiscuitSize | null = null;
   let layouts: Layout[] = [];
   let why: string | null = null;
-  for (const z of typed !== null ? [typed] : AUTO_BISCUIT_SIZES) {
+  for (const z of typed !== null ? [typed] : autoBiscuitSizes(f.small)) {
     const ls = found.map((c) => {
       const rowsWanted = rowsOfCorner(c);
       if (rowsWanted !== null) return layoutOf(doc, c, z, rowsWanted);
@@ -728,7 +728,7 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     // size, so Auto never takes a smaller size to double (C4).
     const rowsWanted = scope?.rowsFor?.([j.a, j.b]) ?? f.rows ?? null;
     const tries: (1 | 2)[] = rowsWanted !== null ? [rowsWanted] : A.q[1] - A.q[0] >= thick - EPS ? [2, 1] : [1];
-    for (const z of typed !== null ? [typed] : AUTO_BISCUIT_SIZES) {
+    for (const z of typed !== null ? [typed] : autoBiscuitSizes(f.small)) {
       for (const rows of tries) {
         const l = buttLayout(doc, j, z, rows);
         if ('why' in l) { why = l.why; narrow = l.narrow === true; continue; }
@@ -742,12 +742,14 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
       }
       if (chosen) break;
     }
-    // Auto's LAST reason too narrow (at #0): name the small blade's sizes (spec §5.3), by the layout's flag, never the text.
-    // Never on a typed Rows 2 (the small sizes never take two rows on this path); only the sizes that fit ONE row, H9 then FF.
+    // Auto's LAST reason too narrow (at the smallest size it may use): name the small sizes it may not (spec §5.3, fu 860), by the
+    // layout's flag, never the text.
+    // Never on a typed Rows 2 (a small size not ticked is only ever offered for one row); only the sizes that fit ONE row, H9 then FF.
     if (!chosen) {
       let tail = '';
       if (typed === null && narrow && rowsWanted !== 2) {
-        const fits = (['H9', 'FF'] as const).filter((z) => {
+        const fits = SMALL_BISCUIT_SIZES.filter((z) => {
+          if (f.small?.includes(z)) return false;
           const l = buttLayout(doc, j, z, 1);
           return 'avail' in l && countFits(1, l.avail, biscuitSpec(z).long, doc.units);
         });

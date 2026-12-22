@@ -50,7 +50,7 @@ describe('Biscuit the joints: Again and Remove', () => {
     act(() => useStore.setState({ biscuitButtsAgain: fn }));
     await user.selectOptions(screen.getByLabelText('Size'), '#10');
     await user.click(btn('Biscuit again')!);
-    expect(fn).toHaveBeenCalledWith(ALL, { size: '10', count: null, rows: null });
+    expect(fn).toHaveBeenCalledWith(ALL, { size: '10', count: null, rows: null, small: [] });
     expect(screen.getByText('Biscuited again.')).toBeTruthy();
   });
 
