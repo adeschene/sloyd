@@ -619,6 +619,12 @@ describe('rabbets (fu 1226 (c); docs/superpowers/specs/2026-12-22-sloyd-rabbeted
       expect(cutsOf(two.doc, 'l')).toEqual([[0.25, 5.125, 1.125, 1.5, 21.875, 1.5], [1.125, 5.125, 0.25, 1.5, 21.875, 1.5]]);
       expect(['Panel', 'Panel (1)'].map((x) => box(two.doc, x))).toEqual([[1.1875, 5.1875, 0.25, 13.8125, 21.8125, 0.375], [0.25, 5.1875, 1.1875, 0.375, 21.8125, 13.8125]]);
     });
+    it('a groove refuses the same rabbet: it would open the groove\'s side', () => {
+      // The side rails flush inside, so their groove would come out into the front frame's rabbet.
+      const d = corner();
+      const one = framed({ ...d, boards: d.boards.map((b) => (b.id === 'u' || b.id === 'v' ? { ...b, position: [0.75, b.position[1], b.position[2]] } : b)) } as SloydDocument, DOOR, { other: true, tenon: 0.5 });
+      expect(run(one.doc, SIDE, { tenon: 0.5 })).toBe('The groove would run into another feature on Stile l — move or remove that feature first.');
+    });
     it('a groove in the way still refuses, and so does a rabbet on the same face', () => {
       const across: Cut = { id: 'x', face: 'thickness', from: 'max', across: 'length', offset: 0.75, width: 0.5, depth: 0.375, stopMin: 0, stopMax: 0 };
       expect(refused(corner({ cuts: [across] }), DOOR, { other: true, tenon: 0.5 })).toBe('The rabbet would run into another feature on Stile l — move or remove that feature first.');
