@@ -8,6 +8,8 @@ import { applyDowels, dowelCorners, dowelLayout, dowelPlan, type DowelFields, ty
 import { dowelAgainPlan, dowelEndRows } from './dowelAgain';
 import { entryWoodDepth, holeFaults } from './holeFaults';
 import { dowelDone, dowelTooThin } from './dowelText';
+import { chamferCut } from './angleCuts';
+import { endFacing } from './geometry';
 import { IMPERIAL } from '../units/length';
 
 // Fu 819: each dowel as deep as its own place allows. The hand figure, a 45° frame corner of 3/4" stock with 1/4" dowels: a dowel
@@ -49,9 +51,24 @@ describe('each dowel its own depth (fu 819)', () => {
     expect(ok(layoutOf(corner(2.5), ['L', 'T'], { ...EACH, depth: 3 / 16 })).depths).toEqual([3 / 16, 3 / 16]);
   });
 
+  it('the room is judged in BOTH parts: an eased outer edge on either one shortens the dowel beside it', () => {
+    // 0.3" off the outer edge at both faces: at mid-thickness the outer dowel's bound is 2·((0.6187 − 0.375 + 0.45)/√2 − 0.10825 −
+    // 0.125) = 0.5145, so 1/2" where the plain corner gives 9/16".
+    const eased = (b: Board, outer: 1 | -1, axis: 0 | 1): Board => ({ ...b, angleCuts: [...b.angleCuts, ...(['min', 'max'] as const).map((from) => ({ id: `e${from}`,
+      ...chamferCut({ face: 'thickness', from, along: 'width', alongFrom: endFacing({ ...b, angleCuts: [] }, axis, outer) as 'min' | 'max', legFace: 0.3, legAlong: 0.3 }, b) }))] });
+    const [L, T] = corner(2.5);
+    expect(ok(layoutOf([eased(L!, -1, 0), T!], ['L', 'T'], EACH)).depths).toEqual([0.5, 1]);
+    expect(ok(layoutOf([L!, eased(T!, 1, 1)], ['L', 'T'], EACH)).depths).toEqual([0.5, 1]);
+  });
+
   it('a dowel that reaches neither its diameter nor the typed depth refuses, as one depth does', () => {
-    const thin = [stile('L', 'Left', 0, -1, { width: 2.5, thickness: 0.4 }), rail('T', 'Top', true, { width: 2.5, thickness: 0.4 })];
-    expect(layoutOf(thin, ['L', 'T'], EACH)).toBe(layoutOf(thin, ['L', 'T'], AUTO));
+    // 1/2" stock, a mitered box, 1/4" dowels: 0.073" of room (dowels.layout.test.ts' hand figure).
+    const thin = boxParts(0.5).filter((b) => b.id === 'f' || b.id === 'l');
+    expect(layoutOf(thin, ['f', 'l'], EACH)).toBe(dowelTooThin('Front', 'Side left', '1/4"'));
+    // 1/2" dowels in 3/4" stock have 0.198", so 3/16": under the diameter, but enough where that is what was typed.
+    const box = boxParts(0.75).filter((b) => b.id === 'f' || b.id === 'l');
+    expect(layoutOf(box, ['f', 'l'], { ...EACH, diameter: 0.5, depth: 0.25 })).toBe(dowelTooThin('Front', 'Side left', '1/2"'));
+    expect(ok(layoutOf(box, ['f', 'l'], { ...EACH, diameter: 0.5, depth: 3 / 16 })).depths).toEqual([3 / 16, 3 / 16]);
     // Four 1/2" dowels typed 1" deep on a 5" frame: L = 7.07, the first at 14/16: (0.6187 − 0.1768 − 0.125)·√2 = 0.448 < 1/2.
     const f = { count: 4, diameter: 0.5, depth: 1, each: true };
     expect(layoutOf(corner(5), ['L', 'T'], { ...f, depth: 0.4 })).not.toBeTypeOf('string');
@@ -59,7 +76,6 @@ describe('each dowel its own depth (fu 819)', () => {
     // Too shallow evenly spaced, so the row is packed toward the inside corner, as one depth packs it.
     expect(ok(l).packed).toBe(true);
     expect(ok(l).depths.every((x) => x >= 0.5)).toBe(true);
-    expect(dowelTooThin('a', 'b', 'c')).toContain('too thin');
   });
 
   it('on a whole frame every corner is the joint, nothing is faulted, and all corners agree', () => {
@@ -102,6 +118,9 @@ describe('Dowel again keeps each corner\'s way (fu 819)', () => {
     const one = again(each, { ...AUTO, each: false });
     expect(depthsOf(one)[0]).toEqual(Array(3).fill(depthsOf(each)[0]![0]));
     expect(faults(one)).toEqual([]);
+    // Whichever dowel is listed first.
+    const turned = { ...each, boards: (each.boards as Board[]).map((b) => ({ ...b, holes: [...b.holes].reverse() })) };
+    expect(depthsOf(again(turned, { ...AUTO, each: false }))).toEqual(depthsOf(one));
     expect(depthsOf(again(one, EACH))).toEqual(depthsOf(each));
   });
 });
