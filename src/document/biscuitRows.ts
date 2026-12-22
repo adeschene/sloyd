@@ -70,7 +70,7 @@ export function printedRows(places: readonly number[]): 1 | 2 {
 }
 
 /**
- * What the hardware line says of doubled joints (fu 863), each given as its pairs' across places on one part: `2 rows of 4` when the one joint is doubled, else `2 rows of 4 in 3 joints`,
+ * What the hardware line says of doubled joints (fu 863), each given as its pairs' across places on one part: `2 rows of 4` when the one joint is doubled, else `2 rows of 4 in each of 3 joints`,
  * one item per row length, longest first. A joint is doubled as the Plans callouts read it (`printedRows`). Null when none is.
  */
 export function rowsNote(joints: readonly (readonly number[])[]): string | null {
@@ -78,5 +78,5 @@ export function rowsNote(joints: readonly (readonly number[])[]): string | null 
   for (const places of joints) if (printedRows(places) === 2) by.set(places.length / 2, (by.get(places.length / 2) ?? 0) + 1);
   if (by.size === 0) return null;
   return [...by].sort((a, b) => b[0] - a[0])
-    .map(([n, k]) => `2 rows of ${n}${joints.length === 1 ? '' : ` in ${k} joint${k === 1 ? '' : 's'}`}`).join(', ');
+    .map(([n, k]) => `2 rows of ${n}${joints.length === 1 ? '' : k === 1 ? ' in 1 joint' : ` in each of ${k} joints`}`).join(', ');
 }

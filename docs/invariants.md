@@ -2248,7 +2248,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       included), and `hardwareUsedBy` counts a use while any biscuit slot of the size is stored, a miter biscuit slot or a FACE slot
       (`biscuitSlots`), joined or not, on a project part, a definition's part or a Shape. The gate is unchanged: no marked type, no
       matcher run. The PROHIBITION above binds both kinds as written.
-      **Doubled joints are said, not stored** (fu 863): the `Biscuit joints` and `Domino joints` lines carry `rows` (`2 rows of 4 in 2 joints`,
+      **Doubled joints are said, not stored** (fu 863): the `Biscuit joints` and `Domino joints` lines carry `rows` (`2 rows of 4 in each of 2 joints`,
       `biscuitRows.ts` `rowsNote`), read from the same pairs by `printedRows`, the Plans callouts' rule; absent when no joint is doubled, and the
       total is the pairs either way.
     **A DOMINO type (`HardwareType.domino`, ONE marked per size, schema 45, fu 899) is counted, not linked, as a biscuit type:** `hardwareTotals`

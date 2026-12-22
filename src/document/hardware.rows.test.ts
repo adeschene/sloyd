@@ -27,9 +27,9 @@ const text = (doc: SloydDocument) => hardwareTotals(doc).map((t) => hardwareUseT
 describe('rowsNote', () => {
   it('one joint alone needs no count of joints; several say how many; the longest rows first', () => {
     expect(rowsNote([[1, 1, 2, 2]])).toBe('2 rows of 2');
-    expect(rowsNote([[1, 2], [1, 2]])).toBe('2 rows of 1 in 2 joints');
+    expect(rowsNote([[1, 2], [1, 2]])).toBe('2 rows of 1 in each of 2 joints');
     expect(rowsNote([[1, 1, 2, 2], [3, 3, 3]])).toBe('2 rows of 2 in 1 joint');
-    expect(rowsNote([[1, 2], [1, 1, 1, 2, 2, 2], [1, 2]])).toBe('2 rows of 3 in 1 joint, 2 rows of 1 in 2 joints');
+    expect(rowsNote([[1, 2], [1, 1, 1, 2, 2, 2], [1, 2]])).toBe('2 rows of 3 in 1 joint, 2 rows of 1 in each of 2 joints');
   });
   it('nothing doubled: null, uneven rows and three rows included (as the callouts read them)', () => {
     for (const j of [[], [[1, 1]], [[1, 1, 2]], [[1, 2, 3]]]) expect(rowsNote(j)).toBeNull();
@@ -43,7 +43,7 @@ describe('the hardware line of doubled joints', () => {
     expect(hardwareTotals(doc)[0]!.total).toBe(8);
   });
   it('two alike, then one doubled beside one single', () => {
-    expect(text(butt(panel(3), { rows: 2, count: 3 }))).toEqual(['Biscuit joints: 12 (2 rows of 3 in 2 joints)']);
+    expect(text(butt(panel(3), { rows: 2, count: 3 }))).toEqual(['Biscuit joints: 12 (2 rows of 3 in each of 2 joints)']);
     const one = butt(panel(3), { rows: 2, count: 3 }, ['p0', 'p1']);
     expect(text(butt(one, { rows: 1, count: 5 }, ['p1', 'p2']))).toEqual(['Biscuit joints: 11 (2 rows of 3 in 1 joint)']);
   });
@@ -55,7 +55,7 @@ describe('the hardware line of doubled joints', () => {
   it('mitered corners, each its own joint; the slots\' total is the pairs, as before', () => {
     const doc0 = docOf(boxParts(1.5));
     const doc = applyBiscuits(doc0, ok(biscuitPlan(doc0, BOX, { size: 'FF', count: 1, rows: 2 })));
-    expect(text(doc)).toEqual(['Biscuit joints: 8 (2 rows of 1 in 4 joints)']);
+    expect(text(doc)).toEqual(['Biscuit joints: 8 (2 rows of 1 in each of 4 joints)']);
     expect(biscuitJoints(flatDocument(doc)).reduce((n, j) => n + j.pairs.length, 0)).toBe(8);
   });
   it('a slot measured from the other side sits in the same row', () => {
@@ -70,7 +70,7 @@ describe('the hardware line of doubled joints', () => {
     const f = (m.boards as Board[]).find((b) => b.id === 'f')!;
     const V = slotFace(f, f.miterSlots![0]!.end)!.V;
     const turned = { ...f, miterSlots: f.miterSlots!.map((x, i) => (i === 0 ? { ...x, insetFrom: x.insetFrom === 'min' ? 'max' as const : 'min' as const, inset: V - x.inset - x.short } : x)) };
-    expect(text(m)).toEqual(['Biscuit joints: 16 (2 rows of 2 in 4 joints)']);
+    expect(text(m)).toEqual(['Biscuit joints: 16 (2 rows of 2 in each of 4 joints)']);
     expect(text({ ...m, boards: m.boards.map((b) => (b.id === 'f' ? turned : b)) })).toEqual(text(m));
   });
   it('Dominos too', () => {

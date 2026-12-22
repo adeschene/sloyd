@@ -14891,5 +14891,5 @@ splines, keys and biscuits filled, and the biscuit's colour. **Status:** open (u
 **1201. Doubled joints on the hardware line: residue (fu 863, 2026-12-22).** Shop-made loose tenons (a piece on the cut list, not hardware) and dowels do not say
 `2 rows of N`. **Status:** open (record-only).
 
-**1202. Doubled joints on the hardware line: copy review (for the user).** `Biscuit joints: 21 (2 rows of 4 in 2 joints)` and `Domino joints: 6 (2 rows of 3)`, dev
+**1202. Doubled joints on the hardware line: copy review (for the user).** `Biscuit joints: 21 (2 rows of 4 in each of 2 joints)` and `Domino joints: 6 (2 rows of 3)`, dev
 project `Doubled lines check (fu 863)`. **Status:** open (user; not blocking).
