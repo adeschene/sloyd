@@ -281,6 +281,26 @@ describe('keepTapeDimension (the ONE D action, spec §3)', () => {
     expect(st().doc.dimensions).toHaveLength(1);
   });
 
+  it('straight (Shift+D, fu 617): one aligned dimension for an oblique pair, which D alone refuses; refused under a lock', () => {
+    const b = parts()[0]!;
+    const pts = snapPointsFor(b);
+    const a = pts[0]!;
+    const far = pts.reduce((p, q) => (Math.hypot(...q.at.map((v, i) => v - a.at[i]!)) > Math.hypot(...p.at.map((v, i) => v - a.at[i]!)) ? q : p));
+    st().setTool('tape');
+    st().setTapeAnchor(a);
+    st().setTapeHover(far);
+    expect(keepTapeDimension()).toBe(true);
+    expect(st().doc.dimensions).toHaveLength(0);
+    expect(shownTapeNotice(st())).toMatch(/Shift\+D/);
+    expect(keepTapeDimension(true)).toBe(true);
+    expect(st().doc.dimensions.map((d) => d.axis)).toEqual(['aligned']);
+    expect(dimensionValue(parts(), st().doc.dimensions[0]!)).toBeCloseTo(Math.hypot(b.length, b.width, b.thickness), 9);
+    st().setTapeAxis('x');
+    expect(keepTapeDimension(true)).toBe(true);
+    expect(st().doc.dimensions).toHaveLength(1);
+    expect(shownTapeNotice(st())).toBe('Unlock the axis to keep the straight distance.');
+  });
+
   it('refuses while a typed distance is pending: the notice, no dimension, no undo entry', () => {
     arm();
     st().setTapeTyped('3');

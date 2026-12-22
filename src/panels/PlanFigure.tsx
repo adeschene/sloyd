@@ -12,7 +12,7 @@ import type { Units } from '../units/length';
 import { explodeOffsets, type ExplodeMode } from '../document/explode';
 import { DIM_LABEL_PAD, EXT_GAP, fitChain, noRoomNote, offDrawingNote, packPlaced, runningNote, type PackedLine, type PlacedLabel } from './planDims';
 import { DIM_BAND, DIM_ROW, ISO_MARGIN, PLACED_ROWS_MAX, PLAN_WIDTH, VIEW_GAP, layoutTrio, toSvg, type Placement, type Rect2, type TrioLayout, type TrioRows } from './planLayout';
-import { detachedNote, placedDimLines, type PlacedLine } from '../document/placedDims';
+import { detachedNote, placedDimLines, skewNote, type PlacedLine, type PlacedLines, type ViewLines } from '../document/placedDims';
 import type { Section } from '../document/section';
 import { insertDrawings, type InsertHalf } from '../document/insertCaps';
 import { cuttingLine, hatchPatterns, HATCHES, plugHatches, markedView, sectionTitle, sectionViewOf, type CuttingLine } from '../document/sectionView';
@@ -105,14 +105,47 @@ function Dim({ a, b, label, vertical, at = 'centre' }: { a: P2; b: P2; label: st
   );
 }
 
+/** SVG units a slanted dimension stands off the points it measures (fu 617): inside DIM_BAND, so the paper always has it. */
+const SLANT_OFF = 24;
+
+/** A slanted placed dimension (fu 617): its line parallel to the two points on the side away from `from`, the middle of the drawing, an
+ *  extension line from each point, and the label along it, above the line and never upside down. */
+function Slanted({ a, b, label, from }: { a: P2; b: P2; label: string; from: P2 }) {
+  const [p, q] = a[0] <= b[0] ? [a, b] : [b, a];
+  const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const u: P2 = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+  const up: P2 = [u[1], -u[0]];   // across the line, toward the top of the page (u runs left to right)
+  const out = ((p[0] + q[0]) / 2 - from[0]) * up[0] + ((p[1] + q[1]) / 2 - from[1]) * up[1] < -1e-6 ? -1 : 1;
+  const at = (c: P2, off: number): P2 => [c[0] + up[0] * out * off, c[1] + up[1] * out * off];
+  const [p1, q1] = [at(p, SLANT_OFF), at(q, SLANT_OFF)];
+  const x = (p1[0] + q1[0]) / 2 + up[0] * EXT_GAP;
+  const y = (p1[1] + q1[1]) / 2 + up[1] * EXT_GAP;
+  const ext = (c: P2) => { const e = at(c, SLANT_OFF + TICK); return <line className="plan-ext" x1={c[0]} y1={c[1]} x2={e[0]} y2={e[1]} />; };
+  const tick = (c: P2) => { const k = [(u[0] + up[0]) * TICK / 2, (u[1] + up[1]) * TICK / 2] as const; return <line x1={c[0] - k[0]} y1={c[1] - k[1]} x2={c[0] + k[0]} y2={c[1] + k[1]} />; };
+  return (
+    <g className="plan-dim-placed plan-dim-slanted">
+      {ext(p)}
+      {ext(q)}
+      <g className="plan-dim">
+        <line x1={p1[0]} y1={p1[1]} x2={q1[0]} y2={q1[1]} />
+        {tick(p1)}
+        {tick(q1)}
+        <text className="plan-dim-label" x={x} y={y} textAnchor="middle" transform={`rotate(${(Math.atan2(u[1], u[0]) * 180) / Math.PI} ${x} ${y})`}>{label}</text>
+      </g>
+    </g>
+  );
+}
+
 interface Fitted { overall: DimLine | null; chain: DimLine[] }
 
 /** Placed dimensions packed into rows (`packPlaced`). */
 type Packed = readonly PackedLine[];
-type PlacedLines = ReturnType<typeof placedDimLines>;
-/** `past`: SVG units of paper between each view's own edge and its bands of rows (`pastEdges`, fu 624); all 0 when every anchor is on the piece. */
-interface PlacedFit { lay: TrioLayout; frontH: Packed; frontV: Packed; sideH: Packed; notes: string[]; past: { frontBelow: number; frontRight: number; sideBelow: number } }
-const NO_PAST = { frontBelow: 0, frontRight: 0, sideBelow: 0 };
+/** One view's placed dimensions as laid out: its rows below it, its column beside it, the slanted ones (fu 617), and the SVG units of paper
+ *  between the view's own edge and its bands (`pastEdges`, fu 624), 0 when every anchor is on the piece. */
+interface ViewFit { h: Packed; v: Packed; slanted: readonly PlacedLine[]; below: number; right: number }
+interface PlacedFit { lay: TrioLayout; front: ViewFit; side: ViewFit; top: ViewFit; notes: string[] }
+const NO_FIT: ViewFit = { h: [], v: [], slanted: [], below: 0, right: 0 };
+const allOf = (l: ViewLines): PlacedLine[] => [...l.h, ...l.v, ...l.slanted];
 const rowsOf = (p: Packed) => p.reduce((n, x) => Math.max(n, x.row + 1), 0);
 
 /** Overhang room is reserved in steps of this many SVG units, so the fit below settles in finitely many passes. */
@@ -142,36 +175,37 @@ function taking(d: Drawing, lines: readonly PlacedLine[]): Rect2 {
  * stay in line: Front and Plan share the way along, Front and Side the way up. No drawing's own bounds move, so what hugs the piece (the
  * chains, the overall dimensions, the tags) stays by it.
  */
-function paperFor([f, s, t]: readonly [Drawing, Drawing, Drawing], front: readonly PlacedLine[], side: readonly PlacedLine[]): readonly [Rect2, Rect2, Rect2] {
+function paperFor([f, s, t]: readonly [Drawing, Drawing, Drawing], front: readonly PlacedLine[], side: readonly PlacedLine[], top: readonly PlacedLine[]): readonly [Rect2, Rect2, Rect2] {
   const pf = taking(f, front);
   const ps = taking(s, side);
-  if (pf === f.bounds && ps === s.bounds) return [f.bounds, s.bounds, t.bounds];
+  const pt = taking(t, top);
+  if (pf === f.bounds && ps === s.bounds && pt === t.bounds) return [f.bounds, s.bounds, t.bounds];
   const up: P2 = [Math.min(pf.min[1], ps.min[1]), Math.max(pf.max[1], ps.max[1])];
+  const along: P2 = pt === t.bounds ? [pf.min[0], pf.max[0]] : [Math.min(pf.min[0], pt.min[0]), Math.max(pf.max[0], pt.max[0])];
   return [
-    { min: [pf.min[0], up[0]], max: [pf.max[0], up[1]] },
+    { min: [along[0], up[0]], max: [along[1], up[1]] },
     { min: [ps.min[0], up[0]], max: [ps.max[0], up[1]] },
-    { min: [pf.min[0], t.bounds.min[1]], max: [pf.max[0], t.bounds.max[1]] },
+    { min: [along[0], pt.min[1]], max: [along[1], pt.max[1]] },
   ];
 }
 /**
  * How far past its view's edge each band of rows begins (fu 624), SVG units. A band clears its OWN lines' ends and no more, so a width on
- * the piece stays by the piece though a height beside it runs to the floor. Front's two bands meet at its lower right corner, and there one
+ * the piece stays by the piece though a height beside it runs to the floor. A view's two bands meet at its lower right corner, and there one
  * gives way, onto paper always reserved for it: the column goes past any end off the right; the rows go below every end when a height runs
  * below the view and they would reach its column, or a height's extension line would run through them.
  */
-function pastEdges(f: Drawing, s: Drawing, fh: readonly PlacedLine[], fv: readonly PlacedLine[], sh: readonly PlacedLine[], packed: Packed, sc: number): PlacedFit['past'] {
+function pastEdges(d: Drawing, hs: readonly PlacedLine[], vs: readonly PlacedLine[], packed: Packed, sc: number): { below: number; right: number } {
   // An end on the piece but for rounding is on it, as `taking` reads it: no paper, and no row moved by a hair.
   const px = (off: number) => (off > ON_DRAWING_EPS ? off * sc : 0);
-  const below = (d: Drawing, ls: readonly PlacedLine[]) => ls.flatMap((l) => [l.a, l.b]).map((p) => px(d.bounds.min[1] - p[1]));
-  const beyond = (ls: readonly PlacedLine[]) => Math.max(0, ...ls.flatMap((l) => [l.a, l.b]).map((p) => px(p[0] - f.bounds.max[0])));
-  const own = Math.max(0, ...below(f, fh));
-  const levels = below(f, fv);
-  const frontRight = beyond([...fh, ...fv]);
+  const below = (ls: readonly PlacedLine[]) => ls.flatMap((l) => [l.a, l.b]).map((p) => px(d.bounds.min[1] - p[1]));
+  const own = Math.max(0, ...below(hs));
+  const levels = below(vs);
+  const right = Math.max(0, ...[...hs, ...vs].flatMap((l) => [l.a, l.b]).map((p) => px(p[0] - d.bounds.max[0])));
   const top = own + DIM_BAND;
   const reach = Math.max(-Infinity, ...packed.map((p) => p.line.to * sc + (p.label === 'past' ? EXT_GAP + labelWidth(p.line.label) : 0)));
-  const column = f.bounds.max[0] * sc + frontRight + DIM_BAND;
+  const column = d.bounds.max[0] * sc + right + DIM_BAND;
   const clash = levels.some((y) => y > top && reach > column - DIM_LABEL_PAD) || levels.some((y) => y > top - EXT_GAP && y < top + rowsOf(packed) * DIM_ROW);
-  return { frontBelow: clash ? Math.max(own, ...levels) : own, frontRight, sideBelow: Math.max(0, ...below(s, sh)) };
+  return { below: clash ? Math.max(own, ...levels) : own, right };
 }
 /** Where a drawing's own corner goes on paper laid out for `paper`. */
 const within = (at: Placement, d: Drawing, paper: Rect2, scale: number): Placement => (paper === d.bounds ? at
@@ -189,9 +223,12 @@ const within = (at: Placement, d: Drawing, paper: Rect2, scale: number): Placeme
  *   viewBox's left edge;
  * - side-H: after `to`, the viewBox's right edge; before `from`, back to the side's left band (so a front-H label and a
  *   side-H label at their limits are DIM_LABEL_PAD apart);
- * - front-V: after `to` (up), the whole plan–front gap; before `from` (down), the viewBox's bottom edge.
+ * - front-V and side-V: after `to` (up), the plan–front gap, less the plan's own lower band when it has rows; before `from` (down), the
+ *   viewBox's bottom edge;
+ * - plan-H (fu 615): as front-H, the plan's column in the way; plan-V: after `to` (up), the viewBox's top edge; never before `from`,
+ *   where the plan's rows are.
  * A label fitting neither side overhangs past `to`, and the layout reserves that overhang (`overGap`, `overRight`,
- * `overTop`), so no label is clipped.
+ * `overTop`, `overPlan`), so no label is clipped.
  * Termination: what is reserved only grows (rows keep the larger of reserved and asked, per band; an overhang adds whole
  * OVERHANG_STEPs). Rows are capped at PLACED_ROWS_MAX (ruling 2). An overhang is bounded: every drawn anchor lies on its
  * view's paper (ruling 4, fu 624), so `to` never passes its edge and a label never reaches more than `EXT_GAP +
@@ -203,13 +240,15 @@ const within = (at: Placement, d: Drawing, paper: Rect2, scale: number): Placeme
  */
 export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines: PlacedLines | null): PlacedFit {
   const [f, s, t] = drawings;
-  if (!lines) return { lay: layoutTrio(f.bounds, s.bounds, t.bounds), frontH: [], frontV: [], sideH: [], notes: [], past: NO_PAST };
+  if (!lines) return { lay: layoutTrio(f.bounds, s.bounds, t.bounds), front: NO_FIT, side: NO_FIT, top: NO_FIT, notes: [] };
   const reach = PLACED_REACH * Math.max(...[0, 1].map((k) => f.bounds.max[k]! - f.bounds.min[k]!), s.bounds.max[0] - s.bounds.min[0]);
-  const fhAll = lines.frontH.filter((l) => withinReach(l, f, reach));
-  const fvAll = lines.frontV.filter((l) => withinReach(l, f, reach));
-  const shAll = lines.sideH.filter((l) => withinReach(l, s, reach));
-  const [pf, ps, pt] = paperFor(drawings, [...fhAll, ...fvAll], shAll);
-  const off = (ls: readonly PlacedLine[], d: Drawing, axis: 'X' | 'Y' | 'Z') => ls.filter((l) => !withinReach(l, d, reach)).map((line) => ({ axis, line }));
+  const near = (ls: ViewLines, d: Drawing): ViewLines => {
+    const keep = (l: PlacedLine) => withinReach(l, d, reach);
+    return { h: ls.h.filter(keep), v: ls.v.filter(keep), slanted: ls.slanted.filter(keep) };
+  };
+  const [fl, sl, tl] = [near(lines.front, f), near(lines.side, s), near(lines.top, t)];
+  const [pf, ps, pt] = paperFor(drawings, allOf(fl), allOf(sl), allOf(tl));
+  const off = (ls: ViewLines, d: Drawing) => allOf(ls).filter((l) => !withinReach(l, d, reach));
   const attempt = (held: Held) => {
     const paper = layoutTrio(pf, ps, pt, held);
     const sc = paper.scale;
@@ -217,32 +256,37 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
     const pack = (ls: readonly PlacedLine[], lo: number, hi: number) => packPlaced(ls, sc, { lo, hi, maxRows: PLACED_ROWS_MAX });
     const below = Math.max(held.frontBelow, held.sideBelow) * DIM_ROW;
     // In each band's own scaled coordinates: SVG distances off the view's edge, the paper's edge at `bounds·scale`.
-    const fh = pack(fhAll, pf.min[0] * sc - DIM_BAND,
+    const fh = pack(fl.h, pf.min[0] * sc - DIM_BAND,
       pf.max[0] * sc + DIM_BAND + held.frontRight * DIM_ROW + held.overGap + VIEW_GAP - DIM_LABEL_PAD);
-    const fv = pack(fvAll, pf.min[1] * sc - DIM_BAND - below,
-      pf.max[1] * sc + DIM_BAND + VIEW_GAP + DIM_BAND + held.overTop);
-    const sh = pack(shAll, ps.min[0] * sc - DIM_BAND, ps.max[0] * sc + DIM_BAND + held.overRight);
-    const past = pastEdges(f, s, fhAll, fvAll, shAll, fh.packed, sc);
+    const upTo = (r: Rect2) => r.max[1] * sc + DIM_BAND + VIEW_GAP + (held.topBelow > 0 ? 0 : DIM_BAND) + held.overTop;
+    const fv = pack(fl.v, pf.min[1] * sc - DIM_BAND - below, upTo(pf));
+    const sh = pack(sl.h, ps.min[0] * sc - DIM_BAND, ps.max[0] * sc + DIM_BAND + held.sideRight * DIM_ROW + held.overRight);
+    const sv = pack(sl.v, ps.min[1] * sc - DIM_BAND - below, upTo(ps));
+    const th = pack(tl.h, pt.min[0] * sc - DIM_BAND, pt.max[0] * sc + DIM_BAND + held.topRight * DIM_ROW + held.overGap + VIEW_GAP - DIM_LABEL_PAD);
+    const tv = pack(tl.v, pt.min[1] * sc, pt.max[1] * sc + DIM_BAND + held.overPlan);
+    const fitOf = (d: Drawing, l: ViewLines, h: Packed, v: Packed): ViewFit => ({ h, v, slanted: l.slanted, ...pastEdges(d, l.h, l.v, h, sc) });
     const next: Held = {
       frontBelow: Math.max(held.frontBelow, rowsOf(fh.packed)),
       frontRight: Math.max(held.frontRight, rowsOf(fv.packed)),
       sideBelow: Math.max(held.sideBelow, rowsOf(sh.packed)),
-      overGap: reserve(held.overGap, fh.overhang),
+      sideRight: Math.max(held.sideRight, rowsOf(sv.packed)),
+      topBelow: Math.max(held.topBelow, rowsOf(th.packed)),
+      topRight: Math.max(held.topRight, rowsOf(tv.packed)),
+      overGap: reserve(held.overGap, Math.max(fh.overhang, th.overhang)),
       overRight: reserve(held.overRight, sh.overhang),
-      overTop: reserve(held.overTop, fv.overhang),
+      overTop: reserve(held.overTop, Math.max(fv.overhang, sv.overhang)),
+      overPlan: reserve(held.overPlan, tv.overhang),
     };
-    const notes = [
-      offDrawingNote(FRONT.title, [...off(lines.frontH, f, 'X'), ...off(lines.frontV, f, 'Y')]),
-      noRoomNote(FRONT.title, [...fh.dropped.map((line) => ({ axis: 'X' as const, line })), ...fv.dropped.map((line) => ({ axis: 'Y' as const, line }))]),
-      runningNote(FRONT.title, [...fh.packed, ...fv.packed]),
-      offDrawingNote(SIDE.title, off(lines.sideH, s, 'Z')),
-      noRoomNote(SIDE.title, sh.dropped.map((line) => ({ axis: 'Z' as const, line }))),
-      runningNote(SIDE.title, sh.packed),
-    ].filter((n): n is string => n !== null);
+    const say = (view: View, all: ViewLines, d: Drawing, h: typeof fh, v: typeof fh) => [
+      offDrawingNote(view.title, off(all, d)),
+      noRoomNote(view.title, [...h.dropped, ...v.dropped]),
+      runningNote(view.title, [...h.packed, ...v.packed]),
+    ];
+    const notes = [...say(FRONT, lines.front, f, fh, fv), ...say(SIDE, lines.side, s, sh, sv), ...say(TOP, lines.top, t, th, tv)].filter((n): n is string => n !== null);
     const settled = HELD_KEYS.every((k) => next[k] === held[k]);
-    return { fit: { lay, frontH: fh.packed, frontV: fv.packed, sideH: sh.packed, notes, past }, next, settled };
+    return { fit: { lay, front: fitOf(f, fl, fh.packed, fv.packed), side: fitOf(s, sl, sh.packed, sv.packed), top: fitOf(t, tl, th.packed, tv.packed), notes }, next, settled };
   };
-  let held: Held = { frontBelow: 0, frontRight: 0, sideBelow: 0, overGap: 0, overRight: 0, overTop: 0 };
+  let held: Held = { frontBelow: 0, frontRight: 0, sideBelow: 0, sideRight: 0, topBelow: 0, topRight: 0, overGap: 0, overRight: 0, overTop: 0, overPlan: 0 };
   for (let pass = 1; ; pass++) {
     const r = attempt(held);
     if (r.settled) return r.fit;
@@ -254,7 +298,7 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
   }
 }
 type Held = Required<TrioRows>;
-const HELD_KEYS: readonly (keyof Held)[] = ['frontBelow', 'frontRight', 'sideBelow', 'overGap', 'overRight', 'overTop'];
+const HELD_KEYS: readonly (keyof Held)[] = ['frontBelow', 'frontRight', 'sideBelow', 'sideRight', 'topBelow', 'topRight', 'overGap', 'overRight', 'overTop', 'overPlan'];
 
 /** The circle a running line is measured from (fu 623), in SVG units: inside EXT_GAP·√2, the nearest a label's corner comes. */
 const DATUM_R = 5;
@@ -293,11 +337,10 @@ const byRowOutermostFirst = (ps: Packed): PackedLine[] => [...ps].sort((p, q) =>
 
 /** One elevation with its dimensions: chain above/left, overall below/right (spec §5.4); placed dimensions in rows beyond
  *  the overall one, each extension line from its anchor (placed-dimensions spec §6.2). */
-function Elevation({ d, at, scale, h, v, view, lines, placedH, placedV, pastBelow = 0, pastRight = 0 }: {
-  d: Drawing; at: Placement; scale: number; h: Fitted; v: Fitted; view: View; lines?: readonly AnyLine[]; placedH?: Packed; placedV?: Packed;
-  /** Paper past the view's own edge before its rows of placed dimensions begin (fu 624), SVG units. */
-  pastBelow?: number; pastRight?: number;
+function Elevation({ d, at, scale, h, v, view, lines, placed }: {
+  d: Drawing; at: Placement; scale: number; h: Fitted; v: Fitted; view: View; lines?: readonly AnyLine[]; placed: ViewFit;
 }) {
+  const { h: placedH, v: placedV, below: pastBelow, right: pastRight } = placed;
   const map = toSvg(d, at, scale);
   const left = at.x;
   const right = at.x + (d.bounds.max[0] - d.bounds.min[0]) * scale;
@@ -350,11 +393,12 @@ function Elevation({ d, at, scale, h, v, view, lines, placedH, placedV, pastBelo
           extension line runs from its anchor out through the overall dimension's band and every nearer row, so each label
           it passes is drawn after it and its halo (`.plan-dim-label`, styles.css) masks the line. No placed dimension: the
           markup is exactly as before (inv 65). */}
-      {placedH && byRowOutermostFirst(placedH).map(hPlaced)}
-      {placedV && byRowOutermostFirst(placedV).map(vPlaced)}
+      {byRowOutermostFirst(placedH).map(hPlaced)}
+      {byRowOutermostFirst(placedV).map(vPlaced)}
       {/* The circles last: every member's extension line runs through its running line's datum, and the circle masks them. */}
-      {placedH?.map((p) => p.datum !== undefined && datumMark([X(p.datum), hRow(p.row)], p.line.id))}
-      {placedV?.map((p) => p.datum !== undefined && datumMark([vRow(p.row), Y(p.datum)], p.line.id))}
+      {placedH.map((p) => p.datum !== undefined && datumMark([X(p.datum), hRow(p.row)], p.line.id))}
+      {placedV.map((p) => p.datum !== undefined && datumMark([vRow(p.row), Y(p.datum)], p.line.id))}
+      {placed.slanted.map((l) => <Slanted key={`ps${l.id}`} a={map(l.a)} b={map(l.b)} label={l.label} from={[(left + right) / 2, (top + bottom) / 2]} />)}
       {h.overall && hDim(h.overall, bottom + DIM_BAND / 2, bottom)}
       {h.chain.map((c) => hDim(c, top - DIM_BAND / 2, top))}
       {v.overall && vDim(v.overall, right + DIM_BAND / 2, right)}
@@ -426,16 +470,16 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
   const fit = useMemo(() => fitPlaced(trioDrawings(parts, bandTypes, fingerSetOf), placedLines), [parts, bandTypes, placedLines, fingerSetOf]);
   const lay = fit.lay;
   const notes: string[] = [];
-  const draw = (x: typeof front, at: Placement, placedH?: Packed, placedV?: Packed, pastBelow?: number, pastRight?: number) => {
+  const draw = (x: typeof front, at: Placement, placed: ViewFit) => {
     const h = fitChain(x.dims.horizontal, lay.scale);
     const v = fitChain(x.dims.vertical, lay.scale);
     for (const n of [h.note, v.note]) if (n) notes.push(`${x.view.title}: ${n}`);
     return <Elevation key={x.view.title} d={x.d} at={at} scale={lay.scale} view={x.view} lines={lines && lines.length > 0 ? lines : undefined}
       h={{ overall: x.dims.horizontal.overall, chain: h.chain }}
       v={{ overall: x.dims.vertical.overall, chain: v.chain }}
-      placedH={placedH} placedV={placedV} pastBelow={pastBelow} pastRight={pastRight} />;
+      placed={placed} />;
   };
-  const drawn = [draw(top, lay.top), draw(front, lay.front, fit.frontH, fit.frontV, fit.past.frontBelow, fit.past.frontRight), draw(side, lay.side, fit.sideH, undefined, fit.past.sideBelow)];
+  const drawn = [draw(top, lay.top, fit.top), draw(front, lay.front, fit.front), draw(side, lay.side, fit.side)];
   const marked = section ? (markedView(section) === 'top' ? { x: top, at: lay.top } : { x: front, at: lay.front }) : null;
   const line = section && marked ? cuttingLine(section, marked.x.view, marked.x.d) : null;
   // Each paired box-joint end's corner (joint callouts spec, Amended 2026-11-29, JC-1), off the TRIO'S OWN parts, so a definition
@@ -469,6 +513,7 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
   if (keys.notShown.length > 0) notes.push(`Not shown in these views: ${keys.notShown.join('; ')}.`);
   if (keys.unkeyed.length > 0) notes.push(`Not lettered (no room): ${keys.unkeyed.join(', ')}.`);
   notes.push(...fit.notes);
+  if (placedLines && placedLines.skew.length > 0) notes.push(skewNote(placedLines.skew));
   if (placedLines && placedLines.detached > 0) notes.push(detachedNote(placedLines.detached));
   return (
     <figure className="plans-figure-wrap">

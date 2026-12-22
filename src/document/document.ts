@@ -580,8 +580,11 @@ export type { Section, SectionAxis } from './section';
  * malformed one DROPS THE TENON, as a pin group). No step. Harm a v86 build would do: its `validateTenons` rebuilds a tenon key by
  * key and drops both, so a fitted rung's shoulders turn square and run into its legs, and the next autosave erases the cut. So a
  * v87 file must be refused by a v86 build.
+ * v88 (fu 615, 617, placed dimensions 2 spec P1): a placed dimension's `view`, and its `axis: 'aligned'`. No step; a `view` that is not
+ * one is dropped, the dimension kept. Harm a v87 build would do: its `validateDimensions` DROPS an aligned dimension for its unknown axis
+ * and rebuilds the rest without `view`, both silently, and the next autosave erases them. So a v88 file must be refused by a v87 build.
  */
-export const CURRENT_VERSION = 87;
+export const CURRENT_VERSION = 88;
 
 export class DocumentError extends Error {
   /**
@@ -1855,11 +1858,13 @@ export function validateDimensions(raw: unknown): PlacedDimension[] {
     if (typeof item !== 'object' || item === null) continue;
     const e = item as Record<string, unknown>;
     if (typeof e.id !== 'string') continue;
-    if (e.axis !== 'x' && e.axis !== 'y' && e.axis !== 'z') continue;
+    if (e.axis !== 'x' && e.axis !== 'y' && e.axis !== 'z' && e.axis !== 'aligned') continue;
     const a = validAnchor(e.a);
     const b = validAnchor(e.b);
     if (!a || !b) continue;
-    out.push({ id: takeId(e.id, seen), a, b, axis: e.axis });
+    // A `view` that is not one drops the KEY alone (schema 88): the dimension prints in its default view.
+    const view = e.view === 'front' || e.view === 'side' || e.view === 'top' ? { view: e.view } as const : {};
+    out.push({ id: takeId(e.id, seen), a, b, axis: e.axis, ...view });
   }
   return out;
 }

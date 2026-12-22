@@ -1946,6 +1946,8 @@ select.input { cursor: pointer; }
 .dim-label-hover { background: var(--dim-placed); color: var(--on-accent); }
 .dim-label-live { color: var(--dim-live); border-color: var(--dim-live); }
 .dimension-span, .dimension-state { color: var(--ink-faint); }
+/* The view a selected dimension prints in (fu 615). */
+.dimension-view { flex: none; width: auto; }
 /* Align's target (fu 534): the note under the head, and the select kept to the panel's width. */
 .align-section > .align-anchor { display: block; margin: 2px 0 6px; }
 .align-head select { min-width: 0; max-width: 60%; }

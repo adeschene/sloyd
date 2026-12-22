@@ -11,7 +11,7 @@ const W0 = { across: 'width', from: 'min' } as const;
 const L1 = { across: 'length', from: 'max' } as const;
 
 describe('loading schema 19 (edge banding spec §2.3)', () => {
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(87));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(88));
   it('a v18 file loads with the built-in band type and no bands', () => {
     const d = migrateDocument({ ...raw({ boards: [part()] }), version: 18, bandTypes: undefined });
     expect(d.bandTypes).toEqual([BUILT_IN_BAND]);

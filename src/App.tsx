@@ -859,7 +859,7 @@ export default function App() {
       // the condition, so Ctrl+D (the browser's bookmark) falls through untouched, as does D with no anchor and hover.
       // The key is NOT in the type-anywhere capture (`canBeginLength`: digits, '.' and '-' only).
       // `keepTapeDimension` is the ONE action, shared with TapeReadout's focused-box twin.
-      if ((e.key === 'd' || e.key === 'D') && !e.ctrlKey && !e.metaKey && !e.altKey && keepTapeDimension()) {
+      if ((e.key === 'd' || e.key === 'D') && !e.ctrlKey && !e.metaKey && !e.altKey && keepTapeDimension(e.shiftKey)) {
         e.preventDefault();
         return;
       }

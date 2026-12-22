@@ -35,6 +35,7 @@ export function placedDimsDrawn(doc: SloydDocument, hiddenIds: readonly string[]
     const a = resolveAnchor(parts, d.a);
     const b = resolveAnchor(parts, d.b);
     if (value === null || !a || !b) continue;
+    if (d.axis === 'aligned') { out.push(alignedDim(d.id, a, b, value)); continue; }
     const i = d.axis === 'x' ? 0 : d.axis === 'y' ? 1 : 2;
     const a2: P = [a[0], a[1], a[2]];
     a2[i] = b[i];
@@ -55,6 +56,15 @@ export function placedDimsDrawn(doc: SloydDocument, hiddenIds: readonly string[]
     });
   }
   return out;
+}
+
+/** An aligned dimension (fu 617): the segment from point to point, no leg, its ticks square to it (level, or along X on an upright one). */
+function alignedDim(id: string, a: P, b: P, value: number): DrawnDim {
+  const [dx, dz] = [b[0] - a[0], b[2] - a[2]];
+  const flat = Math.hypot(dx, dz);
+  const across: P = flat > DIM_EPS ? [dz / flat, 0, -dx / flat] : [1, 0, 0];
+  const tick = (p: P): [P, P] => [-1, 1].map((k) => p.map((c, i) => c + (k * across[i]! * TICK) / 2) as P) as [P, P];
+  return { id, seg: [a, b], legPts: [b, b], value, ticks: [tick(a), tick(b)], mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], leg: false };
 }
 
 /** Screen pixels: how near a dimension's line a click must come (fu 618). Less than a guide's: a dimension often runs along a part's edge,

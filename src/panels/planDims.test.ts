@@ -33,7 +33,7 @@ describe('fitChain', () => {
 
 describe('packPlaced (placed-dimensions spec §6.2, as amended)', () => {
   const SCALE = 10;
-  const line = (id: string, from: number, to: number, label = 'a'): PlacedLine => ({ id, from, to, a: [from, 0], b: [to, 0], label });
+  const line = (id: string, from: number, to: number, label = 'a'): PlacedLine => ({ id, from, to, a: [from, 0], b: [to, 0], label, axis: 'x' });
   const rows = (lines: PlacedLine[]) => Object.fromEntries(packPlaced(lines, SCALE).packed.map((p) => [p.line.id, p.row]));
 
   it('two disjoint spans share row 0', () => {
@@ -217,11 +217,11 @@ describe('packPlaced (placed-dimensions spec §6.2, as amended)', () => {
 });
 
 describe('noRoomNote (Amended ruling 2)', () => {
-  const l = (label: string): PlacedLine => ({ id: label, from: 0, to: 1, a: [0, 0], b: [1, 0], label });
+  const l = (label: string, axis: PlacedLine['axis']): PlacedLine => ({ id: label, from: 0, to: 1, a: [0, 0], b: [1, 0], label, axis });
   it('names each dropped dimension by axis and its own label', () => {
     expect(noRoomNote('Front', [])).toBeNull();
-    expect(noRoomNote('Side', [{ axis: 'Z', line: l('3') }])).toBe('Side: 1 placed dimension not drawn — no room (Z 3)');
-    expect(noRoomNote('Front', [{ axis: 'X', line: l('24') }, { axis: 'Y', line: l('30') }]))
+    expect(noRoomNote('Side', [l('3', 'z')])).toBe('Side: 1 placed dimension not drawn — no room (Z 3)');
+    expect(noRoomNote('Front', [l('24', 'x'), l('30', 'y')]))
       .toBe('Front: 2 placed dimensions not drawn — no room (X 24, Y 30)');
   });
 });

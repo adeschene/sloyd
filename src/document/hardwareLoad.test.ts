@@ -13,14 +13,14 @@ const types = (list: object[]) => migrateDocument(raw({ hardwareTypes: list })).
 const typesNoJson = (list: object[]) => migrateDocument({ ...raw({}), hardwareTypes: list }).hardwareTypes;
 
 describe('loading schema 20 (hardware spec §2.3)', () => {
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(87));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(88));
 
   it('a v19 document with no hardware fields loads empty everywhere', () => {
     const r = raw({ boards: [part(), users('u1'), users('u2')], shapes: [{ ...createBoard({ id: 's1' }) }], instances: [{ id: 'i1', name: 'A', definition: 'd1', position: [0, 0, 0], rotation: 0 }], definitions: [{ id: 'd1', boards: [part({ id: 'x' })], instances: [] }] });
     for (const o of [r, ...r.boards, ...r.shapes, ...r.definitions]) delete o.hardware;
     delete r.hardwareTypes;
     const d = migrateDocument(r);
-    expect(d.version).toBe(87);
+    expect(d.version).toBe(88);
     expect(d.hardwareTypes).toEqual([]);
     expect(d.hardware).toEqual([]);
     expect(board0(d).hardware).toEqual([]);
@@ -134,7 +134,7 @@ describe('loading schema 36: hardware links to a part\'s own rows (hardware-from
     expect(hw(b).every((u) => u.row === undefined || b.holes.some((r) => r.id === u.row))).toBe(true);
   });
   it('CURRENT_VERSION is 45; a v46 file is refused', () => {
-    expect(CURRENT_VERSION).toBe(87);
+    expect(CURRENT_VERSION).toBe(88);
     expect(() => migrateDocument(v({ version: 88 }))).toThrow(DocumentError);
   });
 });
@@ -162,7 +162,7 @@ describe('per (schema 55, fu 666)', () => {
     expect('per' in hw([{ type: 'h1', count: 2, row: 'r1' }])[0]!).toBe(false));
   it('a v59 file is refused; a fresh document is 58', () => {
     expect(() => migrateDocument(v({ version: 88 }))).toThrow(DocumentError);
-    expect(createDocument('T').version).toBe(87);
+    expect(createDocument('T').version).toBe(88);
   });
 });
 

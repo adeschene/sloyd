@@ -104,7 +104,7 @@ describe('P3: schema 81 and the loader', () => {
   const load = (prices: unknown) =>
     migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('T'), boards: [part('a', 6)], prices }))).prices;
   it('this build writes 81', () => {
-    expect(CURRENT_VERSION).toBe(87);
+    expect(CURRENT_VERSION).toBe(88);
   });
   it('keeps a sized entry beside the unsized one, in order', () => {
     const prices = [{ material: 'walnut', size: at(wide), price: 25 }, { material: 'walnut', price: 12 }, { material: 'walnut', size: at(narrow), price: 9 }];

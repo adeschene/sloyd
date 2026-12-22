@@ -12,6 +12,7 @@ import {
 import { capEditSentence, capFault } from '../document/caps';
 import { sectionAxisIndex, validSection } from '../document/document';
 import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, RectTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
+import type { DimAxis, DimView } from '../document/types';
 import { isMetric, type LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
@@ -89,7 +90,7 @@ import { pruneMaterials, upsertMaterials, materialUses, validateCustomMaterial, 
 import { MAX_ROW } from '../document/row';
 import { clickTarget } from './assemblyPick';
 import { rekeyViews } from '../document/views';
-import { anchorFor, dimensionAxis, dimensionShown, dimensionValue, rekeyDimensions, turnDimensions, DIM_EPS } from '../document/placedDims';
+import { anchorFor, dimensionAxis, dimensionShown, dimensionValue, dimensionViews, printView, rekeyDimensions, turnDimensions, DIM_EPS } from '../document/placedDims';
 
 const HISTORY_LIMIT = 50;
 
@@ -115,16 +116,17 @@ export const TAPE_TYPED_PENDING = 'Clear the typed distance to keep a dimension.
  * The D key (placed-dimensions spec §3): keep the Tape measurement as a placed dimension, or say why not through
  * `setTapeNotice`. The ONE action behind both D handlers — App's window keydown and TapeReadout's focused-input twin
  * (inv 27, 28: the window listener never sees a key typed in the box). False when D does not apply (not the Tape, no
- * anchor or no hover), so the caller lets the key fall through; true when it was handled, kept or refused.
+ * anchor or no hover), so the caller lets the key fall through; true when it was handled, kept or refused. `straight` (Shift+D, fu 617):
+ * the aligned dimension.
  */
-export function keepTapeDimension(): boolean {
+export function keepTapeDimension(straight = false): boolean {
   const { tool, tapeAnchor, tapeHover, tapeAxis, tapeTyped, addDimension, setTapeNotice } = useStore.getState();
   if (tool !== 'tape' || !tapeAnchor || !tapeHover) return false;
   if (tapeTyped.trim() !== '') {
     setTapeNotice(TAPE_TYPED_PENDING);
     return true;
   }
-  const d = dimensionAxis(tapeAnchor.at, tapeHover.at, tapeAxis);
+  const d = dimensionAxis(tapeAnchor.at, tapeHover.at, tapeAxis, straight);
   if ('refusal' in d) setTapeNotice(d.refusal);
   else if (addDimension(tapeAnchor, tapeHover, d.axis)) setTapeNotice(null);
   // A false from addDimension is a refusal the store decided itself (exploded, mid-gesture): the tool is unavailable there, no notice.
@@ -1181,7 +1183,10 @@ interface StoreState {
    * level along `axis` (≤ `DIM_EPS`), or when a board-owned end's part is not in the tree. One undo entry; never touches the held
    * points or the selection.
    */
-  addDimension: (a: SnapPoint, b: SnapPoint, axis: TapeAxis) => boolean;
+  addDimension: (a: SnapPoint, b: SnapPoint, axis: DimAxis) => boolean;
+  /** The sheet view a placed dimension prints in (fu 615): one undo entry, the default view stored as no key; refused as `removeDimension`,
+   *  and a no-op for the view it already prints in or one it cannot. */
+  setDimensionView: (id: string, view: DimView) => void;
   /** Remove a placed dimension: one undo entry; refused while exploded, a no-op for an unknown id. */
   removeDimension: (id: string) => void;
   /** Saved views (spec §3): each is one undo entry, allowed while exploded (inv 47 carve-out), refused mid-gesture. */
@@ -5088,6 +5093,16 @@ export const useStore = create<StoreState>((set, get) => {
       if (!((dimensionValue(parts, dim) ?? 0) > DIM_EPS)) return false;
       edit((doc) => ({ ...doc, dimensions: [...doc.dimensions, dim] }));
       return true;
+    },
+
+    setDimensionView: (id, view) => {
+      if (readOnly() || get().gesturing) return;
+      const d = get().doc.dimensions.find((x) => x.id === id);
+      const views = d ? dimensionViews(worldParts(get().doc), d) : [];
+      if (!d || !views.includes(view) || printView(d, views) === view) return;
+      const { view: _was, ...rest } = d;
+      const next = view === views[0] ? rest : { ...rest, view };
+      edit((doc) => ({ ...doc, dimensions: doc.dimensions.map((x) => (x.id === id ? next : x)) }));
     },
 
     removeDimension: (id) => {

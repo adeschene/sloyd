@@ -12,7 +12,7 @@ describe('schema 34: Dovetail.lip (lipped fronts spec §8)', () => {
     migrateDocument({ ...createDocument('T'), version, boards: [{ ...side, ...(dovetails === undefined ? {} : { dovetails }) }] });
   const dovetailsOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).dovetails;
 
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(87));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(88));
 
   it('a v33 document with through and half-blind dovetails loads as its v33 self: no lip key anywhere', () => {
     for (const set of [[tails, pins], [{ ...tails, lap: 0.25 }, { ...pins, lap: 0.25 }]]) {

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
-import type { DimAnchor } from '../document/types';
-import { dimensionShown, dimensionValue } from '../document/placedDims';
+import type { DimAnchor, DimView } from '../document/types';
+import { dimensionShown, dimensionValue, dimensionViews, printView } from '../document/placedDims';
 import { formatLength } from '../units/length';
 
 /**
@@ -10,8 +10,11 @@ import { formatLength } from '../units/length';
  * `Y 29"`, then what it spans by `flatDocument`'s path names (inv 46; `displayNames` is their one builder) or `a point`
  * for a world-fixed end. A detached row says `(part deleted)`, a row on a hidden part `(hidden)`; both stay deletable.
  * A row's text selects it (fu 618), as the viewport's click does; one that is not drawn cannot be selected.
+ * The selected row also offers the sheet view it prints in (fu 615), when it can print in more than one.
  * Hover sets the store's `hoveredDimension` (view state) so the viewport emphasises it.
  */
+const VIEW_NAME: Record<DimView, string> = { front: 'Front', side: 'Side', top: 'Plan' };
+
 export function DimensionsList() {
   const doc = useStore((s) => s.doc);
   const hiddenIds = useStore((s) => s.hiddenIds);
@@ -19,6 +22,7 @@ export function DimensionsList() {
   const setHovered = useStore((s) => s.setHoveredDimension);
   const selected = useStore((s) => s.selectedDimension);
   const select = useStore((s) => s.selectDimension);
+  const setView = useStore((s) => s.setDimensionView);
   // The selected row in view, as the Guides list does.
   const listRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -37,8 +41,10 @@ export function DimensionsList() {
       const value = dimensionValue(parts, d);
       const shown = dimensionShown(parts, d, hidden);
       const state = value === null ? '(part deleted)' : shown ? '' : '(hidden)';
-      const text = value === null ? d.axis.toUpperCase() : `${d.axis.toUpperCase()} ${formatLength(value, doc.units)}`;
-      return { id: d.id, shown, text, span: `${end(d.a)} to ${end(d.b)}`, state };
+      const along = d.axis === 'aligned' ? 'Straight' : d.axis.toUpperCase();
+      const text = value === null ? along : `${along} ${formatLength(value, doc.units)}`;
+      const views = dimensionViews(parts, d);
+      return { id: d.id, shown, text, views, view: printView(d, views), span: `${end(d.a)} to ${end(d.b)}`, state };
     });
   }, [doc, hiddenIds]);
 
@@ -51,6 +57,11 @@ export function DimensionsList() {
             {r.text} <span className="dimension-span">{r.span}</span>
             {r.state && <span className="dimension-state"> {r.state}</span>}
           </button>
+          {r.id === selected && r.view !== null && r.views.length > 1 && (
+            <select className="input dimension-view" aria-label="View it prints in" title="The Plans view it prints in" value={r.view} onChange={(e) => setView(r.id, e.target.value as DimView)}>
+              {r.views.map((v) => <option key={v} value={v}>{VIEW_NAME[v]}</option>)}
+            </select>
+          )}
           <button className="guide-remove" aria-label={`Delete dimension ${r.text} ${r.span}`} onClick={() => removeDimension(r.id)}>✕</button>
         </li>
       ))}

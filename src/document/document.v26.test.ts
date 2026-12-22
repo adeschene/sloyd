@@ -14,7 +14,7 @@ describe('schema 26: the stored dovetail (dovetails spec §8)', () => {
     migrateDocument({ ...createDocument('T'), version, boards: [{ ...side, ...(dovetails === undefined ? {} : { dovetails }) }] });
   const dovetailsOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).dovetails;
 
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(87));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(88));
 
   it('a v25 document with no dovetails loads exactly as before, with no dovetails key', () => {
     const raw = { ...createDocument('T'), version: 25, boards: [side] };

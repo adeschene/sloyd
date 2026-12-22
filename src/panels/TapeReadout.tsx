@@ -148,7 +148,9 @@ export function TapeReadout() {
         : 'Type a distance, Enter to place';
   // Placed dimensions (spec §3): D would succeed — a hover, nothing typed, and an axis that decides.
   const keepable = hovered !== null && text.trim() === '' && 'axis' in dimensionAxis(anchor.at, hovered.at, axis);
-  const hint = keepable ? `${base} · D keeps it as a dimension` : base;
+  // Points off on two or three axes, none locked (fu 617): only the straight distance can be kept.
+  const straight = !keepable && hovered !== null && text.trim() === '' && 'axis' in dimensionAxis(anchor.at, hovered.at, axis, true);
+  const hint = keepable ? `${base} · D keeps it as a dimension` : straight ? `${base} · Shift+D keeps the straight distance` : base;
 
   // `step` is Shift+Enter: with a distance typed, the anchor MOVES to the offset point (kind 'offset', its `base` the root it
   // started from) instead of a guide point being placed, so 'a line 3 in from that edge' is one gesture (spec §4.1).
@@ -247,7 +249,7 @@ export function TapeReadout() {
             // D is the third key forced here (placed-dimensions spec §3, inv 28): with the box focused and EMPTY (after
             // Shift+Enter, or backspaced) the hint offers D, and App's listener never sees it. The SAME action App calls,
             // so the two cannot disagree; with text in the box D is a character like any other.
-            if ((e.key === 'd' || e.key === 'D') && !e.ctrlKey && !e.metaKey && !e.altKey && text.trim() === '' && keepTapeDimension()) {
+            if ((e.key === 'd' || e.key === 'D') && !e.ctrlKey && !e.metaKey && !e.altKey && text.trim() === '' && keepTapeDimension(e.shiftKey)) {
               e.preventDefault();
               return;
             }

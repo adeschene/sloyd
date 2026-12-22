@@ -195,7 +195,7 @@ describe('dimensionAxis, the D decider (spec §3)', () => {
     expect(dimensionAxis(O, [0, 5, 0], null)).toEqual({ axis: 'y' });
   });
   it('an oblique pair with no lock refuses', () => {
-    expect(dimensionAxis(O, [3, 5, 0], null)).toEqual({ refusal: 'Lock an axis (X, Y or Z) to keep a dimension.' });
+    expect(dimensionAxis(O, [3, 5, 0], null)).toEqual({ refusal: 'Lock an axis (X, Y or Z) to keep a dimension, or press Shift+D to keep the straight distance.' });
   });
   it('an oblique pair with a lock takes the lock', () => {
     expect(dimensionAxis(O, [3, 5, 0], 'x')).toEqual({ axis: 'x' });
@@ -244,29 +244,29 @@ describe('placedDimLines (spec §6.1, §6.2)', () => {
       { id: 'y', axis: 'y', a: at([0, 1, 0]), b: at([0, 4, 0]) },
       { id: 'z', axis: 'z', a: at([0, 0, 1]), b: at([0, 0, 5]) },
     ], IMPERIAL);
-    expect(r.frontH).toEqual([{ id: 'x', from: 2, to: 5, a: [5, 1], b: [2, 1], label: formatLengthBare(3, IMPERIAL) }]);
-    expect(r.frontV).toEqual([{ id: 'y', from: 1, to: 4, a: [0, 1], b: [0, 4], label: formatLengthBare(3, IMPERIAL) }]);
+    expect(r.front.h).toEqual([{ id: 'x', from: 2, to: 5, a: [5, 1], b: [2, 1], label: formatLengthBare(3, IMPERIAL), axis: 'x' }]);
+    expect(r.front.v).toEqual([{ id: 'y', from: 1, to: 4, a: [0, 1], b: [0, 4], label: formatLengthBare(3, IMPERIAL), axis: 'y' }]);
     // Side's right is −Z: z 1 → −1, z 5 → −5.
-    expect(r.sideH).toEqual([{ id: 'z', from: -5, to: -1, a: [-1, 0], b: [-5, 0], label: formatLengthBare(4, IMPERIAL) }]);
+    expect(r.side.h).toEqual([{ id: 'z', from: -5, to: -1, a: [-1, 0], b: [-5, 0], label: formatLengthBare(4, IMPERIAL), axis: 'z' }]);
     expect(r.detached).toBe(0);
   });
 
   it('from < to whichever anchor comes first', () => {
-    const fwd = placedDimLines(parts, [{ id: 'x', axis: 'x', a: at([2, 0, 0]), b: at([5, 0, 0]) }], IMPERIAL).frontH[0]!;
-    const back = placedDimLines(parts, [{ id: 'x', axis: 'x', a: at([5, 0, 0]), b: at([2, 0, 0]) }], IMPERIAL).frontH[0]!;
+    const fwd = placedDimLines(parts, [{ id: 'x', axis: 'x', a: at([2, 0, 0]), b: at([5, 0, 0]) }], IMPERIAL).front.h[0]!;
+    const back = placedDimLines(parts, [{ id: 'x', axis: 'x', a: at([5, 0, 0]), b: at([2, 0, 0]) }], IMPERIAL).front.h[0]!;
     expect([fwd.from, fwd.to]).toEqual([2, 5]);
     expect([back.from, back.to]).toEqual([2, 5]);
   });
 
   it('a part anchor resolves through the part', () => {
     const r = placedDimLines(parts, [{ id: 'x', axis: 'x', a: { part: 'p', frac: { length: 0, width: 0, thickness: 0 } }, b: { part: 'p', frac: { length: 1, width: 0, thickness: 0 } } }], IMPERIAL);
-    expect([r.frontH[0]!.from, r.frontH[0]!.to]).toEqual([1, 31]);
-    expect(r.frontH[0]!.label).toBe('30"');
+    expect([r.front.h[0]!.from, r.front.h[0]!.to]).toEqual([1, 31]);
+    expect(r.front.h[0]!.label).toBe('30"');
   });
 
   it('a metric label is bare mm', () => {
     const r = placedDimLines(parts, [{ id: 'x', axis: 'x', a: at([0, 0, 0]), b: at([10, 0, 0]) }], { display: 'metric-mm', precision: 16 });
-    expect(r.frontH[0]!.label).toBe('254');
+    expect(r.front.h[0]!.label).toBe('254');
   });
 
   it('counts a dimension whose part is gone as detached, and lists it nowhere', () => {
@@ -275,6 +275,6 @@ describe('placedDimLines (spec §6.1, §6.2)', () => {
       { id: 'x', axis: 'x', a: at([0, 0, 0]), b: at([1, 0, 0]) },
     ], IMPERIAL);
     expect(r.detached).toBe(1);
-    expect([...r.frontH, ...r.frontV, ...r.sideH].map((l) => l.id)).toEqual(['x']);
+    expect([...r.front.h, ...r.front.v, ...r.side.h].map((l) => l.id)).toEqual(['x']);
   });
 });

@@ -7,7 +7,7 @@ const load = (guides: unknown[]) => migrateDocument({ ...createDocument('T'), ve
 
 describe('schema 32: oblique lines (construction-lines-2 spec §2.3)', () => {
   it('is the current version (34) and refuses a newer file', () => {
-    expect(CURRENT_VERSION).toBe(87);
+    expect(CURRENT_VERSION).toBe(88);
     expect(() => migrateDocument({ ...createDocument('T'), version: 88 })).toThrow(/newer version of Sloyd/);
   });
 
