@@ -1,7 +1,7 @@
 import type { AngleCut, Board, RectTenon, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
-import { facesOnShoulder, onKeptFace, stockFace, worldTenonOf, type PartFace } from './mortiseFit';
+import { facesOnShoulder, mayReach, onKeptFace, stockFace, worldTenonOf, type PartFace } from './mortiseFit';
 import { addedRectTenonFaults, builtRectTenons, clearZone, rectTenonAt, rectTenonClearHits, rectTenonFaults } from './rectTenons';
 import { endCutOf } from './roundTenons';
 import { growForTenon } from './tenonGrow';
@@ -39,7 +39,7 @@ function targetOf(all: readonly Board[], part: Board, t: RectTenon): (PartFace &
   const room = (t.end === 'max' ? here : part.length - here) - (o ? o.length : 0);
   const found: (PartFace & { at: number })[] = [];
   for (const b of all) {
-    if (b.id === part.id) continue;
+    if (b.id === part.id || !mayReach(b, w.centre, w.into)) continue;
     for (const face of DIMENSION_ORDER) for (const from of ['min', 'max'] as const) {
       const f = stockFace(b, face, from);
       const facing = dot(f.n, w.into);

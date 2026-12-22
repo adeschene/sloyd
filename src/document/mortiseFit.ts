@@ -174,6 +174,15 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
 /** One stock face of another part. */
 export interface PartFace { b: Board; entry: { face: Dimension; from: CutFrom } }
 
+/** Whether `b`'s wood can come near the line through `c` along the unit `into` (or, with none, the point `c`): its box's centre within
+ *  2.5 half diagonals of it. A lean may stretch the box (inv 59: a shear of slopes up to 1 either way, under 1 + √2 times), so this
+ *  only ever passes too much; it spares a part far off its six planes. */
+export function mayReach(b: Board, c: P, into?: P): boolean {
+  const v = sub(world(b, [b.length / 2, b.width / 2, b.thickness / 2]), c);
+  const along = into ? dot(v, into) : 0;
+  return Math.sqrt(Math.max(0, dot(v, v) - along * along)) <= 1.25 * Math.hypot(b.length, b.width, b.thickness) + TOUCH;
+}
+
 /** Whether the world point `q` on `b`'s stock face, and the point `TOUCH` further along `into`, are kept wood (fix round 1, ruling
  *  3): `stockProbe` (cuts, angle cuts, curves and profiles, a rect tenon's waste) with the part's holes and mortises left out — a bore
  *  or an existing mortise in the face is not a cut-away face (`mortiseFaults` judges those; a seated one is DONE). `q`'s face
@@ -193,7 +202,7 @@ export function facesOnShoulder(all: readonly Board[], part: Board, t: RectTenon
   const { w, shoulderN } = worldTenonOf(part, t, t.length);
   const hits: PartFace[] = [];
   for (const b of all) {
-    if (b.id === part.id) continue;
+    if (b.id === part.id || !mayReach(b, w.centre)) continue;
     for (const face of DIMENSION_ORDER) for (const from of ['min', 'max'] as const) {
       const f = stockFace(b, face, from);
       const opposed = Math.hypot(...[0, 1, 2].map((i) => f.n[i]! + shoulderN[i]!)) <= EPS;
