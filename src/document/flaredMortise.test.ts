@@ -3,16 +3,18 @@ import type { Board, Mortise, RectTenon, SloydDocument } from './types';
 import { buildCutList, createBoard, createDocument, flatDocument, migrateDocument, partGeometry } from './document';
 import { apronRefitPlan } from './aprons';
 import { addTenonApron } from './apronTenonsFixture';
-import { mortiseDrawingSegments } from './holeDrawing';
+import { holeDrawingSegments, mortiseDrawingSegments } from './holeDrawing';
 import { looseTenonJoints } from './looseTenons';
 import { mortiseRefitPlan, mortiseToFitPlan } from './mortiseFit';
 import { seatSide, wedgeGrainRisks } from './mortiseJoints';
-import { fromOtherFace, insideMortise, mortiseFaults, mortiseFrame, mortiseRegion, mortisesOf } from './mortises';
+import { fromOtherFace, insideMortise, mortiseFaults, mortiseFrame, mortiseHulls, mortiseRegion, mortisesOf } from './mortises';
 import { mortiseLine, MORTISE_FIT_FLARE_ACROSS, MORTISE_FIT_WEDGED_BLIND } from './rectTenonText';
 import { rectTenonsOf } from './rectTenons';
 import { sectionCaps } from './section';
+import { snapPointsFor } from './snapPoints';
 import { squareStoolDocument } from './stoolFixture';
 import { worldParts } from './tree';
+import { woodVolume } from './weight';
 import { mapWorld } from './treeEdit';
 import { useStore } from '../store/store';
 import { IMPERIAL } from '../units/length';
@@ -104,6 +106,29 @@ describe('a flared mortise\'s shape (M4 to M7)', () => {
     expect(mortiseLine(slab(thr(M)), thr(M), IMPERIAL, [])).toContain('1/4" longer at each end on the far face');
     expect(mortiseLine(slab(M), M, IMPERIAL, [])).toContain('undercut 1/4" at each end at the bottom');
   });
+});
+
+it('a drawbore pin through it is drawn as through a straight one: its cheeks are the same planes', () => {
+  const pin = { pinDiameter: 0.25, pinAt: 0.5, pinFrom: 'min' as const, pinOffset: 0.6 };
+  const { flare: _f, ...straight } = M;
+  const lines = (m: Mortise, toward: number[]) => holeDrawingSegments(slab(m), toward);
+  for (const v of [[0, 0, 1], [0, 1, 0], [1, 1, 1]]) {
+    expect(lines({ ...M, ...pin }, v).length).toBeGreaterThan(0);
+    expect(lines({ ...M, ...pin }, v)).toEqual(lines({ ...straight, ...pin }, v));
+  }
+});
+
+it('a flare that is no number has no hull (it is judged `size`, never by its shape)', () => {
+  expect(mortiseHulls(slab({ ...M, flare: NaN }))).toEqual([]);
+  expect(mortiseHulls(slab(M))).toHaveLength(1);
+});
+
+it('it snaps by its mouth, and a through one by its wider exit too; its weight is as a straight one\'s (mortises are not weighed out)', () => {
+  const ends = (b: Board) => [...new Set(snapPointsFor(b).filter((p) => p.at[2] > 2.5 && p.at[2] < 3.5 && p.kind === 'corner').map((p) => round(p.at)[0]))].sort((a, b) => a! - b!);
+  expect(ends(slab(M))).toEqual([9, 11]);
+  expect(ends(slab(thr(M)))).toEqual([8.75, 9, 11, 11.25]);
+  const { flare: _f, ...straight } = M;
+  expect(woodVolume(slab(M))).toBe(woodVolume(slab(straight)));
 });
 
 describe('a flared mortise drawn (M5)', () => {
@@ -228,6 +253,22 @@ describe('Fit again keeps the flare (M10)', () => {
       expect(mortisesOf(part('P'))).toHaveLength(1);
       expect(seatSide(part('r'), ten(), part('P'), mortisesOf(part('P'))[0]!)).toBe('mouth');
     }
+  });
+  it.each([['unwedged', { wedged: false }], ['lying across', { flat: true }]] as const)('a flare typed on the mortise of a tenon %s stays its own', (_n, o) => {
+    joint(3, o);
+    const m = fit();
+    expect(s().updateMortise('P', m.id, { station: m.station, inset: m.inset, long: m.long, short: m.short, through: true, flare: 0.125 })).toBeNull();
+    poke('r', (b) => ({ ...b, position: [b.position[0], b.position[1] + 1, b.position[2]] }));
+    expect(mortiseRefitPlan(s().doc, 'r', ten().id)).toMatchObject({ replaces: m.id, mortise: { flare: 0.125 } });
+  });
+  it('dropped when the tenon has gone round-edged', () => {
+    joint(3, { wedged: false });
+    const m = fit();
+    s().updateMortise('P', m.id, { station: m.station, inset: m.inset, long: m.long, short: m.short, through: true, flare: 0.125 });
+    poke('r', (b) => ({ ...b, rectTenons: rectTenonsOf(b).map((t) => ({ ...t, ends: 'round' as const })) }));
+    const p = mortiseRefitPlan(s().doc, 'r', ten().id);
+    expect(p).toMatchObject({ mortise: { ends: 'round' } });
+    expect('flare' in (p as { mortise: object }).mortise).toBe(false);
   });
   it('an apron\'s Fit again keeps each leg\'s own', () => {
     let d = addTenonApron(squareStoolDocument(), 'Front right', 'Front left');

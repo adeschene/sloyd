@@ -594,6 +594,10 @@ export type { Section, SectionAxis } from './section';
  * row it asks for on the sheet). No step; one that is malformed drops the KEY alone. Harm a v90 build would do: its `validateDimensions`
  * rebuilds the entry without either, silently, and the next autosave erases a layout set by hand (v88's `view` argument). So a v91 file
  * must be refused by a v90 build.
+ * v92 (fu 750, 753, flared mortises spec M1 to M3): a mortise's `flare`, how much further each long end lies out at its far end. No step; one
+ * that is no length over 0, or beside a step, round ends or a `domino`, DROPS THE ENTRY. Harm a v91 build would do: its `validateMortises`
+ * rebuilds each mortise from the keys it knows, so the flare goes silently and the next autosave erases it. So a v92 file must be refused by
+ * a v91 build.
  */
 export const CURRENT_VERSION = 92;
 

@@ -236,12 +236,15 @@ interface Aim { all: readonly Board[]; part: Board; t: RectTenon; receiver: Boar
   noFlare: string | null }
 
 /** Whether a mortise for `t` may flare (flared mortises spec M2, M9): a wedged tenon, square-edged, with no haunch. */
-export const mayFlare = (t: RectTenon) => t.wedges !== undefined && t.ends !== 'round' && !hasHaunch(t);
+export const mayFlare = (t: RectTenon) => t.wedges !== undefined && takesFlare(t);
+/** Whether a flared mortise can fit `t` at all (M2: never round-ended or stepped). */
+const takesFlare = (t: RectTenon) => t.ends !== 'round' && !hasHaunch(t);
 
-/** The aim with the mortise's `flare` (undefined: straight), or why a wedged tenon that does not run through has no mortise. */
-function withFlare(aim: Aim, flare: number | undefined): Aim | string {
-  const flared = flare !== undefined && mayFlare(aim.t);
-  if (flared && aim.noFlare !== null) return aim.noFlare;
+/** The aim with the mortise's `flare` (undefined: straight), or why a wedged tenon that does not run through has no mortise. A `kept` one (Fit again,
+ *  M10) is the mortise's own: it stays whatever the tenon's wedges do, unless the tenon can no longer take one. */
+function withFlare(aim: Aim, flare: number | undefined, kept = false): Aim | string {
+  const flared = flare !== undefined && (kept ? takesFlare(aim.t) : mayFlare(aim.t));
+  if (flared && !kept && aim.noFlare !== null) return aim.noFlare;
   const refused = aim.blind && (flared ? aim.blind.flared : aim.blind.straight);
   if (refused !== null) return refused;
   return flared ? { ...aim, m: { ...aim.m, flare } } : aim;
@@ -406,7 +409,7 @@ export function mortiseRefitPlan(doc: SloydDocument, boardId: string, tenonId: s
   const old = emptyMortise(doc, straight, straight.m);
   if (!old) return null;
   // The old one's flare is kept unless one is given (M10), on the plan before it is judged: unlike a pin, a flare can fault it.
-  const aim = withFlare(straight, flare ?? old.x.flare);
+  const aim = flare !== undefined ? withFlare(straight, flare) : withFlare(straight, old.x.flare, true);
   if (typeof aim === 'string') return null;
   const cut = enteredFrom(receiver, { ...aim.m, id: old.x.id }, old.x);
   const pinned = t.pinDiameter === undefined ? null : old.x.from === cut.from ? old.x : fromOtherFace(receiver, old.x);

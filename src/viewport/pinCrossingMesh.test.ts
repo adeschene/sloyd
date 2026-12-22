@@ -61,6 +61,12 @@ const MORTISES: [string, Board][] = [
   ['a pair', mortised({ pinSpacing: 1 })],
   ['a staggered pair', mortised({ pinSpacing: 1, pinStagger: 0.25, depth: 1.25 })],
   ['through', mortised({ through: true })],
+  // fu 750, 753: a flared one's long walls are trapezoids; a pin near the bottom, where the slant tells most
+  ['flared', mortised({ flare: 0.25 })],
+  ['flared, pin low and to one end', mortised({ flare: 0.25, pinAt: 0.8, pinOffset: 0.7 })],
+  ['flared, pin low and to the other end', mortised({ flare: 0.25, pinAt: 0.8, pinOffset: -0.7 })],
+  ['flared, through', mortised({ through: true, flare: 0.25 })],
+  ['flared, a pair', mortised({ flare: 0.125, pinSpacing: 1 })],
 ];
 
 /** Mesh (centred on the part; X its length, Y its thickness, Z its width: an unturned flat part) to part-local. */
