@@ -22,7 +22,7 @@ import { mortiseToFitPlan } from './mortiseFit';
 import { mortiseFaultText, rectTenonFaultText } from './rectTenonText';
 import { slidingEndTaken } from './slidingDovetailText';
 import {
-  PF_CONTAINERS, PF_ROOM, PF_SIZES, pfLinked, pfLinkedOutside, pfMeets, pfMirrored, pfMortiseMeets, pfMuntinRoom, pfNotSeated, pfOverlaps, pfOverlapsOwn, pfRail, pfStile, pfTenonShort, pfThin,
+  PF_CONTAINERS, pfBehindLip, pfLinked, pfLip, pfLinkedOutside, pfMeets, pfMirrored, pfMortiseMeets, pfMuntinRoom, pfNotSeated, pfOverlaps, pfOverlapsOwn, pfRail, pfRoom, pfSizes, pfStile, pfTenonShort, pfThin, type PanelHeld,
 } from './panelFrameText';
 import { uniqueName } from './names';
 import { TOUCH } from './checkTolerances';
@@ -32,15 +32,18 @@ import { EPS } from './tolerance';
 /**
  * FRAME AND PANEL in one action (fu 1223, spec `2026-12-22-sloyd-frame-and-panel-design.md`): two stiles, the rails butted between them and any muntins
  * between two rails (muntins spec, fu 1226 (a)) get their grooves, haunched tenons, mortises and panels. All or nothing; everything made is an ordinary feature or an ordinary part, nothing says they belong
- * together. The rules of a mortise in a groove are `mortises.ts`' (`mortiseGroove`, fu 759); each mortise is `mortiseToFitPlan`'s.
+ * together. The panels sit in grooves, or in rabbets with no haunch and the tenons in whole wood (rabbeted frames spec, fu 1226 (c)). The rules of a mortise in a groove are `mortises.ts`' (`mortiseGroove`, fu 759); each mortise is `mortiseToFitPlan`'s.
  */
 
-/** The section's fields: `panel` the panels' thickness (the grooves' width and the tenons' thickness too), `tenon` null for Auto. */
-export interface PanelFrameFields { panel: number; groove: number; tenon: number | null; room: number }
+/** The section's fields: `held` in grooves or in rabbets (rabbeted frames spec, fu 1226 (c)); `panel` the panels' thickness (the grooves' width and those tenons'
+ *  thickness too); `groove` how deep either is cut; `tenon` null for Auto. Rabbets only: `lip` the wood the panel lies against, `other` the face they are not usually on (R3). */
+export interface PanelFrameFields { held: PanelHeld; panel: number; groove: number; tenon: number | null; room: number; lip: number; other: boolean }
 
 const pick = (units: Units, mm: number, inches: number) => (isMetric(units) ? mm / 25.4 : inches);
-export const panelFrameDefaults = (units: Units): PanelFrameFields => ({ panel: pick(units, 6, 0.25), groove: pick(units, 10, 0.375), tenon: null, room: pick(units, 1.5, 1 / 16) });
-/** The wood kept each side of a groove; past Auto's mortise, and Auto's least tenon past the groove; the least tenon width; Auto's longest tenon. */
+export const panelFrameDefaults = (units: Units, held: PanelHeld = 'grooves'): PanelFrameFields => ({
+  held, panel: held === 'grooves' ? pick(units, 6, 0.25) : pick(units, 4, 1 / 8), groove: pick(units, 10, 0.375), tenon: null, room: pick(units, 1.5, 1 / 16), lip: pick(units, 6, 1 / 4), other: false,
+});
+/** The wood kept each side of a groove, in a rabbet's lip, and between a rabbet and a tenon; past Auto's mortise, and Auto's least tenon past the groove; the least tenon width; Auto's longest tenon. */
 const besideGroove = (u: Units) => pick(u, 3, 1 / 8);
 const pastMortise = (u: Units) => pick(u, 6, 1 / 4);
 const leastTenon = (u: Units) => pick(u, 12, 1 / 2);
@@ -105,8 +108,10 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   if (frame === null) return null;
   const { units } = doc;
   const { up, run, through } = frame;
-  if (![f.panel, f.groove, f.tenon ?? 1].every((v) => Number.isFinite(v) && v > 0)) return PF_SIZES;
-  if (!(f.room >= 0 && f.room < f.groove - EPS)) return PF_ROOM;
+  const rabbets = f.held === 'rabbets';
+  if (![f.panel, f.groove, f.tenon ?? 1].every((v) => Number.isFinite(v) && v > 0)) return pfSizes(f.held);
+  if (!(f.room >= 0 && f.room < f.groove - EPS)) return pfRoom(f.held);
+  if (rabbets && !(Number.isFinite(f.lip) && f.lip >= besideGroove(units) - EPS)) return pfLip(besideGroove(units), units);
   const names = displayNames(doc);
   const nameOf = (id: string) => names.get(id) ?? id;
   const world0 = new Map(worldParts(doc).map((b) => [b.id, b]));
@@ -119,33 +124,42 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const span = (b: Board, k: number): [number, number] => [b.position[k]!, b.position[k]! + boardExtents(b)[k]!];
   for (const id of [...frame.rails, ...muntins]) for (const e of ['min', 'max'] as const) if (rectTenonAt(b0(id), e)) return slidingEndTaken(nameOf(id));
 
-  // F3: the grooves' line, the middle of the thickness every part shares.
+  // F3: the grooves' line, the middle of the thickness every part shares; a rabbeted frame's tenons lie there (R6).
   const shared = [Math.max(...members.map((id) => span(b0(id), through)[0])), Math.min(...members.map((id) => span(b0(id), through)[1]))] as const;
-  const line: [number, number] = [(shared[0] + shared[1] - f.panel) / 2, (shared[0] + shared[1] + f.panel) / 2];
+  const thick = rabbets ? floorToGrid((shared[1] - shared[0]) / 3, units) : f.panel;
+  const line: [number, number] = [(shared[0] + shared[1] - thick) / 2, (shared[0] + shared[1] + thick) / 2];
+  // R3, R5: the rabbets on the low side, a flat frame's on top, and where their lip starts; the panels lie against it.
+  const low = (through !== 1) !== f.other;
+  const lipAt = low ? shared[1] - f.lip : shared[0] + f.lip;
+  const panelLine: [number, number] = !rabbets ? line : low ? [lipAt - f.panel, lipAt] : [lipAt, lipAt + f.panel];
   for (const id of members) {
     const [lo, hi] = span(b0(id), through);
-    if (Math.min(line[0] - lo, hi - line[1]) < besideGroove(units) - EPS) return pfThin(nameOf(id), besideGroove(units), units);
+    if (Math.min(line[0] - lo, hi - line[1]) < besideGroove(units) - EPS) return pfThin(nameOf(id), besideGroove(units), f.held, units);
+    if (rabbets && (low ? lipAt - lo : hi - lipAt) < f.panel - EPS) return pfBehindLip(nameOf(id));
   }
 
   // F5: one tenon length for the frame, Auto by its narrower stile.
-  if (f.tenon !== null && f.tenon <= f.groove + EPS) return pfTenonShort;
+  if (!rabbets && f.tenon !== null && f.tenon <= f.groove + EPS) return pfTenonShort;
   const wide = (id: string) => boardExtents(b0(id))[run]!;
   const narrow = wide(frame.stiles[0]) <= wide(frame.stiles[1]) ? frame.stiles[0] : frame.stiles[1];
   const length = f.tenon ?? Math.min(longestAuto(units), floorToGrid(wide(narrow) - mortiseClearance(units) - pastMortise(units), units));
-  // Auto asks for a tenon that holds: well past the groove's floor.
-  if (f.tenon === null && length < f.groove + pastMortise(units) - EPS) return pfStile(nameOf(narrow));
+  // Auto asks for a tenon that holds: well past the groove's floor; in whole wood (rabbets), as long as the least is wide (R7).
+  const holds = rabbets ? leastTenon(units) : f.groove + pastMortise(units);
+  if (f.tenon === null && length < holds - EPS) return pfStile(nameOf(narrow), f.held);
+  /** How far a tenon lies in from an edge that faces an opening: at the groove's floor, or past the rabbet with wood between (R6). */
+  const inset = rabbets ? f.groove + besideGroove(units) : f.groove;
   /** The outer shoulder of rail `id`'s tenons: a third of what the groove leaves. */
-  const outer = (id: string) => floorToGrid((b0(id).width - f.groove) / 3, units);
+  const outer = (id: string) => floorToGrid((b0(id).width - inset) / 3, units);
   const last = frame.rails.length - 1;
   const inner = (i: number) => i > 0 && i < last;
   for (const [i, id] of frame.rails.entries()) {
-    const w = b0(id).width - f.groove - (inner(i) ? f.groove : outer(id));
-    if (w < leastTenon(units) - EPS) return pfRail(nameOf(id), leastTenon(units), units);
+    const w = b0(id).width - inset - (inner(i) ? inset : outer(id));
+    if (w < leastTenon(units) - EPS) return pfRail(nameOf(id), leastTenon(units), f.held, units);
   }
 
   // N6, N7: the muntins' tenons, between their two grooves, and as long as the rail with the least room for them lets the row have.
-  for (const id of muntins) if (b0(id).width - 2 * f.groove < leastTenon(units) - EPS) return pfRail(nameOf(id), leastTenon(units), units);
-  const gap = (x: string, y: string) => Math.max(span(b0(x), run)[0] - span(b0(y), run)[1], span(b0(y), run)[0] - span(b0(x), run)[1]) + 2 * f.groove; // between two tenons
+  for (const id of muntins) if (b0(id).width - 2 * inset < leastTenon(units) - EPS) return pfRail(nameOf(id), leastTenon(units), f.held, units);
+  const gap = (x: string, y: string) => Math.max(span(b0(x), run)[0] - span(b0(y), run)[1], span(b0(y), run)[0] - span(b0(x), run)[1]) + 2 * inset; // between two tenons
   /** The longest tenon rail `i` has room for, from muntin `id` of row `row`. */
   const roomIn = (i: number, row: number, id: string) => {
     const w = b0(frame.rails[i]!).width;
@@ -154,20 +168,38 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     return Math.min(whole, crowded ? (w - pastMortise(units)) / 2 : Infinity) - mortiseClearance(units);
   };
   const rooms = frame.rows.flatMap((row, k) => row.flatMap((id) => [k, k + 1].map((i) => ({ rail: frame.rails[i]!, room: floorToGrid(roomIn(i, k, id), units) }))));
-  const tight = rooms.find((r) => r.room < f.groove + pastMortise(units) - EPS);
-  if (tight) return pfMuntinRoom(nameOf(tight.rail));
+  const tight = rooms.find((r) => r.room < holds - EPS);
+  if (tight) return pfMuntinRoom(nameOf(tight.rail), f.held);
   const short = Math.min(length, ...rooms.map((r) => r.room));
 
   // The plan, in the document's own numbers, before anything is changed.
-  const groove = (id: string, axis: number, side: -1 | 1, stops: [number, number]): { id: string; cut: Omit<Cut, 'id'> } => {
+  const cutIn = (id: string, axis: number, side: -1 | 1, stops: [number, number], offset: number, width: number): { id: string; cut: Omit<Cut, 'id'> } => {
     const b = b0(id);
-    const [offset] = spanFromWorldOffset(b, through, [line[0] - b.position[through]!, line[1] - b.position[through]!]);
-    const low = endFacing(b, axisDimensions(b).indexOf('length'), -1);
+    const first = endFacing(b, axisDimensions(b).indexOf('length'), -1);
     return { id, cut: {
-      face: axisDimensions(b)[axis]!, from: endFacing(b, axis, side), across: 'length', offset, width: f.panel, depth: f.groove,
-      stopMin: low === 'min' ? stops[0] : stops[1], stopMax: low === 'min' ? stops[1] : stops[0],
+      face: axisDimensions(b)[axis]!, from: endFacing(b, axis, side), across: 'length', offset, width, depth: f.groove,
+      stopMin: first === 'min' ? stops[0] : stops[1], stopMax: first === 'min' ? stops[1] : stops[0],
     } };
   };
+  const groove = (id: string, axis: number, side: -1 | 1, stops: [number, number]) => {
+    const b = b0(id);
+    return cutIn(id, axis, side, stops, spanFromWorldOffset(b, through, [line[0] - b.position[through]!, line[1] - b.position[through]!])[0], f.panel);
+  };
+  /** R4: member `id`'s rabbet along an opening that, widened by the rabbet's depth, runs over `over` on the member's length; from the lip out through the
+   *  member's own face, flush with it exactly. */
+  const rabbet = (id: string, axis: number, side: -1 | 1, over: readonly [number, number]) => {
+    const b = b0(id);
+    const [lo, hi] = span(b, axisDimensions(b).indexOf('length'));
+    const stop = (v: number) => (v <= TOUCH ? 0 : v);
+    const [zl, zh] = span(b, through);
+    const width = low ? lipAt - zl : zh - lipAt;
+    const flush = endFacing(b, through, low ? -1 : 1) === 'min';
+    return cutIn(id, axis, side, [stop(over[0] - lo), stop(hi - over[1])], flush ? 0 : boardExtents(b)[through]! - width, width);
+  };
+  /** Each opening by its four neighbours, from the bottom up and along the rails (N8). */
+  const openings = frame.rows.flatMap((row, i) => [...row, frame.stiles[1]].map((right, c) => ({ left: c === 0 ? frame.stiles[0] : row[c - 1]!, right, lower: frame.rails[i]!, upper: frame.rails[i + 1]! })));
+  const across0 = (o: (typeof openings)[number], by: number) => [span(b0(o.left), run)[1] - by, span(b0(o.right), run)[0] + by] as [number, number];
+  const rise0 = (o: (typeof openings)[number], by: number) => [span(b0(o.lower), up)[1] - by, span(b0(o.upper), up)[0] + by] as [number, number];
   /** How far stile `s` runs on past the frame's outer rail on world side `side`, 0 when flush (F6). */
   const past = (s: string, side: -1 | 1) => {
     const rail = span(b0(frame.rails[side === -1 ? 0 : last]!), up);
@@ -176,20 +208,23 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     return gap <= TOUCH ? 0 : gap;
   };
   const stop = (s: string, side: -1 | 1) => { const p = past(s, side); return p === 0 ? 0 : p + outer(frame.rails[side === -1 ? 0 : last]!); };
-  const grooves = [
+  const grooves = rabbets ? openings.flatMap((o) => {
+    const [x, y] = [across0(o, f.groove), rise0(o, f.groove)];
+    return [rabbet(o.left, run, 1, y), rabbet(o.right, run, -1, y), rabbet(o.lower, up, 1, x), rabbet(o.upper, up, -1, x)];
+  }) : [
     ...frame.stiles.map((s, i) => groove(s, run, i === 0 ? 1 : -1, [stop(s, -1), stop(s, 1)])),
     ...frame.rails.flatMap((r, i) => [...(i > 0 ? [groove(r, up, -1, [0, 0])] : []), ...(i < last ? [groove(r, up, 1, [0, 0])] : [])]),
     ...muntins.flatMap((m) => [groove(m, run, -1, [0, 0]), groove(m, run, 1, [0, 0])]),
   ];
-  const across = (b: Board) => ({ thickness: f.panel, thicknessFrom: 'min' as const, thicknessInset: spanFromWorldOffset(b, through, [line[0] - b.position[through]!, line[1] - b.position[through]!])[0] });
+  const across = (b: Board) => ({ thickness: thick, thicknessFrom: 'min' as const, thicknessInset: spanFromWorldOffset(b, through, [line[0] - b.position[through]!, line[1] - b.position[through]!])[0] });
   /** Every tenon: its part, the part it goes into and itself. */
   const railTenons = frame.rails.flatMap((r, i) => frame.stiles.map((s, k) => {
     const b = b0(r);
     const toward: -1 | 1 = i === 0 ? 1 : -1; // the opening's side of an outer rail
-    const haunched = !inner(i) && past(s, toward === 1 ? -1 : 1) === 0;
+    const haunched = !rabbets && !inner(i) && past(s, toward === 1 ? -1 : 1) === 0;
     const t: Omit<RectTenon, 'id'> = {
-      end: endFacing(b, run, k === 0 ? -1 : 1), length, width: b.width - f.groove - (inner(i) ? f.groove : outer(r)),
-      widthFrom: inner(i) ? 'min' : endFacing(b, up, toward), widthInset: f.groove,
+      end: endFacing(b, run, k === 0 ? -1 : 1), length, width: b.width - inset - (inner(i) ? inset : outer(r)),
+      widthFrom: inner(i) ? 'min' : endFacing(b, up, toward), widthInset: inset,
       ...across(b),
       ...(haunched ? { haunchFrom: endFacing(b, up, toward === 1 ? -1 : 1), haunchInset: 0, haunchLength: f.groove } : {}),
     };
@@ -197,7 +232,7 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   }));
   const tenons = [...railTenons, ...frame.rows.flatMap((row, k) => row.flatMap((m) => ([-1, 1] as const).map((side) => {
     const b = b0(m);
-    const t: Omit<RectTenon, 'id'> = { end: endFacing(b, up, side), length: short, width: b.width - 2 * f.groove, widthFrom: 'min', widthInset: f.groove, ...across(b) };
+    const t: Omit<RectTenon, 'id'> = { end: endFacing(b, up, side), length: short, width: b.width - 2 * inset, widthFrom: 'min', widthInset: inset, ...across(b) };
     return { part: m, into: frame.rails[side === -1 ? k : k + 1]!, t };
   })))];
 
@@ -205,8 +240,11 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const part = (id: string) => worldParts(out).find((b) => b.id === id)!;
   const had = new Map(members.map((id) => [id, new Set(b0(id).cuts.map((c) => c.id))]));
   const kept = new Map<string, number>(); // grooves the user cut already, the very ones planned
+  const linkedTo = (x: string) => pfLinked(members.filter((id) => id === x || (b0(id).shape !== undefined && b0(id).shape === b0(x).shape)).map(nameOf));
   for (const g of grooves) {
     const b = part(g.id);
+    // A cut that came through a link and is none of this part's own.
+    if (b.cuts.some((c) => !had.get(g.id)!.has(c.id) && !grooves.some((x) => x.id === g.id && sameGroove(c, x.cut)))) return linkedTo(g.id);
     const same = b.cuts.find((c) => sameGroove(c, g.cut));
     if (same) { if (had.get(g.id)!.has(same.id)) kept.set(g.id, (kept.get(g.id) ?? 0) + 1); continue; }
     const added: Cut = { id: mint(), ...g.cut };
@@ -214,13 +252,12 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     if (dovetailCutRefusal(next, added) !== null) return dovetailMoveClear(nameOf(g.id));
     if (fingerCutInZone(b, added)) return boxMoveClear(nameOf(g.id));
     if (featuresMeeting(b, reachedRegion(next, added), 'min', null).some((x) => x !== 'band') || builtTenons(next).length < builtTenons(b).length
-      || (['min', 'max'] as const).some((e) => addedRectTenonFaults(b, next, e).length > 0)) return pfMeets(nameOf(g.id));
+      || (['min', 'max'] as const).some((e) => addedRectTenonFaults(b, next, e).length > 0)) return pfMeets(nameOf(g.id), f.held);
     out = mapWorld(out, (w) => w.map((x) => (x.id === g.id ? { ...x, cuts: [...x.cuts, added] } : x)));
   }
   // F10: each member holds the cuts it held and the grooves planned for it, no more: a linked copy grooved otherwise gives it something else.
   const now = new Map(worldParts(out).map((b) => [b.id, b]));
   const amiss = members.find((id) => now.get(id)!.cuts.length !== b0(id).cuts.length + grooves.filter((g) => g.id === id).length - (kept.get(id) ?? 0));
-  const linkedTo = (x: string) => pfLinked(members.filter((id) => id === x || (b0(id).shape !== undefined && b0(id).shape === b0(x).shape)).map(nameOf));
   if (amiss !== undefined) return linkedTo(amiss);
 
   for (const { part: rail, t } of tenons) {
@@ -279,10 +316,9 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const panels = new Set<string>();
   const reach = f.groove - f.room;
   const long = run === 1 ? run : up;
-  for (const [i, row] of frame.rows.entries()) for (const [c, right] of [...row, frame.stiles[1]].entries()) {
-    const side: [number, number] = [span(b0(c === 0 ? frame.stiles[0] : row[c - 1]!), run)[1] - reach, span(b0(right), run)[0] + reach];
-    const rise: [number, number] = [span(b0(frame.rails[i]!), up)[1] - reach, span(b0(frame.rails[i + 1]!), up)[0] + reach];
-    const box = [0, 1, 2].map((k) => (k === up ? rise : k === run ? side : line));
+  for (const o of openings) {
+    const [side, rise] = [across0(o, reach), rise0(o, reach)];
+    const box = [0, 1, 2].map((k) => (k === up ? rise : k === run ? side : panelLine));
     const wide2 = long === up ? run : up;
     const dims = { length: box[long]![1]! - box[long]![0]!, width: box[wide2]![1]! - box[wide2]![0]!, thickness: f.panel };
     const home = containerAt(out, container)!;
