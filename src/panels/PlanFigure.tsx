@@ -198,8 +198,8 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
 type Held = Required<TrioRows>;
 const HELD_KEYS: readonly (keyof Held)[] = ['frontBelow', 'frontRight', 'sideBelow', 'overGap', 'overRight', 'overTop'];
 
-/** The circle a running line is measured from (fu 623), in SVG units. */
-const DATUM_R = 3.5;
+/** The circle a running line is measured from (fu 623), in SVG units: inside EXT_GAP·√2, the nearest a label's corner comes. */
+const DATUM_R = 5;
 
 /** The leader's end dot, in SVG units. */
 const DOT_R = 2.5;
