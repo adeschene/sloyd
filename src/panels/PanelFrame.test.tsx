@@ -7,6 +7,8 @@ import { worldParts } from '../document/tree';
 import { mortiseJointsOf } from '../document/mortiseJoints';
 import { panelFrameDefaults } from '../document/panelFrames';
 import type { Board } from '../document/types';
+import { FRAME, frameParts } from '../document/splineFixtures';
+import { applySplines, splinePlan } from '../document/splines';
 
 /** The Frame and panel section and the store's action (fu 1223). */
 const S = { width: 2.5, thickness: 0.75 };
@@ -55,6 +57,19 @@ describe('Frame and panel', () => {
     expect(button()).toBeNull();
     rerender(<PanelFrame ids={IDS} />);
     expect((button() as HTMLButtonElement).disabled).toBe(false);
+  });
+  it('the note is for the parts framed: another selection has its own form, or nothing', () => {
+    const second = parts().map((b) => ({ ...b, id: `${b.id}2`, name: `${b.name} 2`, position: [b.position[0] + 30, b.position[1], 0] as [number, number, number] }));
+    useStore.setState({ doc: { ...createDocument('Doors'), boards: [...parts(), ...second] } });
+    const { rerender } = render(<PanelFrame ids={IDS} />);
+    fireEvent.click(button()!);
+    expect(screen.getByText(/^Framed 1 panel/)).toBeTruthy();
+    rerender(<PanelFrame ids={second.map((b) => b.id)} />);
+    expect([button() !== null, screen.queryByText(/^Framed 1 panel/)]).toEqual([true, null]);
+    rerender(<PanelFrame ids={['l', 'r', 't', 'b2']} />);
+    expect([button(), screen.queryByText(/^Framed 1 panel/)]).toEqual([null, null]);
+    rerender(<PanelFrame ids={[...IDS].reverse()} />);
+    expect(screen.getByText(/^Framed 1 panel/)).toBeTruthy();
   });
   it('three rails: two panels, said so', () => {
     useStore.setState({ doc: { ...createDocument('Door'), boards: [...parts(), createBoard({ id: 'm', name: 'Middle rail', ...S, length: 12, posture: 'on-edge', position: [2.5, 11, 0] })] } });
@@ -121,6 +136,28 @@ describe('Frame and panel', () => {
     const p = worldParts(s().doc).find((b) => b.name === 'Panel')!;
     expect([p.thickness, p.position[2], p.angleCuts.length]).toEqual([0.625, -0.125, 4]);
     expect(s().past).toHaveLength(1);
+  });
+  it('a mitered frame: no joints or tenons to choose, said so; a stopped spline in the way refuses and nothing changes', () => {
+    const plain = { ...createDocument('Frame'), boards: frameParts() };
+    useStore.setState({ doc: plain, selectedIds: FRAME });
+    const { unmount } = render(<PanelFrame ids={FRAME} />);
+    expect(screen.getByText('Mitered frame, 1 opening')).toBeTruthy();
+    expect([screen.queryByLabelText('Joints'), screen.queryByLabelText('Tenon length')]).toEqual([null, null]);
+    expect(screen.getByLabelText('Panels')).toBeTruthy();
+    fireEvent.click(button()!);
+    expect(screen.getByText('Framed 1 panel: grooves 3/8" deep.')).toBeTruthy();
+    expect(button()).toBeNull();
+    act(() => { s().undo(); });
+    expect(button()).toBeTruthy(); // its miters make it a frame still
+    unmount();
+    const p = splinePlan(plain, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
+    if (typeof p === 'string') throw new Error(p);
+    const splined = applySplines(plain, p);
+    useStore.setState({ doc: splined, selectedIds: FRAME, past: [] });
+    render(<PanelFrame ids={FRAME} />);
+    fireEvent.click(button()!);
+    expect(screen.getByRole('alert').textContent).toMatch(/^This would run into Left's spline slot/);
+    expect(s().doc).toBe(splined);
   });
   it('stub tenons: with grooves only, no Tenon length to type, and said', () => {
     render(<PanelFrame ids={IDS} />);
