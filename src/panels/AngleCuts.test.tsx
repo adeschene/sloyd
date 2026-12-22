@@ -95,6 +95,7 @@ describe('the Angles section', () => {
     expect(screen.getByText('Compound miter at the length max end: 12.0° across the width, 8.0° across the thickness, long corner at the width min side and the thickness min side (saw: miter 12.0°, blade tilt 7.8°)')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Remove angle cut \(Compound miter/ })).toHaveLength(2);
     for (const label of ['End', 'Across', 'Long point', 'Angle', 'Long side of the tilt']) expect(screen.getAllByLabelText(label), label).toHaveLength(2);
+    expect(screen.getAllByText('The long corner stands 1/16" in from the end.')).toHaveLength(2); // Level the ends rounds the length up
   });
   it('a taper past its thinned face may move to a face it overruns by less, never by more (fu 296)', async () => {
     const user = userEvent.setup();
@@ -503,10 +504,7 @@ describe('a miter\'s tilt (typed compound miters, fu 470)', () => {
     await user.selectOptions(screen.getByLabelText('End'), 'max');
     await user.selectOptions(screen.getByLabelText('Long point'), 'min');
     await typed(user, 'Tilt across the thickness', '0');
-    const back = cuts()[0]!;
-    expect({ ...back, points: [] }).toEqual({ ...plain, points: [] });
-    expect(back.points[0]).toEqual([0, 0]);
-    expect(back.points[1]![1]).toBeCloseTo(plain.points[1]![1], 12);
+    expect(cuts()[0]).toEqual(plain); // exactly: cut list rows match to the last bit (inv 18)
   });
   it('the two slopes together never pass the length, and a tilt stops at 45°', async () => {
     const user = userEvent.setup();
@@ -529,12 +527,14 @@ describe('a miter\'s tilt (typed compound miters, fu 470)', () => {
     await miter(user);
     await typed(user, 'Tilt across the thickness', '45');
     act(() => useStore.getState().updateBoard('leg', { thickness: 0.5 }));
-    expect(screen.getByText('The long corner stands 1/4" in from the end at this size.')).toBeInTheDocument();
+    expect(screen.getByText('The long corner stands 1/4" in from the end.')).toBeInTheDocument();
     act(() => useStore.getState().updateBoard('leg', { thickness: 1.5 }));
-    expect(screen.getByText('The cut starts 1/4" past the long corner at this size, which leaves a flat there.')).toBeInTheDocument();
+    expect(screen.getByText('The cut starts 1/4" past the long corner, which leaves a flat there.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cut to the long corner' }));
-    expect(screen.queryByText(/long corner at this size/)).toBeNull();
+    expect(screen.queryByText(/past the long corner/)).toBeNull();
     expect(cuts()[0]!.points[0]![1]).toBeCloseTo(0.75, 12);
+    act(() => useStore.getState().updateBoard('leg', { thickness: 1.52 })); // 0.01" off: nothing a bench can see
+    expect(screen.queryByRole('button', { name: 'Cut to the long corner' })).toBeNull();
   });
   it('a leaning part\'s plain miter offers no tilt', () => {
     open(leg({ posture: 'upright', lean: { x: 0.1, z: 0, face: 'width' }, angleCuts: [{ id: 'm', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [2, 1]] }] }));

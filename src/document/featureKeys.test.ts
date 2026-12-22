@@ -83,7 +83,7 @@ describe('partFeatures: key lines (spec §3)', () => {
   });
   it('a compound miter keys both angles, so it never shares a plain miter\'s letter (square-set legs §4)', () => {
     const fr = squareStoolLegs()[0]!;
-    expect(texts(fr)).toEqual(['Compound miter 12.0° × 8.0°', 'Compound miter 12.0° × 8.0°']);
+    expect(texts(fr)).toEqual(['Compound miter 12.0° × 8.0° (saw 12.0°, blade 7.8°)', 'Compound miter 12.0° × 8.0° (saw 12.0°, blade 7.8°)']);
     const plain = { ...fr, angleCuts: fr.angleCuts.map(({ across: _a, ...c }) => c) };
     expect(texts(plain)).toEqual(['Miter 12.0°', 'Miter 12.0°']);
   });
@@ -439,7 +439,7 @@ describe('joint key lines (joint callouts spec §3, §4, §6)', () => {
     expect(partFeatures(side, IMPERIAL)).toEqual([]);
     const apron = { ...createBoard({ id: 'a', name: 'Apron', length: 30, width: 5, thickness: 0.75 }), curves: [ARCH] };
     expect(partFeatures(apron, IMPERIAL)).toEqual([{ key: 'a:curve:c1', tags: ['a:curve:c1'], part: 'a', text: 'Arch, 24" span, 1-1/2" rise (radius 48-3/4")', trueAxis: [0, 1, 0], trueNormal: null }]);
-    expect(shape(squareStoolLegs()[0]!)).toEqual([['angle', 'Compound miter 12.0° × 8.0°', 1], ['angle', 'Compound miter 12.0° × 8.0°', 1]]);
+    expect(shape(squareStoolLegs()[0]!)).toEqual([['angle', 'Compound miter 12.0° × 8.0° (saw 12.0°, blade 7.8°)', 1], ['angle', 'Compound miter 12.0° × 8.0° (saw 12.0°, blade 7.8°)', 1]]);
   });
 });
 

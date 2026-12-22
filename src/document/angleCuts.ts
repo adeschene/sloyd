@@ -372,12 +372,19 @@ export function compoundCut(f: CompoundFields, board: Pick<Board, Dimension>): O
   return { ...plain, points: [[0, centre], [run, centre + run * f.ratio]], across: { rise: f.tilt, from: f.tiltLong } };
 }
 
+/** The slope a typed angle stores, read back off a line that starts at an offset: the subtraction leaves a last-bit error, and cut
+ *  list rows match exactly (inv 18), so a slope within 1e-12 of a whole micro-degree's IS that angle's. Any other is itself. */
+function typedRatio(read: number): number {
+  const typed = miterRatio(Math.round(miterDegrees(read) * 1e6) / 1e6);
+  return Math.abs(typed - read) <= 1e-12 * Math.max(1, read) ? typed : read;
+}
+
 /** The shop numbers of a stored compound miter (`compoundCut` its inverse); null for any other cut, and for one level along
  *  `along` (one saw angle: `acrossOnly`), which these fields would name by the wrong dimension. */
 export function compoundFields(c: AngleCut, board: Pick<Board, Dimension>): CompoundFields | null {
   if (c.kind !== 'miter' || c.face !== 'length' || c.along === 'length' || !c.across) return null;
   const [[s1, q1], [s2, q2]] = c.points;
-  const ratio = Math.abs(q2 - q1) / Math.abs(s2 - s1);
+  const ratio = typedRatio(Math.abs(q2 - q1) / Math.abs(s2 - s1));
   if (!(ratio > 1e-9)) return null;
   const long = compoundLongCorner(c, board)!;
   const s = long.along === c.alongFrom ? 0 : board[c.along];

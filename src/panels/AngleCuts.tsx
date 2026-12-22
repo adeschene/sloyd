@@ -81,6 +81,7 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
       setError(null);
       return updateAngleCut(board.id, cut.id, made) ?? undefined; // a joint refusal (spec §4.2)
     };
+    const cornerOff = longCornerOff(m.setIn, units);
     const pickM = (patch: Partial<CompoundFields>) => { const r = setM(patch); if (r) setError(r); };
     // What each slope may still take of the length, the other's kept. The tilt's own bound is the file format's (45°).
     const maxDegrees = miterDegrees(Math.max(0, board.length - m.setIn - m.tilt * board[over]) / board[m.across]);
@@ -126,8 +127,8 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
             </select>
           </div>}
         </div>
-        {m.setIn !== 0 && <>
-          <p className="field-note" role="status">{longCornerOff(m.setIn, units)}</p>
+        {cornerOff && <>
+          <p className="field-note" role="status">{cornerOff}</p>
           <button className="add-cut" onClick={() => pickM({ setIn: 0 })}>{LONG_CORNER_TO_END}</button>
         </>}
         {error && <p className="field-error" role="alert">{error}</p>}

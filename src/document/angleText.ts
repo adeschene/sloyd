@@ -12,13 +12,21 @@ export function angleDegrees(c: Pick<AngleCut, 'points'>): number {
 export const acrossOnly = (c: Pick<AngleCut, 'points' | 'across'>): boolean =>
   c.across !== undefined && Math.abs(c.points[1][1] - c.points[0][1]) <= 1e-9;
 
+/** A compound miter's saw settings (`sawSettings`), whichever dimension its line runs along. */
+export function compoundSaw(c: AngleCut): { miter: number; blade: number } {
+  const [[s1, q1], [s2, q2]] = c.points;
+  const k = (q2 - q1) / (s2 - s1), rise = c.across!.rise;
+  return c.along === 'width' ? sawSettings(k, rise) : sawSettings(rise, k);
+}
+
 /** The miter row's second slope (typed compound miters spec, fu 470), shown on the edge face as the first is on the broad one. */
 export const tiltLabel = (dim: 'width' | 'thickness') => `Tilt across the ${dim}`;
 export const TILT_LONG = 'Long side of the tilt';
-/** A compound end whose long corner a later resize moved off the end. `setIn` > 0: the corner is cut back; < 0: a flat is left there. */
-export const longCornerOff = (setIn: number, units: Units) => (setIn > 0
-  ? `The long corner stands ${formatLength(setIn, units)} in from the end at this size.`
-  : `The cut starts ${formatLength(-setIn, units)} past the long corner at this size, which leaves a flat there.`);
+/** A compound end whose long corner a later resize moved off the end. `setIn` > 0: the corner is cut back; < 0: a flat is left there.
+ *  Null when it would print as nothing (a levelled end is rounded by less than a bench can see). */
+export const longCornerOff = (setIn: number, units: Units): string | null => (formatLength(Math.abs(setIn), units) === formatLength(0, units) ? null : setIn > 0
+  ? `The long corner stands ${formatLength(setIn, units)} in from the end.`
+  : `The cut starts ${formatLength(-setIn, units)} past the long corner, which leaves a flat there.`);
 export const LONG_CORNER_TO_END = 'Cut to the long corner';
 
 const other = (f: 'min' | 'max') => (f === 'min' ? 'max' : 'min');
@@ -63,9 +71,7 @@ export function angleLine(board: Board, c: AngleCut, units: Units): string {
         const through = throughOf(c);
         // Square along, sloped across alone (a diagonal apron's end on a plumb leg, fu 679): one saw angle, so a plain miter's line.
         if (acrossOnly(c)) return `Miter ${miterDegrees(Math.abs(c.across.rise)).toFixed(1)}° across the ${through} at the length ${c.from} end, long point on the ${through} ${lc.through} side`;
-        const [[s1, q1], [s2, q2]] = c.points;
-        const k = (q2 - q1) / (s2 - s1), rise = c.across.rise;
-        const saw = c.along === 'width' ? sawSettings(k, rise) : sawSettings(rise, k);
+        const saw = compoundSaw(c);
         return `Compound miter at the length ${c.from} end: ${deg} across the ${c.along}, ${miterDegrees(Math.abs(c.across.rise)).toFixed(1)}° across the ${through}, long corner at the ${c.along} ${lc.along} side and the ${through} ${lc.through} side (saw: miter ${saw.miter.toFixed(1)}°, blade tilt ${saw.blade.toFixed(1)}°)`;
       }
       return `Miter ${deg} across the ${c.along} at the ${c.face} ${c.from} end, long point on the ${c.along} ${miterLongSide(c, board)} side`;

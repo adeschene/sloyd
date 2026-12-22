@@ -9,7 +9,7 @@ import { holeFaults } from './holeFaults';
 import { edgeName, entryInWood, holePitchText, holeSizeText, openEdges, taperWords } from './holeText';
 import { pointHonoured } from './holeFaults';
 import { isTilted } from './holeTilt';
-import { acrossOnly, angleDegrees } from './angleText';
+import { acrossOnly, angleDegrees, compoundSaw } from './angleText';
 import { angleCutRemovesNothing, chamferFields, deepestCorner, depthAt, keptHalfSpace, miterDegrees, taperFields } from './angleCuts';
 import { archFields, bowFields, cornerFields, cutoutFields, freeFields, handholdFields, spanOf } from './curves';
 import { curveFaulted, curveLineEntries, filletWords, segmentWords, profileName, stopKeyWords, stoppedKey, sweptRun } from './curveText';
@@ -103,7 +103,14 @@ function angleText(b: Board, c: AngleCut, units: Units): string {
   const deg = `${angleDegrees(c).toFixed(1)}°`;
   switch (c.kind) {
     // A compound miter (square-set legs §4) keys both angles — along, then across — as the bench line orders them.
-    case 'miter': return c.across && acrossOnly(c) ? `Miter ${miterDegrees(Math.abs(c.across.rise)).toFixed(1)}°` : c.across ? `Compound miter ${deg} × ${miterDegrees(Math.abs(c.across.rise)).toFixed(1)}°` : `Miter ${deg}`;
+    // The slopes are not saw settings (fu 470): the key gives those too, as the bench line does.
+    case 'miter': {
+      if (!c.across) return `Miter ${deg}`;
+      const across = `${miterDegrees(Math.abs(c.across.rise)).toFixed(1)}°`;
+      if (acrossOnly(c)) return `Miter ${across}`;
+      const saw = compoundSaw(c);
+      return `Compound miter ${deg} × ${across} (saw ${saw.miter.toFixed(1)}°, blade ${saw.blade.toFixed(1)}°)`;
+    }
     case 'bevel': return `Bevel ${deg}`;
     case 'chamfer': {
       const cf = chamferFields(c, b);

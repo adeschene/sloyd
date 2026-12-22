@@ -7,7 +7,7 @@ import { IMPERIAL, imperialAt, formatLength, type Units } from '../units/length'
 const through: MiterSlot = { id: 't', end: 'max', through: true, insetFrom: 'min', inset: 0.3125, short: 0.125, depth: 0.375 };
 const stopped: MiterSlot = { id: 's', end: 'min', stationFrom: 'min', station: 0.5, long: 1.5, insetFrom: 'min', inset: 0.3125, short: 0.125, depth: 0.375 };
 // A bare part has no end miter, so every slot line carries the `no-miter` check: asserted whole (the base text is the claim).
-const CHECK = ' — check: has no end miter to sit in';
+const CHECK = ' — check: has no single miter to sit in';
 const part = (s: MiterSlot[]): Board => ({ id: 'P', name: 'Rail', length: 10, width: 3, thickness: 0.75, position: [0, 0, 0], rotation: 0, posture: 'flat', grain: 'length', material: 'pine',
   cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [], miterSlots: s } as unknown as Board);
 

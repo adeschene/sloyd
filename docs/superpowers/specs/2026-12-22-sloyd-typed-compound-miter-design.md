@@ -15,7 +15,7 @@ a remove button, and could not make one.
 - **C2.** Both angles are the slopes as drawn on the two faces, which is what is stored and what the bench line has always printed.
 - **C3.** Those are not both saw settings. The gauge reads the width's slope, but the blade's tilt is square to the cut:
   `tan B = t / sqrt(1 + w^2)` (30 across the width and 20 across the thickness is a 17.5 degree blade). The bench line of every compound miter,
-  a levelled leg's too, now ends `(saw: miter 30.0°, blade tilt 17.5°)`, the part lying on its broad face.
+  a levelled leg's too, now ends `(saw: miter 30.0°, blade tilt 17.5°)`, the part lying on its broad face; the Plans key says it shorter.
 - **C4.** The long corner is at the end (depth 0 there), as a plain miter's long point is. The stored slope is anchored at the centre of the
   dimension it crosses, so a later resize of that dimension moves the corner off the end. The row says by how much and offers
   `Cut to the long corner`; an angle edit in between keeps the offset.

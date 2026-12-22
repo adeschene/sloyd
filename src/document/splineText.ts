@@ -31,7 +31,7 @@ export function slotFaultSentence(name: string, f: MiterSlotFault, s?: Pick<Mite
 /** A kept fault's phrase, shared by the checks' note (`slotFaultNote`) and the bench line's `— check:` (`miterSlotLine`). */
 const FAULT_PHRASE: Record<MiterSlotFault, string> = {
   size: 'needs a length, a kerf and a depth more than zero',
-  'no-miter': 'has no end miter to sit in',
+  'no-miter': 'has no single miter to sit in',
   'off-face': 'runs off its miter face',
   'breaks-out': 'breaks out of the part',
   meets: 'runs into another cut, hole or joint',
@@ -141,7 +141,7 @@ export function splineFault(name: string, end: 'min' | 'max', f: MiterSlotFault)
   const at = `The spline slot in ${endMiter(name, end)}`;
   switch (f) {
     case 'size': return `${at} would have no depth — the stock is too thin for it.`;
-    case 'no-miter': return `${at} would have no miter face to sit in.`;
+    case 'no-miter': return `${at} would have no single miter to sit in.`;
     case 'off-face': return `${at} would run off its miter face — make it shorter or narrower.`;
     case 'breaks-out': return `${at} would break out of the part — make it shallower or move it in.`;
     case 'meets': return `${at} would run into another cut, hole or joint — keep it clear first.`;

@@ -725,7 +725,7 @@ describe('drawView: a compound foot keeps its miter tag (square-set legs §4; ta
     const onFloor = all(drawView([leg], view)).filter(floor);
     expect(onFloor.length).toBeGreaterThan(0);
     for (const s of onFloor) expect(s.feature, `${s.a} → ${s.b}`).toBe(tag);
-    expect(partFeatures(leg, IMPERIAL).find((f) => f.tags.includes(tag))?.text).toBe('Compound miter 12.0° × 8.0°');
+    expect(partFeatures(leg, IMPERIAL).find((f) => f.tags.includes(tag))?.text).toBe('Compound miter 12.0° × 8.0° (saw 12.0°, blade 7.8°)');
   });
   it('iso: both compound ends are tagged', () => {
     const leg = squareStoolLegs()[0]!;

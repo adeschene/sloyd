@@ -41,6 +41,18 @@ describe('a typed compound miter (fu 470)', () => {
     expect(miterFields({ id: 'c', ...c }, b)).not.toBeNull();
   });
 
+  it('an edit made and taken back leaves the same cut to the last bit, so two like parts share a cut list row', () => {
+    const flip = (s: 'min' | 'max') => (s === 'min' ? 'max' : 'min');
+    for (const [w, t] of [[3, 1.5], [5.5, 0.75], [2.25, 0.8125]] as const) for (const deg of [45, 30, 22.5, 31.6, 7.1]) for (const tilt of [45, 20, 3.7]) {
+      const b = part(w, t);
+      const c = cut({ ...F, ratio: miterRatio(deg), tilt: miterRatio(tilt) }, b);
+      const once = cut({ ...compoundFields(c, b)!, end: 'min', longSide: flip(F.longSide) }, b);
+      const back = cut({ ...compoundFields(once, b)!, end: 'max', longSide: F.longSide }, b);
+      expect(back).toEqual(c);
+      expect(compoundCut({ ...compoundFields(c, b)!, tilt: 0 }, b)).toEqual(miterCut({ ...F, ratio: miterRatio(deg) }, b));
+    }
+  });
+
   it('survives a save and a load, up to 45° of tilt', () => {
     const b = { ...part(), angleCuts: [cut({ ...F, tilt: miterRatio(45) })] };
     const doc = migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('T'), boards: [b] })));
