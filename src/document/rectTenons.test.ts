@@ -19,7 +19,7 @@ const hi: RectTenon = { id: 'r2', end: 'max', length: 1.25, width: 1.5, widthFro
 
 describe('rect tenons: the stored form (apron tenons spec §3.1)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'wedgeMaterial', 'wedgeFat', 'width', 'widthFrom', 'widthInset', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'pinDiameter', 'pinAt', 'pinOffset', 'pinSpacing', 'pinStagger'].sort());
+    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'wedgeMaterial', 'wedgeFat', 'width', 'widthFrom', 'widthInset', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'flare', 'pinDiameter', 'pinAt', 'pinOffset', 'pinSpacing', 'pinStagger'].sort());
   });
   it('a part with no key reads as none', () => {
     const b = createBoard({ name: 'Leg' });
