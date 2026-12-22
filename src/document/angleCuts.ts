@@ -358,6 +358,43 @@ export function miterFields(c: AngleCut, board: Pick<Board, Dimension>): MiterFi
   return { end: c.from, across, longSide, ratio };
 }
 
+/** A miter with a second slope as the shop reads it (typed compound miters spec, fu 470): `MiterFields`, plus `tilt`, the slope
+ *  across the OTHER cross dimension (stored, like `ratio`, never degrees), the side of it the long corner is on, and `setIn`, how far
+ *  the long corner stands in from the end: 0 as written, off it after a resize of that dimension (the slope is anchored at its centre). */
+export interface CompoundFields extends MiterFields { tilt: number; tiltLong: CutFrom; setIn: number }
+
+/** Canonical: the long corner `setIn` in from the end, both slopes deepening away from it. No tilt: the plain miter, no `across` key. */
+export function compoundCut(f: CompoundFields, board: Pick<Board, Dimension>): Omit<AngleCut, 'id'> {
+  const plain = miterCut(f, board);
+  if (!(f.tilt > 0)) return plain;
+  const run = board[f.across];
+  const centre = f.setIn + (f.tilt * board[throughOf(plain)]) / 2; // the depth on the centre line, where `rise` is anchored
+  return { ...plain, points: [[0, centre], [run, centre + run * f.ratio]], across: { rise: f.tilt, from: f.tiltLong } };
+}
+
+/** The shop numbers of a stored compound miter (`compoundCut` its inverse); null for any other cut, and for one level along
+ *  `along` (one saw angle: `acrossOnly`), which these fields would name by the wrong dimension. */
+export function compoundFields(c: AngleCut, board: Pick<Board, Dimension>): CompoundFields | null {
+  if (c.kind !== 'miter' || c.face !== 'length' || c.along === 'length' || !c.across) return null;
+  const [[s1, q1], [s2, q2]] = c.points;
+  const ratio = Math.abs(q2 - q1) / Math.abs(s2 - s1);
+  if (!(ratio > 1e-9)) return null;
+  const long = compoundLongCorner(c, board)!;
+  const s = long.along === c.alongFrom ? 0 : board[c.along];
+  const t = long.through === c.across.from ? 0 : board[throughOf(c)];
+  const setIn = depthAtCross(c, board, s, t);
+  return { end: c.from, across: c.along, longSide: long.along, ratio, tilt: Math.abs(c.across.rise), tiltLong: long.through, setIn: Math.abs(setIn) <= 1e-9 ? 0 : setIn };
+}
+
+/**
+ * The saw settings of an end sloping `w` across the width and `t` across the thickness, the part lying on its broad face: the miter
+ * gauge reads the width's slope as it is, but the blade's tilt is square to the CUT, not to the edge, so it is less than the slope
+ * seen on the edge face (tan B = t / √(1 + w²)). Degrees.
+ */
+export function sawSettings(w: number, t: number): { miter: number; blade: number } {
+  return { miter: miterDegrees(Math.abs(w)), blade: miterDegrees(Math.abs(t) / Math.hypot(1, w)) };
+}
+
 /** 45° across the width at the length max end, long point on the width min side. */
 export function defaultMiter(board: Pick<Board, Dimension>): Omit<AngleCut, 'id'> {
   return miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, board);
