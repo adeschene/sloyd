@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 849 (biscuits and loose tenons end to end; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cacf70ca` (`index-C53sTf3N.js`), schema 88 unchanged; browser check `docs/browser-verification-end-to-end-joints.md`; copy review fu 1214.
 - **fu 1209 (b) (Cut to fit on an end with no tenon; the autonomous backlog run):** DEPLOYED 2026-12-22 in `66e2feb0` (`index-BXzryNso.js`), schema 88 unchanged; browser check `docs/browser-verification-cut-end-to-fit.md`; copy review fu 1213 (b).
 - **fu 790 (through splines out of a shaped edge; the autonomous backlog run):** DEPLOYED 2026-12-22 in `4f5a427f` (`index-Bd_YdIn9.js`), schema 88 unchanged; browser check `docs/browser-verification-shaped-through-slots.md`; copy review fu 1212.
 - **fu 1207 (a) (chamfered miters; the autonomous backlog run):** DEPLOYED 2026-12-22 in `82128342` (`index-BH4l8xb5.js`), schema 88 unchanged; browser check `docs/browser-verification-chamfered-miters.md`; no new copy.
@@ -11557,7 +11558,7 @@ the panel until then.
 
 **849. End-to-end biscuits (butt biscuits §2, C6, §11).** Lengthening a part end to end is not offered (`buttJoints` skips end ↔ end
 silently), and neither is broad face to broad face (lamination).
-**Status:** end to end BUILT 2026-12-22 (`end-to-end-biscuits-849`; spec `2026-12-22-sloyd-end-to-end-joints-design.md`), biscuits, loose tenons and Dominos;
+**Status:** end to end DEPLOYED 2026-12-22 in `cacf70ca` (`end-to-end-biscuits-849`; spec `2026-12-22-sloyd-end-to-end-joints-design.md`), biscuits, loose tenons and Dominos;
 lamination open (feature-sized; it needs a grid of biscuits, not one line).
 
 **850. An off-centre face slot for a reveal (butt biscuits C4, §11).** Face slots are centred EXACTLY across the contact. A face frame
