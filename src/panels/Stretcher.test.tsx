@@ -495,6 +495,18 @@ describe('shoulders cut to the legs (fu 478, fitted shoulders spec F8, F11)', ()
     await user.selectOptions(screen.getByLabelText('Shoulders'), 'Square');
     expect(stretcherOf(world(), rungs()[0]!)!.fitted).toBeUndefined();
     expect(screen.getByText(/shoulder gap up to/)).toBeInTheDocument();
+    expect((screen.getByLabelText('Shoulders') as HTMLSelectElement).value).toBe('square');
+  });
+  it('shoulders that no longer lie on their legs read stale, and Fit cuts them again', async () => {
+    const user = userEvent.setup();
+    open(pair(12));
+    act(() => { expect(s().addStretcher(['A', 'D'], 8, 1, 5 / 8, true)).toBeNull(); });
+    openRung();
+    act(() => { const b = rungs()[0]!; const { id: tid, ...t } = b.tenons![0]!; expect(s().updateTenon(b.id, tid, { ...t, slopeWidth: t.slopeWidth! * 0.9 })).toBeNull(); });
+    expect(screen.getByText('No longer fits A and D — Fit the stretcher again.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Shoulders')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Fit the stretcher again' }));
+    expect(stretcherOf(world(), rungs()[0]!)!.fitted).toBe('flush');
   });
   it('a rung between legs square to it has no Shoulders choice', () => {
     open(pair(0));

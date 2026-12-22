@@ -65,6 +65,14 @@ describe('its faults and trims (F4)', () => {
     expect(tenonFaults(b(0.7), T).map((f) => f.kind)).toContain('too-long');
     expect(tenonFaults(b(0.8), T)).toEqual([]);
   });
+  it('an end cut may not reach the outermost corner', () => {
+    // A miter across the end, deepest `deep` at one edge, 0 at the other: at the centre deep/2 off the finished tip.
+    const cut = (deep: number) => ({ angleCuts: [{ id: 'm', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [1, deep]] }] }) as unknown as Partial<Board>;
+    const sq = { slopeWidth: undefined, slopeThickness: undefined };
+    // Square: refused from deep = deep/2 + 1, so 2; sloped (reach 0.375): from deep/2 + 0.625, so 1.25.
+    expect([kinds(sq, cut(1.9)).includes('cut-reaches-shoulder'), kinds(sq, cut(2.1)).includes('cut-reaches-shoulder')]).toEqual([false, true]);
+    expect([kinds({}, cut(1.2)).includes('cut-reaches-shoulder'), kinds({}, cut(1.3)).includes('cut-reaches-shoulder')]).toEqual([false, true]);
+  });
   it('a wedge kerf and a pin stop short of the slope', () => {
     const w = { wedges: 1 as const, wedgeKerf: 1 / 16, wedgeSpread: 'width' as const };
     expect(kinds({ ...w, wedgeDepth: 0.62 })).toEqual([]);
@@ -116,6 +124,18 @@ describe('drawn and printed (F9)', () => {
     expect(s.line[1] - s.line[0]).toBeCloseTo(0.5, 9);
     expect(s.start[0]).toBeCloseTo(19 - 0.5 * (5 / 16), 9);
     expect(s.start[1]).toBeCloseTo(19 + 0.5 * (5 / 16), 9);
+  });
+  it('a tapered side starts where its cone meets the slope', () => {
+    for (const end of ['min', 'max'] as const) {
+      const t: RoundTenon = { ...T, end, taper: 20 };
+      const v = buildDiagrams(rung(t), createDocument().units).find((x) => x.face === 'thickness')!;
+      const u = end === 'max' ? 1 : -1, s0 = end === 'max' ? 19 : 1;
+      v.tenons![0]!.slope!.start.forEach((x, i) => {
+        // On the shoulder's line at the side's own height there, the cone's radius having shrunk from the shoulder toward the tip.
+        const r = 5 / 16 - Math.tan((10 * Math.PI) / 180) * u * (x - s0);
+        expect(x - s0).toBeCloseTo(0.5 * (i === 0 ? -r : r), 9);
+      });
+    }
   });
   it('the silhouettes start where the shoulder is', () => {
     for (const taper of [undefined, 8]) {

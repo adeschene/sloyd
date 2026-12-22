@@ -79,7 +79,7 @@ describe('shoulders cut to the legs (fu 478)', () => {
     slopes(ids[0]!).forEach((v, k) => expect(v).toBeCloseTo(slopes(ids[1]!)[k]!, 9));
   });
   it('legs square to the rung: exactly the square plan, and no slope', () => {
-    const doc = pair(40, 0);
+    const doc = pair(40.03, 0); // off the grid, so the square plan has slack to split
     const bare = (o: O) => { const p = stretcherPlan(doc, ['A', 'D'], o); if (typeof p === 'string') throw new Error(p); return { ...p.rung, id: '', tenons: p.rung.tenons!.map((t) => ({ ...t, id: '' })) }; };
     expect(bare(O1)).toEqual(bare({ ...O1, fitted: false }));
     const { doc: d, id } = add(doc, 'A', 'D', O1);
@@ -95,6 +95,7 @@ describe('shoulders cut to the legs (fu 478)', () => {
     const sq = refit(doc, id, 'square');
     const plain = add(pair(46.25, 22.25), 'A', 'D', { ...O1, fitted: false });
     expect(part(sq, id).tenons!.map((t) => [t.length, t.slopeWidth])).toEqual(part(plain.doc, plain.id).tenons!.map((t) => [t.length, undefined]));
+    expect(stretcherOf(worldParts(sq), part(sq, id))).toMatchObject({ seated: true, slopes: true });
     expect(part(sq, id).tenons!.every((t) => !('slopeWidth' in t) && !('slopeThickness' in t))).toBe(true);
     expect(overlaps(sq)).toEqual([]);
     const back = part(refit(sq, id, 'fitted'), id);
@@ -134,6 +135,21 @@ describe('shoulders cut to the legs (fu 478)', () => {
     expect(part(deep, id).tenons![0]!.depth).toBe(0.75);
     expect(stretcherOf(worldParts(deep), part(deep, id))).toMatchObject({ seated: true, fitted: 'flush' });
     expect(overlaps(deep)).toEqual([]);
+  });
+  it('cutting one rung to the legs leaves another in the closure as it is', () => {
+    let doc = squareStoolDocument();
+    const by = (n: string) => worldParts(doc).find((b) => b.name === n)!.id;
+    const f = add(doc, by('Front right'), by('Front left'), { ...O1, height: 5, fitted: false });
+    doc = f.doc;
+    const k = add(doc, by('Back left'), by('Back right'), { ...O1, height: 5, fitted: false });
+    doc = k.doc;
+    const p = refitPlan(doc, f.id, 'fitted');
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.rungs.map((r) => r.id).sort()).toEqual([f.id, k.id].sort()); // linked legs: one closure
+    const next = refit(doc, f.id, 'fitted');
+    expect(stretcherOf(worldParts(next), part(next, f.id))).toMatchObject({ seated: true, fitted: 'flush' });
+    expect('fitted' in stretcherOf(worldParts(next), part(next, k.id))!).toBe(false);
+    expect(overlaps(next)).toEqual([]);
   });
   it('a twisted splay is still asked to be set square first', () => {
     const doc = stoolDocument();
