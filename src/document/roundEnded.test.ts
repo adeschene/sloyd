@@ -59,7 +59,7 @@ describe('schema 48: the loader gate', () => {
     expect(CURRENT_VERSION).toBe(90);
     const over = { boards: [part({ mortises: [mort({ domino: '5x30' })] })] };
     expect(JSON.stringify(migrateDocument(raw(over, 47)))).toBe(JSON.stringify(migrateDocument(raw(over, 48))));
-    expect(() => migrateDocument(raw({}, 90))).toThrow(DocumentError);
+    expect(() => migrateDocument(raw({}, 91))).toThrow(DocumentError);
   });
 });
 

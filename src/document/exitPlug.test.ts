@@ -44,7 +44,7 @@ describe('schema 68: the stored exitPlug (spec §1, §3)', () => {
     const b = migrateDocument(raw({}, 70));
     expect(JSON.stringify({ ...a, version: 0 })).toBe(JSON.stringify({ ...b, version: 0 }));
   });
-  it('a 78 file is refused', () => expect(() => migrateDocument(raw({}, 90))).toThrow(/newer version/));
+  it('a 78 file is refused', () => expect(() => migrateDocument(raw({}, 91))).toThrow(/newer version/));
   it('is part of the row (inv 40): sameHoleRow and holeRowValues see it, key-name prefixed', () => {
     expect(sameHoleRow(ROW, FAR)).toBe(false);
     const { id: _id, ...r } = FAR;

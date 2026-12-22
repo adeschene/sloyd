@@ -2052,7 +2052,7 @@ describe('schema 38: through mortises and wedge kerfs (through-tenons spec §4, 
 
   it('is version 38; a file at 60 is refused', () => {
     expect(CURRENT_VERSION).toBe(90);
-    expect(() => at(90)).toThrow(/newer version of Sloyd/i);
+    expect(() => at(91)).toThrow(/newer version of Sloyd/i);
   });
   it('a through mortise and a wedged tenon round-trip exactly, with no depth key on the through one', () => {
     const doc = at(38, { rectTenons: [wedged], mortises: [through, { ...blind, id: 'm2' }] });

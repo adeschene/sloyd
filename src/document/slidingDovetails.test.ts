@@ -23,6 +23,7 @@ import { seatSide } from './mortiseJoints';
 import { mortiseFaults } from './mortises';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { woodVolume } from './weight';
+import { builtTenons } from './roundTenons';
 import { snapPointsFor, toWorld } from './snapPoints';
 
 /** Two uprights 3/4" thick standing 24" high, 10" deep, 20" apart inside, and a shelf 3/4" thick butting both, 12" up. */
@@ -337,6 +338,11 @@ describe('sliding dovetails: what stands beside them', () => {
     const doc = mapWorld(shelfDoc({ position: [0.75, 0.6, 0] }), (w) => w.map((b) => (b.id === 'l' ? { ...b, rectTenons: [{ id: 't', end: 'min' as const, length: 1, width: 9, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 }] } : b)));
     expect(typeof said(doc)).toBe('string');
     expect(said(doc)).toMatch(/ l/);
+  });
+  it('a round tenon on the socketed part keeps its shoulder', () => {
+    const doc = mapWorld(shelfDoc({ position: [0.75, 0.6, 0] }), (w) => w.map((b) => (b.id === 'l' ? { ...b, tenons: [{ id: 't', end: 'min' as const, diameter: 0.5, length: 1 }] } : b)));
+    expect(builtTenons(part(doc, 'l'))).toHaveLength(1);
+    expect(said(doc)).toBe('The socket would run into another joint on l.');
   });
   it('a banded front edge is no obstacle', () => {
     const base = shelfDoc();
