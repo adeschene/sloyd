@@ -21,6 +21,8 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const [bad, setBad] = useState<Record<string, boolean>>({});
   const [error, setError] = useDocBound<string | null>(null);
   const [note, setNote] = useDocBound<string | null>(null);
+  // The fields go with the section, and their refusals with them (as Sliding dovetails').
+  if (frame === null && Object.keys(bad).length > 0) setBad({});
   if (frame === null) return note ? <p className="link-note">{note}</p> : null;
   const f: PanelFrameFields = { ...panelFrameDefaults(units), ...typed };
   const change = (p: Partial<PanelFrameFields>) => { setTyped((t) => ({ ...t, ...p })); setError(null); };

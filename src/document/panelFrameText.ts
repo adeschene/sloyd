@@ -26,6 +26,8 @@ export const pfRail = (part: string, need: number, units: Units) =>
   `${part} is too narrow: beside its grooves, its tenons would be under ${formatLength(need, units)} wide.`;
 export const pfMeets = (part: string) => `The groove would run into another feature on ${part} — move or remove that feature first.`;
 export const pfOverlaps = (a: string, b: string) => `${a} would run into ${b} — move or delete ${b} first.`;
+/** Two of the frame's own parts, or its other placement's (an assembly placed twice). */
+export const pfOverlapsOwn = (a: string, b: string) => `${a} would run into ${b} once the frame is made — move them apart first.`;
 export const pfNotSeated = (rail: string) => `${rail}'s tenons would not seat in the stiles — check that the parts are square to each other.`;
 export const pfMortiseMeets = (stile: string) => `A mortise would run into another mortise or a hole in ${stile} — try shorter tenons, or move it.`;
 /** F10: linked parts the frame needs cut differently, or a linked part outside it. */

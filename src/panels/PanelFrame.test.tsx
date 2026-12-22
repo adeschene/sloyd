@@ -46,6 +46,15 @@ describe('Frame and panel', () => {
     expect(worldParts(s().doc).find((b) => b.name === 'Panel')).toMatchObject({ length: 19.5, width: 12.5 });
     expect(worldParts(s().doc).find((b) => b.id === 't')!.length).toBe(14);
   });
+  it('a refused field does not outlive the section', () => {
+    const { rerender } = render(<PanelFrame ids={IDS} />);
+    type('Tenon length', 'abc');
+    expect((button() as HTMLButtonElement).disabled).toBe(true);
+    rerender(<PanelFrame ids={IDS.slice(1)} />);
+    expect(button()).toBeNull();
+    rerender(<PanelFrame ids={IDS} />);
+    expect((button() as HTMLButtonElement).disabled).toBe(false);
+  });
   it('three rails: two panels, said so', () => {
     useStore.setState({ doc: { ...createDocument('Door'), boards: [...parts(), createBoard({ id: 'm', name: 'Middle rail', ...S, length: 12, posture: 'on-edge', position: [2.5, 11, 0] })] } });
     render(<PanelFrame ids={[...IDS, 'm']} />);

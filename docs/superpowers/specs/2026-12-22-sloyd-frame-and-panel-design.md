@@ -44,13 +44,13 @@ the groove is deep, or the stile too narrow for it; the rail too narrow (F5); a 
 (two frames on one leg: shorter tenons); what a planner refuses, verbatim; a fault ADDED to any tenon or mortise of a part; the panel running
 into something (`addedOverlaps`).
 
-- **F10. Linked parts.** Two stiles sharing a Shape take one groove between them when the copy stands turned half round (each sees the groove on its inner side), and so do two middle rails.
+- **F10. Linked parts.** Two stiles sharing a Shape take one groove between them when the copy stands turned half round or is mirrored (each sees the groove on its inner side), and so do two middle rails.
   A top and a bottom rail never can: no turn puts a rail's upper edge down. When a link would leave a groove or a mortise on the
   wrong side of a copy, or change a part outside the frame, refuse and say to unlink. Judged on the RESULT: every part of the frame has exactly the features planned for it, every tenon seated, and no other part changed but another
   placement of the same assembly.
 - **F11. An assembly placed twice** gets its panels in each (one stored part).
 
-The output is asserted against the recognisers: `mortiseJointsOf` seats two joints a rail, and no design finding is added.
+The output is asserted against the recognisers: `mortiseJointsOf` seats two joints a rail, and no overlap is new (the tests hold every other design check to none added too).
 
 ## 4. Where
 

@@ -179,7 +179,7 @@ describe('refusals', () => {
   });
   it('a panel already standing in the opening', () => {
     const d = docOf(...door().boards as Board[], createBoard({ id: 'p', name: 'Old panel', length: 19, width: 12, thickness: 0.25, posture: 'upright', position: [2.5, 2.5, 0.25] }));
-    expect(refused(d, DOOR)).toMatch(/Old panel/);
+    expect(refused(d, DOOR)).toBe('Panel would run into Old panel — move or delete Old panel first.');
   });
 });
 
@@ -216,6 +216,18 @@ describe('linked parts and assemblies (F10, F11)', () => {
     expect(mortiseJointsOf(worldParts(p.doc))).toHaveLength(8);
     expect(findings(p.doc).filter((v) => v.kind === 'overlap')).toEqual([]);
     expect(worldParts(p.doc).filter((b) => b.name === 'Panel').map((b) => partBounds(b).min[1])).toEqual([4.1875, 4.1875]);
+  });
+  it('linked stiles as a mirrored pair share one groove', () => {
+    const d = linked(door(), ['l', 'r']);
+    const pair = { ...d, boards: d.boards.map((b) => (b.id === 'r' ? { ...b, mirrored: true } : b)) } as SloydDocument;
+    const p = made(pair, DOOR);
+    sound(pair, p);
+    expect([by(p.doc, 'l').cuts.length, p.doc.shapes.length]).toEqual([1, 1]);
+  });
+  it('two placements whose doors stand in one another: said without a part to delete', () => {
+    const d = placed({}, { position: [6, 2, 0] });
+    const s = run(d, DOOR.map((id) => `i0/${id}`));
+    expect(s).toBe('Door 0 › Panel would run into Door 1 › Stile l once the frame is made — move them apart first.');
   });
   it('inside a mirrored copy, and parts of two assemblies, refuse', () => {
     expect(run(placed({}, { mirrored: true, position: [80, 0, 0] } as object), DOOR.map((id) => `i1/${id}`))).toMatch(/mirrored copy yet/);

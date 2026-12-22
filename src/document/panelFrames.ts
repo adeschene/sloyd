@@ -1,6 +1,6 @@
 import type { Board, Cut, RectTenon, SloydDocument } from './types';
 import { axisDimensions, boardExtents, endFacing, spanFromWorldOffset } from './geometry';
-import { containerAt, displayNames, flatDocument, instancesOn, joinPath, parentPath, worldParts } from './tree';
+import { containerAt, displayNames, flatDocument, instancesOn, joinPath, lastSegment, parentPath, worldParts } from './tree';
 import { mapWorld, storageKey } from './treeEdit';
 import { insertItems } from './treeOps';
 import { createBoard } from './document';
@@ -22,7 +22,7 @@ import { mortiseToFitPlan } from './mortiseFit';
 import { mortiseFaultText, rectTenonFaultText } from './rectTenonText';
 import { slidingEndTaken } from './slidingDovetailText';
 import {
-  PF_CONTAINERS, PF_ROOM, PF_SIZES, pfLinked, pfLinkedOutside, pfMeets, pfMirrored, pfMortiseMeets, pfNotSeated, pfOverlaps, pfRail, pfStile, pfTenonShort, pfThin,
+  PF_CONTAINERS, PF_ROOM, PF_SIZES, pfLinked, pfLinkedOutside, pfMeets, pfMirrored, pfMortiseMeets, pfNotSeated, pfOverlaps, pfOverlapsOwn, pfRail, pfStile, pfTenonShort, pfThin,
 } from './panelFrameText';
 import { uniqueName } from './names';
 import { TOUCH } from './checkTolerances';
@@ -236,6 +236,7 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   }
 
   // F8: a panel in each opening, its length up the world's vertical where the frame has one.
+  const panels = new Set<string>();
   const reach = f.groove - f.room;
   const long = run === 1 ? run : up;
   const side: [number, number] = [span(b0(frame.stiles[0]), run)[1] - reach, span(b0(frame.stiles[1]), run)[0] + reach];
@@ -250,6 +251,7 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
       position: box.map((s) => s[0]!) as Board['position'], grain: 'length', material: b0(frame.rails[0]!).material,
     });
     const at = joinPath(container, panel.id);
+    panels.add(panel.id);
     // fu 931: `insertItems` reads a position as LOCAL; the panel is set at its WORLD place through `mapWorld`.
     out = mapWorld(insertItems(out, container, { boards: [panel] }), (w) => w.map((x) => (x.id === at ? { ...panel, id: at } : x)));
   }
@@ -258,6 +260,12 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const overlaps = (d: SloydDocument) => checkDesign(flatDocument(d), { width: null, depth: null, height: null, maxParts: Infinity }).filter((v) => v.kind === 'overlap').map((v) => v.parts);
   const before = new Set(overlaps(doc).map((p) => p.join('\n')));
   const hit = overlaps(out).find((p) => !before.has(p.join('\n')));
-  if (hit) return pfOverlaps(hit[0]!, hit[1]!);
+  if (hit) {
+    // The frame's own part first (a new panel before a stile): the other one is what stands in the way.
+    const flat = flatDocument(out).boards;
+    const rank = (name: string) => { const id = flat.find((b) => b.name === name)!.id; return panels.has(lastSegment(id)) ? 0 : own.has(storageKey(out, id)) ? 1 : 2; };
+    const [a, b] = [...hit].sort((x, y) => rank(x) - rank(y)) as [string, string];
+    return (rank(b) === 2 ? pfOverlaps : pfOverlapsOwn)(a, b);
+  }
   return { doc: out, panels: last, tenons: tenons.length, length };
 }
