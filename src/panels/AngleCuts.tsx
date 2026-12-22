@@ -74,9 +74,7 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
     // Returns the refusal (fu 339): a select shows it in the row's alert (`pick`), a field as its own error.
     const mExcess = deepestCorner(cut, board) - board.length;
     const setM = (patch: Partial<CompoundFields>): string | void => {
-      // No tilt left: the plain miter, back at its long point.
-      const next = patch.tilt === 0 ? { ...m, ...patch, setIn: 0 } : { ...m, ...patch };
-      const made = compoundCut(next, board);
+      const made = compoundCut({ ...m, ...patch }, board); // no tilt left: the plain miter, back at its long point
       // A miter deeper than the part is refused, never written (spec §7) — it would consume the part — unless the stored
       // one already is, at this size, and this edit goes no deeper (fu 296).
       if (worse(deepestCorner(made as AngleCut, board) - board.length, mExcess)) return 'Removes more than the length — reduce the angle first.';

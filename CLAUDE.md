@@ -200,7 +200,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 57. **A lean is placement; `lean.ts` is its ONE home**; `position` stays the PRE-lean min corner; a Turn keeps the WORLD lean (`turnedLean`; a linked one refused, fu 1120 (c)); a level part's `swing` (angle in plan, fu 475) is the same map about the box's centre; `leans` = off the world axes (`tilts` or `swings`).
 58. **A round tenon is a stored end feature; `roundTenons.ts` its ONE home**; tenon-free parts have NO `tenons` key. A SLOPED shoulder (fu 478) is bodies, read only through `shoulderStationAt`, `innerShoulderAt`, `shoulderSides`. A TAPERED one (fu 449) is bodies, seated only at its angle within 1/64" at the mouth; a WEDGED one (fu 1099 (b)) is bodies too (`bodyTenons`), its kerf `roundKerf`; a wedge's turn is `wedgeAngle`, folded by `foldKerf`, its direction read only through `kerfTheta`. A PIN (fu 1099 (d)) is each half's own bore (`roundPinFaults`, `socketPinFaults`), recognised by `roundPin` (between bore lines), written by `setRoundPin` (the leg follow re-pins through it, `followPins`, fu 1113; a re-bore too, `followSocketPins`, fu 1118, and a seat edit, fu 1119, or its turn or move, fu 1117, or its mirror, an assembly's turn or mirror, Align and spacing, fu 1120 (b); a stale-turned seat's re-bore, `staleLegPins`, fu 1120 (a); a leg's own Turn, move or mirror, fu 1120 (c), or an assembly's, `lineSides`; a linked leg's move (typed, the Move tool, Align, spacing, Stretch) that would re-fit its ends unlike its copies refused, `movesRefusal`, fu 1125, fu 1126; no re-pin moves a pin that read pinned, `keepsPinned`, a partner's stored depth kept, `keptDepths`, fu 1127); a STAKED pin (fu 1106) stops in the socket (`pinDepth`) and crosses the tenon obliquely (`pinTurn`/`pinTilt`, read only by `tenonPinDir`).
    - **PROHIBITION: never judge a pin fault inside `tenonFaults`, `holeFaults` or `seatedIn`.**
-59. **A square-set lean is `m = T`** (`leanMap`); compound end miters via `hasCompoundCut`.
+59. **A square-set lean is `m = T`** (`leanMap`); compound end miters via `hasCompoundCut`, typed through `compoundCut` (fu 470).
 60. **A stretcher is an ordinary part; `stretchers.ts` is the ONE planner**; only a typed tenon depth is stored; a middle (H) rung between two stretchers is the same planner (`lineBetween`, fu 476), and a diagonal (`diagonalLine`, Add stretcher's alone; `rungLine` still refuses, fu 475); shoulders cut to the legs are its `fitted` option, known by their slopes (fu 478); round stock (fu 477) is four roundovers, `roundStock.ts` its ONE home.
 61. **A box joint is ordinary rectangular cuts; `boxJoints.ts` is layout, recogniser and planner**; write-back `writeBackParts` (`keepWorld`); a stretch re-lays a set only through `relaidFingerCuts`; a PIN is two ordinary through bores, `boxPins.ts` its ONE home (fu 490).
    - **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a kept part butt, and do not drop the (c) guard.**
@@ -271,15 +271,15 @@ before deploying.** Verify per the deployment rule above.
   viewport has no unit tests by design — verify it in a real browser.**
 - A review finding that conflicts with a plan or spec is a human decision; don't resolve it
   silently either way.
-- Prefer closing latent bugs over deferring them, including future-platform ones.
+- Close latent bugs rather than defer them, future-platform ones too.
 - **Plan-, spec-, brief- and reviewer-supplied code and justifications have been wrong
   more than ten times** (fixtures passing for the wrong reason, bounds derived from the code
   under test, constants whose justification doesn't reproduce). Fix the code, not the
-  expectation; escalate when an expectation itself looks wrong.
+  expectation; escalate one that itself looks wrong.
 - **Mutate the test, don't just run it**, for anything justified by an ordering, a refusal
   or a "cannot exceed" property.
-- **A remedy a follow-up NAMES is a hypothesis.** Ask: is it possible, is the problem
-  reachable, does it address the actual cause? Measure before adopting.
+- **A remedy a follow-up NAMES is a hypothesis.** Is it possible, reachable,
+  the actual cause? Measure before adopting.
 - **This file is the rules; `docs/history.md` is the record.** When a round ships: update the
   Status block's production line and rollback line, and `docs/rounds.md`'s rollback table (no per-round bullets
   here — they go in `docs/rounds.md`'s Status log, with a row in its table); write a new invariant or a change to one

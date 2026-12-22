@@ -517,6 +517,7 @@ describe('a miter\'s tilt (typed compound miters, fu 470)', () => {
     await typed(user, 'Tilt across the thickness', '26'); // 1.463
     expect(cuts()[0]!.across).toBeDefined();
     await typed(user, 'Angle', '32'); // 1.875 + 1.463
+    expect(screen.getByRole('alert')).toHaveTextContent('30.7°'); // the most the tilt leaves it: atan((3.25 - 1.463) / 3)
     expect(cuts()[0]!.points[1]![1] - cuts()[0]!.points[0]![1]).toBeCloseTo(3 * miterRatio(30), 9);
     act(() => useStore.getState().updateBoard('leg', { length: 28 }));
     await user.keyboard('{Escape}');
