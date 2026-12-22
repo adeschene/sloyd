@@ -382,7 +382,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     const regions = slots.some(isThroughSlot) ? stockChecks(board).regions : [];
     for (const s of slots) {
       const l = slotDrawing(board, s, miterSlotInStock(board, s, bandTypes), regions);
-      for (const [a, b] of [...l.mouth, ...l.walls, ...l.floor]) {
+      for (const [a, b] of [...l.mouth, ...l.walls, ...l.floor, ...l.openings.map((o) => o.seg)]) {
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }
     }

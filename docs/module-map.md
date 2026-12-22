@@ -796,7 +796,7 @@ src/
 │   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText; a JOINED corner's line, splinedMiterKeyText: `Splined miter, 2 slots …` / `through slot …`, slot joint callouts); SPLINE_AS_NOW (fu 792, 793, draft, fu 1016)
 │   ├── keySolids.ts      A kerf in EASED wood (fu 804): the prism inside the part's bodies: kerfPieces (key halves), kerfWood (weight), kerfLineSet
 │   │                     (viewport, Plans), kerfSnaps; clips memoised per shape; pieces carry their inner `seams`, which halfGeometry leaves out; a kerf nothing eases takes miterKeys.ts' path; keySolids.test.ts, chamferedMiters.test.ts (fu 1207 (a), all four joints)
-│   ├── slotSolids.ts     A THROUGH slot out of a SHAPED edge (fu 790): slotPieces (spline halves, weight), slotDrawing (viewport and Plans lines, `exits` for views
+│   ├── slotSolids.ts     A THROUGH slot out of a SHAPED edge (fu 790): slotPieces (spline halves, weight), slotDrawing (viewport and Plans lines, `openings` its outline on a rabbet's faces (fu 791; slotOpenings.test.ts), `exits` for views
 │   │                     with no hidden lines), throughSlotSnaps; a slot nothing shaped touches takes miterSlots.ts' path; shapedThroughSlots.test.ts
 │   ├── insideBodies.ts   A convex cutter inside a part's bodies, memoised per shape (insideBodies, insidePieces with inner `seams`): keySolids.ts, slotSolids.ts
 │   ├── keySlots.ts       Keys and slots on one miter (fu 802): slotBehindKerf (Key the miters' Auto depth), kerfStop and kerfInWay (Spline and
