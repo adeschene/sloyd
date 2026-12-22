@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { applyBiscuits, applyButtBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, type BiscuitFields } from './biscuits';
-import { printedRows, rowsKept, rowsNeed, rowsNote, webBound } from './biscuitRows';
-import { biscuitSlotFaults } from './biscuitSlotFaults';
-import { biscuitJointKeyText, biscuitedNote, buttBiscuitedNote } from './biscuitText';
-import { createBoard, createDocument } from './document';
-import { hardwareTotals } from './hardware';
-import { miterSlotFaults } from './miterSlotFaults';
-import { slotFace } from './miterSlots';
-import { biscuitJoints } from './splines';
-import { BOX, boxParts, rail, stile } from './splineFixtures';
-import { flatDocument, worldParts } from './tree';
-import type { Board, Definition, SloydDocument } from './types';
+import { applyBiscuits, applyButtBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, type BiscuitFields } from '../document/biscuits';
+import { printedRows, rowsKept, rowsNeed, rowsNote, webBound } from '../document/biscuitRows';
+import { biscuitSlotFaults } from '../document/biscuitSlotFaults';
+import { biscuitJointKeyText, biscuitedNote, buttBiscuitedNote } from '../document/biscuitText';
+import { createBoard, createDocument } from '../document/document';
+import { hardwareTotals } from '../document/hardware';
+import { miterSlotFaults } from '../document/miterSlotFaults';
+import { slotFace } from '../document/miterSlots';
+import { biscuitJoints } from '../document/splines';
+import { BOX, boxParts, rail, stile } from '../document/splineFixtures';
+import { flatDocument, worldParts } from '../document/tree';
+import { useStore } from './store';
+import type { Board, Definition, SloydDocument } from '../document/types';
 
 /*
  * Fu 864: THREE rows of biscuits, typed only. By hand: the #20 kerf is 4 mm = 0.15748", the wall 1/16", the web 1/8", the grid 1/16".
@@ -62,6 +63,24 @@ describe('three rows in Biscuit the joints (fu 864)', () => {
     // Metric: 2 · 4 + 2 · 7 = 22 mm.
     const mm = { ...glueUp(21 / 25.4), units: { display: 'metric-mm' as const, precision: 16 } };
     expect(ok(buttBiscuitPlan(mm, IDS, THREE)).skipped.map((s) => s.reason)).toEqual(['the joint is too thin for 3 rows of #20 biscuits (needs 22 mm)']);
+  });
+
+  it('a run too short for three rows of any size offers no small size: those are for one row', () => {
+    // 1 1/2" long, 1 1/4" thick: the rows fit across, #0 does not fit along; one row of FF (1.483") would.
+    const short = docOf([board('1', 0, 1.25, { length: 1.5 }), board('2', 6, 1.25, { length: 1.5 })]);
+    const why = (rows: 1 | 3) => ok(buttBiscuitPlan(short, IDS, { size: null, count: null, rows })).skipped.map((s) => s.reason).join();
+    expect(why(1)).toContain('pick it in Size');
+    expect(why(3)).toMatch(/a #0 biscuit needs 2-7\/16"$/);
+  });
+
+  it('the store says three rows in its note, and one undo takes it all back', () => {
+    const s = () => useStore.getState();
+    s().replaceDocument(glueUp(2.5));
+    const before = s().doc;
+    expect(s().biscuitButts(IDS, THREE)).toEqual({ joints: 1, skipped: 0, note: 'Biscuited 1 joint in 3 rows.' });
+    expect(s().biscuitButtsAgain(IDS, { size: null, count: null })).toMatchObject({ note: 'Biscuited 1 joint in 3 rows.' });
+    s().undo(); s().undo();
+    expect(s().doc).toEqual(before);
   });
 
   it('Auto never takes three, however thick', () => {

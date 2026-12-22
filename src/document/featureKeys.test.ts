@@ -813,6 +813,15 @@ describe('slot joint callouts', () => {
       cornersAgree(doc);
     });
 
+    it('three rows (fu 864), on a miter and on a butt joint', () => {
+      const dm = docOf(boxParts(2, 8));
+      const m = applyBiscuits(dm, ok(biscuitPlan(dm, BOX, { size: '20', count: 2, rows: 3 })));
+      for (const { with: w } of nonEmpty([...keyed$(m).values()])) expect(jointsOf(w).map((x) => x.text)).toEqual(Array(2).fill('Biscuited miter, 3 rows of 2 #20 biscuits each'));
+      const d = glueUp(2.5);
+      const doc = applyButtBiscuits(d, ok(buttBiscuitPlan(d, ['1', '2'], { size: '20', count: 4, rows: 3 })));
+      for (const { with: w } of nonEmpty([...keyed$(doc).values()])) expect(jointsOf(w).map((x) => x.text)).toEqual(['Biscuit joint, 3 rows of 4 #20 biscuits each']);
+    });
+
     /** The first corner of the doubled box: its two parts, its pairs, and each slot's across place on its own part. */
     const corner = (doc: SloydDocument) => {
       const flat = flatDocument(doc);
