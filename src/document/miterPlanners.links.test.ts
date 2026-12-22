@@ -33,6 +33,8 @@ const s = () => useStore.getState();
 const verdict = (f: () => unknown): string => {
   try { const r = f(); return typeof r === 'string' ? 'refused' : 'planned'; } catch (e) { return `THREW ${(e as Error).message}`; }
 };
+/** A refusal's own sentence, where which one it is matters. */
+const said = (f: () => unknown): string => { const r = f(); return typeof r === 'string' ? r : 'planned'; };
 const SUBSETS = [['P0', 'P1', 'P2', 'P3'], ['P0', 'P2'], ['P1', 'P3'], ['P0', 'P1']];
 
 describe('the miter planners over linked corners (R5, M1)', () => {
@@ -59,13 +61,13 @@ describe('the miter planners over linked corners (R5, M1)', () => {
             const S = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null };
             const over = {
               ...(v.spline === 'planned' ? { splineKey: verdict(() => keyPlan(applySplines(doc, splinePlan(doc, ids, S) as SplinePlan), ids, K)) } : {}),
-              ...(v.biscuit === 'planned' ? { biscuitKey: verdict(() => keyPlan(applyBiscuits(doc, biscuitPlan(doc, ids, { size: null, count: null }) as BiscuitPlan), ids, K)) } : {}),
+              ...(v.biscuit === 'planned' ? { biscuitKey: said(() => keyPlan(applyBiscuits(doc, biscuitPlan(doc, ids, { size: null, count: null }) as BiscuitPlan), ids, K)) } : {}),
               ...(v.key === 'planned' ? { keySpline: verdict(() => splinePlan(applyKeys(doc, keyPlan(doc, ids, K) as KeyPlan), ids, S)) } : {}),
               ...(v.key === 'planned' ? { keyBiscuit: verdict(() => biscuitPlan(applyKeys(doc, keyPlan(doc, ids, K) as KeyPlan), ids, { size: null, count: null })) } : {}),
             };
             const where = `${order.map((x) => x.id).join(',')} link ${sub.join('+')}`;
             for (const [k, x] of Object.entries(v)) if (x.startsWith('THREW')) bad.push(`${where}: ${k} ${x}`);
-            for (const [k, x] of Object.entries(over)) if (x.startsWith('THREW') || (k === 'splineKey' && x !== 'planned')) bad.push(`${where}: ${k} ${x}`);
+            for (const [k, x] of Object.entries(over)) if (x.startsWith('THREW') || (k === 'splineKey' && x !== 'planned') || (k === 'biscuitKey' && x !== 'planned' && !/^The biscuit slots in the miter at .* leave no room for the key kerfs/.test(x))) bad.push(`${where}: ${k} ${x}`);
             if (v.dowel !== v.spline || v.dowel !== v.key) bad.push(`${where}: ${JSON.stringify(v)}`);
             if (v.dowel === 'planned') planned += 1;
           }

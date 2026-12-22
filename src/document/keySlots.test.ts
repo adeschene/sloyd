@@ -116,6 +116,17 @@ describe('a spline or biscuits on a keyed miter (fu 802)', () => {
     sound(biscuit(shallow, BOX), 'biscuit');
   });
 
+  it('a frame too small for a biscuit or a spline without its keys does not blame the keys', () => {
+    const k = key(docOf(frameParts()), FRAME);
+    for (const size of ['0', '10', '20'] as const) {
+      const bare = biscuitPlan(docOf(frameParts()), FRAME, { size, count: null });
+      if (typeof bare === 'string') expect(biscuitPlan(k, FRAME, { size, count: null })).toBe(bare);
+    }
+    expect(biscuitPlan(k, FRAME, { size: '20', count: null })).toMatch(/too small/);
+    const many = { ...SPLINE, count: 8, stops: [null, 1.5] as [null, number] };
+    expect(splinePlan(k, FRAME, many)).toBe(splinePlan(docOf(frameParts()), FRAME, many));
+  });
+
   it('a frame too narrow for a biscuit past its keys names the keys', () => {
     const wide = docOf(frameParts());
     expect(biscuitPlan(key(wide, FRAME), FRAME, { size: 'FF', count: null })).toBe(biscuitKeysInTheWay('Left', 'max'));
@@ -238,7 +249,26 @@ describe('again does not drift (fu 802)', () => {
     }
   });
 
-  it('biscuits, key, biscuit again', () => {
+  it('biscuits, key, biscuit again, on every frame width, in inches and in mm', () => {
+    const moved: string[] = [];
+    let kept = 0;
+    for (const over of [{}, METRIC]) for (let w = 1.5; w <= 6; w += 1 / 8) {
+      const doc = docOf([stile('L', 'Left', 0, -1, { width: w }), rail('T', 'Top', true, { width: w })], over);
+      const b0 = biscuitPlan(doc, ['L', 'T'], BISCUITS);
+      if (typeof b0 === 'string') continue;
+      const b = applyBiscuits(doc, b0);
+      const p = keyPlan(b, ['L', 'T'], KEYS);
+      if (typeof p === 'string') { expect(p).toBe(keySlotInTheWay('Left', 'max', 'biscuit')); continue; }
+      const k = applyKeys(b, p);
+      const again = biscuitAgainPlan(k, ['L', 'T'], BISCUITS);
+      if (typeof again === 'string' || JSON.stringify(slots(applyBiscuits(k, again))) !== JSON.stringify(slots(b))) moved.push(`${w} ${Object.keys(over)} ${typeof again === 'string' ? again : 'moved'}`);
+      else kept += 1;
+    }
+    expect(moved).toEqual([]);
+    expect(kept).toBeGreaterThan(40);
+  });
+
+  it('biscuits, key, biscuit again on a box', () => {
     const b = biscuit(docOf(boxParts(0.75)), BOX);
     const again = applyBiscuits(key(b, BOX), ok(biscuitAgainPlan(key(b, BOX), BOX, { size: null, count: null })));
     expect(slots(again)).toEqual(slots(b));

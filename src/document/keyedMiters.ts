@@ -465,7 +465,7 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
       for (const [k, s] of sides.entries()) {
         for (const a0 of sideA0s[k]!) {
           const behind = slotBehindKerf(s.b, s.end, a0, kerf, rules.wall);
-          if (behind && (slot === null || behind.from - rules.margin < slot.limit)) slot = { limit: behind.from - rules.margin, s, kind: behind.kind };
+          if (behind && (slot === null || behind.from - rules.margin < slot.limit - EPS)) slot = { limit: behind.from - rules.margin, s, kind: behind.kind };
         }
         for (const r of stockChecks(s.b).regions) {
           for (const a0 of sideA0s[k]!) {

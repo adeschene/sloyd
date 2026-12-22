@@ -883,7 +883,10 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     // the stops). A TYPED stop is a number the user chose: the slots start at it, as before.
     const long = floorTo((runLen - s0 - s1) / (2 * N - 1));
     const by = c.sides[keys[1]! > keys[0]! + EPS ? 1 : 0];
-    const keysBind = f.stops[0] === null && Math.max(...keys) > autoStopNeed(c, c.first, cutStop, pts);
+    // The keys are named only when the slots fit without them (else the miter is too short, keys or no keys).
+    const plain = ceilTo(autoStopNeed(c, c.first, cutStop, pts) + rules.allowance);
+    const first = c.first === 0 ? s0 : s1;
+    const keysBind = f.stops[0] === null && first > plain && floorTo((runLen - s0 - s1 + first - plain) / (2 * N - 1)) > 0;
     if (keysBind && long < leastBeside(doc.units) - EPS) return splineKeysInTheWay(by.b.name, by.end);
     if (!(long > 0)) {
       return cutPart !== null ? splineCutInTheWay(cutPart) : splineTooShort(A.b.name, B.b.name);

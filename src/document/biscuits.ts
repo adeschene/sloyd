@@ -236,8 +236,9 @@ function stockAcross(s: Side): number {
 const thickCorner = (doc: SloydDocument, c: FoundCorner) => c.sides.every((s) => stockAcross(s) >= rowConsts(doc.units).thick - EPS);
 
 /** One corner's layout for one size: each row's insets (`y0[row][side]`, one or two rows), the two stops (index as `run`) and the
- *  available run; or why not (`noRows`: two rows have no place across, doubled biscuits spec §3). */
-type Layout = { y0: [number, number][]; stops: [number, number]; avail: number } | { small: true } | { noRows: true } | { blocked: string } | { keyed: Side };
+ *  available run; or why not (`noRows`: two rows have no place across, doubled biscuits spec §3; `keyed`: the kerfs on that side leave no run, `pastKeys`).
+ *  `past` (fu 802): how far from the long point the kerfs in line with it, on side `s`, want the first slot; `stops` do not hold it. */
+type Layout = { y0: [number, number][]; stops: [number, number]; avail: number; past?: { s: Side; from: number } } | { small: true } | { noRows: true } | { blocked: string } | { keyed: Side };
 
 /** The corner's numbers for `size` with `rows` (spec §8.2; doubled biscuits spec §3): across (one row `across`, two `acrossRows`),
  *  then the Auto stops (`cutStops` and `autoStopNeed` over the JUDGED lens's vertices, plus the allowance, rounded UP; per row, the
@@ -258,7 +259,7 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 1
     y0s = ys;
   }
   const stops: [number, number] = [0, 0];
-  let keyed: Side | null = null;   // the side whose kerfs set the long point's stop (fu 802)
+  let past: { s: Side; from: number } | null = null;
   for (const y0 of y0s) {
     const yOf = (s: Side) => y0[c.sides.indexOf(s)]!;
     const pts = (s: Side, sigma: 1 | -1) => lensPoints(s, size, yOf(s), sigma);
@@ -267,13 +268,12 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 1
     for (const w of [0, 1] as const) stops[w] = Math.max(stops[w], ceilTo(autoStopNeed(c, w, cuts.cutStop, pts) + allowanceFor(rules, size)));
     for (const s of c.sides) {
       const need = kerfStop(s, ...endAt(s, c.first), yOf(s), sp.short, rules.wall);
-      const stop = need > 0 ? ceilTo(need + rules.allowance) : 0;
-      if (stop > stops[c.first]) { stops[c.first] = stop; keyed = s; }
+      if (need > 0 && (past === null || need + rules.allowance > past.from + EPS)) past = { s, from: need + rules.allowance };
     }
   }
   const avail = c.sides[0].r[1] - c.sides[0].r[0] - stops[0] - stops[1];
-  if (!(sp.long <= avail + EPS)) return keyed ? { keyed } : { small: true };
-  return { y0: y0s, stops, avail };
+  if (!(sp.long <= avail + EPS)) return { small: true };
+  return { y0: y0s, stops, avail, ...(past ? { past } : {}) };
 }
 
 /**
@@ -282,7 +282,7 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 1
  * 1. the fields: a typed Count a whole number 1..8;
  * 2. the corners (`findCorners` with biscuit words: a leaning part, a compound or offset miter, ratios that differ, frame against
  *    case, an end in two corners), none at all;
- * 3. an end already biscuited, splined or dowelled (an entering bore); a keyed one is planned round its kerfs (fu 802, `layoutOf`);
+ * 3. an end already biscuited, splined or dowelled (an entering bore); a keyed one is planned round its kerfs (fu 802, `pastKeys`);
  * 4. the ONE size: typed, or Auto the largest of #20, #10, #0 that fits EVERY corner (across, and `long` within the run left by the
  *    stops); none refuses `biscuitTooSmall` for the first corner the smallest tried fails (a rectangular cut no stop clears:
  *    `biscuitCutInTheWay`); Rows (doubled biscuits spec §4) per corner at that size: typed 1 or 2 alone (a typed 2 with no room
@@ -342,19 +342,40 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   };
   const fits = (c: FoundCorner, l: Extract<Layout, { avail: number }>, N: number, long: number) =>
     countFits(N, l.avail, long, doc.units) && writtenGapsHold(startsOf(c, l, N, long), long, doc.units);
+  /** The count at a layout: typed, or Auto. Fu 842: Auto drops a biscuit while the WRITTEN gaps fall short (one always fits). */
+  const countOf = (c: FoundCorner, l: Extract<Layout, { avail: number }>, long: number): number => {
+    let N = f.count ?? autoBiscuitCount(l.avail, long, doc.units);
+    while (f.count === null && N > 1 && !fits(c, l, N, long)) N -= 1;
+    return N;
+  };
+  /** Fu 802: a layout whose slots already stand clear of the end's kerfs is kept as it is (biscuits are centred in their run, so a
+   *  stop raised for nothing would move them); else the long point's stop is raised to the kerfs', if the biscuits still fit. */
+  const pastKeys = (c: FoundCorner, l: Layout, long: number): Layout => {
+    if (!('avail' in l) || !l.past) return l;
+    const N = countOf(c, l, long);
+    if (!fits(c, l, N, long)) return l;
+    const at = startsOf(c, l, N, long);
+    const run = c.sides[0].r[1] - c.sides[0].r[0];
+    if ((c.first === 0 ? at[0]! : run - at[N - 1]! - long) >= l.past.from - EPS) return l;
+    const stops: [number, number] = [...l.stops];
+    stops[c.first] = Math.ceil(l.past.from * rules.per - 1e-9) / rules.per;
+    const next = { y0: l.y0, stops, avail: run - stops[0] - stops[1] };
+    return long <= next.avail + EPS && fits(c, next, countOf(c, next, long), long) ? next : { keyed: l.past.s };
+  };
   let size: BiscuitSize | null = null;
   let layouts: Layout[] = [];
   let why: string | null = null;
   for (const z of typed !== null ? [typed] : autoBiscuitSizes(f.small)) {
     const ls = found.map((c) => {
       const rowsWanted = rowsOfCorner(c);
-      if (rowsWanted !== null) return layoutOf(doc, c, z, rowsWanted);
+      const lay = (rows: 1 | 2) => pastKeys(c, layoutOf(doc, c, z, rows), biscuitSpec(z).long);
+      if (rowsWanted !== null) return lay(rowsWanted);
       // Two rows "fit" only with room for a typed Count too (final review, DB-R9, as `buttBiscuitPlan`): else one row.
       if (thickCorner(doc, c)) {
-        const two = layoutOf(doc, c, z, 2);
+        const two = lay(2);
         if ('avail' in two && (f.count === null || fits(c, two, f.count, biscuitSpec(z).long))) return two;
       }
-      return layoutOf(doc, c, z, 1);
+      return lay(1);
     });
     const bad = ls.findIndex((l) => !('avail' in l));
     if (bad < 0) { size = z; layouts = ls; break; }
@@ -371,9 +392,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   for (const [k, c] of found.entries()) {
     const l = layouts[k] as Extract<Layout, { avail: number }>;
     const [A, B] = c.sides;
-    let N = f.count ?? autoBiscuitCount(l.avail, sp.long, doc.units);
-    // Fu 842: Auto drops a biscuit while the WRITTEN gaps fall short (one biscuit always fits); a typed Count refuses.
-    while (f.count === null && N > 1 && !fits(c, l, N, sp.long)) N -= 1;
+    const N = countOf(c, l, sp.long);   // a typed Count that does not fit refuses
     if (!fits(c, l, N, sp.long)) return biscuitTooShort(A.b.name, B.b.name, N, size);
     perCorner = perCorner === undefined || perCorner === N ? N : null;
     const R = l.y0.length as 1 | 2;

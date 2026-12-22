@@ -14,11 +14,12 @@ width along the edge, at every depth into the wood. Two intervals decide; no box
 
 - **K1. Key a splined or biscuited miter:** Auto depth stops 1/8" (3 mm) short of the nearest slot in line with a kerf. In line: nearer
   than the wall, 1/16" (2 mm), across.
-- **K2. Spline or biscuit a keyed miter:** on a frame corner the Auto stop at the long point is the key's depth plus 1/8" (3 mm). On a
+- **K2. Spline or biscuit a keyed miter:** on a frame corner a spline's Auto stop at the long point is the key's depth plus 1/8" (3 mm).
+  Biscuits are centred in their run, so theirs is raised only when the biscuits, laid out without the keys, do not already clear them. On a
   case corner the kerfs run across the slot and no stop helps: refused when they meet.
-- **K3. One gap both ways**, so spline, key, Spline again, Key again leaves everything where it was.
+- **K3. One gap both ways**, so spline (or biscuit), key, and either Again leaves everything where it was.
 - **K4. Auto refuses a token:** less than 1/4" (6 mm) of key depth beside a slot, or of spline past a key. A typed depth or stop may.
-- **K5. Refusals name the other feature** and what to change. A typed value that runs into it says the same.
+- **K5. Refusals name the other feature** and what to change, and only when the corner would take the slots without it. A typed value that runs into it says the same.
 - **K6. No schema change.** Both features on one end were always storable.
 
 ## 3. By hand

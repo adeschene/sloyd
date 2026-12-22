@@ -5140,7 +5140,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       all); an end already slotted (C5: remove its slots first) or already keyed (keyed miters C12: remove its keys
       first: until fu 802; since, a keyed end is planned round its kerfs, `keySlots.ts` `kerfStop`: a frame corner's Auto long-point stop
       is at least the kerf's depth plus the allowance, a case corner's kerf in the slot's way or under 1/4" (6 mm) of slot left refuses
-      `splineKeysInTheWay`; Biscuit the miters the same, `biscuitKeysInTheWay`); the values (run too short); every planned slot confirmed by
+      `splineKeysInTheWay`; Biscuit the miters likewise, but a layout already clear of the kerfs is KEPT
+      (`pastKeys`: biscuits are centred in their run, so a stop raised for nothing would move them), `biscuitKeysInTheWay`); the values (run too short); every planned slot confirmed by
       `miterSlotFaults`, the ONE decider (named by kind); a Shape's users or a stored part's placements planning different slots
       (compared in stored form to 1e-9, planned values never recognised ones: inv 61's rule; the FIRST's written); a corner across a
       definition's boundary (C14) unless every placement on that side is splined by the same plan; the link post-condition (no Shape
