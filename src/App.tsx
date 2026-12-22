@@ -113,7 +113,7 @@ export default function App() {
     const v = useStore.getState().goToView(id);
     if (!v) return;
     if (v.camera.ortho !== orthographic) setOrthographic(v.camera.ortho);
-    viewportRef.current?.setCamera(v.camera);
+    viewportRef.current?.goToCamera(v.camera);
   }, [orthographic]);
   // View state, deliberately not part of the document: whether the grid and
   // the origin axes are drawn is a property of how you're looking at a
@@ -1013,6 +1013,18 @@ export default function App() {
         }
       }
 
+      // Shift+1 … Shift+9 go to the first nine saved views, in list order (fu 542). By `e.code`, since Shift changes what a digit key
+      // types ('!', '"', '&' by layout); Shift, since a plain digit begins a length and Alt or Ctrl with one switches browser tabs.
+      // Below the capture block, which keeps a layout whose digits ARE shifted (French) typing lengths while the tape wants them.
+      const nth = /^Digit([1-9])$/.exec(e.code);
+      if (nth && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const view = useStore.getState().doc.views[Number(nth[1]) - 1];
+        if (!view) return;
+        e.preventDefault();
+        if (!e.repeat) goToSavedView(view.id);
+        return;
+      }
+
       // Ctrl/Cmd+G groups, Ctrl/Cmd+Shift+G ungroups (assemblies spec §4.1).
       // preventDefault: Ctrl+G is the browser's find-next.
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'g') {
@@ -1067,7 +1079,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, deleteBoards, modalOpen]);
+  }, [undo, redo, deleteBoards, modalOpen, goToSavedView]);
 
   return (
     <div className="app">

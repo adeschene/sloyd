@@ -1652,6 +1652,81 @@ describe('App select all, and Delete on the whole selection', () => {
     expect(useStore.getState().hiddenIds).toEqual([]);
   });
 
+  // Fu 542: Shift and a digit go to the saved view of that number, in App's ONE keydown effect.
+  describe('the saved view keys', () => {
+    const cam = (x: number, ortho = false) => ({ ortho, position: [x, 10, 10] as [number, number, number], target: [0, 0, 0] as [number, number, number], ...(ortho ? { height: 40 } : {}) });
+    const mountWithViews = async () => {
+      const m = await mountWithThreeBoards();
+      act(() => { useStore.getState().saveView(cam(1)); useStore.getState().saveView(cam(2, true)); });
+      const went: number[] = [];
+      const ref = viewportProps.current!.handleRef as { current: unknown };
+      ref.current = { goToCamera: (c: { position: number[] }) => { went.push(c.position[0]!); }, getCamera: () => null };
+      return { ...m, went };
+    };
+    const press = (n: number, over: Record<string, unknown> = {}, on: Element = document.body) =>
+      fireEvent.keyDown(on, { key: '!"#$%&/()'[n - 1], code: `Digit${n}`, shiftKey: true, ...over });
+
+    it('Shift+1 and Shift+2 go to the first and second, switching the projection first', async () => {
+      const { went } = await mountWithViews();
+      expect(press(1)).toBe(false); // the key is taken
+      expect(went).toEqual([1]);
+      expect(viewportProps.current!.orthographic).toBe(false);
+      press(2);
+      expect(went).toEqual([1, 2]);
+      expect(viewportProps.current!.orthographic).toBe(true);
+      press(1);
+      expect(viewportProps.current!.orthographic).toBe(false);
+    });
+
+    it('no third view: the key is left alone; so are a plain digit, Ctrl, Meta and Alt, and a held key goes once', async () => {
+      const { went } = await mountWithViews();
+      expect(press(3)).toBe(true);
+      for (const over of [{ shiftKey: false, key: '1' }, { ctrlKey: true }, { metaKey: true }, { altKey: true }]) expect(press(1, over)).toBe(true);
+      expect(went).toEqual([]);
+      press(1);
+      expect(press(1, { repeat: true })).toBe(false);
+      expect(went).toEqual([1]);
+    });
+
+    it('nothing in a text field or behind the cut list', async () => {
+      const { user, went } = await mountWithViews();
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      act(() => input.focus());
+      press(1, {}, input);
+      act(() => input.blur());
+      input.remove();
+      await user.click(screen.getByRole('button', { name: 'Cut list' }));
+      press(1);
+      expect(went).toEqual([]);
+      await user.keyboard('{Escape}');
+    });
+
+    it('nothing while Save images is going through the views', async () => {
+      const { user, went } = await mountWithViews();
+      let done = (_: boolean) => {};
+      (viewportProps.current!.handleRef as { current: unknown }).current = { goToCamera: () => { went.push(-1); }, getCamera: () => cam(9), setCamera: () => {},
+        capture: () => Promise.resolve(null), settled: () => new Promise<boolean>((r) => { done = r; }) };
+      const save = screen.queryByRole('button', { name: 'Save images' }) ?? (await user.click(screen.getByRole('button', { name: /^Views/ })), screen.getByRole('button', { name: 'Save images' }));
+      await user.click(save);
+      press(1);
+      expect(went).toEqual([]);
+      await act(async () => { done(false); await Promise.resolve(); done(true); await Promise.resolve(); });
+    });
+
+    it('a layout whose digits are shifted keeps typing a length while the tape wants one', async () => {
+      const { went, ids } = await mountWithViews();
+      act(() => {
+        useStore.getState().setTool('tape');
+        useStore.setState({ tapeAnchor: { kind: 'corner', point: [0, 0, 0], boardId: ids[0] } as never });
+      });
+      press(1, { key: '1' });
+      expect(useStore.getState().tapeTyped).toBe('1');
+      expect(went).toEqual([]);
+      act(() => { useStore.setState({ tapeAnchor: null, tapeTyped: '' }); useStore.getState().setTool('select'); });
+    });
+  });
+
   // X-ray spec §5: R in App's ONE keydown effect, shaped like M and T.
   describe('the X-ray key', () => {
     afterEach(() => { act(() => useStore.getState().setXray(false)); });

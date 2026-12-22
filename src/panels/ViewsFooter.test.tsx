@@ -76,7 +76,7 @@ describe('ViewsFooter (saved views spec §6)', () => {
   it('clicking a view name calls onGoTo(id)', async () => {
     mount();
     act(() => { st().saveView(cam); });
-    const b = screen.getByTitle('Go to this view');
+    const b = screen.getByTitle('Go to this view (Shift+1)');
     await userEvent.click(b);
     expect(onGoTo).toHaveBeenCalledWith(st().doc.views[0]!.id);
   });

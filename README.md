@@ -128,6 +128,7 @@ built around hand woodworking.
 | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | Undo, redo |
 | Escape | Cancel the current tool step, or close the open assembly |
 | F / Home | Frame the selection / frame everything |
+| Shift+1 … Shift+9 | Go to the first nine saved views |
 
 ## The document is the source of truth
 

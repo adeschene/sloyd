@@ -14,9 +14,9 @@ export function ViewsList({ onGoTo, onUpdate, focusId }: { focusId?: string | nu
 
   return (
     <ul className="guides views">
-      {views.map((v) => (
+      {views.map((v, i) => (
         <li key={v.id}>
-          <button className="view-go" title="Go to this view" onClick={() => onGoTo(v.id)}>{v.name}</button>
+          <button className="view-go" title={i < 9 ? `Go to this view (Shift+${i + 1})` : 'Go to this view'} onClick={() => onGoTo(v.id)}>{v.name}</button>
           <NameField focusOnMount={v.id === focusId} label={`Rename view ${v.name}`} value={v.name} onCommit={(typed) => renameView(v.id, typed)} />
           <button className="view-update" title="Replace this view with the current view" aria-label={`Update view ${v.name}`}
             onClick={() => onUpdate(v.id)}>Update</button>
