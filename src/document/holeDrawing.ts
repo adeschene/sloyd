@@ -848,6 +848,10 @@ export function miterSlotDrawingSegments(b: Board, toward: readonly number[], vi
       const l = slotDrawing(b, s, clean, stockChecks(b).regions);
       push(l.mouth);
       push(visibleOnly ? l.exits : [...l.walls, ...l.floor]);
+      // Its outline on a rabbet's faces (fu 791): with no hidden lines, only on a face turned to the viewer.
+      const O = P([0, 0, 0]);
+      const seen = (n: V3) => dot(P(n).map((x, i) => x - O[i]!), toward) > 1e-9;
+      push(l.openings.filter((g) => !visibleOnly || seen(g.n)).map((g) => g.seg));
       continue;
     }
     if (!miterSlotInStock(b, s, bandTypes)) {
