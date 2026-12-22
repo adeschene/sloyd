@@ -74,7 +74,7 @@ describe('addRectTenon (spec §3.1)', () => {
     // The chosen end is already tenoned (a loaded state): without the lean gate this would say the end is taken.
     setup(docOf(rail({ posture: 'upright', lean: { x: 0.1, z: 0, face: 'width' }, rectTenons: [T('max')] })));
     expect(s().addRectTenon('r', 'max', F)).toBe(rectTenonLeaning('Rail'));
-    expect(rectTenonLeaning('Rail')).toBe('Rail leans — a tenon needs square shoulders; clear the lean first.');
+    expect(rectTenonLeaning('Rail')).toBe('Rail leans — a rectangular tenon needs square shoulders; clear the lean first.');
     expect(s().past.length).toBe(0);
   });
 

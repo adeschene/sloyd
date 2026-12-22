@@ -2805,6 +2805,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Carry: `TENON_FIELDS`/`HOLE_FIELDS`; a mirror flips a row's `pinFrom` along its `pinAcross` (the tenon's pin is symmetric
     through its axis); every re-bore and re-fit (`legSockets.ts`, Fit again) keeps the pin keys of what it replaces
     (`socketPinKeys`, `tenonPinKeys`); `updateTenon` keeps them; Refine keeps a pinned part whole (`keptWhole`).
+    - **A SLOPED shoulder** (fu 478, schema 87; spec `2026-12-21-sloyd-fitted-shoulders-design.md` F1–F5). `slopeWidth` and
+      `slopeThickness` on the tenon: how far its shoulder's station moves toward the length max end per inch across that dimension,
+      measured from the part's centre; each finite, non-zero, within ±1.5; absent = square, byte for byte as before. `length` stays the
+      tenon's length on its AXIS. **`shoulderStationAt` is the ONE reader of where the shoulder is off the axis**, `innerShoulderAt` its
+      corner furthest from the end, `shoulderSides` the two half-spaces that split stock from tenon (bodies and `withoutTenon`, which
+      must split where the wood was cut, or a flush shoulder reads as an overlap). Built as bodies (`buildsAsBodies`), never a view
+      curve. Whatever asks "is this stock whole?" (the zone, two shoulders meeting, contact regions, a run between the shoulders) reads
+      the innermost corner; whatever asks "does this stop inside the tenon?" (an end cut, a wedge's kerf, a pin's wall) reads the
+      outermost one, which must itself stop short of the end (`shoulder-past-end`). A mirror along the length negates both, one across
+      negates its own.
 
 59. **A lean may be SQUARE-SET, and a square-set leg's level ends are COMPOUND miters** (splayed legs chunk 2c, schema 25; spec
     `2026-10-25-sloyd-square-set-legs-design.md` and its *Amended (build)* block). A square-set leg is tilted onto its slopes and
@@ -3020,6 +3030,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       in an upright part — a rung of one kind or the other, never mixed. Two rails sharing one holes storage target whose shared
       row would land on the second rail's outer face refuse with their own words (`stretcherRailsLinked`). A re-fit of a rail
       does not carry its middle rung (no cascade: it reads stale and has its own Fit).
+    - **Shoulders CUT TO THE LEGS** (fu 478, spec F6–F12) are an option of the same planner (`fitted`), nothing remembered but the slopes:
+      a rung with a slope on either tenon IS a fitted one, and Fit again, a typed depth or a closure re-fit keeps it so (`isFitted`).
+      Each shoulder is centred where the axis leaves its leg's entry face (`mouthAt`), EXACT and not on the grid (the overall length
+      still floors), its slopes that face's plane in the rung's own frame (`faceGradient`, `slopesOn`; under 1e-9 none). When neither
+      face is off square the plan is the square one exactly, so nothing is stored. `stretcherOf` says `flush` or `off` by comparing
+      the stored shoulders with the ones the legs ask for now: `off` reads stale though the tenons may still sit in their sockets.
+      Re-cutting moves a pinned tenon's `pinAt` with its shoulder, so the pin stays where it is in the leg. `setStretcherShoulders`
+      re-cuts the rung and its Shape mates, never another rung of the closure. A middle (H) rung has the option only where a rail's
+      face is off square, which `isRail` does not allow today.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they are
     each other's inverse** (box joints, dovetails chunk 1; NO schema change; spec `2026-10-26-sloyd-box-joints-design.md` and its
