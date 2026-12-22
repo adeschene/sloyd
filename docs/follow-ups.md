@@ -11312,6 +11312,7 @@ Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the se
 
 **819. Per-dowel depths (spec §2, §10).** One depth per corner, the same in both parts and for every dowel (C5).
 **Status:** open (feature-sized; ask first).
+**Status:** NARROWED, BUILT 2026-12-22 on branch `dowel-depths-819` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-dowel-depths-design.md`; no schema change): `Depths: Each as deep as fits` gives every dowel of a corner its own depth, and Dowel again keeps it. Still open: a depth typed per dowel, and a different depth in each part (both only by hand, in the hole rows). Review fu 1219.
 
 **820. An entering bore's position on the cut face in the Holes section (spec §2, §10).** The row stores stock-face numbers (the axis
 back-projected to the end plane, possibly off the stock face, inv 50), so a dowelled miter's Holes rows read odd; showing where each
@@ -14984,3 +14985,7 @@ the front` / `Stopped at the back`, `Stopped short by`; `Sliding dovetail the jo
 at the shoulder and 5/8" at the tip …`. A row's `Remove takes the whole joint: Shelf changes too.` To judge at the bench: whether a shelf flush with the end of a side should be refused (only 1/16" of wood is left
 beyond the socket's floor there, and it is allowed); and the defaults: 14°, a third of the socketed part deep, a 1/16" shoulder each side of the tail, 1/2" short when stopped. Dev project
 `Sliding dovetails (500)`. **Status:** owed to the user.
+
+**1219. Dowel depths: copy and look review (for the user) (fu 819, 2026-12-22).** Dowel the miters' new `Depths`: `Auto` / `All the same` / `Each as deep as fits`, beside `Depth` (are the two labels too alike?), and
+the note `Dowelled 4 corners, 2 dowels each, 1/4" × 1-1/2" to 2".` To judge at the bench: whether `Each as deep as fits` should be what Auto does on a new corner (today Auto is one depth, one dowel length to
+cut). Dev project `Dowel depths (819)`. **Status:** owed to the user.
