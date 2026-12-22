@@ -479,6 +479,7 @@ describe('rabbets (fu 1226 (c); docs/superpowers/specs/2026-12-22-sloyd-rabbeted
     const f = axisFrame(b);
     return b.cuts.map((c) => {
       expect(cutLabel(b, c)).toMatch(/^(stopped )?rabbet$/);
+      expect(Math.min(c.stopMin, c.stopMax)).toBeGreaterThanOrEqual(0);
       const r = cutRegion(b, c);
       const s = f.map((x, i) => { const [lo, hi] = r[x.dim]; const [p, q] = x.reversed ? [b[x.dim] - hi, b[x.dim] - lo] : [lo, hi]; return [r6(b.position[i]! + p), r6(b.position[i]! + q)]; });
       return [...s.map((x) => x[0]!), ...s.map((x) => x[1]!)];
@@ -561,6 +562,11 @@ describe('rabbets (fu 1226 (c); docs/superpowers/specs/2026-12-22-sloyd-rabbeted
     const p = framed(four(), FOUR, { tenon: 0.25 });
     expect([p.length, p.muntins!.length]).toEqual([0.25, 0.25]);
     expect(refused(four(), FOUR, { tenon: 0 })).toBe('Panel thickness, rabbet depth and tenon length must be more than zero.');
+  });
+  it('a narrow stile takes a 1/2" tenon, its mortise in whole wood; a groove needs more', () => {
+    const d = docOf(stile('l', 1.6875, { width: 0.8125 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0));
+    expect(framed(d, DOOR).length).toBe(0.5);
+    expect(run(d, DOOR)).toMatch(/^Stile l is too narrow for a tenon longer than the groove/);
   });
   it('a rabbet already there is kept, not cut twice', () => {
     const g: Cut = { id: 'mine', face: 'width', from: 'max', across: 'length', offset: 0, width: 0.5, depth: 0.375, stopMin: 2.125, stopMax: 2.125 };
