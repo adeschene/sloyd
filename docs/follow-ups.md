@@ -9510,7 +9510,7 @@ share a running line. Residue 1189; look and copy review 1190.
 **624. Off-drawing anchors widening the drawing bounds.** A placed dimension with an `{at}` anchor off the piece (a guide point, a line, an offset past
 the piece) is not drawn on the sheet and the figure's notes say so (`it reaches past the drawing`; spec Amended ruling 4), because widening the bounds
 would move every view's alignment. A fix would widen the drawing bounds only when such a dimension exists (a dimension-free sheet byte for byte as before).
-**Status:** open (feature; ask first).
+**Status:** open (feature; ask first). **Status:** BUILT 2026-12-22 on `far-dims-624` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-far-dimensions-design.md`, every call Claude's): paper round the drawings rather than wider bounds. Browser check `docs/browser-verification-far-dimensions.md`. Residue 1194; look and copy review 1195.
 
 **625. Key tags avoiding placed rows.** The Plans sheet's key tags (the piece's balloons and keys) do not avoid the placed rows, so a tag can sit on a
 row or a label. Seen only by the browser check; the check doc lists it. Task 6 deferred minor.
@@ -14860,3 +14860,10 @@ open (record-only; ask first). **Status:** (e) BUILT 2026-12-16 on branch `reame
 **1192. Selecting a placed dimension: residue (fu 618, 2026-12-22).** (a) One at a time; no Shift. (b) A selected one can only be deleted: moving an end means deleting and measuring again. (c) A dimension's line lying on a guide line gives way to the guide; its value still selects it. (d) H does nothing to one. **Status:** open (record-only).
 
 **1193. Selecting a placed dimension: look and copy review (for the user).** The highlight, and the line `1 dimension selected — Delete removes it.`, on the dev project `Select dimension check (fu 618)`. **Status:** open (user; not blocking).
+
+**1194. Placed dimensions off the piece: residue (fu 624, 2026-12-22).** (a) The floor or wall a dimension runs to is not drawn; its extension line is all
+there is. (b) The reach (twice the piece's largest size) is fixed. (c) A feature tag may sit over such a dimension's line, as over other lines
+(fu 381's ruling). **Status:** open (record-only).
+
+**1195. Placed dimensions off the piece: look and copy review (for the user).** The Plans sheet of the dev project `Far dimensions check (fu 624)`, and the note
+`it reaches too far from the piece`. **Status:** open (user; not blocking).

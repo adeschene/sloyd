@@ -399,7 +399,8 @@ Recorded by the build (2026-10-31). **APPROVED by the user 2026-10-31** ("ruling
    order whenever no label is before). `fitPlaced` still terminates: rows and reserves only grow, rows are capped, and an
    overhang is bounded (labels are fixed width; a falling scale only shortens spans). Round 1's fixed limits (`DIM_BAND`
    above the front) flipped a 1-1/2" Y label at the front's top off the viewBox's bottom; this replaces them.
-4. **Task 6 fix round 3 (controller ruling): a placed dimension reaching past its view's drawing is not drawn.** When its
+4. *(Amended 2026-12-22, fu 624: an end off the piece is given paper, up to twice the piece's largest size,
+   `2026-12-22-sloyd-far-dimensions-design.md`; only one farther off is left out and noted.)* **Task 6 fix round 3 (controller ruling): a placed dimension reaching past its view's drawing is not drawn.** When its
    span `[from, to]`, or either anchor's projection across it, lies outside the view's drawing bounds by more than `1e-9`
    inches (an `{at}` anchor off the piece: a guide point, a line, an offset), the sheet does not draw it, and the figure's
    notes say so per view, named as the "no room" note names them: `Front: 1 placed dimension not drawn — it reaches past
