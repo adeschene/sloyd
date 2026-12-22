@@ -276,11 +276,12 @@ function throughSpan(a: Board, sa: MiterSlot, b: Board, sb: MiterSlot): number {
  * two halves, each that part's slot's wood (`throughSlotPieces`: the prism, minus any rectangular cut it runs through), board-
  * local to THAT part, keyed by the flat board id (the world occurrence), in the spline's material (`splineOf`). A stopped pair,
  * a faulted slot and an unpaired slot draw nothing (no key). The pieces' union is the slot's wood; never read their count.
+ * `joints`: `flat`'s spline joints when the caller has them (`insertCaps.ts`).
  */
-export function throughSplineHalves(flat: FlatDocument): Map<string, { pieces: ConvexPiece[]; material: string }[]> {
+export function throughSplineHalves(flat: FlatDocument, joints: readonly SplineJoint[] = splineJoints(flat)): Map<string, { pieces: ConvexPiece[]; material: string }[]> {
   const out = new Map<string, { pieces: ConvexPiece[]; material: string }[]>();
   const push = (id: string, v: { pieces: ConvexPiece[]; material: string }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
-  for (const j of splineJoints(flat)) {
+  for (const j of joints) {
     for (let k = 0; k < j.pairs.length; k += 1) {
       const { a, sa, b, sb } = pairSlots(flat, j, k);
       if (!isThroughSlot(sa)) continue;

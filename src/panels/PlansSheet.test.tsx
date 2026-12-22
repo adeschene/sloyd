@@ -24,6 +24,7 @@ import { applyKeys, keyPlan } from '../document/keyedMiters';
 import { biscuitFrame } from '../document/biscuitFixtures';
 import { boxParts, BOX } from '../document/splineFixtures';
 import { applyBiscuits, biscuitPlan } from '../document/biscuits';
+import { applySplines, splinePlan } from '../document/splines';
 import type { SloydDocument } from '../document/types';
 
 // Wraps `partFeatures` in a counting passthrough (an ESM namespace cannot be spied on; no test hook in production code).
@@ -234,6 +235,31 @@ describe('PlansSheet section views (fu 256)', () => {
     expect(headings[1]).toBe('Cabinets');
     expect(headings[2]).toMatch(/^Section A–A — Front cut /);
     expect(headings.slice(3)).toEqual(['Cabinet × 3', 'Cabinet › Drawer × 4', 'Solo']);
+  });
+
+  it('a spline in the cut is one toned piece over the lines beyond and under the cap outlines (fu 796)', () => {
+    const doc = { ...createDocument('Box'), boards: boxParts(0.75) };
+    const p = splinePlan(doc, BOX, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
+    if (typeof p === 'string') throw new Error(p);
+    const show = (d: typeof doc) => {
+      act(() => useStore.getState().replaceDocument(d));
+      act(() => useStore.getState().setSection({ axis: 'top', at: 2, flip: false }));
+      return render(<PlansSheet onClose={() => {}} />);
+    };
+    const plain = show(doc);
+    expect(plain.container.querySelector('.plans-insert')).toBeNull();
+    plain.unmount();
+    const { container } = show(applySplines(doc, p) as typeof doc);
+    const svg = container.querySelector('[aria-label^="Section A–A"]')!;
+    expect(svg.querySelectorAll('.plans-insert')).toHaveLength(4);
+    expect(svg.querySelectorAll('.plans-plug-ground')).toHaveLength(4);
+    const order = [...svg.querySelectorAll('path')].map((x) => x.getAttribute('class')!);
+    const last = (c: string) => order.reduce((m, x, i) => (x.includes(c) ? i : m), -1);
+    const first = (c: string) => order.findIndex((x) => x.includes(c));
+    expect(first('plan-visible')).toBeGreaterThan(-1);
+    expect(first('plans-insert')).toBeGreaterThan(last('plan-visible'));
+    expect(first('plans-cap-outline')).toBeGreaterThan(last('plans-insert'));
+    act(() => useStore.getState().setSection(null));
   });
 
   it('a cut meeting no wood says so in one line', () => {

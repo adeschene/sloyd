@@ -14,6 +14,7 @@ import { DIM_LABEL_PAD, EXT_GAP, fitChain, noRoomNote, offDrawingNote, packPlace
 import { DIM_BAND, DIM_ROW, ISO_MARGIN, PLACED_ROWS_MAX, PLAN_WIDTH, VIEW_GAP, layoutTrio, toSvg, type Placement, type Rect2, type TrioLayout, type TrioRows } from './planLayout';
 import { detachedNote, placedDimLines, type PlacedLine } from '../document/placedDims';
 import type { Section } from '../document/section';
+import { insertDrawings, type InsertHalf } from '../document/insertCaps';
 import { cuttingLine, hatchPatterns, HATCHES, plugHatches, markedView, sectionTitle, sectionViewOf, type CuttingLine } from '../document/sectionView';
 import { buildCutList, flatDocument } from '../document/document';
 import { anchorsFor, balloonNotes, keyAnchorsFor, layoutBalloons, type PlacedBalloon, type PlacedKey } from './planBalloons';
@@ -527,17 +528,20 @@ const polysPath = (polys: P2[][], map: ToSvg) =>
 
 /** Section A–A (section views spec §2.3): the assembled piece cut by the viewport's plane, at the piece trio's scale —
  *  hatched caps over a paper ground, the visible lines beyond, the cap outlines heavy. No dimensions, tags or hidden lines. */
-export const SectionBlock = memo(function SectionBlock({ parts, section, units, scale, exploded, bandTypes = NO_BAND_TYPES }: {
+export const SectionBlock = memo(function SectionBlock({ parts, section, units, scale, exploded, bandTypes = NO_BAND_TYPES, inserts }: {
   parts: readonly Board[]; section: Section; units: Units; scale: number; exploded: boolean; bandTypes?: readonly BandType[];
+  /** What fills the joints' slots (`jointInserts`, fu 796, 805, 838). */
+  inserts?: ReadonlyMap<string, readonly InsertHalf[]>;
 }) {
   const pid = useId();
   const d = useMemo(() => drawView(parts, sectionViewOf(section), undefined, { hiddenLines: false, section, bandTypes }), [parts, section, bandTypes]);
   const caps = d.caps ?? [];
+  const filled = useMemo(() => (inserts && inserts.size > 0 ? insertDrawings(parts, inserts, section) : []), [parts, inserts, section]);
   const hatch = useMemo(() => hatchPatterns(caps), [caps]);
   const plugHatch = useMemo(() => plugHatches(caps, hatch), [caps, hatch]);
   const title = sectionTitle(section, parts, units);
   const note = exploded && <ul className="plans-notes"><li>Cut through the assembled piece at the viewport's position.</li></ul>;
-  if (caps.length === 0) {
+  if (caps.length === 0 && filled.length === 0) {
     return (
       <section className="plans-section">
         <p className="plans-notes">Section A–A: the cut meets no part of the assembled piece.</p>
@@ -572,6 +576,13 @@ export const SectionBlock = memo(function SectionBlock({ parts, section, units, 
               style={{ fill: `url(#${CSS.escape(`${pid}-h${plugHatch.get(c.part)}`)})` }} d={polysPath(c.plugPolys, map)} />
           ))}
           <Lines d={d} map={map} hidden={false} />
+          {/* The joints' inserts (fu 796, 805, 838), a flat tone and one outline each (a 1/8" spline is thinner than any hatch's gap):
+              over the lines beyond, which the part's void would show, and under the caps' heavy outlines. */}
+          {filled.map((c) => <path key={`ig${c.part}`} className="plans-plug-ground" d={polysPath(c.polys, map)} />)}
+          {filled.map((c) => (
+            <path key={`ih${c.part}`} className="plans-insert" d={polysPath(c.polys, map)} />
+          ))}
+          {filled.map((c) => <path key={`il${c.part}`} className="plans-plug-line plans-insert-line" d={pathOf(c.outline, map)} />)}
           {/* The glue line round each plug (fu 1100 (h)): a part edge's weight over the hatch, under the heavy cap outline. */}
           {caps.map((c) => c.plugLines && <path key={`p${c.part}`} className="plans-plug-line" d={pathOf(c.plugLines, map)} />)}
           {caps.map((c) => <path key={`o${c.part}`} className="plans-cap-outline" d={pathOf(c.outline, map)} />)}
