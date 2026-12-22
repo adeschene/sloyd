@@ -30,7 +30,7 @@ const dowelLine = (doc: SloydDocument) => hardwareTotals(doc).find((t) => t.type
 describe('schema 52: the HardwareType.dowel marker (fu 677)', () => {
   const raw = (list: object[], version = 52) => JSON.parse(JSON.stringify({ ...createDocument('T'), version, hardwareTypes: list }));
   const type = (over: object = {}) => ({ id: 't1', name: '3/8" dowels', packSize: 100, pricePerPack: null, ...over });
-  it('this build writes 60', () => expect(CURRENT_VERSION).toBe(89));
+  it('this build writes 60', () => expect(CURRENT_VERSION).toBe(90));
   it('keeps a diameter, the first type per diameter (to 1e-9) only', () => {
     const got = migrateDocument(raw([type({ dowel: 0.375 }), type({ id: 't2', dowel: 0.375 + 1e-12 }), type({ id: 't3', dowel: 0.25 })])).hardwareTypes;
     expect(got.map((t) => t.dowel)).toEqual([0.375, undefined, 0.25]);

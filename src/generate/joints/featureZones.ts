@@ -6,6 +6,7 @@ import { bandRegions, crossSectionOverlaps, featureMeetsBox, featureTouchesEnd, 
 import { runDim } from '../../document/profiles';
 import { hasMortises, mortiseRegion, mortisesOf } from '../../document/mortises';
 import { hasRectTenons } from '../../document/rectTenons';
+import { slidingHalfOf } from '../../document/slidingJoints';
 import { biscuitLens, hasMiterSlots, miterSlotsOf, slotPrism } from '../../document/miterSlots';
 import { isBiscuitSlot } from '../../document/biscuitModel';
 import { hasMiterKeys, keyPrism, miterKeysOf } from '../../document/miterKeys';
@@ -435,7 +436,7 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
   // never sent or priced. A carried rider or a trimmed third part stays a post-call refusal.
   const leftAlone = (s: Site): boolean => {
     const b = flat.boards[s.enter]!;
-    return cornerJointed(b) || hasMortises(b) || hasRectTenons(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b) || hasTenons(b);
+    return cornerJointed(b) || hasMortises(b) || hasRectTenons(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b) || hasTenons(b) || slidingHalfOf(b);
   };
 
   const ruledOut: RuledOut[] = [];

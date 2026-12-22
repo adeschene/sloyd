@@ -5,7 +5,8 @@ import { enteredFrom, keepMortisePin, mortiseFor, mortiseNullCause, type WorldTe
 import { mortiseJointsOf, seatedInMortise, seatSide } from './mortiseJoints';
 import { fromOtherFace, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
 import { looseLockedMortises } from './looseTenons';
-import { builtRectTenons, hasHaunch, rectTenonCorners, rectTenonsOf, sectionOf } from './rectTenons';
+import { TAIL_NO_MORTISE } from './slidingDovetailText';
+import { builtRectTenons, hasHaunch, isTail, rectTenonCorners, rectTenonsOf, sectionOf } from './rectTenons';
 import { legRefusal } from './stretchers';
 import { fromWorld, toWorld } from './snapPoints';
 import { stockProbe } from './cuts';
@@ -241,6 +242,7 @@ function findAim(doc: SloydDocument, boardId: string, tenonId: string): Aim | st
 
   const fault = rectTenonFaultWords(part, t)[0];
   if (fault) return fault;
+  if (isTail(t)) return TAIL_NO_MORTISE;   // sliding dovetails spec S4
 
   const { w, turned } = worldTenonOf(part, t, t.length + mortiseClearance(doc.units));
   const hits = facesOnShoulder(all, part, t);

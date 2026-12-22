@@ -57,6 +57,7 @@ export function resizeEnd(
  * remove exactly the same box (within 1e-9, rebaseCuts' tolerance).
  */
 export function refaceFromEnd(b: Board, c: Cut, d: Dimension): Cut | null {
+  if (c.undercut !== undefined) return null; // its slope belongs to the two walls it has (sliding dovetails spec S7)
   const EPS = 1e-9;
   const r = cutRegion(b, c);
   const order: Dimension[] = ['thickness', 'width', 'length'];

@@ -17,6 +17,7 @@ export function findTenons(board: Board): Tenon[] {
   for (const end of ['min', 'max'] as const) {
     const groups: { ell: number; ids: string[]; rects: { w: Span; t: Span }[] }[] = [];
     for (const cut of cutsThatRemoveStock(board)) {
+      if (cut.undercut !== undefined) continue;   // a sliding dovetail's socket is no tenon's shoulder
       const r = clippedRegion(board, cut);
       const [lo, hi] = r.length;
       const atEnd = end === 'min' ? lo <= FLUSH_EPSILON : hi >= L - FLUSH_EPSILON;

@@ -12,6 +12,8 @@ import { hasDovetails } from '../../document/dovetailModel';
 import { dovetailCutRefusal } from '../../document/dovetails';
 import { dovetailedLeftAlone } from '../../document/dovetailText';
 import { hasRectTenons } from '../../document/rectTenons';
+import { slidingHalfOf } from '../../document/slidingJoints';
+import { slidingLeftAlone } from '../../document/slidingDovetailText';
 import { hasMortises } from '../../document/mortises';
 import { rectJointedLeftAlone } from '../../document/rectTenonText';
 import { hasMiterSlots } from '../../document/miterSlots';
@@ -114,11 +116,12 @@ const cutIntoEnd = (b: Board, k: number, end: 'min' | 'max') => {
  *   kerf off its partner across the corner or the butt joint (its spline, key or biscuit planned on the old part).
  * - A stored round tenon (fu 460, spec D2), on the same terms: a grow moves the tenon off its end (measured), a move takes
  *   it out of its socket. A pocket into its zone is kept off before the call (`featureZones`, D3).
+ * - Half a sliding dovetail (sliding dovetails spec S7), on the same terms: a move or a resize takes the tail out of its socket.
  * A pocket cut INTO one as a receiver stays allowed, unless it reaches a dovetailed end or a finger set (`intoCornerJoints`). Asked before
  * anything changes (inv 41).
  */
 export const jointed = (b: Board) => cornerJointed(b) || hasRectTenons(b) || hasMortises(b)
-  || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b) || hasTenons(b);
+  || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b) || hasTenons(b) || slidingHalfOf(b);
 
 /** Why joinery leaves `b` alone: the box-joint sentence when it has box joints, else the dovetail sentence when it has
  *  dovetails (dovetails spec §7), else the tenon-and-mortise sentence by kind when it has either (fu 905 D2; copy review
@@ -127,6 +130,7 @@ export const jointed = (b: Board) => cornerJointed(b) || hasRectTenons(b) || has
  *  worded the same way in both places (fu 971 (a)). */
 export const leftAloneReason = (b: Board) => (fingerSets(b).length > 0 ? boxJointedLeftAlone(b.name)
   : hasDovetails(b) ? dovetailedLeftAlone(b.name)
+    : slidingHalfOf(b) ? slidingLeftAlone(b.name)
     : hasRectTenons(b) || hasMortises(b) ? rectJointedLeftAlone(b.name, b)
       : hasTenons(b) ? roundTenonedLeftAlone(b.name, b) : slotJointedLeftAlone(b.name, b));
 

@@ -2,7 +2,7 @@ import type { BandType, Board, Cut, CutFrom, Dimension, Region, Shape, SloydDocu
 import { pinOfZone } from './boxPins';
 import { honouredHoles, openNotch } from './holeFaults';
 import type { Units } from '../units/length';
-import { clippedRegion, cutsThatRemoveStock } from './cuts';
+import { clippedRegion, cutsThatRemoveStock, reachedRegion } from './cuts';
 import { axisDimensions, axisFrame, boardExtents, endFacing, positionAxisOf, spanToWorldOffset } from './geometry';
 import { EndCutIntoError, resizeEnd } from './resizeEnd';
 import { leans } from './lean';
@@ -231,7 +231,7 @@ export interface JointKind<P, F extends string = string> {
 export interface NotedZone { z: JointZone; through: number | null; own: readonly string[] }
 
 /** The features of `b` meeting zone `n` (fu 506, fu 660): the four kinds `notClear` judges, then the hole rows (`holeTouchesBox`)
- *  and the stock-removing cuts (`meetsRegion` over the cut's `clippedRegion`, less the run-through and own-cut exemptions), in that
+ *  and the stock-removing cuts (`meetsRegion` over the cut's `reachedRegion`, less the run-through and own-cut exemptions), in that
  *  order. Mortises are judged by `jointOverlap.ts` (a mortised part never reaches the corner planner, `featureOf`). The ONE zone
  *  reading the kept-overlap notes and the planner's `keptAt` share. */
 export function zoneHits(b: Board, n: NotedZone, bandTypes: readonly BandType[]): { kind: OverlapKind; id: string }[] {
@@ -239,7 +239,7 @@ export function zoneHits(b: Board, n: NotedZone, bandTypes: readonly BandType[])
   const pins = new Set(b.holes.filter((r) => pinOfZone(b, r, n.z.dim, n.z.end)).map((r) => r.id));
   const holes = honouredHoles(b).filter((h) => !pins.has(h.row) && holeTouchesBox(h, n.z.region)).map((h) => h.row);
   const cuts = cutsThatRemoveStock(b).filter((c) => !n.own.includes(c.id)
-    && meetsRegion(clippedRegion(b, c), n.z.region)
+    && meetsRegion(reachedRegion(b, c), n.z.region)
     && !(n.through !== null && cutRunsThrough(b, c, n.z.dim, n.z.end, n.through)));
   return [...notClear(b, [n.z], bandTypes), ...[...new Set(holes)].map((id) => ({ kind: 'hole' as const, id })),
     ...cuts.map((c) => ({ kind: 'cut' as const, id: c.id }))];
@@ -535,7 +535,7 @@ function cornerRegion(b: Board, op: EndOp): Region {
 function cutInTheWay(b: Board, op: EndOp, kept: (kind: OverlapKind, id: string) => boolean = () => false): boolean {
   const R = cornerRegion(b, op);
   return cutsThatRemoveStock(b).some((c) => {
-    if (kept('cut', c.id) || !meetsRegion(clippedRegion(b, c), R)) return false;
+    if (kept('cut', c.id) || !meetsRegion(reachedRegion(b, c), R)) return false;
     return !cutRunsThrough(b, c, op.d, op.end, regionRun(op));
   });
 }
@@ -824,7 +824,7 @@ export function planCorners<P, F extends string>(
       const fop = ops.get(from)!;
       const kept = keptHere(fop.d, fop.end);
       for (const R of strips) {
-        if (cutsThatRemoveStock(clone).some((c) => !kept('cut', c.id) && meetsRegion(clippedRegion(clone, c), R))) return copy.cutInTheWay(nameOf(b));
+        if (cutsThatRemoveStock(clone).some((c) => !kept('cut', c.id) && meetsRegion(reachedRegion(clone, c), R))) return copy.cutInTheWay(nameOf(b));
         if (honouredHoles(clone).some((h) => !kept('hole', h.row) && holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
       }
       // The four feature kinds (joints on featured parts spec §4.1): each strip with the slab of the end whose J move it is

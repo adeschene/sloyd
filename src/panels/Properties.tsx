@@ -27,6 +27,8 @@ import { DowelMiters } from './DowelMiters';
 import { BiscuitMiters } from './BiscuitMiters';
 import { BiscuitJoints, FaceSlotsPart } from './BiscuitJoints';
 import { LooseTenons } from './LooseTenons';
+import { SlidingDovetails } from './SlidingDovetails';
+import { SLIDING_HALF_LOCKED, undercutWords } from '../document/slidingDovetailText';
 import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
 import type { AddedStretcher } from './Stretcher';
@@ -49,6 +51,23 @@ const DIMENSION_LABEL: Record<Dimension, string> = {
   width: 'Width',
   thickness: 'Thickness',
 };
+
+/** A sliding dovetail's socket (sliding dovetails spec S6): what it is, and Remove. Its numbers are its tail's, so none is edited here. */
+function SocketRow({ board, cut, units, solids }: { board: Board; cut: Cut; units: Units; solids: Region[] }) {
+  const removeCut = useStore((s) => s.removeCut);
+  const word = cutShape(board, cut, solids).word;
+  const f = (n: number) => formatLength(n, units);
+  return (
+    <div className="cut">
+      <div className="cut-head">
+        <span className="cut-label">{word}</span>
+        <button className="cut-remove" aria-label={`Remove cut (${word}, offset ${f(cut.offset)})`} onClick={() => removeCut(board.id, cut.id)}>✕</button>
+      </div>
+      <p className="field-note">{`${f(cut.width)} wide at the face, ${f(cut.depth)} deep, ${undercutWords(cut.undercut!)}`}</p>
+      <p className="field-note">{SLIDING_HALF_LOCKED}</p>
+    </div>
+  );
+}
 
 /**
  * One cut's controls. A component of its own — rather than an inline `.map`
@@ -653,6 +672,8 @@ function GroupProperties({ library, bandLibrary, hardwareLibrary, onNewMaterial,
       {boards.length >= 1 && <BiscuitJoints ids={selectedIds} />}
       {/* Loose tenons spec §7.2: below Biscuit the joints; renders nothing for one part or with no offered joint. */}
       {boards.length >= 2 && <LooseTenons ids={selectedIds} />}
+      {/* Sliding dovetails spec S5: an end on a face; renders nothing without one. */}
+      {boards.length >= 2 && <SlidingDovetails ids={selectedIds} />}
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
       <Banding boards={boards} onNewBandType={onNewBandType} bandLibrary={bandLibrary} materialLibrary={library} />
@@ -932,8 +953,9 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       <h3>Cuts{board.cuts.length > 0 && <span className="h3-count"> · {board.cuts.length}</span>}</h3>
       <BoxJointOverlapNotes board={board} />
       <BoxJointMisfitNotes board={board} />
-      {board.cuts.map((cut) => (
-        <CutRow key={cut.id} board={board} cut={cut} units={units} solids={solids} />
+      {board.cuts.map((cut) => (cut.undercut !== undefined
+        ? <SocketRow key={cut.id} board={board} cut={cut} units={units} solids={solids} />
+        : <CutRow key={cut.id} board={board} cut={cut} units={units} solids={solids} />
       ))}
       <AddCut board={board} />
 

@@ -5,7 +5,7 @@ import { inMortiseAir, mortiseShapes } from './mortises';
 import { rectTenonWaste } from './rectTenons';
 import { CURVE_EPS, isAir, spanOf, uvDims, type ViewCurve } from './curves';
 import { profileAirTester } from './runout';
-import { keptHalfSpace } from './angleCuts';
+import { keptHalfSpace, type V3 } from './angleCuts';
 import { axisFrame, boardExtents, DIMENSION_ORDER, positionAxisOf, spanToWorldOffset, toWorldOffset } from './geometry';
 import { geometryBoard } from './profiles';
 import { builtSwept, sweptAirTester } from './sweep';
@@ -23,11 +23,15 @@ import { builtSwept, sweptAirTester } from './sweep';
  */
 export const CUT_GEOMETRY_FIELDS = {
   face: true, from: true, across: true, offset: true, width: true, depth: true,
-  stopMin: true, stopMax: true,
+  stopMin: true, stopMax: true, undercut: true,
 } as const satisfies Record<Exclude<keyof Cut, 'id'>, true>;
 
 export const CUT_GEOMETRY_KEYS =
   Object.keys(CUT_GEOMETRY_FIELDS) as (keyof typeof CUT_GEOMETRY_FIELDS)[];
+
+/** The keys a cut stores: `undercut` only when it has one, so every other cut's strings are byte for byte what they were. */
+export const cutKeysOf = (c: Cut) => (c.undercut === undefined ? PLAIN_CUT_KEYS : CUT_GEOMETRY_KEYS);
+const PLAIN_CUT_KEYS = CUT_GEOMETRY_KEYS.filter((k): k is Exclude<typeof k, 'undercut'> => k !== 'undercut');
 
 /** The board itself, uncut. */
 export function wholeBoard(board: Board): Region {
@@ -116,6 +120,8 @@ export function stretchCut(
     if (c.face === d && c.from === end) patch.depth = c.depth + delta;
   } else {
     if (delta < 0 && !(lo <= band[0] + EPS && hi >= band[1] - EPS)) return 'crosses';
+    // A sliding dovetail's socket fits one tail: neither its width nor its depth can stretch.
+    if (c.undercut !== undefined && c.across !== d) return 'crosses';
     if (positionAxisOf(c.face, c.across) === d) patch.width = c.width + delta;
     else if (c.face === d) patch.depth = c.depth + delta;
   }
@@ -129,6 +135,52 @@ export function clippedRegion(board: Board, cut: Cut): Region {
   const span = (d: Dimension): Span => [Math.max(0, r[d][0]), Math.min(board[d], r[d][1])];
   return { length: span('length'), width: span('width'), thickness: span('thickness') };
 }
+
+/**
+ * The box a cut REACHES (sliding dovetails spec S3), clipped to the board: `clippedRegion`, widened to its floor when its walls are undercut.
+ * What judges whether something runs into a cut reads this; what shows or measures the cut reads the mouth, `clippedRegion`.
+ */
+export function reachedRegion(board: Board, cut: Cut): Region {
+  const r = clippedRegion(board, cut);
+  if (cut.undercut === undefined || cut.face === cut.across) return r;
+  const pos = positionAxisOf(cut.face, cut.across);
+  const by = cut.undercut * cut.depth;
+  return { ...r, [pos]: [Math.max(0, r[pos][0] - by), Math.min(board[pos], r[pos][1] + by)] };
+}
+
+/**
+ * The two wedges an undercut cut removes beside its mouth-wide box (spec S2), each as half-spaces, `n·x + d ≥ 0` inside: past the wall's
+ * slope, beside the box, above the floor and within the stops. `[]` for any other cut. `bodies.ts` subtracts them; `stockProbe` reads
+ * them as air.
+ */
+export function undercutPieces(board: Board, cut: Cut): { n: V3; d: number }[][] {
+  if (cut.undercut === undefined || cutRemovesNothing(board, cut)) return [];
+  const pos = positionAxisOf(cut.face, cut.across);
+  const r = cutRegion(board, cut);
+  const [p, f, a] = [pos, cut.face, cut.across].map((d) => DIMENSION_ORDER.indexOf(d)) as [number, number, number];
+  const k = cut.undercut;
+  // The depth from the mouth face is `s·x_f + c`.
+  const [s, c] = cut.from === 'min' ? [1, 0] : [-1, board[cut.face]];
+  const len = Math.hypot(1, k);
+  const plane = (parts: [number, number][], d: number): { n: V3; d: number } => {
+    const n: V3 = [0, 0, 0];
+    for (const [i, v] of parts) n[i] = v;
+    return { n, d };
+  };
+  const ends = [
+    ...(r[cut.across][0] > 0 ? [plane([[a, 1]], -r[cut.across][0])] : []),
+    ...(r[cut.across][1] < board[cut.across] ? [plane([[a, -1]], r[cut.across][1])] : []),
+  ];
+  const floor = plane([[f, -s]], cut.depth - c);
+  const [lo, hi] = r[pos];
+  return [
+    [plane([[p, 1 / len], [f, (k * s) / len]], (k * c - lo) / len), plane([[p, -1]], lo), floor, ...ends],
+    [plane([[p, -1 / len], [f, (k * s) / len]], (k * c + hi) / len), plane([[p, 1]], -hi), floor, ...ends],
+  ];
+}
+
+/** Whether any cut of the part is undercut: it then has faces the box path cannot draw. */
+export const hasUndercut = (b: Pick<Board, 'cuts'>): boolean => b.cuts.some((c) => c.undercut !== undefined);
 
 /**
  * True when a cut takes no stock out of its board (follow-up 178).
@@ -337,6 +389,8 @@ export function stockProbe(board: Board): (p: Point) => boolean {
   const mortises = board.mortises && board.mortises.length > 0 ? mortiseShapes(board) : [];
   // A rect tenon's waste (the stock past its shoulder, outside its section) is air; null without one building.
   const tenonWaste = rectTenonWaste(board);
+  // The wedges an undercut cut removes beside its mouth (sliding dovetails spec S2): air strictly inside, the walls wood.
+  const wedges = hasUndercut(board) ? board.cuts.flatMap((c) => undercutPieces(board, c)) : [];
   // A stopped profile's waste is the band plus its run-outs (P9): its own independent test, hoisted once per curve.
   const air = board.curves.map((c) => {
     const span = spanOf(c);
@@ -366,6 +420,7 @@ export function stockProbe(board: Board): (p: Point) => boolean {
     if (holes.some((h) => insideHole(h, [p.length, p.width, p.thickness]))) return false;
     if (mortises.length > 0 && mortises.some((m) => inMortiseAir(m, [p.length, p.width, p.thickness]))) return false;
     if (tenonWaste && tenonWaste([p.length, p.width, p.thickness])) return false;
+    if (wedges.some((w) => w.every((h) => h.n[0] * p.length + h.n[1] * p.width + h.n[2] * p.thickness + h.d > 1e-9))) return false;
     // The waste is air, its kept surface is not (curves spec §3.5, P3).
     if (air.some((f) => f(p))) return false;
     for (const i of cells('length', p.length)) {
@@ -555,7 +610,8 @@ export type CutKind =
   | 'stopped dado' | 'stopped rabbet'
   | 'mortise' | 'through mortise'
   | 'notch' | 'blind dado'
-  | 'groove' | 'stopped groove' | 'blind groove';
+  | 'groove' | 'stopped groove' | 'blind groove'
+  | 'sliding dovetail socket';
 
 /**
  * The OLD table (stopped-cuts spec §4.1). Used only for a cut that removes
@@ -698,11 +754,12 @@ export function cutShape(board: Board, cut: Cut, solids: Region[] = pocketCells(
   const span = (d: Dimension): Span => r[d];
   const ext = (d: Dimension) => span(d)[1] - span(d)[0];
   const open = openSides(board, cut, solids);
-  const { axis: run, byDefault: runByDefault } = runAxis(cut, ext, open);
+  // An undercut cut runs the way it is stored: its walls are the two beside its position axis.
+  const { axis: run, byDefault: runByDefault } = cut.undercut !== undefined ? { axis: cut.across, byDefault: false } : runAxis(cut, ext, open);
   const pos = DIMENSION_ORDER.find((d) => d !== cut.face && d !== run)!;
   const along = span(run);
   const table = cutRemovesNothing(board, cut) ? null : tableWord(board, cut, span, ext, open);
-  const word = table === null
+  const word = cut.undercut !== undefined ? 'sliding dovetail socket' : table === null
     ? fieldLabel(board, cut)
     : run === board.grain && hasGrain(board.material) ? GROOVE[table] ?? table : table;
   return {
@@ -745,7 +802,8 @@ export function cutLabel(board: Board, cut: Cut, solids: Region[] = pocketCells(
  * A cut that removes nothing has no shape to follow and is also returned as is.
  */
 export function storedAsShape(board: Board, cut: Cut, solids: Region[] = pocketCells(board)): Cut {
-  if (cutRemovesNothing(board, cut)) return cut;
+  // An undercut cut is never re-written: another `across` would undercut the other two walls.
+  if (cut.undercut !== undefined || cutRemovesNothing(board, cut)) return cut;
   const s = cutShape(board, cut, solids);
   if (s.run === cut.across) return cut;
   // `offset` and `stopMin` are COPIES of the clipped spans' near ends, and a

@@ -76,7 +76,7 @@ describe('the reader and its bound (spec C2, C5)', () => {
 
 describe('the loader (spec C9)', () => {
   it('the version is 83; a cut-out and a pocket are kept', () => {
-    expect(CURRENT_VERSION).toBe(89);   // fu 1158 (a): 84 (a round floor)
+    expect(CURRENT_VERSION).toBe(90);   // fu 1158 (a): 84 (a round floor)
     expect(cutoutFields(load(part(cutoutCurve(F))).curves[0]!)).toEqual(F);
     expect(load(part(pocket())).curves[0]!.recess).toEqual(P);
   });

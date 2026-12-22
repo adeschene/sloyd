@@ -21,6 +21,7 @@ import {
 } from '../document/rectTenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
 import { AutoField } from './SplineMiters';
+import { SLIDING_HALF_LOCKED } from '../document/slidingDovetailText';
 import { DimensionField } from './DimensionField';
 import { cap } from '../document/textCase';
 import { EPS } from '../document/tolerance';
@@ -477,6 +478,22 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
   );
 }
 
+/** A sliding dovetail's tail (sliding dovetails spec S6): its bench line and Remove, which shrinks the part back; no number is edited alone. */
+function StoredTail({ board, tenon, onRefused }: { board: Board; tenon: RectTenon; onRefused: (r: string | null) => void }) {
+  const units = useStore((s) => s.doc.units);
+  const removeRectTenon = useStore((s) => s.removeRectTenon);
+  return (
+    <div className="cut" role="group" aria-label={`Sliding dovetail at the length ${tenon.end} end`}>
+      <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
+      <p className="field-note">{rectTenonLine(board, tenon, units)}</p>
+      <p className="field-note">{SLIDING_HALF_LOCKED}</p>
+      <div className="row">
+        <button onClick={() => onRefused(removeRectTenon(board.id, tenon.id))}>Remove</button>
+      </div>
+    </div>
+  );
+}
+
 /** Add tenon (spec §3.1): an End select of the free ends and the five fields over `tenonDefaults` until typed. Every refusal
  *  is the store's, shown on the section's error line; Add is disabled while a field shows its own refusal (fu 218). The grow
  *  note and the button's state come from the ONE decision the click runs (`addRectTenonCheck`, fu 749: as Mortise to fit's
@@ -768,8 +785,8 @@ export function RectTenons({ board }: { board: Board }) {
   return (
     <>
       <h3>Tenons{tenons.length > 0 && <span className="h3-count"> · {tenons.length}</span>}</h3>
-      {tenons.map((t) => <StoredTenon key={t.id} board={board} tenon={t} relation={relations?.get(relationKey(board.id, t.id)) ?? null}
-        acrossGrain={acrossGrain?.get(relationKey(board.id, t.id)) ?? null} seat={seats?.get(t.id) ?? null} onRefused={setTenonError} />)}
+      {tenons.map((t) => (t.flare !== undefined ? <StoredTail key={t.id} board={board} tenon={t} onRefused={setTenonError} /> : <StoredTenon key={t.id} board={board} tenon={t} relation={relations?.get(relationKey(board.id, t.id)) ?? null}
+        acrossGrain={acrossGrain?.get(relationKey(board.id, t.id)) ?? null} seat={seats?.get(t.id) ?? null} onRefused={setTenonError} />))}
       {free && <AddTenon board={board} onRefused={setTenonError} />}
       {tenonError && <p className="field-error" role="alert">{tenonError}</p>}
       <h3>Mortises{mortises.length > 0 && <span className="h3-count"> · {mortises.length}</span>}</h3>

@@ -17,13 +17,13 @@ import { MIN_PIN_SKIN, pinBores } from './mortises';
  */
 export const RECT_TENON_FIELDS = {
   end: true, length: true, width: true, widthFrom: true, widthInset: true, thickness: true, thicknessFrom: true, thicknessInset: true,
-  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeMaterial: true, wedgeFat: true, haunchFrom: true, haunchInset: true, haunchLength: true, ends: true, pinDiameter: true, pinAt: true, pinOffset: true, pinSpacing: true, pinStagger: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeMaterial: true, wedgeFat: true, haunchFrom: true, haunchInset: true, haunchLength: true, ends: true, pinDiameter: true, pinAt: true, pinOffset: true, pinSpacing: true, pinStagger: true, flare: true,
 } as const satisfies Record<Exclude<keyof RectTenon, 'id'>, true>;
 
 const KEYS = Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[];
 /** The fields every tenon has, in the positional form of schema 37; a later field is appended BY NAME and only when present
  *  (the `HOLE_FIELDS` head precedent, inv 40), so an entry without them keeps its old string. */
-const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'wedgeMaterial', 'wedgeFat', 'pinDiameter', 'pinAt', 'pinOffset', 'pinSpacing', 'pinStagger'] as const;
+const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'wedgeMaterial', 'wedgeFat', 'pinDiameter', 'pinAt', 'pinOffset', 'pinSpacing', 'pinStagger', 'flare'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
@@ -138,10 +138,29 @@ export function sectionOf(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): 
   };
 }
 
+/** Whether a tenon is a SLIDING DOVETAIL's tail (sliding dovetails spec S1, schema 90). */
+export function isTail(t: Pick<RectTenon, 'flare'>): boolean {
+  return t.flare !== undefined;
+}
+
+/** How thick a tenon is AT ITS SHOULDER: a tail's neck, `thickness` for every other tenon. */
+export function neckOf(t: Pick<RectTenon, 'flare' | 'length' | 'thickness'>): number {
+  return t.flare === undefined ? t.thickness : t.thickness - 2 * t.flare * t.length;
+}
+
 /** The section RECTANGLE's four sides as half-spaces, `n·x + d ≥ 0` inside: width min, width max, thickness min, thickness max.
- *  The haunch reads it whatever the ends (a round tenon has no haunch: the `round-haunch` fault). */
-function rectSectionPlanes(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): Plane[] {
+ *  The haunch reads it whatever the ends (a round tenon has no haunch: the `round-haunch` fault). A TAIL's two thickness planes lean by
+ *  its `flare` (sliding dovetails spec S2): the full section at the tip, the neck at the shoulder. */
+function rectSectionPlanes(b: Pick<Board, Dimension>, t: RectTenon): Plane[] {
   const s = sectionOf(b, t);
+  if (t.flare !== undefined) {
+    const e = t.end === 'max' ? 1 : -1, tip = t.end === 'max' ? b.length : 0;
+    const len = Math.hypot(1, t.flare), nx = (e * t.flare) / len;
+    return [
+      { n: [0, 1, 0], d: -s.width[0] }, { n: [0, -1, 0], d: s.width[1] },
+      { n: [nx, 0, 1 / len], d: -s.thickness[0] / len - nx * tip }, { n: [nx, 0, -1 / len], d: s.thickness[1] / len - nx * tip },
+    ];
+  }
   return [
     { n: [0, 1, 0], d: -s.width[0] }, { n: [0, -1, 0], d: s.width[1] },
     { n: [0, 0, 1], d: -s.thickness[0] }, { n: [0, 0, -1], d: s.thickness[1] },
@@ -167,7 +186,7 @@ export function tenonSectionRing(b: Pick<Board, 'width' | 'thickness'>, t: RectT
 /** The tenon's section sides as half-spaces, `n·x + d ≥ 0` inside, THE section the bodies, the waste and the surface test read:
  *  `rectSectionPlanes` for a square tenon (byte for byte as before); for a round one, one plane per `tenonSectionRing` edge
  *  (each parallel to the length axis). */
-export function tenonHalfSpaces(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): Plane[] {
+export function tenonHalfSpaces(b: Pick<Board, Dimension>, t: RectTenon): Plane[] {
   if (t.ends !== 'round') return rectSectionPlanes(b, t);
   const ring = tenonSectionRing(b, t);
   return ring.map((p, i) => {
@@ -232,9 +251,11 @@ export function rectTenonCorners(b: Pick<Board, Dimension | 'angleCuts'>, t: Rec
   const s = sectionOf(b, t);
   const k = t.end === 'max' ? t.length : -t.length;
   const sec: [number, number][] = [[s.width[0], s.thickness[0]], [s.width[1], s.thickness[0]], [s.width[1], s.thickness[1]], [s.width[0], s.thickness[1]]];
+  const by = t.flare === undefined ? 0 : t.flare * t.length;   // a tail's corners at the shoulder are its neck's
+  const neck = by === 0 ? sec : sec.map(([y, z], i): [number, number] => [y, i < 2 ? z + by : z - by]);
   const stock: [number, number][] = [[0, 0], [b.width, 0], [b.width, b.thickness], [0, b.thickness]];
   return [
-    ...sec.map(([y, z]): V3 => [x(y, z), y, z]),
+    ...neck.map(([y, z]): V3 => [x(y, z), y, z]),
     ...sec.map(([y, z]): V3 => [x(y, z) + k, y, z]),
     ...stock.map(([y, z]): V3 => [x(y, z), y, z]),
   ];
@@ -287,13 +308,14 @@ function shoulderXs(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<RectTenon, 
 /** The two boxes overlap with positive extent on every dimension (round tenons' `meets`). */
 const meets = (a: Region, z: Region) => DIMENSION_ORDER.every((d) => Math.min(a[d][1], z[d][1]) - Math.max(a[d][0], z[d][0]) > EPS);
 
-export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'wedge-fat' | 'haunch' | 'round-haunch' | 'clear';
+export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'wedge-fat' | 'haunch' | 'round-haunch' | 'flare' | 'clear';
 
 /**
  * THE rectangular tenon fault decider (apron tenons spec §3.4), CONSERVATIVE, in order:
  * - `size`: a size, the length or an inset not positive (or not finite), or the section not strictly inside the end section
  *   (`inset + size < dimension`, by more than 1e-9, on each axis): a zero shoulder on EITHER side faults (the controller's
- *   ruling, symmetric under a side-flag flip);
+ *   ruling, symmetric under a side-flag flip); a TAIL's WIDTH insets alone may be 0 (sliding dovetails spec S3: a shelf's tail runs
+ *   its full width), its thickness shoulders as strict as any;
  * - `end`: the end is not square and not ONE end miter (`endCutOf`'s `'other'`), or it also carries a round tenon, a dovetail
  *   or a box joint;
  * - `length`: at a section corner or the axis, the shoulder reaches the other end's shoulder (or, with none, the other end's
@@ -306,6 +328,8 @@ export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'wedge-fat' 
  * - `haunch` (through-tenons spec §4.3, §7.1): the haunch group partial or malformed, `haunchLength` at or past `length`, the
  *   haunch no wider than zero (the tenon's shoulder on that side, less `haunchInset`), or a corner of the haunch's end outside
  *   the stock (an end miter steep enough);
+ * - `flare` (sliding dovetails spec S3): a slope not in (0, 1], a neck not positive, or a tail with wedges, a haunch, round ends, a pin or
+ *   a mitered end;
  * - `clear`: any other feature meets the tenon's zone — the slab from the shoulder's deepest corner to the end, over the full
  *   section: cuts, angle cuts, holes, curves, profiles, bands and mortises (`featuresMeeting`, round tenons' own boxes), and
  *   any round tenon's, dovetail's or box joint's zone.
@@ -314,8 +338,11 @@ export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'wedge-fat' 
 export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
   const out: RectTenonFault[] = [];
   const pos = (v: number) => Number.isFinite(v) && v > 0;
-  if (![t.length, t.width, t.widthInset, t.thickness, t.thicknessInset].every(pos)
-    || t.widthInset + t.width >= b.width - EPS || t.thicknessInset + t.thickness >= b.thickness - EPS) out.push('size');
+  const tail = isTail(t);
+  const widthOk = tail
+    ? Number.isFinite(t.widthInset) && t.widthInset >= 0 && t.widthInset + t.width <= b.width + EPS
+    : pos(t.widthInset) && t.widthInset + t.width < b.width - EPS;
+  if (![t.length, t.width, t.thickness, t.thicknessInset].every(pos) || !widthOk || t.thicknessInset + t.thickness >= b.thickness - EPS) out.push('size');
 
   const endCut = endCutOf(b, t.end);
   const here = (z: JointZone) => z.dim === 'length' && z.end === t.end;
@@ -338,6 +365,9 @@ export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
 
   // Round ends (fu 926, spec §5): never with a haunch (its mortise step can't be round, inv 67).
   if (t.ends === 'round' && (t.haunchFrom !== undefined || t.haunchInset !== undefined || t.haunchLength !== undefined)) out.push('round-haunch');
+
+  if (tail && (!(pos(t.flare!) && t.flare! <= 1 && neckOf(t) > EPS) || t.wedges !== undefined || hasHaunch(t) || t.ends === 'round'
+    || hasTenonPin(t) || (endCut !== null && endCut !== 'other'))) out.push('flare');
 
   if (clearHits(b, t).length > 0) out.push('clear');
   return out;

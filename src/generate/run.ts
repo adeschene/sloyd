@@ -37,11 +37,12 @@ import { designValues, documentToDesign } from '../document/refineDesign';
 import { carriedAmong, carriedFeatures, carriedInResult, carryFromOriginal, featureTurned, type CarriedFeatures } from '../document/featureCarry';
 import type { RefineRefusal } from '../document/refineDesign';
 import { carriedSummary } from '../document/carryText';
-import { assemblyKind, hasHeads, headJoinChanged, keptParts, keptWhole, keptWhy, kindHasBoxJoints, kindHasDovetails, kindHasHeads, kindHasMortises, kindHasTenons, kindIsJoined, tenonJoinChanged } from '../document/leanKeep';
+import { assemblyKind, hasHeads, headJoinChanged, keptParts, keptWhole, keptWhy, kindHasBoxJoints, kindHasDovetails, kindHasHeads, kindHasMortises, kindHasSliding, kindHasTenons, kindIsJoined, SLIDING_KIND, tenonJoinChanged } from '../document/leanKeep';
 import { hasDovetails } from '../document/dovetailModel';
 import { dovetailJoinChanged } from '../document/dovetailText';
 import { fingerSets } from '../document/boxJoints';
 import { hasRectTenons } from '../document/rectTenons';
+import { slidingHalfOf } from '../document/slidingJoints';
 import { rectJointKindsNoun, rectJointedNoun } from '../document/rectTenonText';
 import { hasTenons } from '../document/roundTenons';
 import { hasMortises } from '../document/mortises';
@@ -294,13 +295,13 @@ function joinChangedText(doc: SloydDocument, kept: KeptParts, name: string): str
   const inst = at === null ? undefined : kept.instances.find((i) => i.id === at);
   const asm = inst === undefined ? null : assemblyKind(doc, inst);
   const own = b === undefined ? null : fingerSets(b).length > 0 ? 'box' : hasDovetails(b) ? 'dovetails' : hasHeads(b) ? 'heads'
-    : hasRectTenons(b) || hasMortises(b) ? 'tenons' : kept.joined.has(`b:${b.id}`) ? 'joined' : null;
+    : slidingHalfOf(b) ? 'sliding' : hasRectTenons(b) || hasMortises(b) ? 'tenons' : kept.joined.has(`b:${b.id}`) ? 'joined' : null;
   const kind = own ?? (asm === null || kindHasBoxJoints(asm) ? 'box' : kindHasDovetails(asm) ? 'dovetails' : kindHasHeads(asm) ? 'heads'
-    : kindHasTenons(asm) || kindHasMortises(asm) ? 'tenons' : kindIsJoined(asm) ? 'joined' : 'box');
+    : kindHasTenons(asm) || kindHasMortises(asm) ? 'tenons' : kindHasSliding(asm) ? 'sliding' : kindIsJoined(asm) ? 'joined' : 'box');
   // fu 682: a part or assembly kept only through a dowel joint or a link names that, in the tenon sentence's form.
   if (kind === 'joined') return tenonJoinChanged(name, own === 'joined' ? JOINED_KINDS[kept.joined.get(`b:${b!.id}`)!] : asm!);
   // The tenon sentence names the kinds kept for (copy review fu 972): the part's own, by count, else its assembly's, plural.
-  return kind === 'dovetails' ? dovetailJoinChanged(name) : kind === 'heads' ? headJoinChanged(name)
+  return kind === 'sliding' ? tenonJoinChanged(name, SLIDING_KIND) : kind === 'dovetails' ? dovetailJoinChanged(name) : kind === 'heads' ? headJoinChanged(name)
     : kind === 'tenons' ? tenonJoinChanged(name, own === 'tenons' ? rectJointedNoun(b!) : rectJointKindsNoun(kindHasTenons(asm!), kindHasMortises(asm!)))
       : boxJointJoinChanged(name);
 }

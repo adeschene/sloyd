@@ -65,7 +65,7 @@ export { cleanName, uniqueName } from './names';
 import { cleanName, dedupeNames, uniqueName } from './names';
 import { capFault, capLoadSentence } from './caps';
 export type { Named } from './names';
-export { pocketCells, CUT_GEOMETRY_KEYS, clippedRegion, cutShape, storedAsShape, cutRemovesNothing, pointToLocalXYZ, solidWorldBox, wholeBoard } from './cuts';
+export { pocketCells, CUT_GEOMETRY_KEYS, cutKeysOf, clippedRegion, cutShape, storedAsShape, cutRemovesNothing, pointToLocalXYZ, solidWorldBox, wholeBoard } from './cuts';
 
 export { SMOOTH_EPS, partGeometry } from './bodies';
 
@@ -586,8 +586,12 @@ export type { Section, SectionAxis } from './section';
  * v89 (fu 1204, angle dimensions spec V1): a placed dimension that is an angle (`axis: 'angle'`, a third anchor `apex`). No step; one
  * with a malformed anchor is dropped. Harm a v88 build would do: its `validateDimensions` DROPS every angle for its unknown axis, silently,
  * and the next autosave erases them. So a v89 file must be refused by a v88 build.
+ * v90 (fu 500, sliding dovetails spec S1): a cut's `undercut` and a rect tenon's `flare`, the slopes of a sliding dovetail's socket and
+ * tail. No step; one not in (0, 1] DROPS THE ENTRY. Harm a v89 build would do: its `validateCuts` and `validateRectTenons` rebuild both
+ * field by field and drop the slopes, silently, so the socket is a plain dado and the tail a square tenon as thick as its tip, wider than
+ * that dado; the next autosave erases the joint. So a v90 file must be refused by a v89 build.
  */
-export const CURRENT_VERSION = 89;
+export const CURRENT_VERSION = 90;
 
 export class DocumentError extends Error {
   /**
@@ -755,6 +759,9 @@ const VALID_FROMS: CutFrom[] = ['min', 'max'];
  * stock, judged on its box clipped to the board — there is no nearest legal cut for that one, and a board coming back whole
  * is unmistakable where a board coming back invisible is not. A negative offset reads as 0 (the panel's own minimum).
  */
+/** A sliding dovetail's stored slope (sliding dovetails spec S1; a cut's `undercut`, a rect tenon's `flare`): in (0, 1]. */
+const undercutOk = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1;
+
 function validateCuts(raw: unknown, board: Pick<Board, Dimension>): Cut[] {
   if (!Array.isArray(raw)) return [];
   const out: Cut[] = [];
@@ -780,6 +787,9 @@ function validateCuts(raw: unknown, board: Pick<Board, Dimension>): Cut[] {
     const width = c.width as number;
     const depth = c.depth as number;
     if (width <= 0 || depth <= 0) continue;
+    // A sliding dovetail's socket (spec S1; schema 90, fu 500): a bad slope drops the ENTRY, never the key alone (which would
+    // quietly turn the joint into a plain dado).
+    if (c.undercut !== undefined && !undercutOk(c.undercut)) continue;
 
     // Defaulted, not refused, like stock.kerf: a missing or bogus stop is "no
     // stop", which is what every pre-v7 cut means. A pair that leaves no length
@@ -803,7 +813,7 @@ function validateCuts(raw: unknown, board: Pick<Board, Dimension>): Cut[] {
     // (boardId, cutId), so two boards may each carry a cut called 'c1' and
     // neither is wrong.
     const id = takeId(c.id, seen);
-    out.push({ id, face, from: c.from as CutFrom, across, offset, width, depth, stopMin, stopMax });
+    out.push({ id, face, from: c.from as CutFrom, across, offset, width, depth, stopMin, stopMax, ...(c.undercut !== undefined ? { undercut: c.undercut as number } : {}) });
   }
   return out;
 }
@@ -1112,6 +1122,8 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
     // A pair's stagger (pin stagger spec G1, G2, fu 1064; schema 59): only beside a spacing, finite and non-zero (0 is never
     // written); else the entry drops (dropping only the key would quietly put a staggered pair in line).
     if (t.pinStagger !== undefined && (t.pinSpacing === undefined || !pinOffsetOk(t.pinStagger))) continue;
+    // A sliding dovetail's tail (spec S1; schema 90, fu 500): a slope in (0, 1], else the entry drops.
+    if (t.flare !== undefined && !undercutOk(t.flare)) continue;
     if (ends.has(t.end)) continue;
     ends.add(t.end);
     out.push({
@@ -1126,6 +1138,7 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
       ...(t.pinOffset !== undefined ? { pinOffset: t.pinOffset as number } : {}),
       ...(t.pinSpacing !== undefined ? { pinSpacing: t.pinSpacing as number } : {}),
       ...(t.pinStagger !== undefined ? { pinStagger: t.pinStagger as number } : {}),
+      ...(t.flare !== undefined ? { flare: t.flare as number } : {}),
     });
   }
   return out.length ? withRectTenons({} as Pick<Board, 'rectTenons'>, out).rectTenons : undefined;

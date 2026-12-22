@@ -2,7 +2,7 @@ import type { AngleCut, Board, Cut, CutFrom, Dimension, ProfileCut, RectTenon, R
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { facesOnShoulder, mayReach, onKeptFace, stockFace, worldTenonOf, type PartFace } from './mortiseFit';
-import { addedRectTenonFaults, builtRectTenons, clearZone, rectTenonAt, rectTenonClearHits, rectTenonCorners, rectTenonFaults } from './rectTenons';
+import { addedRectTenonFaults, builtRectTenons, clearZone, isTail, rectTenonAt, rectTenonClearHits, rectTenonCorners, rectTenonFaults } from './rectTenons';
 import { addedTenonFaults, endCutOf, featuresMeeting, tenonAt } from './roundTenons';
 import { pocketCells, stockProbe, storedAsShape } from './cuts';
 import { dovetailsOf } from './dovetailModel';
@@ -94,7 +94,7 @@ export function cutToFitPlan(doc: SloydDocument, boardId: string, tenonId: strin
   const all = worldParts(doc);
   const part = all.find((b) => b.id === boardId);
   const t = part && builtRectTenons(part).find((x) => x.id === tenonId);
-  if (!part || !t || facesOnShoulder(all, part, t).length > 0) return null;
+  if (!part || !t || isTail(t) || facesOnShoulder(all, part, t).length > 0) return null;
   const target = targetOf(all, part, t);
   if (!target) return null;
   const names = displayNames(doc);
