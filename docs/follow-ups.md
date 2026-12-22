@@ -11557,7 +11557,8 @@ the panel until then.
 
 **849. End-to-end biscuits (butt biscuits §2, C6, §11).** Lengthening a part end to end is not offered (`buttJoints` skips end ↔ end
 silently), and neither is broad face to broad face (lamination).
-**Status:** open (feature-sized; ask first).
+**Status:** end to end BUILT 2026-12-22 (`end-to-end-biscuits-849`; spec `2026-12-22-sloyd-end-to-end-joints-design.md`), biscuits, loose tenons and Dominos;
+lamination open (feature-sized; it needs a grid of biscuits, not one line).
 
 **850. An off-centre face slot for a reveal (butt biscuits C4, §11).** Face slots are centred EXACTLY across the contact. A face frame
 set proud of the case, a reveal, wants a fence setting off centre.
@@ -14955,3 +14956,6 @@ smaller, or set Slots to Stopped.` (also `An edge profile`, `A curve`). Dev proj
 between two legs is offered nothing. (b) Copy review (for the user): `Cut the max end to fit` / `To Right leg's face: a miter of 8.5°; Rail gets 2-1/2" longer.`; the refusals
 `Rail has a hole at its length max end — move or remove it before cutting that end to fit.` and `Cutting Rail to Leg's face would run into Rail's other end — move them further apart
 first.` Dev project `Cut an end to fit (1209 b)`. **Status:** (a) record-only until seen; (b) owed to the user.
+
+**1214. End-to-end joints: copy review (for the user) (fu 849, 2026-12-22).** The two sentences `Select two or more parts that meet square: an end or an edge against a face, an edge or an
+end.` (biscuits and loose tenons), and an end-to-end joint counted as `butt` in `8 joints: 6 butt, 2 edge`. **Status:** owed to the user.

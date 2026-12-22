@@ -297,7 +297,7 @@ export function buttJointsCount(kinds: readonly ButtKind[]): string {
   return butt === 0 || butt === n ? head : `${head}: ${butt} butt, ${n - butt} edge`;
 }
 /** No offered joint among the selected parts (spec §8.1). */
-export const BUTT_NO_JOINT = 'Select two or more parts that meet square: an end or an edge against a face or an edge.';
+export const BUTT_NO_JOINT = 'Select two or more parts that meet square: an end or an edge against a face, an edge or an end.';
 /** A typed Count that is not a whole number in 1..24 (spec §8.2). */
 export const BUTT_COUNT = 'Count is a whole number from 1 to 24.';
 /** A leaning part in an offered joint (spec §8.1, a whole-action refusal). */

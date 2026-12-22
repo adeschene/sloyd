@@ -438,12 +438,12 @@ export function applyBiscuits(doc: SloydDocument, plan: BiscuitPlan): SloydDocum
  *      `outsideDefinition`, `linkSplit` and `writePlanned`. Pure and numbers-only (no → units edge). ----
  */
 
-/** The four offered classes (spec §8.1): A's face ↔ B's face. */
-export type ButtKind = 'end-face' | 'end-edge' | 'edge-edge' | 'edge-face';
+/** The five offered classes (spec §8.1; end to end, fu 849): A's face ↔ B's face. */
+export type ButtKind = 'end-end' | 'end-face' | 'end-edge' | 'edge-edge' | 'edge-face';
 /** A face side (ruling R-P2): a `Side` on a STOCK face (`stockFace(b, face, from, along)`), `plain` so the stop rules exempt no
  *  miter; `end` is unread (set to `from`). `r` and `q` are the contact rectangle in its own face coordinates. */
 export type FaceSide = Side & { plain: true; face: Dimension; from: CutFrom; along: Dimension };
-/** One offered joint: `a` the end or edge part (the earlier in world order for edge ↔ edge), `b` the other, by world id. */
+/** One offered joint: `a` the end or edge part (the earlier in world order for edge ↔ edge, and end ↔ end where both ends are whole), `b` the other, by world id. */
 export interface ButtJoint { a: string; b: string; kind: ButtKind; sides: [FaceSide, FaceSide] }
 /** The plan: every slotted WORLD part with its full new world board; the joints biscuited; the sizes used, largest first; each
  *  skipped joint with its reason (display names); and the marked hardware types to append, one per size with none. */
@@ -463,7 +463,7 @@ const SPACING_METRIC = { end: 150 / 25.4, edge: 200 / 25.4 };
 
 const FACE_RANK: Record<Dimension, number> = { length: 0, width: 1, thickness: 2 };
 const KINDS: Partial<Record<string, ButtKind>> = {
-  'length:thickness': 'end-face', 'length:width': 'end-edge', 'width:width': 'edge-edge', 'width:thickness': 'edge-face',
+  'length:length': 'end-end', 'length:thickness': 'end-face', 'length:width': 'end-edge', 'width:width': 'edge-edge', 'width:thickness': 'edge-face',
 };
 
 /** A part's whole stock box in the world (`faceContacts`' own: position plus extents). */
@@ -475,8 +475,9 @@ function stockBox(b: Board): { min: number[]; max: number[] } {
 /**
  * The offered joints among world parts `ids` (spec §8.1), or a whole-action refusal: every `faceContacts` contact (whole stock
  * boxes, both parts selected), its two faces read through `axisDimensions` and classed (A the end or edge part): end ↔ broad face
- * and end ↔ edge when A's WHOLE end lies in the contact (its two in-plane spans within `TOUCH`); edge ↔ edge; edge ↔ broad face
- * unless EITHER part is `THIN_PANEL` or thinner (BB-R25). End ↔ end and broad ↔ broad are not offered (skipped silently). A
+ * and end ↔ edge when A's WHOLE end lies in the contact (its two in-plane spans within `TOUCH`); end ↔ end when either part's does,
+ * that part A (fu 849: a part lengthened, a splice); edge ↔ edge; edge ↔ broad face
+ * unless EITHER part is `THIN_PANEL` or thinner (BB-R25). Broad ↔ broad is not offered (skipped silently). A
  * leaning part in an offered joint refuses (`buttLeaning`: its box is not where its wood is). The contact RECTANGLE is rebuilt
  * from the two boxes' shared spans on the two in-plane axes; its long side is the RUN (a square takes the lower world axis).
  */
@@ -491,12 +492,17 @@ export function buttJoints(flat: FlatDocument, ids: readonly string[]): ButtJoin
     if (FACE_RANK[db] < FACE_RANK[da]) { [A, B, da, db, sideA] = [B, A, db, da, (-sideA) as -1 | 1]; }
     const kind = KINDS[`${da}:${db}`];
     if (!kind) continue;
-    const [ba, bb] = [stockBox(A), stockBox(B)];
+    let [ba, bb] = [stockBox(A), stockBox(B)];
     const [p, q] = [0, 1, 2].filter((k) => k !== c.axis) as [number, number];
     const lo = [0, 0, 0];
     const hi = [0, 0, 0];
     for (const k of [p, q]) { lo[k] = Math.max(ba.min[k]!, bb.min[k]!); hi[k] = Math.min(ba.max[k]!, bb.max[k]!); }
-    if (da === 'length' && ![p, q].every((k) => ba.min[k]! >= lo[k]! - TOUCH && ba.max[k]! <= hi[k]! + TOUCH)) continue;
+    const whole = (x: { min: number[]; max: number[] }) => [p, q].every((k) => x.min[k]! >= lo[k]! - TOUCH && x.max[k]! <= hi[k]! + TOUCH);
+    if (da === 'length' && !whole(ba)) {
+      // End to end (fu 849), either part may be the smaller one: A is the part whose whole end lies in the contact.
+      if (kind !== 'end-end' || !whole(bb)) continue;
+      [A, B, ba, bb, sideA] = [B, A, bb, ba, (-sideA) as -1 | 1];
+    }
     // BB-R25: an edge ↔ broad face is not offered when EITHER part is a thin panel (by role, as `sites.ts`): a back laid on the
     // sides' edges (B thin) and an inset back between them (A thin) alike. End classes stay ungated (BB-R15's divider).
     if (kind === 'edge-face' && (A.thickness <= THIN_PANEL || B.thickness <= THIN_PANEL)) continue;
@@ -728,10 +734,15 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
   const taken: ButtJoint[] = [];
   const takenRows: (1 | 2)[] = [];   // parallel to `taken`: each joint's rows
   const { thick } = rowConsts(doc.units);
-  // Each slot's start along the run from run[0], its station rounded ONCE in a's STORED frame (side 0's dir is +1). The ONE
+  // Each slot's start along the run from run[0], its station rounded ONCE, in a's STORED frame (side 0's dir is +1). The ONE
   // station function: the count's written-gap test (fu 842) and the write both read it.
   const fromsOf = (j: ButtJoint, l: Extract<ButtLayout, { avail: number }>, N: number, long: number): number[] => {
     const A = j.sides[0];
+    // End to end (fu 849): each station from its NEARER edge, so two like parts, one turned about, take the same slots.
+    if (j.kind === 'end-end') {
+      const exact = Array.from({ length: N }, (_, i) => l.stops[0] + (l.avail * (2 * i + 1)) / (2 * N) - long / 2);
+      return symmetricRound(A.r[1] - A.r[0], exact, long, roundTo);
+    }
     const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;
     return Array.from({ length: N }, (_, i) => {
       const x0 = A.r[0] + l.stops[0] + (l.avail * (2 * i + 1)) / (2 * N) - long / 2;

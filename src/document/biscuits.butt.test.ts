@@ -347,9 +347,8 @@ describe('§8.1: which contacts are offered', () => {
     const doc = docOf(boards);
     return (buttJoints(flatDocument(doc), ALL(doc)) as { kind: string }[]).map((j) => j.kind);
   };
-  it('end to end and broad face to broad face are not offered', () => {
+  it('broad face to broad face is not offered', () => {
     const a = createBoard({ id: 'a', name: 'A', length: 20, width: 4, thickness: T });
-    expect(kinds([a, { ...a, id: 'b', name: 'B', position: [20, 0, 0] }])).toEqual([]);   // end to end
     expect(kinds([a, { ...a, id: 'b', name: 'B', position: [0, T, 0] }])).toEqual([]);    // lamination
   });
   it('an end not wholly in the contact is not offered (the top 1" short of the side\'s back)', () => {

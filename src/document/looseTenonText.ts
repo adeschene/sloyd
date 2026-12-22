@@ -34,7 +34,7 @@ export const looseTenonStockLabel = (material: string, thickness: number, units:
  */
 
 /** No offered joint among the selected parts (spec §7.1). */
-export const LOOSE_NO_JOINT = 'Select two or more parts that meet square: an end or an edge against a face or an edge.';
+export const LOOSE_NO_JOINT = 'Select two or more parts that meet square: an end or an edge against a face, an edge or an end.';
 /** A typed Count that is not a whole number in 1..24 (spec §7.2). */
 export const LOOSE_COUNT = 'Count is a whole number from 1 to 24.';
 
