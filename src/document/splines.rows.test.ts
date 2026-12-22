@@ -4,6 +4,7 @@ import type { Board, MiterSlot, SloydDocument } from './document';
 import { BOX, boxParts, FRAME, frameParts, rabbetedFrameParts, rail, stile } from './splineFixtures';
 import { buildCutList } from './document';
 import { applyKeys, keyJoints, keyPlan } from './keyedMiters';
+import { miterKeysOf } from './miterKeys';
 import { checkDesign } from './designCheck';
 import { KEEP, splineAgainPlan, type SplineAgainFields } from './miterAgain';
 import { miterSlotFaults } from './miterSlotFaults';
@@ -74,6 +75,35 @@ describe('splinePlan: two rows (fu 798)', () => {
     expect(splinePlan(docOf(thick(0.375)), FRAME, TWO)).toBe(splineRowsTooThin('Left', 'Top'));
     expect(splinePlan(docOf(boxParts(0.75)), BOX, TWO)).toBe(splineRowsTooThin('Front', 'Side left'));
     expect(splinePlan(docOf(boxParts(0.75)), BOX, { ...TWO, depth: 0.125 })).toMatchObject({ corners: 4, rows: 2 });
+  });
+
+  it('one key in line with only one of the rows, either one: both rows stop short of it', () => {
+    const doc = docOf(thick(1.5));
+    const k = keyPlan(doc, FRAME, { count: 2, kerf: null, depth: null, material: null });
+    if (typeof k === 'string') throw new Error(k);
+    const free = atMin(ok(splinePlan(doc, FRAME, TWO)))[0]!.long!;
+    for (const back of [true, false]) {
+      // The stiles' thickness runs from the back, the rails' from the front: the same key on every part.
+      const lone: SloydDocument = { ...doc, boards: worldParts(applyKeys(doc, k)).map((b) => ({ ...b, miterKeys: miterKeysOf(b).filter((x) => (x.at < 0.7) === ((b.id === 'L' || b.id === 'R') === back)) })) };
+      expect(keyJoints(flatDocument(lone)).map((j) => j.pairs.length)).toEqual([1, 1, 1, 1]);
+      const p = ok(splinePlan(lone, FRAME, TWO));
+      const [r0, r1] = atMin(p);
+      expect(r0!.long).toBe(r1!.long);
+      expect(r0!.long).toBeLessThan(free);
+      expect(pairs(applySplines(lone, p))).toEqual([2, 2, 2, 2]);
+    }
+  });
+
+  it('a rabbet on ONE part, on the back row or the front row alone, stops both rows clear of it', () => {
+    // One part only: a stile and a rail read their thickness from opposite faces, so with both rabbeted either row would find it.
+    const free = atMin(ok(splinePlan(docOf(frameParts()), FRAME, TWO)))[0]!.long!;
+    for (const flip of [false, true]) {
+      const boards = rabbetedFrameParts().map((b) => ({ ...b, cuts: b.id !== 'L' ? [] : b.cuts.map((c) => ({ ...c, from: flip ? ('max' as const) : ('min' as const) })) }));
+      const p = ok(splinePlan(docOf(boards), FRAME, TWO));
+      expect(new Set(atMin(p).map((s) => s.long)).size).toBe(1);
+      expect(atMin(p)[0]!.long).toBeLessThan(free);
+      expect(pairs(applySplines(docOf(boards), p))).toEqual([2, 2, 2, 2]);
+    }
   });
 
   it('a rabbet on one row alone stops both rows clear of it', () => {
