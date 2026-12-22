@@ -1947,7 +1947,7 @@ src/
 │                     PlacedDims and by Save image's capture; `layoutDimLabels` / `paintDimLabels`, the values painted onto the capture as
 │                     `.dim-label` draws them, because drei `Html` labels never reach the PNG; `Capture`'s `withDimLabels` composites them),
 │                     SnapMarker (`SNAP_COLORS`: the colour floors are TESTED, `snapColors.test.ts`; method `docs/snap-hues/`), snapPick (screen-space nearest, on purpose), grain*.ts,
-│                     viewCamera.ts (pure, TESTED: `orthoHeight` / `orthoZoomFor`, an ortho zoom stored as a visible HEIGHT so a window resize keeps the extent;
+│                     viewCamera.ts (pure, TESTED: the move to a saved view, `poseBetween` / `samePose` / `VIEW_MOVE_MS`, stepped by CameraKeys and asked for by `ViewportHandle.goToCamera` (`setCamera` jumps), fu 542; `orthoHeight` / `orthoZoomFor`, an ortho zoom stored as a visible HEIGHT so a window resize keeps the extent;
 │                     `pendingPoseReady`, the condition a saved-view pose waits on), framing.ts (pure, TESTED: STANDARD_VIEWS = the Plans sheet's views, viewDirection, subsetBounds
 │                     with explode offsets, zoom/distance); Viewport's `ViewportHandle` (showView, settled — a pose applied and two frames drawn,
 │                     false after 120 frames, fu 541; capture — the clean

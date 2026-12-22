@@ -8862,6 +8862,8 @@ completes); the pictures are the viewport's full resolution (4280 × 2324 here, 
 **542. Saved views: smooth camera transitions and per-view shortcuts (saved views, 2026-10-28).** Going to a view jumps the camera;
 there is no animated move and no keyboard shortcut per view (every shortcut lives in `App`'s one keydown effect, inv 27).
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-22 on `saved-view-moves-542` (spec `2026-12-22-sloyd-saved-view-moves-design.md`): the camera orbits to a saved view, and
+Shift+1 to Shift+9 go to the first nine. Residue 1187; look and copy review 1188.
 
 **543. X-ray: deferred minors (2026-10-28, the final whole-branch review).** (1) `BoardMesh.tsx`'s `faded` prop comment still names only the
 assembly fade; `fadedFor` (`viewport/xray.ts`) is the decider. (2) `store.xray.test.ts` asserts the document is unchanged but has no
@@ -14837,3 +14839,7 @@ open (record-only; ask first). **Status:** (e) BUILT 2026-12-16 on branch `reame
 **1185. Fit again for a hand-fitted mortise: copy review (for the user).** The button `Fit again` beside `Mortise to fit`; `Fit again replaces the empty mortise there: cuts a 1/4" × 2", 1-1/16" deep mortise in Right stile`, and `… the empty mortise 6" away: cuts a …` when it lies clear. An apron with cut tenons can show both this and `Fit the apron again`: this one moves one mortise, that one re-fits the whole apron. The dev project `Fit again check (fu 738)` has one. **Status:** open (user; not blocking).
 
 **1186. Fit the apron again left a pin misaligned past the leg's middle (found 2026-12-22, fu 738's review).** A mortise is measured from the nearer end of its part, and its pin's offset and stagger run away from that end; `keepMortisePin` copied both numbers when a re-fit changed the end, so an off-centre or staggered pin came out on the wrong side (`misaligned`). In production since pins could be off centre (fu 711 D11). Both signs now turn; a joint already saved so is put right by pinning it again. **Status:** CLOSED 2026-12-22 on `mortise-fit-again-738`, tested through Fit the apron again and Fit again.
+
+**1187. Saved view moves and keys: residue (fu 542, 2026-12-22).** (a) The standard views, F and Home still jump. (b) A view in the other projection jumps. (c) Explode, the section and hidden parts change at once while the camera moves. (d) A view past the ninth has no key, and views cannot be reordered to give it one. (e) The reduced-motion jump was not seen in a browser. **Status:** open (record-only).
+
+**1188. Saved view moves and keys: look and copy review (for the user).** How the move feels (350 ms, eased) on the dev project `View moves check (fu 542)` or any project with two views, and the button's title `Go to this view (Shift+1)`. **Status:** open (user; not blocking).

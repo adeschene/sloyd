@@ -10495,3 +10495,9 @@ The eighth round of the autonomous run. Nothing ties a mortise to its tenon once
 take. Two answers cover it: the one standing in the new mortise's way, whatever its size, and otherwise the nearest of the right size. Either must be
 empty on every part that shares it, or fitting one end of a rail would unseat the other. A rule written for a mortise already inside a
 dovetail came out again: the mutants showed that case never reaches it.
+
+## Saved view moves and keys (fu 542) — 2026-12-22
+
+The ninth round of the autonomous run. The camera goes round the model rather than straight between two points, which would pass through it. The
+move ends by writing the saved pose, not the last step of the sum, so a view reached by moving is the view reached by jumping. The keys took
+longer to choose than to write: plain digits begin a length, and the browser owns most of the rest.
