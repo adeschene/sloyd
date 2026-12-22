@@ -9,3 +9,11 @@
 4. Section (Front, 3/8", through the splines): each spline's cap ends at the round and at the chamfer. PASS
 5. Plans: the slots' ends show in the exploded view and the views; the legend names the through slot, the roundover and the chamfer. PASS
 6. Console: no errors. PASS
+
+Dev project `Through splines in a shaped box (790)` (left in place): a 12" × 16" × 4" box of 3/4" stock, 1/8" walnut through splines, then the
+top outside edge rounded over 3/8" and the bottom outside edge chamfered 0.4".
+
+7. Solid: each spline comes out flush with the rounded top corner. PASS
+8. Exploded 50%: each half ends at the round and at the chamfer, none in air. PASS
+9. Cut list: the parts' rows and diagrams name the slots, roundover and chamfer; the splines are still `4 × 4" × 3/4" × 1/8"`, full length, trim flush. PASS
+10. Console: no errors. PASS
