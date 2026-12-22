@@ -2036,7 +2036,7 @@ describe('schema 37: stored rectangular tenons and mortises (apron tenons spec ย
     expect(first(doc).rectTenons![0]).toMatchObject({ end: 'max', length: 1 });
   });
   it('a file at 60 is refused with the newer-version sentence', () => {
-    expect(() => at(93, { mortises: [mortise] })).toThrow(/newer version of Sloyd/i);
+    expect(() => at(94, { mortises: [mortise] })).toThrow(/newer version of Sloyd/i);
   });
 });
 
@@ -2052,7 +2052,7 @@ describe('schema 38: through mortises and wedge kerfs (through-tenons spec ยง4, 
 
   it('is version 38; a file at 60 is refused', () => {
     expect(CURRENT_VERSION).toBe(93);
-    expect(() => at(93)).toThrow(/newer version of Sloyd/i);
+    expect(() => at(94)).toThrow(/newer version of Sloyd/i);
   });
   it('a through mortise and a wedged tenon round-trip exactly, with no depth key on the through one', () => {
     const doc = at(38, { rectTenons: [wedged], mortises: [through, { ...blind, id: 'm2' }] });

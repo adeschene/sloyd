@@ -25,7 +25,7 @@ describe('schema 76 (fu 1106)', () => {
     expect(v75.version).toBe(93);
     expect((v75.boards[0] as Board).tenons).toEqual([{ ...TENON, ...TPIN }]);
     expect((v75.boards[0] as Board).holes).toEqual([{ ...ROW, ...RPIN }]);
-    expect(() => migrateDocument(raw({}, 93))).toThrow(/newer version of Sloyd/i);
+    expect(() => migrateDocument(raw({}, 94))).toThrow(/newer version of Sloyd/i);
   });
 });
 

@@ -45,6 +45,6 @@ describe('schema 27: Dovetail.lap (half-blind dovetails spec §8)', () => {
   });
 
   it('a version 39 document is refused', () => {
-    expect(() => at(93, [pins])).toThrow(/newer version/);
+    expect(() => at(94, [pins])).toThrow(/newer version/);
   });
 });
