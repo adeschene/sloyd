@@ -77,6 +77,6 @@ describe('poseBetween: the way to a saved view (fu 542)', () => {
   it('samePose: only when position, target, height and projection all agree', () => {
     const a = at([1, 2, 3], [0, 0, 0], 40);
     expect(samePose(a, at([1, 2, 3], [0, 0, 0], 40))).toBe(true);
-    for (const b of [at([1, 2, 4], [0, 0, 0], 40), at([1, 2, 3], [0, 1, 0], 40), at([1, 2, 3], [0, 0, 0], 41), at([1, 2, 3])]) expect(samePose(a, b)).toBe(false);
+    for (const b of [at([1, 2, 4], [0, 0, 0], 40), at([1, 2, 3], [0, 1, 0], 40), at([1, 2, 3], [0, 0, 0], 41), at([1, 2, 3]), { ...a, ortho: false }]) expect(samePose(a, b)).toBe(false);
   });
 });
