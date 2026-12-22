@@ -73,7 +73,7 @@ describe('schema 41: Board.miterKeys (keyed miters spec §3, §8)', () => {
   });
 
   it('refuses a document at 46', () => {
-    expect(() => at(88, [key])).toThrow(/newer version/);
+    expect(() => at(89, [key])).toThrow(/newer version/);
   });
 });
 

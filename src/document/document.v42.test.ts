@@ -58,6 +58,6 @@ describe('schema 42: MiterSlot.biscuit and HardwareType.biscuit (biscuits spec Â
   });
 
   it('refuses a document at 46', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 88 })).toThrow(DocumentError);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 89 })).toThrow(DocumentError);
   });
 });

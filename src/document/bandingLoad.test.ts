@@ -84,6 +84,6 @@ describe('loading schema 19 (edge banding spec §2.3)', () => {
     expect(d.bandTypes[1]).toMatchObject({ material: 'm-s-wenge' });
   });
   it('a file newer than the current version is refused by the version gate', () => {
-    expect(() => migrateDocument({ ...raw({}), version: 88 })).toThrow(/newer version/);
+    expect(() => migrateDocument({ ...raw({}), version: 89 })).toThrow(/newer version/);
   });
 });

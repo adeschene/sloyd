@@ -102,14 +102,17 @@ describe('the picked view (fu 615)', () => {
   it('a seeded sweep of dimensions in all six bands: never past the page, every label on the paper and off every other', () => {
     let seed = 11;
     const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let n = 0; n < 120; n++) {
-      const [L, W, T] = [6 + r() * 60, 2 + r() * 40, 2 + r() * 40];
+    for (let n = 0; n < 160; n++) {
+      // The last 40: a very long piece, whose small scale makes every label wide for its span.
+      const [L, W, T] = [n < 120 ? 6 + r() * 60 : 150 + r() * 120, 2 + r() * 40, 2 + r() * 40];
       const b = box(L, W, T);
       const size = { x: L, y: T, z: W };
       const dims = Array.from({ length: 2 + Math.floor(r() * 8) }, (_, i) => {
         const axis = (['x', 'y', 'z'] as const)[Math.floor(r() * 3)]!;
         const [near, len] = [r() < 0.5, r() < 0.6 ? 0.2 + r() * 0.5 : r() * size[axis]];
-        const [p, q] = near ? [0, len] : [size[axis] - len, size[axis]];
+        // One in five runs off the piece (fu 624's paper).
+        const past = r() < 0.2 ? 0.3 * size[axis] : 0;
+        const [p, q] = past ? (near ? [-past, len] : [size[axis] - len, size[axis] + past]) : near ? [0, len] : [size[axis] - len, size[axis]];
         const pt = (v: number): P => [axis === 'x' ? v : L, axis === 'y' ? v : 0, axis === 'z' ? v : 0];
         return d(`d${i}`, axis, pt(p!), pt(q!), r() < 0.6 ? ({ x: 'top', y: 'side', z: 'top' } as const)[axis] : undefined);
       });

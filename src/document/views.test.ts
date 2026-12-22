@@ -25,7 +25,7 @@ describe('schema 29: SavedView (saved views spec §2)', () => {
   });
 
   it('a file newer than the current version is refused', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 88 })).toThrow(/newer version of Sloyd/);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 89 })).toThrow(/newer version of Sloyd/);
   });
 
   it('round trip', () => {
@@ -134,7 +134,7 @@ describe('schema 50: a view\'s selection and X-ray (fu 540)', () => {
   });
 
   it('the version gate: this build writes 60 and refuses 61', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 88 })).toThrow(/newer version of Sloyd/);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 89 })).toThrow(/newer version of Sloyd/);
     expect(CURRENT_VERSION).toBe(88);
   });
 });

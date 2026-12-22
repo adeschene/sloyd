@@ -35,7 +35,7 @@ describe('schema 47: Mortise.material (fu 900)', () => {
     expect('material' in mortisesOf(a)[0]!).toBe(false);
   });
   it('a v54 file is refused', () => {
-    expect(() => migrateDocument(raw({}, 88))).toThrow(DocumentError);
+    expect(() => migrateDocument(raw({}, 89))).toThrow(DocumentError);
   });
   it("mortiseValues is unchanged without material (master's string) and differs with it", () => {
     const m = { face: 'width', from: 'min', along: 'length', alongFrom: 'min', station: 1, acrossFrom: 'min', inset: 0.5, long: 1.2, short: 0.3, depth: 0.8, domino: '5x30' } as Omit<Mortise, 'id'>;

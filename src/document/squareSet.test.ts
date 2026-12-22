@@ -100,7 +100,7 @@ describe('schema 25: square-set leans and the across slope (square-set legs spec
   });
 
   it('a v34 file is refused', () => {
-    expect(() => at(88)).toThrow(DocumentError);
+    expect(() => at(89)).toThrow(DocumentError);
   });
 });
 

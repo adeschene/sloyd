@@ -87,7 +87,7 @@ describe('schema 26: the stored dovetail (dovetails spec §8)', () => {
   });
 
   it('a version 39 document is refused', () => {
-    expect(() => at(88, [tails])).toThrow(/newer version/);
+    expect(() => at(89, [tails])).toThrow(/newer version/);
   });
 
   it('a Shape keeps its dovetails; its users resolve with copies', () => {

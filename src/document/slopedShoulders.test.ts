@@ -106,7 +106,7 @@ describe('mirrors and storage (F1, F5)', () => {
     expect(load({})).toEqual([T]);
     for (const bad of ['x', null, 1.6, -1.6]) expect(load({ slopeWidth: bad })).toBeUndefined();
     expect('slopeWidth' in load({ slopeWidth: 0 })![0]!).toBe(false);
-    expect(() => migrateDocument({ ...createDocument(), version: 88 })).toThrow(/newer version/);
+    expect(() => migrateDocument({ ...createDocument(), version: 89 })).toThrow(/newer version/);
   });
 });
 

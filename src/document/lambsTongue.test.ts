@@ -320,7 +320,7 @@ describe("lamb's tongue: identity, faults, normalising, loading (T1, T5, T6, T7)
     expect(() => load([{ ...t, size: -1, runout: 'gouge' }])).toThrow(/stops "gouge"/);
   });
   it('a v81 file is refused by the version gate', () => {
-    expect(() => load([], 88)).toThrow();
+    expect(() => load([], 89)).toThrow();
   });
   it("T8: the words: the stop words and the Plans key say lamb's tongue", () => {
     const { b } = stopped(spec());

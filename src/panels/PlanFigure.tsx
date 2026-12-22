@@ -224,7 +224,7 @@ const within = (at: Placement, d: Drawing, paper: Rect2, scale: number): Placeme
  * - side-H: after `to`, the viewBox's right edge; before `from`, back to the side's left band (so a front-H label and a
  *   side-H label at their limits are DIM_LABEL_PAD apart);
  * - front-V and side-V: after `to` (up), the plan–front gap, less the plan's own lower band when it has rows; before `from` (down), the
- *   viewBox's bottom edge;
+ *   viewBox's bottom edge, or not at all when the plan has rows;
  * - plan-H (fu 615): as front-H, the plan's column in the way; plan-V: after `to` (up), the viewBox's top edge; never before `from`,
  *   where the plan's rows are.
  * A label fitting neither side overhangs past `to`, and the layout reserves that overhang (`overGap`, `overRight`,
@@ -259,9 +259,11 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
     const fh = pack(fl.h, pf.min[0] * sc - DIM_BAND,
       pf.max[0] * sc + DIM_BAND + held.frontRight * DIM_ROW + held.overGap + VIEW_GAP - DIM_LABEL_PAD);
     const upTo = (r: Rect2) => r.max[1] * sc + DIM_BAND + VIEW_GAP + (held.topBelow > 0 ? 0 : DIM_BAND) + held.overTop;
-    const fv = pack(fl.v, pf.min[1] * sc - DIM_BAND - below, upTo(pf));
+    // With rows under the plan a height's label may not reach their band, and never turns down into the rows below: the gap is widened.
+    const downTo = (r: Rect2) => r.min[1] * sc - (held.topBelow > 0 ? 0 : DIM_BAND + below);
+    const fv = pack(fl.v, downTo(pf), upTo(pf));
     const sh = pack(sl.h, ps.min[0] * sc - DIM_BAND, ps.max[0] * sc + DIM_BAND + held.sideRight * DIM_ROW + held.overRight);
-    const sv = pack(sl.v, ps.min[1] * sc - DIM_BAND - below, upTo(ps));
+    const sv = pack(sl.v, downTo(ps), upTo(ps));
     const th = pack(tl.h, pt.min[0] * sc - DIM_BAND, pt.max[0] * sc + DIM_BAND + held.topRight * DIM_ROW + held.overGap + VIEW_GAP - DIM_LABEL_PAD);
     const tv = pack(tl.v, pt.min[1] * sc, pt.max[1] * sc + DIM_BAND + held.overPlan);
     const fitOf = (d: Drawing, l: ViewLines, h: Packed, v: Packed): ViewFit => ({ h, v, slanted: l.slanted, ...pastEdges(d, l.h, l.v, h, sc) });

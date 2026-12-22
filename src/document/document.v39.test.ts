@@ -56,6 +56,6 @@ describe('schema 39: Board.miterSlots (splined miters spec §3)', () => {
   });
 
   it('a document saved at 46 is refused', () => {
-    expect(() => at(88, [slot])).toThrow(/newer version/);
+    expect(() => at(89, [slot])).toThrow(/newer version/);
   });
 });
