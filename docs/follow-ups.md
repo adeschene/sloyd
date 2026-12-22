@@ -15051,5 +15051,5 @@ feet): a pane takes the first rail's wood today. (c) A rabbet run the stile's wh
 **Status:** open ((a) and (b) first by shop worth).
 
 **1233. Rabbeted frames: copy and look review (for the user) (fu 1226 (c), 2026-12-22).** `Panel held in` with `Grooves` and `Rabbets`; `Rabbet depth`, `Lip`, `Rabbet the other face`; the defaults (1/8" / 4 mm pane, 3/8" rabbet, 1/4" lip); the back being the face away from
-the Front or Side view, the top on a frame lying flat; the panels still named `Panel`; tenons 1/8" past the rabbet; `Stile is too thin for the panel to lie behind that lip — try a thinner lip or panel, or line the parts up.` and `The lip must be at least 1/8" thick.` Dev project `Glazed door (1226 c)`.
+the Front or Side view, the top on a frame lying flat; the panels still named `Panel`; tenons 1/8" past the rabbet; `Stile is too thin for the panel to lie behind that lip — try a thinner lip or panel, or line the parts up.` and `The lip must be at least 1/8" thick.` Dev projects `Glazed door (1226 c)` and `Glazed corner (1226 c)`.
 **Status:** owed to the user.
