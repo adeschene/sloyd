@@ -10,6 +10,7 @@ import {
 import { holeLengthText } from '../document/holeText';
 import { formatLength, parseLength } from '../units/length';
 import { AutoField } from './SplineMiters';
+import { useRefusal } from './useRefusal';
 
 /**
  * The Dowel the miters section (dowelled miters spec §7.3), in the multi-selection panel below Key the miters (the caller gates
@@ -32,7 +33,7 @@ export function DowelMiters({ ids }: { ids: string[] }) {
   const [diameter, setDiameter] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
   const [bad, setBad] = useState<[boolean, boolean, boolean]>([false, false, false]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useRefusal(doc);
   const [note, setNote] = useState<string | null>(null);
   const clear = () => { setError(null); setNote(null); };
   const flag = (i: number) => (b: boolean) => setBad((p) => (p[i] === b ? p : (p.map((x, j) => (j === i ? b : x)) as typeof p)));

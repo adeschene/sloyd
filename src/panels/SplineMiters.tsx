@@ -15,6 +15,7 @@ import {
 } from '../document/splineText';
 import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
+import { useRefusal } from './useRefusal';
 
 /** The `As now` option's value (fu 792, 793): the select's own string for `null` / KEEP. */
 export const KEEP_VALUE = '__keep';
@@ -126,7 +127,7 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   }
   const slotsId = useId();
   const materialId = useId();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useRefusal(doc);
   const [note, setNote] = useState<string | null>(null);
   const clear = () => { setError(null); setNote(null); };
   const flag = (i: number) => (b: boolean) => setBad((p) => (p[i] === b ? p : (p.map((x, j) => (j === i ? b : x)) as typeof p)));

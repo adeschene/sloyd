@@ -8,7 +8,7 @@ import { miterCut } from '../document/angleCuts';
 import type { BandType, Board, HoleRow, MiterKey, ShapedBoard, SloydDocument } from '../document/document';
 import { keyPrism } from '../document/miterKeys';
 import { miterKeyFaults } from '../document/miterKeyFaults';
-import { keyFaultSentence, splineAlreadyKeyed } from '../document/keyText';
+import { keyFaultSentence, splineKeysInTheWay } from '../document/keyText';
 import { boxPlainStock } from '../document/boxJointText';
 import { dovetailPlainStock } from '../document/dovetailText';
 import { splinePlan } from '../document/splines';
@@ -157,14 +157,15 @@ describe('the kerf guards on other edits (spec §4)', () => {
     expect(miterKeyFaults(after, after.miterKeys![0]!, [SOLID])).toContain('off-face');
   });
 
-  it('Spline the miters refuses a keyed end with splineAlreadyKeyed; the key-free frame plans', () => {
+  it('Spline the miters works round a kerf (fu 802) and refuses one that leaves no run; the key-free frame plans', () => {
     const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null };
     const parts = frameParts();
     const L = parts.find((b) => b.id === 'L')!;
     const kerf: MiterKey = { id: 'k', end: 'max', line: 'thickness', from: 'min', at: 0.25, kerf: 0.125, depth: 0.25 };
-    const keyedDoc = { ...createDocument('Frame'), boards: parts.map((b) => (b.id === 'L' ? withMiterKeys(L, [kerf]) : b)) };
-    expect(splinePlan(keyedDoc, FRAME, AUTO)).toBe(splineAlreadyKeyed('Left', 'max'));
-    expect(splineAlreadyKeyed('Left', 'max')).toBe('The miter at Left\'s length max end is already keyed; remove its keys first.');
+    const keyedDoc = (k: MiterKey) => ({ ...createDocument('Frame'), boards: parts.map((b) => (b.id === 'L' ? withMiterKeys(L, [k]) : b)) });
+    expect(typeof splinePlan(keyedDoc(kerf), FRAME, AUTO)).not.toBe('string');
+    expect(splinePlan(keyedDoc({ ...kerf, depth: 1.75 }), FRAME, AUTO)).toBe(splineKeysInTheWay('Left', 'max'));
+    expect(splineKeysInTheWay('Left', 'max')).toBe('The key kerfs in the miter at Left\'s length max end leave no room for the spline — remove the keys, spline the miter, then key it again.');
     expect(typeof splinePlan({ ...createDocument('Frame'), boards: parts }, FRAME, AUTO)).not.toBe('string');
   });
 });

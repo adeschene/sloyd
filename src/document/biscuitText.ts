@@ -180,14 +180,15 @@ export const biscuitTwoParts = (name: string, end: CutFrom) => `${cap(endMiter(n
 export const biscuitDifferentWays = (a: string, aAcross: 'width' | 'thickness', b: string, bAcross: 'width' | 'thickness') =>
   `${a} is mitered across its ${aAcross} and ${b} across its ${bAcross} — a biscuit needs both mitered the same way.`;
 
-/** An end that already has biscuit slots (spec §8.3); the same sentence from Spline, Key and Dowel the miters (both ways). */
+/** An end that already has biscuit slots (spec §8.3); the same sentence from Spline and Dowel the miters (both ways). */
 export const biscuitAlready = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already biscuited; remove its biscuit slots first.`;
 export const splineAlreadyBiscuited = biscuitAlready;
-export const keyAlreadyBiscuited = biscuitAlready;
 export const dowelAlreadyBiscuited = biscuitAlready;
-/** An end that already has spline slots, key kerfs or an entering dowel bore (spec §8.3): the other planners' own words. */
+/** An end that already has spline slots or an entering dowel bore (spec §8.3): the other planners' own words. */
 export const biscuitAlreadySplined = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already splined; remove its slots first.`;
-export const biscuitAlreadyKeyed = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already keyed; remove its keys first.`;
+/** The end's kerfs leave no room for the biscuits (fu 802). Draft words (copy review owed). */
+export const biscuitKeysInTheWay = (name: string, end: CutFrom) =>
+  `The key kerfs in ${endMiter(name, end)} leave no room for the biscuits — remove the keys, biscuit the miter, then key it again.`;
 export const biscuitAlreadyDowelled = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already dowelled; remove its dowels first.`;
 
 /** No room on the miter for one biscuit of `size` (Auto: `#0`, the smallest) across or along it (spec §8.2). */

@@ -5137,8 +5137,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       positive area and whose u axes are parallel (a frame-type miter against a case-type one refuses); an end in two corners refuses;
       a collinear scarf counts. Refusals, in order: the fields (Count a whole number 1..8; a typed kerf, depth or stop finite and > 0);
       the corners (a leaning part, a compound or offset miter, ratios that differ, frame against case, an end in two corners, none at
-      all); an end already slotted (C5: remove its slots first) or already keyed (keyed miters C12, `splineAlreadyKeyed`: remove its keys
-      first; keys and splines on one miter are a non-goal, fu 802); the values (run too short); every planned slot confirmed by
+      all); an end already slotted (C5: remove its slots first) or already keyed (keyed miters C12: remove its keys
+      first: until fu 802; since, a keyed end is planned round its kerfs, `keySlots.ts` `kerfStop`: a frame corner's Auto long-point stop
+      is at least the kerf's depth plus the allowance, a case corner's kerf in the slot's way or under 1/4" (6 mm) of slot left refuses
+      `splineKeysInTheWay`; Biscuit the miters likewise, but a layout already clear of the kerfs is KEPT
+      (`pastKeys`: biscuits are centred in their run, so a stop raised for nothing would move them), `biscuitKeysInTheWay`); the values (run too short); every planned slot confirmed by
       `miterSlotFaults`, the ONE decider (named by kind); a Shape's users or a stored part's placements planning different slots
       (compared in stored form to 1e-9, planned values never recognised ones: inv 61's rule; the FIRST's written); a corner across a
       definition's boundary (C14) unless every placement on that side is splined by the same plan; the link post-condition (no Shape
@@ -5444,7 +5447,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       edge line, overlapping with positive length: the EDGE RUN `L`); a collinear scarf has no outside corner and refuses (`keyScarf`).
       Refusals, in order: the fields (Count a whole number 1..8; a typed kerf or depth finite and more than zero; a picked material in the
       catalog); the corners (a leaning part, a compound or offset miter, ratios that differ, a scarf, an end in two corners, none at all);
-      an end already keyed or already splined (C8); per corner, `L < 2N·kerf` (C13: gaps of at least one kerf on the spacing planned) and a
+      an end already keyed (a splined or biscuited one refused too, C8, until fu 802: now Auto depth stops the margin, 1/8" or 3 mm, short
+      of a slot in line with the kerf, `slotBehindKerf`, and under 1/4" (6 mm) left refuses `keySlotInTheWay`; the margin equals the slot
+      stop's allowance, so the two Agains never drift); per corner, `L < 2N·kerf` (C13: gaps of at least one kerf on the spacing planned) and a
       rectangular cut region leaving Auto no depth (`keyCutInTheWay`, KM-R7; a typed depth skips it); every planned kerf confirmed by
       `miterKeyFaults`, the ONE decider (named by kind); one storage target per group (planned values at 1e-9); a corner across a
       definition's boundary (C14 there); the link post-condition; then **the recogniser ASSERTION** (every planned corner a `keyJoints`

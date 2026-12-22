@@ -13,6 +13,7 @@ import { splineCornersLine } from '../document/splineText';
 import type { RowsField } from '../document/biscuitRows';
 import { AutoField } from './SplineMiters';
 import { SmallBiscuits, useSmallBiscuits } from './SmallBiscuits';
+import { useRefusal } from './useRefusal';
 
 /**
  * The Biscuit the miters section (biscuits spec §8.1), in the multi-selection panel below Dowel the miters (the caller gates on
@@ -37,7 +38,7 @@ export function BiscuitMiters({ ids }: { ids: string[] }) {
   const [count, setCount] = useState<number | null>(null);
   const [bad, setBad] = useState(false);
   const sizeId = useId();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useRefusal(doc);
   const [note, setNote] = useState<string | null>(null);
   const clear = () => { setError(null); setNote(null); };
   // One part, or no joint offered: only the Again / Remove row can show (spec §6), and only while a slot is held.

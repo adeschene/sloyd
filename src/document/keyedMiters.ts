@@ -3,9 +3,8 @@ import type { V3 } from './angleCuts';
 import { hasMiterKeys, keyEdge, keyPlanes, keyPrism, keyVolume, miterKeysOf, mirrorMiterKeys, withMiterKeys, type KeyEdge } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
 import { convexPiece, type ConvexPiece } from './hulls';
-import { miterSlotsOf, slotFace } from './miterSlots';
-import { isBiscuitSlot } from './biscuitModel';
-import { keyAlreadyBiscuited } from './biscuitText';
+import { slotFace, withMiterSlots } from './miterSlots';
+import { leastBeside, slotBehindKerf, type SlotInWay } from './keySlots';
 import {
   ceilToGrid, clampRange, CLEAR, cornerCandidates, linkSplit, oneTargetPerGroup, outsideDefinition, writePlanned, type CornerWords,
 } from './splines';
@@ -19,8 +18,8 @@ import { mirrorDim } from './frames';
 import { flatDocument, sideAt, worldParts } from './tree';
 import { catalogOf } from './materials';
 import {
-  KEY_COUNT, KEY_MATERIAL_UNKNOWN, KEY_NO_CORNER, KEY_SIZE_POSITIVE, keyAlready, keyAlreadyDowelled, keyAlreadySplined, keyCompound, keyCutInTheWay, keyFault,
-  keyKerfsCrowded, keyLeaning, keyLinkedDisagree, keyLinkSplit, keyOffset, keyOutsideDefinition, keyRatios, keyScarf, keyTooShort, keyTwoParts,
+  KEY_COUNT, KEY_MATERIAL_UNKNOWN, KEY_NO_CORNER, KEY_SIZE_POSITIVE, keyAlready, keyAlreadyDowelled, keyCompound, keyCutInTheWay, keyFault,
+  keyKerfsCrowded, keyLeaning, keyLinkedDisagree, keyLinkSplit, keyOffset, keyOutsideDefinition, keyRatios, keyScarf, keySlotInTheWay, keyTooShort, keyTwoParts,
 } from './keyText';
 import { add, dot, scale, sub } from './vec';
 import { EPS } from './tolerance';
@@ -315,10 +314,11 @@ interface KeyScope { only: (sides: readonly string[]) => boolean; kept?: (sides:
 
 /** The Auto rules' numbers (spec §7.2, C4), each in inches: imperial on the 1/16" grid, metric whole mm (its own values, never
  *  the imperial ones converted; stored as `k / 25.4`). `unit` is the run one key is counted per; `margin` the face left beyond
- *  the kerf's bottom; `cap` the deepest Auto kerf. */
-interface KeyRules { per: number; unit: number; kerf: number; margin: number; cap: number }
-const KEY_IMPERIAL: KeyRules = { per: 16, unit: 1.5, kerf: 1 / 8, margin: 1 / 8, cap: 3 / 4 };
-const KEY_METRIC: KeyRules = { per: 25.4, unit: 38 / 25.4, kerf: 3 / 25.4, margin: 3 / 25.4, cap: 19 / 25.4 };
+ *  the kerf's bottom (and, fu 802, before a slot in line with it); `cap` the deepest Auto kerf; `wall` how near across a slot counts
+ *  as in line (`keySlots.ts`). */
+interface KeyRules { per: number; unit: number; kerf: number; margin: number; cap: number; wall: number }
+const KEY_IMPERIAL: KeyRules = { per: 16, unit: 1.5, kerf: 1 / 8, margin: 1 / 8, cap: 3 / 4, wall: 1 / 16 };
+const KEY_METRIC: KeyRules = { per: 25.4, unit: 38 / 25.4, kerf: 3 / 25.4, margin: 3 / 25.4, cap: 19 / 25.4, wall: 2 / 25.4 };
 /** Key the miters' count limit, read by its panel (cleanup round). */
 export const KEY_COUNT_MAX = 8;
 
@@ -388,7 +388,8 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  *    catalog (`catalogOf`);
  * 2. the corners (`findKeyCorners`: a leaning part, a compound or offset miter, ratios that differ, a collinear scarf, an end in
  *    two corners), none at all;
- * 3. an end already keyed, biscuited (biscuits spec §8.3) or splined (C8), or dowelled;
+ * 3. an end already keyed or dowelled (a splined or biscuited one is planned round its slots, fu 802: step 4's Auto depth stops
+ *    `margin` short of a slot in line, `slotBehindKerf`; no room refuses `keySlotInTheWay`);
  * 4. per corner, the values (§7.2, C4, C5, C13), `L` its edge run: Count (Auto `floor(L / 1.5")`, 38 mm, clamped to 1..8);
  *    kerf (Auto 1/8", 3 mm); `L < 2N·kerf` refuses (C13); key i's near face at `L·(2i+1)/(2N) − kerf/2` from the run's start,
  *    that OFFSET rounded to the NEAREST grid step ONCE along `a`'s STORED line (fu 811, recorded: the run is the reference both
@@ -415,9 +416,6 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
   if (found.length === 0) return KEY_NO_CORNER;
   for (const c of found) for (const s of c.sides) {
     if (miterKeysOf(s.b).some((x) => x.end === s.end)) return keyAlready(s.b.name, s.end);
-    // Biscuits spec §8.3 (both ways): biscuit slots say so, before the slot test would call them splined.
-    if (miterSlotsOf(s.b).some((x) => x.end === s.end && isBiscuitSlot(x))) return keyAlreadyBiscuited(s.b.name, s.end);
-    if (miterSlotsOf(s.b).some((x) => x.end === s.end)) return keyAlreadySplined(s.b.name, s.end);
     // Dowelled miters §9 (C8 both ways): an end with an entering bore refuses.
     if (hasEnteringBore(s.b, s.end)) return keyAlreadyDowelled(s.b.name, s.end);
   }
@@ -462,15 +460,23 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
       const faceLimit = Math.min(rules.cap, ...sides.map((s) => s.g.R - rules.margin));
       let regionLimit = Infinity;
       let regionPart: string | null = null;
-      sides.forEach((s, k) => {
+      // Fu 802: a spline or biscuit slot in line with a kerf stops it one margin short.
+      let slot: { limit: number; s: KeySide; kind: SlotInWay } | null = null;
+      for (const [k, s] of sides.entries()) {
+        for (const a0 of sideA0s[k]!) {
+          const behind = slotBehindKerf(s.b, s.end, a0, kerf, rules.wall);
+          if (behind && (slot === null || behind.from - rules.margin < slot.limit - EPS)) slot = { limit: behind.from - rules.margin, s, kind: behind.kind };
+        }
         for (const r of stockChecks(s.b).regions) {
           for (const a0 of sideA0s[k]!) {
             const lim = regionDepth(s, a0, kerf, r);
             if (lim < regionLimit) { regionLimit = lim; regionPart = s.b.name; }
           }
         }
-      });
-      depth = floorTo(Math.min(faceLimit, regionLimit));
+      }
+      const other = Math.min(faceLimit, regionLimit);
+      if (slot !== null && slot.limit < other && floorTo(slot.limit) < leastBeside(doc.units) - EPS) return keySlotInTheWay(slot.s.b.name, slot.s.end, slot.kind);
+      depth = floorTo(Math.min(other, slot?.limit ?? Infinity));
       if (regionLimit < faceLimit && !(depth > 0)) return keyCutInTheWay(regionPart!);
     }
     sides.forEach((s, k) => planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, a0s: sideA0s[k]!, depth: depth!, kerf, material }]));
@@ -487,6 +493,11 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
     const after = withMiterKeys(b, [...miterKeysOf(b), ...added]);
     for (const x of added) {
       const fault = miterKeyFaults(after, x, doc.bandTypes)[0];
+      if (fault === 'meets') {
+        // Fu 802: a typed depth or count that runs into the end's own slots says so (the ONE decider, judging the part without them).
+        const kind = slotBehindKerf(b, x.end, x.from === 'min' ? x.at : keyEdge(b, x.end)!.L - x.at - x.kerf, x.kerf, rules.wall)?.kind;
+        if (kind && !miterKeyFaults(withMiterSlots(after, []), x, doc.bandTypes).includes('meets')) return keySlotInTheWay(nameOf(id), x.end, kind);
+      }
       if (fault) return keyFault(nameOf(id), x.end, fault);
     }
     fresh.set(id, added);

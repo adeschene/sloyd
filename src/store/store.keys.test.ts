@@ -7,8 +7,8 @@ import type { KeyFields } from '../document/keyedMiters';
 import { IMPERIAL } from '../units/length';
 import type { SplineFields } from '../document/splines';
 import {
-  KEY_MATERIAL_UNKNOWN, keyAlready, keyAlreadySplined, keyCompound, keyFault, keyLeaning, keyLinkedDisagree, keyOffset,
-  keyOutsideDefinition, keyKerfsCrowded, keyRatios, keyScarf, keyTooShort,
+  KEY_MATERIAL_UNKNOWN, keyAlready, keyCompound, keyFault, keyLeaning, keyLinkedDisagree, keyOffset,
+  keyOutsideDefinition, keyKerfsCrowded, keyRatios, keyScarf, keySlotInTheWay, keyTooShort,
 } from '../document/keyText';
 
 /**
@@ -93,11 +93,12 @@ describe('keyMiters (spec §7.3)', () => {
       expect(s().keyMiters(['L', 'R', 'B'], AUTO)).toEqual(DONE);
     });
 
-    it('an end already splined (C8: keys and splines on one miter are a non-goal)', () => {
+    it('an end already splined is keyed round its slot (fu 802); a typed depth that reaches it refuses', () => {
       const SPLINE: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null };
       expect(s().splineMiters(['L', 'T'], SPLINE)).toEqual(DONE);
-      refuses(FRAME, AUTO, keyAlreadySplined('Left', 'max'));
-      expect(keyAlreadySplined('Left', 'max')).toBe('The miter at Left\'s length max end is already splined; remove its slots first.');
+      refuses(FRAME, { ...AUTO, depth: 1 }, keySlotInTheWay('Left', 'max', 'spline'));
+      expect(keySlotInTheWay('Left', 'max', 'spline')).toBe('The spline slots in the miter at Left\'s length max end leave no room for the key kerfs — change the Depth or Count, or move the slots first.');
+      expect(s().keyMiters(FRAME, AUTO)).toEqual(DONE);
     });
 
     it('C13: L < 2N·kerf refuses (Count 4 on a 3/4" frame); Count 3 (L = 2N·kerf) plans', () => {
