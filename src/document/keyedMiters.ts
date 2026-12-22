@@ -1,8 +1,9 @@
 import type { BandType, Board, CutFrom, FlatDocument, MiterKey, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { hasMiterKeys, keyEdge, keyPlanes, keyPrism, keyVolume, miterKeysOf, mirrorMiterKeys, withMiterKeys, type KeyEdge } from './miterKeys';
+import { hasMiterKeys, keyEdge, keyPrism, miterKeysOf, mirrorMiterKeys, withMiterKeys, type KeyEdge } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
-import { convexPiece, type ConvexPiece } from './hulls';
+import type { ConvexPiece } from './hulls';
+import { kerfPieces, kerfWood } from './keySolids';
 import { slotFace, withMiterSlots } from './miterSlots';
 import { leastBeside, slotBehindKerf, type SlotInWay } from './keySlots';
 import {
@@ -190,10 +191,10 @@ export function keyOf(doc: FlatDocument, j: KeyJoint, k: number): Key {
 
 /**
  * Every part's KEY FILLS (spec §6, inv 63, C7), by flat board id: per JOINED pair whose kerfs carry a stored `material`, each
- * part's own kerf volume (`keyVolume`, `½·depth²·tan θ·kerf`) filled by a key of that material, `splineFills`' shape. With NO
+ * part's own kerf volume (`kerfWood`: `½·depth²·tan θ·kerf`, less what an easing took, fu 804) filled by a key of that material, `splineFills`' shape. With NO
  * stored material the pair adds nothing, so the weight stays byte for byte (the net change would be zero, but only skipping the
  * term keeps the bits: G5). fu 809: then each EMPTY kerf — a fault-free kerf in no key pair — as `material: null`, its wood
- * (`keyVolume`) gone and nothing filling it; a FAULTED kerf adds nothing (kept at the part's weight, as before). A document whose
+ * (`kerfWood`) gone and nothing filling it; a FAULTED kerf adds nothing (kept at the part's weight, as before). A document whose
  * kerfs are all joined is byte for byte as before. Empty for a key-free document.
  */
 export function keyFills(flat: FlatDocument): Map<string, { volume: number; material: string | null }[]> {
@@ -205,14 +206,14 @@ export function keyFills(flat: FlatDocument): Map<string, { volume: number; mate
       const { a, ka, b, kb } = pairKeys(flat, j, k);
       joined.add(`${a.id}\u0000${ka.id}`).add(`${b.id}\u0000${kb.id}`);
       if (ka.material === undefined) continue;
-      push(a.id, { volume: keyVolume(a, ka), material: ka.material });
-      push(b.id, { volume: keyVolume(b, kb), material: ka.material });
+      push(a.id, { volume: kerfWood(a, ka), material: ka.material });
+      push(b.id, { volume: kerfWood(b, kb), material: ka.material });
     }
   }
   for (const b of flat.boards) {
     for (const k of miterKeysOf(b)) {
       if (joined.has(`${b.id}\u0000${k.id}`) || miterKeyFaults(b, k, flat.bandTypes).length > 0) continue;
-      push(b.id, { volume: keyVolume(b, k), material: null });
+      push(b.id, { volume: kerfWood(b, k), material: null });
     }
   }
   return out;
@@ -220,7 +221,7 @@ export function keyFills(flat: FlatDocument): Map<string, { volume: number; mate
 
 /**
  * The key drawn as WOOD (keyed miters spec §5; viewport only), `throughSplineHalves`' keying: for every JOINED pair, each part's
- * kerf prism as one convex piece (`convexPiece` over `keyPlanes`' EXACT planes, push 0), board-local to that part, keyed by the
+ * kerf's wood (`kerfPieces`: the exact prism, one piece, or what an easing left of it, fu 804), board-local to that part, keyed by the
  * flat board id (the world occurrence), with the key's material (`keyOf`'s: `ka.material ?? a.material`, on both halves). A
  * faulted or unpaired kerf is in no joint, so it draws nothing (lines only). Empty for a key-free document. Never read the
  * pieces' count.
@@ -229,9 +230,7 @@ export function keyHalves(flat: FlatDocument): Map<string, { pieces: ConvexPiece
   const out = new Map<string, { pieces: ConvexPiece[]; material: string }[]>();
   const push = (id: string, v: { pieces: ConvexPiece[]; material: string }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
   const piece = (b: Board, k: MiterKey): ConvexPiece[] => {
-    const planes = keyPlanes(b, k, 0);
-    const p = planes && convexPiece(planes);
-    return p ? [p] : [];
+    return kerfPieces(b, k);
   };
   for (const j of keyJoints(flat)) {
     for (let k = 0; k < j.pairs.length; k += 1) {

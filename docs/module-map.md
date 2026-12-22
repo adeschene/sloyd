@@ -40,7 +40,7 @@
 | rect tenons, mortises | `rectTenons.ts` (a round tenon's section: `tenonSectionRing`, `tenonHalfSpaces`, fu 926), `mortises.ts` (round ends: `roundEnded`, fu 898); the stadium `stadiumRings` in `hulls.ts` (both read it), its true normal `stadiumNormal` beside it (shading only: `bodies.ts` `tenonSurfaceNormal`, `grainTiling.ts` `mortisesMesh`; fu 1101; a round loose tenon's half, `halfGeometry.ts`, fu 1102); a round tenon's Plans silhouettes `rectTenonDrawing.ts` (a tapered round tenon's too, fu 449; its bodies `bodies.ts`' `taperedTenonPlanes`); the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
 | dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; Again/Remove `dowelAgain.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
-| miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; room beside slots `keySlots.ts` (fu 802); text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
+| miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; room beside slots `keySlots.ts` (fu 802); an eased corner's kerf `keySolids.ts` (fu 804); text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
 | biscuits | sizes `biscuitModel.ts`; joint `splines.ts` `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68; lens, allowance, rows, text, keys: `docs/module-map.md`) |
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
@@ -752,7 +752,7 @@ src/
 │   │                     lowerMiterKeys (inv 44: flip `end` along length, `from` along `line`); the corner and the prism: keyEdge (THE corner's edge at an end: p0,
 │   │                     l, e, w, R, L, from slotMiter / slotFace and the long point), keyPrism (THE ONE reader of a kerf's geometry: the triangle P, Q, S
 │   │                     swept along `line`), keyHull (hand-built with S − Q, KM-R3), keyPlanes (sectionCaps' half-spaces: the stock-lying walls pushed, the
-│   │                     bottom exact), keyVolume (½·depth²·tan θ·kerf), miterKeyLineSet / miterKeyLines (inv 16: the end triangles and three run edges, a
+│   │                     bottom exact), keyVolume (½·depth²·tan θ·kerf), miterKeyLineSet (inv 16: the end triangles and three run edges, a
 │   │                     faulted kerf's clipped; `outside` marks the edges on the outside face), miterKeySignature (a cache key's tail, '' key-free);
 │   │                     miterKeys.test.ts, miterKeys.frame / .mirror / .lines tests, treeEdit.miterKeys.test.ts
 │   ├── miterKeyFaults.ts THE miter key fault decider (inv 69), apart from miterKeys.ts (SM-R1's cycle reason): miterKeyFaults (CONSERVATIVE,
@@ -791,6 +791,8 @@ src/
 │   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), miterSlotPropertiesLine (Properties' Miter slots list: a through slot `Through slot <kerf>, <depth> deep`, a picked material named, `— check:` as miterSlotLine), slotFaultNote
 │   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success notes (splinedThroughNote), the panel's labels, the Splines
 │   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText; a JOINED corner's line, splinedMiterKeyText: `Splined miter, 2 slots …` / `through slot …`, slot joint callouts); SPLINE_AS_NOW (fu 792, 793, draft, fu 1016)
+│   ├── keySolids.ts      A kerf in EASED wood (fu 804): the prism inside the part's bodies: kerfPieces (key halves), kerfWood (weight), kerfLineSet
+│   │                     (viewport, Plans), kerfSnaps; clips memoised per shape; pieces carry their inner `seams`, which halfGeometry leaves out; a kerf nothing eases takes miterKeys.ts' path; keySolids.test.ts
 │   ├── keySlots.ts       Keys and slots on one miter (fu 802): slotBehindKerf (Key the miters' Auto depth), kerfStop and kerfInWay (Spline and
 │   │                     Biscuit the miters), leastBeside; intervals on the miter face, never a fault rule
 │   ├── keyedMiters.ts    THE key joint and Key the miters (keyed miters §6–§7, invs 38, 39 (d), 69), numbers only (no → units edge): keyJoints

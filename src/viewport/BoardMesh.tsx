@@ -23,8 +23,9 @@ import type { ConvexPiece } from '../document/hulls';
 import { miterSlotInStock } from '../document/miterSlotFaults';
 import { biscuitSlotSignature, biscuitSlotsOf, faceSlotLines } from '../document/biscuitSlots';
 import { biscuitSlotInStock } from '../document/biscuitSlotFaults';
-import { miterKeyLines, miterKeysOf, miterKeySignature } from '../document/miterKeys';
+import { miterKeysOf, miterKeySignature } from '../document/miterKeys';
 import { miterKeyInStock } from '../document/miterKeyFaults';
+import { kerfLineSet } from '../document/keySolids';
 import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh, plugFacesMesh } from './grainTiling';
 import { capFill } from './capFill';
 import { geometryBoard, shapedPart } from '../document/profiles';
@@ -395,7 +396,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     // Each miter key kerf's lines (keyed miters spec §5, inv 16): the nine prism segments in the FEATURE-line set (SM-R16's split, so
     // X-ray's on-top rule covers them); a faulted kerf's clipped to the stock. A key-free part: none.
     for (const k of miterKeysOf(board)) {
-      for (const [a, b] of miterKeyLines(board, k, miterKeyInStock(board, k, bandTypes))) {
+      for (const [a, b] of kerfLineSet(board, k, miterKeyInStock(board, k, bandTypes)).map((l) => l.seg)) {
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }
     }

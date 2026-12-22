@@ -28,7 +28,8 @@ import { grownRegion, inRegionClosed, isThroughSlot, miterSlotLines, miterSlotsO
 import { miterSlotInStock } from './miterSlotFaults';
 import { biscuitSlotsOf, faceSlotLines, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotInStock } from './biscuitSlotFaults';
-import { keyPrism, miterKeyLineSet, miterKeysOf } from './miterKeys';
+import { miterKeyLineSet, miterKeysOf } from './miterKeys';
+import { kerfSnaps } from './keySolids';
 import { miterKeyInStock } from './miterKeyFaults';
 
 /**
@@ -342,13 +343,11 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
     }
   }
   // A miter key kerf's vertices (keyed miters spec §5): the ones on the OUTSIDE face and on the corner's edge (P and S of each end's
-  // triangle: drawn wood, inv 16), never the bottom on the miter face Q (inside a glued joint). A FAULTED kerf: the ends of its lines
+  // triangle: drawn wood, inv 16; an eased corner's, `kerfSnaps`, fu 804), never the bottom on the miter face Q (inside a glued joint). A FAULTED kerf: the ends of its lines
   // clipped to the stock (`miterKeyLineSet`), minus those on the Q lines. Deduped against the lattice. A key-free part has none.
   for (const k of miterKeysOf(stored)) {
-    const prism = keyPrism(stored, k);
-    if (!prism) continue;
     const pts: (readonly number[])[] = miterKeyInStock(stored, k, bandTypes)
-      ? [prism.near[0], prism.near[2], prism.far[0], prism.far[2]]
+      ? kerfSnaps(stored, k)
       : miterKeyLineSet(stored, k, false).filter((l) => l.outside).flatMap((l) => l.seg);
     for (const p of pts) {
       const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });

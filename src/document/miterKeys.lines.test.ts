@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyPrism, miterKeyLines, miterKeyLineSet, miterKeySignature } from './miterKeys';
+import { keyPrism, miterKeyLineSet, miterKeySignature } from './miterKeys';
 import { miterKeyFaults, miterKeyInStock } from './miterKeyFaults';
 import { keptHalfSpace, miterCut, type MiterFields, type V3 } from './angleCuts';
 import { dot } from './hulls';
@@ -14,6 +14,8 @@ import { miterKeyKeyText, miterKeyLine } from './keyText';
 import { slotFace } from './miterSlots';
 import { IMPERIAL } from '../units/length';
 import type { Board, MiterKey } from './types';
+
+const miterKeyLines = (...a: Parameters<typeof miterKeyLineSet>) => miterKeyLineSet(...a).map((l) => l.seg);
 
 /**
  * Keyed miters Task 5 (spec §5): a kerf's lines (`miterKeyLines`), its drawing segments, section void, snap points, the part

@@ -11,6 +11,8 @@ import { dominoDoorFrame } from '../document/looseTenonFixtures';
 import { mortiseShapes, mortisesOf, withMortises } from '../document/mortises';
 import { pointToLocalXYZ } from '../document/cuts';
 import { HOLE_SEGMENTS } from '../document/holes';
+import { miterCut } from '../document/angleCuts';
+import { kerfPieces } from '../document/keySolids';
 import { halfGeometry } from './halfGeometry';
 
 /*
@@ -164,3 +166,64 @@ describe('looseTenonHalves\' stadium (fu 1102)', () => {
     }
   });
 });
+
+describe('an eased key is drawn as one solid (fu 804)', () => {
+  const key = { id: 'k', end: 'max', line: 'width', from: 'min', at: 1, kerf: 0.125, depth: 0.375 } as const;
+  const side = (kind: 'cove' | 'roundover', loop: boolean): Board => {
+    const b = createBoard({ id: 'p', name: 'Side', length: 48, width: 4, thickness: 0.75, position: [3, 1, 2], rotation: 90, posture: 'on-edge' });
+    const s = { across: 'length', from: 'max' } as const;
+    return { ...b, miterKeys: [key], angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'thickness', longSide: 'min', ratio: 1 }, b) }],
+      profiles: [{ id: 'e', face: 'min', kind, size: 0.25, fillet: 0, facing: 'face', run: loop ? { loop: true } : { start: { side: s, through: 'min' }, end: { side: s, through: 'max' } } }] };
+  };
+  for (const [kind, loop] of [['cove', false], ['cove', true], ['roundover', true]] as const) {
+    it(`${kind}${loop ? ', looped' : ''}: no triangle between two pieces, and none of the outside missing`, () => {
+      const b = side(kind, loop);
+      const pieces = kerfPieces(b, key);
+      expect(pieces.length).toBeGreaterThan(1);
+      expect(pieces.some((p) => p.seams)).toBe(true);
+      let drawn: V3 = [0, 0, 0], area = 0, whole = 0;
+      for (const p of pieces) {
+        for (const [q, on] of [[p, true], [{ ...p, seams: undefined }, false]] as const) {
+          const pos = halfGeometry(b, q).getAttribute('position');
+          for (let i = 0; i < pos.count; i += 3) {
+            const v = [0, 1, 2].map((j): V3 => [pos.getX(i + j), pos.getY(i + j), pos.getZ(i + j)]);
+            const e = v[1]!.map((x, a) => x - v[0]![a]!), f = v[2]!.map((x, a) => x - v[0]![a]!);
+            const n: V3 = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!];
+            const a = Math.hypot(...n) / 2;
+            if (on) { area += a; drawn = [drawn[0] + n[0], drawn[1] + n[1], drawn[2] + n[2]]; } else whole += a;
+          }
+        }
+      }
+      // A closed surface's area vectors sum to zero; what is gone is each seam twice.
+      expect(Math.hypot(...drawn)).toBeLessThan(1e-5);
+      const seams = pieces.flatMap((p) => (p.seams ?? []).map((s) => {
+        const on = p.verts.filter((x) => Math.abs(s.n[0] * x[0] + s.n[1] * x[1] + s.n[2] * x[2] + s.d) < 1e-7);
+        const c = on.reduce<V3>((m, x) => [m[0] + x[0] / on.length, m[1] + x[1] / on.length, m[2] + x[2] / on.length], [0, 0, 0]);
+        return { c, n: s.n };
+      }));
+      for (const { c, n } of seams) {
+        // Just through a seam there is another piece.
+        const past: V3 = [c[0] - n[0] * 1e-5, c[1] - n[1] * 1e-5, c[2] - n[2] * 1e-5];
+        expect(pieces.some((p) => p.planes.every((q) => q.n[0] * past[0] + q.n[1] * past[1] + q.n[2] * past[2] + q.d >= -1e-9))).toBe(true);
+      }
+      expect(area).toBeLessThan(whole - 1e-3);
+      // The outside: every face of a piece with no other piece behind it is still drawn, so only seams went.
+      let seamArea = 0;
+      for (const p of pieces) for (const s of p.seams ?? []) {
+        const only = convexArea(p.verts.filter((x) => Math.abs(s.n[0] * x[0] + s.n[1] * x[1] + s.n[2] * x[2] + s.d) < 1e-7), s.n);
+        seamArea += only;
+      }
+      expect(whole - area).toBeCloseTo(seamArea, 5);
+    });
+  }
+});
+
+/** A convex planar ring's area, its corners in any order. */
+function convexArea(vs: readonly V3[], n: V3): number {
+  const c = [0, 1, 2].map((i) => vs.reduce((s, v) => s + v[i]!, 0) / vs.length);
+  const e1 = [0, 1, 2].map((i) => vs[0]![i]! - c[i]!), l = Math.hypot(...e1), u = e1.map((x) => x / l);
+  const w = [n[1] * u[2]! - n[2] * u[1]!, n[2] * u[0]! - n[0] * u[2]!, n[0] * u[1]! - n[1] * u[0]!];
+  const p = vs.map((v) => { const d = [0, 1, 2].map((i) => v[i]! - c[i]!); return [d[0]! * u[0]! + d[1]! * u[1]! + d[2]! * u[2]!, d[0]! * w[0]! + d[1]! * w[1]! + d[2]! * w[2]!] as const; })
+    .sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+  return Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]!; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
+}

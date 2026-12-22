@@ -128,8 +128,9 @@ export function clipSegment(planes: readonly Plane[], A: V3, E: V3): [V3, V3] | 
  * ---- Convex pieces (through splines spec §4a) ----
  */
 
-/** A convex polytope as half-spaces (`n·x + d ≥ 0` inside, unit n), its vertices and its volume. */
-export interface ConvexPiece { planes: Plane[]; verts: V3[]; volume: number }
+/** A convex polytope as half-spaces (`n·x + d ≥ 0` inside, unit n), its vertices and its volume. `seams` (fu 804, an eased key's
+ *  pieces, `keySolids.ts`): the planes of its faces that lie whole against another piece of the same solid, never drawn. */
+export interface ConvexPiece { planes: Plane[]; verts: V3[]; volume: number; seams?: Plane[] }
 
 /** A vertex satisfies every plane to this (the brief's 1e-12); two vertices closer than VERT_TOL are one; a piece of at most
  *  VOL_EPS cubic inches is empty (a sliver left where a region's face lies on one of the piece's own). */

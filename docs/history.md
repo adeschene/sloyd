@@ -10544,3 +10544,10 @@ but three margins no real label reaches.
 
 The seventeenth round. Everything but the three planners already took both. A kerf's bottom is square to the miter face, so the whole question is two intervals on that
 face. The first draft let Auto plan a spline 1/16" long past a very deep key; the same 1/4" floor now holds both ways.
+
+## Keys through an eased corner (fu 804) — 2026-12-22
+
+The eighteenth round. The entry named chamfers, profiles, bands and rounded corners; measuring first showed the case that bites is the box's corner, rounded over after
+the keys are trimmed, and that on 1/2" stock even an inside easing that takes no wood was refused, because only the kerf's bounding box was asked. The rule became one
+question: does the easing reach the kerf's bottom? A first version also let an Angles chamfer take the corner; it could never be reached, because an end with a second
+cut has no usable miter for any miter joint, so it came out again and is fu 1207.

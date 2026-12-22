@@ -138,11 +138,12 @@ export function biscuitMisfits(s: Pick<MiterSlot, 'biscuit' | 'depth' | 'short'>
  * id scope per part for miter and face slots); or `box` (the feature's box) touches one of `regions` (the caller's
  * `stockChecks` regions, `[]` where waived: a through slot), a dovetail or finger zone, a round or rect tenon's zone, a curve
  * or profile (`featureTouchesBox`: CLOSED, touching meets, fu 780), or a band (`bandsMeetSide` with the feature's `own` side). Non-finite features have no hull
- * and contribute none.
+ * and contribute none. `bottom` (fu 804; passed ONLY by `miterKeyFaults`): the boxes a curve or profile is judged on in place of
+ * `box`; a slot never waives an easing at its mouth.
  */
 export function slotMeets(b: Board, hull: Hull, box: Region, o: {
   regions: readonly Region[]; own: { across: Dimension; from: CutFrom } | null; bandTypes: readonly BandType[] | undefined;
-  exceptSlot?: string; exceptKey?: string; exceptFaceSlot?: string;
+  exceptSlot?: string; exceptKey?: string; exceptFaceSlot?: string; bottom?: readonly Region[];
 }): boolean {
   const hulls = [
     ...honouredHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
@@ -158,7 +159,7 @@ export function slotMeets(b: Board, hull: Hull, box: Region, o: {
   ];
   return hulls.some((h) => hullsMeet(hull, h))
     || zones.some((r) => boxTouches(box, r))
-    || features.some((x) => featureTouchesBox(view, x, box))
+    || features.some((x) => (o.bottom ?? [box]).some((r) => featureTouchesBox(view, x, r)))
     || bandsMeetSide(b, o.own, box, o.bandTypes);
 }
 

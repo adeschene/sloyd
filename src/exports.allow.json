@@ -213,8 +213,6 @@
  "document/materials.ts:MaterialDoc",
  "document/materials.ts:MaterialInfo",
  "document/mirrorCut.ts:clamp",
- "document/miterKeys.ts:KeyLine",
- "document/miterKeys.ts:KeyPrism",
  "document/miterKeys.ts:MITER_KEY_FIELDS",
  "document/miterKeys.ts:mirrorMiterKey",
  "document/miterSlotFaults.ts:bandsMeetSide",

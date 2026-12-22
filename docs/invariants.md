@@ -5398,14 +5398,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       angle cut's removed side); `breaks-out` (any of the six vertices outside the stock box, or on any angle cut's removed side, the end's
       own miter INCLUDED); `meets` (the hull meets a bore piece's `boreHull`, a mortise piece's hull, a miter slot's hull or another
       kerf's, touching included; or the prism's box touches a rectangular cut region, a dovetail or finger zone, a round or rect tenon's
-      zone, a curve or profile (`featureTouchesBox`, closed, fu 780) or a band (`bandsMeetSide`, the slot decider's rule; since butt biscuits all three slot deciders compose `meets` through ONE
+      zone, a curve or profile (`featureTouchesBox`, closed, fu 780; since fu 804 on the kerf's bottom only, below) or a band (`bandsMeetSide`, the slot decider's rule; since butt biscuits all three slot deciders compose `meets` through ONE
       `miterSlotFaults.ts` `slotMeets`)). **Every plane is tested at
       `HOLE_EPS`. There is NO zero-skin rule for a kerf (C11):** a kerf is sawn in from the outside, so P lies ON two box faces (the outside
       face and the length end face, since `depthAt` is 0 at the long point) and S ON the outside face by construction — that is the kerf's
       own shape, not an exemption from a slot rule — and the slot decider's zero-skin clauses (`floorBreaksBox`) are never called; plain
       containment at `HOLE_EPS` is exact for a triangle sawn from outside (made strict, the planner's own kerfs fault: their edge vertices
-      lie on the end face only to rounding). A chamfer or roundover along the corner's edge puts P on a removed side, so it is refused
-      (CONSERVATIVE: may over-report, never under-report). The decider lives apart from `miterKeys.ts` (it reads mortises, holes and the
+      lie on the end face only to rounding). **An EASED corner (fu 804, eased keys spec):** the key is glued in and eased with the corner, so
+      a curve or a profile may take the corner's edge and any wood above the kerf's BOTTOM; it is judged on `bottomBoxes` (Q to S over
+      the run in 16 boxes, closed), never on the prism's box, through `slotMeets`' `bottom`, which ONLY `miterKeyFaults` passes: a slot
+      never waives an easing at its mouth (inv 68, 70). An Angles chamfer is an angle cut, still refused (and one on the end leaves no
+      usable miter for any miter joint, fu 1207). CONSERVATIVE: may over-report, never under-report. The decider lives apart from `miterKeys.ts` (it reads mortises, holes and the
       joint zones, which reach `frames.ts`, which imports `miterKeys.ts`: SM-R1's reason). `miterKeyInStock` decides how a kerf is drawn.
     - **Authoring refuses ANY fault; a fault a later edit causes is KEPT and noted:** the checks' `key-fault` (one per kerf and fault kind,
       after the slot faults; `key kerf k of n` on a many-kerf end), the bench line (`miterKeyLine`) and the cut list's kerf line, each
@@ -5414,9 +5417,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       no kerf term of their own, as they have none for slots (KM-R4). A resize, an angle edit and Level the ends keep the kerfs' numbers;
       a caused fault is KEPT and noted. A band type's thickness edit that ADDS a kerf fault is refused (fu 781, inv 68's rule). A faulted kerf draws clipped to the stock and joins nothing.
       **The slot side sees kerfs (C12):** `miterSlotFaults`' `meets` includes every kerf's hull, gated on `miterKeys` being present (inv
-      68); Spline the miters refuses an end that already has kerfs (`splineAlreadyKeyed`), and Key the miters one with slots.
+      68); Spline, Biscuit and Key the miters share an end since fu 802 (`keySlots.ts`); Dowel the miters and keys still refuse each other.
     - **Geometry is hole-like** (invs 48, 50): bodies stay kerf-free and convex, so contact, overlap and the footprint do not change.
-      Lines (`miterKeyLines`, inv 16): the triangle at each end of the run and the three edges along `line` (on the edge, and at the bottom
+      **What is left of a kerf in eased wood has ONE home, `keySolids.ts` (fu 804):** the prism inside the part's bodies (`kerfPieces`: the key
+      halves; `kerfWood`: the weight), its lines (`kerfLineSet`: each wall's outline, following the easing's facets, the bottom's two edges, and
+      what is left of the corner's edge; no line at a facet joint) and its snaps (`kerfSnaps`: the easing's ends, never a corner that is
+      gone). Apart from `miterKeys.ts` because it reads bodies; a kerf nothing eases takes the old path. The section still subtracts the
+      whole prism (removing air is harmless); depth and the key's blank are measured from the corner before it is eased.
+      Lines (`miterKeyLineSet`, inv 16): the triangle at each end of the run and the three edges along `line` (on the edge, and at the bottom
       on the miter face and on the outside face); a faulted kerf's clipped to the stock. Drawings take them through
       `miterKeyDrawingSegments` beside the slots' (`featureTag(id, 'key', …)`; `holeDrawingSegments` unchanged, `drawingIdentity` for
       key-free drawings); in views without hidden lines the edges lying on the outside face draw. Section caps subtract the prism, the void

@@ -28,8 +28,8 @@ import { miterKeysOf } from '../document/miterKeys';
 const JOINTS_BOUND = 3;
 const HALVES_BOUND = 7;
 
-function keyedBox(): SloydDocument {
-  const doc = { ...createDocument('Box'), boards: boxParts(0.75) };
+function keyedBox(boards: Board[] = boxParts(0.75)): SloydDocument {
+  const doc = { ...createDocument('Box'), boards };
   const plan = keyPlan(doc, BOX, { count: 8, kerf: null, depth: null, material: null });
   if (typeof plan === 'string') throw new Error(plan);
   return applyKeys(doc, plan);
@@ -39,20 +39,32 @@ const PARTS = DOC.boards as Board[];
 
 let tick = 0;
 /** One drag frame: a new document whose front moved by a micro-inch, then `what` on it, timed. */
-function move(what: (doc: SloydDocument) => unknown): number {
+function move(what: (doc: SloydDocument) => unknown, from: SloydDocument = DOC): number {
   tick += 1;
-  const boards = PARTS.map((b, i) => (i === 0 ? { ...b, position: [b.position[0] + tick * 1e-6, b.position[1], b.position[2]] as Board['position'] } : b));
-  const doc = { ...DOC, boards };
+  const boards = (from.boards as Board[]).map((b, i) => (i === 0 ? { ...b, position: [b.position[0] + tick * 1e-6, b.position[1], b.position[2]] as Board['position'] } : b));
+  const doc = { ...from, boards };
   const start = performance.now();
   what(doc);
   return performance.now() - start;
 }
-function minOf9(what: (doc: SloydDocument) => unknown): number {
+function minOf9(what: (doc: SloydDocument) => unknown, from: SloydDocument = DOC): number {
   // 20 warm-ups (fu 1015 (b), as fu 984): with 3, the first guard in the file sometimes ran all 9 cold (a minimum of 3.3 ms against
   // a warm 0.9) and failed alone; the bounds are unchanged.
-  for (let i = 0; i < 20; i += 1) move(what);
-  return Math.min(...Array.from({ length: 9 }, () => move(what)));
+  for (let i = 0; i < 20; i += 1) move(what, from);
+  return Math.min(...Array.from({ length: 9 }, () => move(what, from)));
 }
+
+/** The same box with a 3/8" cove on every corner (fu 804): each half key is its prism inside the part's bodies. Measured 2026-12-22,
+ *  the clipped pieces memoised per shape (`keySolids.ts`): 3.2 ms; without the memo 11.5. Bound: 3 × the measured, rounded up; it
+ *  fails without the memo. */
+const EASED_BOUND = 10;
+const EASED = keyedBox(boxParts(0.75).map((b) => ({
+  ...b,
+  profiles: (['min', 'max'] as const).map((from) => {
+    const s = { across: 'length', from } as const;
+    return { id: `e-${from}`, face: b.angleCuts[0]!.alongFrom, kind: 'cove', size: 0.375, fillet: 0, facing: 'face', run: { start: { side: s, through: 'min' }, end: { side: s, through: 'max' } } } as const;
+  }),
+})));
 
 describe('keys perf: a keyed box moved, its joints and key halves rebuilt inside a frame', () => {
   it('the fixture: four parts, 16 kerfs each, four joints of 8 pairs', () => {
@@ -68,5 +80,11 @@ describe('keys perf: a keyed box moved, its joints and key halves rebuilt inside
     const min = minOf9((doc) => keyHalves(flatDocument(doc)));
     if (process.env.KEYS_PERF_LOG) console.log(`KEYS_PERF_HALVES_MIN ${min.toFixed(3)}`);
     expect(min).toBeLessThanOrEqual(HALVES_BOUND);
+  });
+  it(`keyHalves per move on coved corners (fu 804): at most ${EASED_BOUND} ms (the minimum of 9)`, () => {
+    expect(keyJoints(flatDocument(EASED)).map((j) => j.pairs.length)).toEqual([8, 8, 8, 8]);
+    const min = minOf9((doc) => keyHalves(flatDocument(doc)), EASED);
+    if (process.env.KEYS_PERF_LOG) console.log(`KEYS_PERF_EASED_MIN ${min.toFixed(3)}`);
+    expect(min).toBeLessThanOrEqual(EASED_BOUND);
   });
 });
