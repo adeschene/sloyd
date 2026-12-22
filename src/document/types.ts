@@ -68,6 +68,10 @@ export interface Cut {
   stopMin: number;
   /** How far short of the `across` dimension's MAX end the cut stops. 0 = runs out. */
   stopMax: number;
+  /** A SLIDING DOVETAIL's socket (sliding dovetails spec S1, schema 90, fu 500): inches of undercut per inch of depth on BOTH walls either
+   *  side of the position axis, finite, > 0, at most 1. `width` is the MOUTH; the floor is `2 · undercut · depth` wider. ABSENT on every other
+   *  cut (never 0, never undefined). Symmetric, so no mirror or turn touches it. */
+  undercut?: number;
 }
 
 /** An inclusive [min, max] interval, in inches. */
@@ -423,6 +427,10 @@ export interface RectTenon {
    *  LONGER side rounded to half circles (a square section is a circle). Present only when round; never `undefined`, never
    *  `'square'`; never with a haunch (a round mortise is never stepped). Seats only in a round-ended mortise (`seatedInMortise`). */
   ends?: 'round';
+  /** A SLIDING DOVETAIL's tail (sliding dovetails spec S1, schema 90, fu 500): the slope of both THICKNESS faces, inches per inch of length, the
+   *  same number as its socket's `Cut.undercut`; finite, > 0, at most 1. `thickness` is the TIP, the widest; the neck at the shoulder is
+   *  `2 · flare · length` thinner (`neckOf`). ABSENT on every other tenon; never with wedges, a haunch, round ends, a pin or a mitered end. */
+  flare?: number;
   /** A drawbore pin's bore (drawbore pins spec D1, schema 57, fu 711): a bore of `pinDiameter` (> 0), centred on the tenon's width,
    *  its centre `pinAt` (> 0) from the shoulder toward the tip, square through the tenon's thickness. Both keys or none. */
   pinDiameter?: number;

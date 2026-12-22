@@ -1,6 +1,6 @@
 import type { AngleCut, BandType, Board, CutFrom, Dimension, Mortise, RectTenon } from './types';
 import { endCutOf } from './roundTenons';
-import { faultOfKey, rectTenonClearHits, rectTenonFaults, tenonPinFaults, type RectTenonFault, type TenonPinFault } from './rectTenons';
+import { faultOfKey, neckOf, rectTenonClearHits, rectTenonFaults, tenonPinFaults, type RectTenonFault, type TenonPinFault } from './rectTenons';
 import { rectTenonsOf } from './rectTenons';
 import { hasStep, mortiseFaults, mortiseFrame, mortisePinFaults, mortisesOf, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault, type MortisePinFault } from './mortises';
 import { DIMENSION_ORDER, axisFrame } from './geometry';
@@ -12,6 +12,7 @@ import { angleDegrees } from './angleText';
 import { formatLength, type Units } from '../units/length';
 import { dominoDims } from './dominos';
 import { dominoName } from './looseTenonText';
+import { tailWords } from './slidingDovetailText';
 import { EPS } from './tolerance';
 
 /**
@@ -68,6 +69,8 @@ export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
     case 'wedge-fat': return "The wedges' fat end must be thicker than the kerf — type a thicker fat end, or clear it for Auto.";
     case 'haunch': return "The haunch doesn't fit: it must be shorter than the tenon, have some width beside it, and stay inside the part.";
     case 'round-haunch': return "A round-edged tenon can't have a haunch: its mortise can't be stepped. Square the tenon's edges, or remove the haunch.";
+    // Sliding dovetails spec S3 (new copy, to the copy-review follow-up).
+    case 'flare': return "A sliding dovetail's tail needs a square end, some neck left at the shoulder, and no wedges, haunch, round edges or pin.";
     case 'clear': {
       const noun = hit === undefined ? undefined : CLEAR_NOUN[hit];
       return noun === undefined
@@ -140,6 +143,7 @@ export { checked };
  *  end carries an end miter, `; shoulders at the end-cut angle` (the shoulder is parallel to the tip). */
 export function rectTenonText(b: Board, t: RectTenon, units: Units, vertical = true): string {
   const f = (n: number) => formatLength(n, units);
+  if (t.flare !== undefined) return tailWords(neckOf(t), t.thickness, t.width, t.length, t.flare, units);
   // Round-edged cut tenons (fu 926, spec §8; a draft for the copy review fu 928): a round tenon says so first.
   return `${t.ends === 'round' ? 'Round-edged tenon' : 'Tenon'} ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${tenonExtras(b, t, units, vertical)}`;
 }

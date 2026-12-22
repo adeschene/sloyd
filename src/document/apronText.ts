@@ -244,6 +244,7 @@ export function apronTenonWords(f: RectTenonFault): string {
     case 'wedge-fat': return 'have wedges no thicker than their kerf';
     case 'haunch': return 'have a haunch that does not fit';
     case 'round-haunch': return 'be round-edged with a haunch';
+    case 'flare': return 'be half of a sliding dovetail';
     case 'clear': return 'run into another feature';
   }
 }

@@ -3,7 +3,8 @@ import { catalogOf, type MaterialCatalog } from './materials';
 import type { BandType, BiscuitSlot, Board, Cut, Grain, Region, FlatDocument } from './types';
 import type { FacePlace } from './biscuitSlots';
 import type { BiscuitSlotFault } from './biscuitSlotFaults';
-import { CUT_GEOMETRY_KEYS, pocketCells, cutShape, cutsThatRemoveStock } from './cuts';
+import { undercutWords } from './slidingDovetailText';
+import { cutKeysOf, pocketCells, cutShape, cutsThatRemoveStock } from './cuts';
 import type { CutShape } from './cuts';
 import { angleCutValues, angleCutsThatRemoveStock } from './angleCuts';
 import { angleLine, shortPointLine } from './angleText';
@@ -387,7 +388,7 @@ export interface CutList {
  */
 function cutSignature(cuts: Cut[]): string {
   return cuts
-    .map((c) => CUT_GEOMETRY_KEYS.map((k) => String(c[k])).join(':'))
+    .map((c) => cutKeysOf(c).map((k) => String(c[k])).join(':'))
     .sort()
     .join(';');
 }
@@ -422,7 +423,7 @@ function setupLine(board: Board, cut: Cut, units: Units, solids: Region[]): stri
   const f = (n: number) => formatLength(n, units);
   const s = cutShape(board, cut, solids);
   return (
-    `${f(s.at[1] - s.at[0])} ${s.word}, ${f(cut.depth)} deep — ` +
+    `${f(s.at[1] - s.at[0])} ${s.word}, ${f(cut.depth)} deep${cut.undercut === undefined ? '' : `, ${undercutWords(cut.undercut)}`} — ` +
     `into the ${cut.face} face (${cut.from} side), ` +
     `${f(s.at[0])} from the ${s.pos} min end, running across the ${s.run}` +
     stopClause(s, f)

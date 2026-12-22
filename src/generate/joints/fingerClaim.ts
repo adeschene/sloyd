@@ -2,7 +2,8 @@ import { fingerSets } from '../../document/boxJoints';
 import { dovetailsOf } from '../../document/dovetailModel';
 import { flatDocument } from '../../document/document';
 import type { Board, Cut, FlatDocument, SloydDocument } from '../../document/document';
-import { cornerJointed } from '../../document/leanKeep';
+import { claimedCutIds, cornerJointed } from '../../document/leanKeep';
+import { EPS } from '../../document/tolerance';
 import { sameCut, sameCutSet } from './unjoin';
 
 /**
@@ -11,13 +12,13 @@ import { sameCut, sameCutSet } from './unjoin';
  * objects) back afterwards; the reader judges only the cuts that are left. Pure.
  */
 
-/** Every recognised finger set's cuts taken off its part, per flat index. A part with no set keeps its object; one with
+/** Every recognised finger set's cuts, and every sliding dovetail's socket (sliding dovetails spec S7), taken off its part, per flat index. A part with neither keeps its object; one with
  *  a set gets a copy with a new `cuts` array (flat twins of a definition share one). With no set anywhere, the input
  *  flat comes back as it is. */
 export function claimFingerSets(flat: FlatDocument): { flat: FlatDocument; claimed: Map<number, Cut[]> } {
   const claimed = new Map<number, Cut[]>();
   const boards = flat.boards.map((b, i) => {
-    const ids = new Set(fingerSets(b).flatMap((f) => f.cutIds));
+    const ids = claimedCutIds(b);
     if (ids.size === 0) return b;
     claimed.set(i, b.cuts.filter((c) => ids.has(c.id)));
     return { ...b, cuts: b.cuts.filter((c) => !ids.has(c.id)) };
@@ -47,10 +48,15 @@ const setsKey = (b: Board) => stableJson(fingerSets(b));
 /** A part's stored dovetails, exactly (dovetails spec §7): `[]` for none. Field order ignored (`stableJson`). */
 const dovetailsKey = (b: Board) => stableJson(dovetailsOf(b));
 
-/** The name of the first claimed part whose recognised finger sets are not what they were (`before`, index-aligned),
- *  or null: the read-back resized a part along its fingers, and putting the claimed cuts back cannot keep them. */
+/** The name of the first claimed part whose recognised finger sets are not what they were (`before`, index-aligned), or null:
+ *  the read-back resized a part along its fingers, and putting the claimed cuts back cannot keep them. A socket's place is
+ *  measured from its part's ends, so a socketed part must keep its size exactly. */
 export function firstBrokenSet(before: readonly Board[], after: readonly Board[], claimed: ReadonlyMap<number, Cut[]>): string | null {
-  for (const i of claimed.keys()) if (setsKey(before[i]!) !== setsKey(after[i]!)) return before[i]!.name;
+  for (const [i, cuts] of claimed) {
+    const p = before[i]!, q = after[i]!;
+    if (setsKey(p) !== setsKey(q)) return p.name;
+    if (cuts.some((c) => c.undercut !== undefined) && (['length', 'width', 'thickness'] as const).some((d) => Math.abs(p[d] - q[d]) > EPS)) return p.name;
+  }
   return null;
 }
 

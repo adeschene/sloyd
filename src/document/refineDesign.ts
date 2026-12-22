@@ -14,8 +14,7 @@ import { worldProfiles } from './profileWorld';
 import { worldCurves } from './curveWorld';
 import { isShaped, resolveBoard, shapeMap } from './shapes';
 import { flatDocument, parentPath, worldParts } from './tree';
-import { keptAssemblyLinkRefusal, keptParts, leaningInAssembly } from './leanKeep';
-import { fingerSets } from './boxJoints';
+import { claimedCutIds, keptAssemblyLinkRefusal, keptParts, leaningInAssembly } from './leanKeep';
 
 /**
  * Refine's input (refine spec §2): the open design in Generate's own format —
@@ -101,7 +100,7 @@ export function documentToDesign(doc: SloydDocument, max: RefineMax): { design: 
   const unclaimedCuts = (b: StoredBoard) => {
     const r = resolveBoard(shapes, b);
     if (!r) return 0;
-    const ids = new Set(fingerSets(r).flatMap((f) => f.cutIds));
+    const ids = claimedCutIds(r);
     return r.cuts.filter((c) => !ids.has(c.id)).length;
   };
   if (stored.some((b) => unclaimedCuts(b) > 0)) {

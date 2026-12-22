@@ -20,7 +20,7 @@ import { IMPERIAL } from '../units/length';
 describe('schema 53: HardwareType.weight (fu 522)', () => {
   const raw = (list: object[], version = CURRENT_VERSION) => JSON.parse(JSON.stringify({ ...createDocument('T'), version, hardwareTypes: list }));
   const type = (over: object = {}) => ({ id: 't1', name: 'Hinge', packSize: 1, pricePerPack: null, ...over });
-  it('this build writes 60', () => expect(CURRENT_VERSION).toBe(89));
+  it('this build writes 60', () => expect(CURRENT_VERSION).toBe(90));
   it('keeps a finite weight > 0, in pounds, beside the markers', () => {
     const got = migrateDocument(raw([type({ weight: 0.125 }), type({ id: 't2', name: '#20 biscuits', packSize: 100, biscuit: '20', weight: 0.004 })])).hardwareTypes;
     expect(got[0]).toEqual({ id: 't1', name: 'Hinge', packSize: 1, pricePerPack: null, weight: 0.125 });
@@ -35,7 +35,7 @@ describe('schema 53: HardwareType.weight (fu 522)', () => {
     expect(JSON.stringify(migrateDocument(raw([type()], 52)))).not.toContain('weight"');
   });
   it('a v54 file is refused by the newer-version gate', () => {
-    expect(() => migrateDocument(raw([type({ weight: 1 })], 90))).toThrow(/newer version of Sloyd/i);
+    expect(() => migrateDocument(raw([type({ weight: 1 })], 91))).toThrow(/newer version of Sloyd/i);
   });
 });
 

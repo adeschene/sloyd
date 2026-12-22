@@ -5063,6 +5063,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       refused for it. Only planners carry (`addApron`, `fitApron`, `mortiseToFit`): a hand-placed tenon or mortise, a move, a link,
       a paste or a duplicate that happens to seat a joint is a placement, and the user pins it (the list is `store.ts`' comment at
       `setDrawbore`).
+    **SLIDING DOVETAILS (fu 500, schema 90).** A joint of two stored slopes on two features that were there already: the SOCKET is a rectangular
+    cut with `Cut.undercut` (inches of undercut per inch of depth, on both walls beside its position axis; `width` is the MOUTH), the TAIL a rect tenon with
+    `RectTenon.flare` (the same slope on both thickness faces; `thickness` is the TIP, `neckOf` the neck at the shoulder). `slidingJoints.ts` is the ONE recogniser
+    (`slidingJointsOf`, `socketFaults`), `slidingDovetails.ts` the ONE planner (Sliding dovetail the joints, Remove: all or nothing, both halves together; Remove,
+    from the section or either half's row (`removeSlidingHalf`), follows linked copies to a fixed point as fu 504's does, a plan refuses to leave one with half a joint), `slidingDovetailText.ts` the words. Rules: whatever judges what a cut RUNS INTO reads `reachedRegion` (the floor-wide box),
+    whatever SHOWS or measures one reads `clippedRegion` (the mouth); the wedges become geometry only through `undercutPieces` (bodies stay convex, inv 48); a tail's WIDTH
+    insets may be 0 and nothing else of the tenon rules is relaxed; a tail carries no wedges, haunch, round ends, pin or mitered end (`flare`), and never seats in a
+    mortise; an undercut cut is never a finger notch, a tenon's shoulder or re-faced, and a Stretch across its width or depth is refused; both halves are read-only in
+    Properties and the store. An undercut cut's key is added to a signature only when it has one (`cutKeysOf`), so every other cut's strings are byte for byte what
+    they were. Refine keeps both parts whole and Joinery leaves them alone; Refine's gate and Repair set sockets aside before reading joints back (`claimedCutIds`, with the
+    finger sets) and refuse when the read-back resized a part under one. The exploded view slides the joint out of the socket's open end (`slideWays`), never off the tail.
 
 68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`; `through` and `material`, schema 40); `miterSlots.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault

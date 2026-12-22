@@ -1,7 +1,8 @@
 import type { Board, FlatDocument } from './document';
 import type { AngleCut, CurveCut, CutFrom, Dimension, Dovetail, Region, Span } from './types';
 import type { RejectedPart } from './generated';
-import { pocketCells } from './cuts';
+import { hasUndercut, pocketCells } from './cuts';
+import { slidingJointsOf } from './slidingJoints';
 import { clipConvex } from './bodies';
 import type { BodyFace } from './bodies';
 import { splitRegion, taperFields, touchedRegion } from './angleCuts';
@@ -99,6 +100,10 @@ import { catalogOf } from './materials';
  * and nothing else. A slot is hole-like and the spline no body, so overlap, contact, footprint and weight do not change. A
  * slot's KEPT faults are listed, one `slot-fault` per slot and fault kind (spec §9, as `hole-fault`), after every other
  * check. A slot-free document scans once and takes every path as before.
+ *
+ * A SLIDING DOVETAIL (sliding dovetails spec S4, `slidingJointsOf`: a tail in its undercut socket) joins its two parts in `partners` on the
+ * same terms (clause (d), only toward the floor; the walk's `joint`). Its wood needs no exemption: tail and socket partition it, and both
+ * parts are `realBodied`.
  *
  * A KEY JOINT (keyed miters spec §6: matched fault-free key kerfs on two parts' coinciding miter faces, `keyJoints`) is the
  * FIFTH exception, on the spline joint's terms: ONE pair joins its two parts in `partners` (clause (d), only toward the floor;
@@ -557,9 +562,9 @@ export const isAngled = (b: Board): boolean => b.angleCuts.length > 0;
  *  with any curve (AI-curves spec §2.1: a box would claim the wood an arch or a rounded corner removed; every curve is built,
  *  faulted or not, inv 48, so no filter). A part whose tenons or dovetails are all faulted builds none, so it checks exactly
  *  as its plain twin (ruling T7h): `isAngled`. A BUILT rectangular tenon (apron tenons spec §3.2) likewise: a box would claim
- *  the cheeks' and shoulders' waste as wood. */
+ *  the cheeks' and shoulders' waste as wood. An UNDERCUT cut (sliding dovetails spec S2) likewise: a box would claim its wedges. */
 export const realBodied = (b: Board): boolean => isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0 || b.curves.length > 0
-  || builtRectTenons(b).length > 0;
+  || builtRectTenons(b).length > 0 || hasUndercut(b);
 
 /**
  * A part's solids AS FAR AS CONTACT CAN TRUST THEM (AI-tapers spec §3.2; AI-angles spec §2), board-local regions.
@@ -1114,8 +1119,10 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   const camIds = camJoints(doc);
   const boardAt = camIds.length > 0 ? new Map(doc.boards.map((b, k) => [b.id, k])) : null;
   const cams = camIds.map(({ a, b }) => ({ a: boardAt!.get(a)!, b: boardAt!.get(b)! }));
-  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 || splined.length > 0 || biscuited.length > 0 || keyed.length > 0 || loose.length > 0 || cams.length > 0 ? doc.boards.map(() => []) : null;
-  for (const j of [...joints, ...dowels, ...splined, ...biscuited, ...keyed, ...loose, ...cams]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
+  // Sliding dovetails spec S4: a tail in its socket, the ninth kind (inv 39 (d), toward the floor only). `[]` at once without one.
+  const slid = slidingJointsOf(doc.boards).map((j) => ({ a: j.tail, b: j.socket }));
+  const partners: number[][] | null = anyTenon || slid.length > 0 || dowels.length > 0 || mortised.length > 0 || splined.length > 0 || biscuited.length > 0 || keyed.length > 0 || loose.length > 0 || cams.length > 0 ? doc.boards.map(() => []) : null;
+  for (const j of [...joints, ...dowels, ...splined, ...biscuited, ...keyed, ...loose, ...cams, ...slid]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
   for (const j of mortised) { partners![j.tenonPart]!.push(j.mortisePart); partners![j.mortisePart]!.push(j.tenonPart); }
   const joint = partners ? (i: number, j: number) => partners[i]!.includes(j) : null;
   const out: Violation[] = [];

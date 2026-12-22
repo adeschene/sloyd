@@ -3,7 +3,7 @@ import { faceSlotEndRefusal } from './biscuitText';
 import { faceSlotJointRefusal } from './biscuitSlotFaults';
 import type { Units } from '../units/length';
 import type { JointZone } from './jointClear';
-import { clippedRegion, cutsThatRemoveStock } from './cuts';
+import { clippedRegion, cutsThatRemoveStock, reachedRegion } from './cuts';
 import { axisDimensions, boardExtents, endFacing, positionAxisOf, snapStep, spanToWorldOffset } from './geometry';
 import { leans } from './lean';
 import { hasTenons } from './roundTenons';
@@ -176,7 +176,7 @@ export function fingerCutInZone(b: Board, cut: Cut): boolean {
   const probe = { ...b, cuts: [cut] };
   if (cutsThatRemoveStock(probe).length === 0) return false;
   if (sets.some((set) => set.cutIds.includes(cut.id))) return false;
-  const r = clippedRegion(probe, cut);
+  const r = reachedRegion(probe, cut);
   return sets.some((set) => meetsRegion(r, fingerSetZone(b, { ...set, span: undefined }))
     && !cutRunsThrough(probe, cut, set.dim, set.end, set.depth));
 }
@@ -262,6 +262,7 @@ function notchesAt(board: Board, dim: Dimension, end: CutFrom): { id: string; lo
   const H = board[P];
   const out: { id: string; lo: number; hi: number; depth: number; corner: boolean }[] = [];
   for (const cut of cutsThatRemoveStock(board)) {
+    if (cut.undercut !== undefined) continue;   // a sliding dovetail's socket is no finger notch (sliding dovetails spec S7)
     const r = clippedRegion(board, cut);
     const open = end === 'min' ? r[dim][0] <= EPS : r[dim][1] >= D - EPS;
     if (!open || r.thickness[0] > EPS || r.thickness[1] < T - EPS) continue;

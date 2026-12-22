@@ -4,7 +4,7 @@ import { cutoutFields, jointSpan, localSegments, recessView, spanOf, uvDims } fr
 import { builtTenons, onTenonSurface, shoulderAt } from './roundTenons';
 import { builtDovetails, dovetailCorners } from './dovetails';
 import type { P2 } from './curves';
-import { clippedRegion, cutRemovesNothing, stockProbe } from './cuts';
+import { clippedRegion, cutRemovesNothing, reachedRegion, stockProbe } from './cuts';
 import type { Point } from './cuts';
 import { DIMENSION_ORDER, axisFrame, boardExtents, fromWorldOffset, positionAxisOf, toWorldOffset } from './geometry';
 import { hasPlugs } from './plugs';
@@ -592,6 +592,8 @@ function pointsOfCut(board: Board, cut: Cut): { at: Point; kind: SnapKind }[] {
 
   const spread = (span: readonly [number, number]) => [span[0], (span[0] + span[1]) / 2, span[1]];
   const poss = spread(region[pos]);
+  // An undercut cut's floor is wider than its mouth (sliding dovetails spec S2).
+  const floors = cut.undercut === undefined ? poss : spread(reachedRegion(board, cut)[pos]);
   const acrosses = spread(region[cut.across]);
 
   const out: { at: Point; kind: SnapKind }[] = [];
@@ -609,7 +611,7 @@ function pointsOfCut(board: Board, cut: Cut): { at: Point; kind: SnapKind }[] {
       for (const plane of planes) {
         out.push({
           at: {
-            [pos]: poss[i],
+            [pos]: (plane === floor ? floors : poss)[i],
             [cut.across]: acrosses[j],
             [cut.face]: plane,
           } as unknown as Point,

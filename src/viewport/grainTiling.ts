@@ -1,6 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three';
 import {
-  angleCutValues, axialOffset, axisFrame, boardExtents, bodyPlanes, clipPlan, clipPolygon, CUT_GEOMETRY_KEYS, DIMENSION_ORDER,
+  angleCutValues, axialOffset, axisFrame, boardExtents, bodyPlanes, clipPlan, clipPolygon, cutKeysOf, DIMENSION_ORDER,
   HOLE_EPS, holeBottom, holeInStock, holePieces, pieceRole, holePrism, stockChecks, holeRing, holeRowValues, curveValues, holeTouches, holeTouchesBox, isSheetGood, minusPrism, ringInside, spanToWorldOffset, tiltedHole, toWorldOffset,
   wholeBoard, arcChords, curveOutline, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, localSegments, SMOOTH_EPS, unionLoops, uvDims,
 } from '../document/document';
@@ -345,7 +345,8 @@ export function drawsAsBox(board: Board, body: Body, holes: readonly Hole[]): bo
   board = geometryBoard(board);
   // A part with a BUILT rectangular tenon (apron tenons spec §3.2) draws every body through bodyMesh, as a curved part does:
   // its shoulder splits the stock's end face, and a box cell beside it would leave a T-junction.
-  return !shapedPart(board) && body.box !== null && !holes.some((h) => holeTouchesBox(h, body.box!))
+  // An undercut cut (sliding dovetails) has sloped bodies beside its box cells: the same reason.
+  return !shapedPart(board) && !board.cuts.some((c) => c.undercut !== undefined) && body.box !== null && !holes.some((h) => holeTouchesBox(h, body.box!))
     && (!board.rectTenons || builtRectTenons(board).length === 0)
     // A mortise (apron tenons spec §5.2) opens the faces it reaches, as a hole does: a body whose box its prism's box meets
     // draws through bodyMesh. A part with no key never looks.
@@ -2173,7 +2174,7 @@ export function boardUVSignature(board: Board): string {
     // not a hand-written list: this list once omitted stopMin/stopMax, and the
     // 3D view kept drawing the old cut after a stop edit (invariant 40).
     board.cuts
-      .map((c) => CUT_GEOMETRY_KEYS.map((k) => c[k]).join(','))
+      .map((c) => cutKeysOf(c).map((k) => c[k]).join(','))
       .join(';'),
     // Angle cuts change which bodies exist and which faces are sloped
     // (angle-cuts spec §3.2; invariant 15).

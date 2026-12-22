@@ -2,7 +2,7 @@ import { materialKind, type BandType, type Board, type Dimension, type FlatDocum
 import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
-import { builtRectTenons, hasHaunch, hasTenonPin, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane, tenonPinAxis, tenonPinFaults } from './rectTenons';
+import { builtRectTenons, hasHaunch, hasTenonPin, isTail, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane, tenonPinAxis, tenonPinFaults } from './rectTenons';
 import { fromOtherFace, hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisePinAxis, mortisePinFaults, mortisesOf, roundEnded, stepCentre } from './mortises';
 import { toWorld } from './snapPoints';
 import type { Hole } from './holes';
@@ -87,6 +87,8 @@ export function seatSide(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes
   // tenon seats only in a round-ended mortise and a square one only in a square one.
   if (m.domino !== undefined) return null;
   if ((t.ends === 'round') !== roundEnded(m)) return null;
+  // A sliding dovetail's tail seats only in its socket (`slidingJoints.ts`), never in a mortise.
+  if (isTail(t)) return null;
   if (!builtRectTenons(a).some((x) => x === t || (x.id === t.id && sameRectTenon(x, t)))) return null;
   if (!isThrough(m) && t.length > mortiseDepth(b, m) + TOUCH) return null;
   if (mortiseFaults(b, m, bandTypes).length > 0) return null;

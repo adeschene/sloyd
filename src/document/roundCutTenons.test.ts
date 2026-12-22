@@ -39,8 +39,8 @@ describe('the stored key (fu 926)', () => {
     expect(JSON.stringify(t)).toBe(JSON.stringify({ ...T }));
   });
   it('the schema is 52 and a newer file is refused', () => {
-    expect(CURRENT_VERSION).toBe(89);
-    expect(() => migrateDocument({ ...createDocument('x'), version: 90 })).toThrow(DocumentError);
+    expect(CURRENT_VERSION).toBe(90);
+    expect(() => migrateDocument({ ...createDocument('x'), version: 91 })).toThrow(DocumentError);
   });
   it('links keep round apart (Review Focus 1)', () => {
     expect(sameRectTenon(R, T)).toBe(false);
@@ -49,7 +49,7 @@ describe('the stored key (fu 926)', () => {
 });
 
 describe('the stadium section (fu 926, spec §4)', () => {
-  const B = { width: 2.5, thickness: 0.75 };
+  const B = { length: 20, width: 2.5, thickness: 0.75 };
   const n = HOLE_SEGMENTS / 2;
   const inscribed = (W: number, Th: number) => (W - Th) * Th + n * (Th / 2) ** 2 * Math.sin(Math.PI / n);
   const area = (ring: readonly (readonly [number, number])[]) => ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]!; return s + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0);

@@ -64,6 +64,8 @@ import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from '../document/looseTenonPlan';
+import { removeSlidingHalfPlan, removeSlidingPlan, slidingDovetailPlan, type SlidingFields } from '../document/slidingDovetails';
+import { SLIDING_HALF_LOCKED } from '../document/slidingDovetailText';
 import { DOMINO_MORTISE_LOCKED, LOOSE_MORTISE_LOCKED, looseAgainNote, looseRemovedNote, looseTenonedNote } from '../document/looseTenonText';
 import { applyRemoveLoose, looseAgainPlan, removeLoosePlan } from '../document/looseAgain';
 import { looseLockedMortises } from '../document/looseTenons';
@@ -1188,6 +1190,18 @@ interface StoreState {
    * re-plan skips keeps its old mortises; every joint kept writes nothing (no undo entry).
    */
   looseTenonAgain: (ids: string[], f: LooseFields) => { joints: number; skipped: number; note: string } | string | null;
+  /**
+   * Sliding dovetail the joints (fu 500, sliding dovetails spec S5) among world parts `ids`: `slidingDovetailPlan` decides everything before
+   * `edit()` (its sentence returned; ALL OR NOTHING), then any miter slot, key kerf or face slot the plan would newly fault refuses
+   * (`slotRefusal`). ONE `edit`, ONE undo entry; held points re-judged (inv 24). Null and nothing done while exploded or gesturing, and for a
+   * stale id.
+   */
+  slidingDovetailButts: (ids: string[], f: SlidingFields) => { joints: number } | string | null;
+  /** Take the sliding dovetails joining `ids` apart (`removeSlidingPlan`), on the same terms. */
+  removeSlidingDovetails: (ids: string[]) => { joints: number } | string | null;
+  /** A sliding dovetail row's Remove (spec S6): the whole joint that tail or socket is half of (`removeSlidingHalfPlan`), or that half alone when
+   *  nothing is in it. The refusal, or null. */
+  removeSlidingHalf: (boardId: string, featureId: string) => string | null;
   /** Remove loose tenons (spec §5): `removeLoosePlan` decides before `edit()`; ONE `edit`. Null and nothing done while exploded or
    *  gesturing, and for a stale id. */
   removeLooseTenons: (ids: string[]) => { mortises: number; joints: number; note: string } | string | null;
@@ -2325,6 +2339,23 @@ export const useStore = create<StoreState>((set, get) => {
       if (b) owners.add(b);
     }
     for (const id of owners) dropHeldIfGone(id);
+  };
+
+  /** Sliding dovetails' one write (spec S5): `plan` on the current document, then every part's slots and kerfs judged against it, then ONE edit. */
+  const slide = (ids: string[], plan: (doc: SloydDocument) => { doc: SloydDocument; joints: number } | string): { joints: number } | string | null => {
+    if (readOnly() || get().gesturing) return null;
+    const doc0 = get().doc;
+    const world0 = new Map(worldParts(doc0).map((b) => [b.id, b]));
+    if (!ids.every((id) => world0.has(id))) return null; // a stale id: as the hole actions
+    const p = plan(doc0);
+    if (typeof p === 'string') return p;
+    for (const b of worldParts(p.doc)) {
+      const slot = slotRefusal(doc0, world0.get(b.id)!, b);
+      if (slot) return slot;
+    }
+    edit(() => p.doc);
+    judgeHeld(); // Inv 24: a socket was cut and a part grew; judged on the written document.
+    return { joints: p.joints };
   };
 
   /**
@@ -3668,6 +3699,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (!board || !cur) return null;
       // A patch that changes no field is a no-op: no undo entry, redo kept (invariant 4; code review S4). Every field but
       // `id` is in the inv 40 table, and the id is never patched.
+      // Half a sliding dovetail is never edited alone (spec S6).
+      if (cur.undercut !== undefined) return SLIDING_HALF_LOCKED;
       const patched: Cut = { ...cur, ...patch, id: cur.id };
       if (CUT_GEOMETRY_KEYS.every((k) => patched[k] === cur[k])) return null;
       // Dovetails spec §3.6: the edited cut reaching a dovetailed end's zone refuses, before edit().
@@ -3990,6 +4023,7 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(doc0).find((b) => b.id === boardId);
       const cur = board && rectTenonsOf(board).find((x) => x.id === tenonId);
       if (!board || !cur) return null;
+      if (cur.flare !== undefined) return SLIDING_HALF_LOCKED; // sliding dovetails spec S6
       const placed = rectTenonOf(board, tenonId, cur.end, t);
       if (!placed) return rectTenonFaultText('size');
       // The drawbore pin (spec D8) is never an input: a tenon edit keeps the stored one (`setDrawbore` is its one writer). A pin
@@ -4878,6 +4912,20 @@ export const useStore = create<StoreState>((set, get) => {
       // Inv 24: slots were cut in stock faces (their mouths are snap points); judged on the written document.
       judgeHeld();
       return { joints: plan.joints, skipped: plan.skipped.length, note };
+    },
+
+    slidingDovetailButts: (ids, f) => slide(ids, (doc) => slidingDovetailPlan(doc, ids, f, nextId)),
+    removeSlidingDovetails: (ids) => slide(ids, (doc) => removeSlidingPlan(doc, ids)),
+    removeSlidingHalf: (boardId, featureId) => {
+      if (readOnly() || get().gesturing) return null;
+      if (removeSlidingHalfPlan(get().doc, boardId, featureId) === null) {
+        // Half a joint with nothing in it: its own row's feature alone.
+        const b = worldParts(get().doc).find((x) => x.id === boardId);
+        if (b?.cuts.some((c) => c.id === featureId)) { get().removeCut(boardId, featureId); return null; }
+        return get().removeRectTenon(boardId, featureId);
+      }
+      const r = slide([boardId], (doc) => removeSlidingHalfPlan(doc, boardId, featureId)!);
+      return typeof r === 'string' ? r : null;
     },
 
     looseTenonButts: (ids, f) => {

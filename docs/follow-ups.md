@@ -8421,6 +8421,7 @@ paring allowance.
 part's height must suit) or a new joint (a sliding dovetail's housing; a splayed box's compound corner).
 **Status:** open (feature-sized). The typed pin width and jig spacing need the user's word first: the dovetails spec records both as the user's rulings ("fixed, never
 typed"; "Not jig spacing"), found again 2026-12-22.
+**Status:** NARROWED, BUILT 2026-12-22 on branch `sliding-dovetail-500` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-sliding-dovetail-design.md`, every decision Claude's call; SCHEMA 90): sliding dovetails, an end on a face, square and level, both walls sloped alike, right through or stopped at one end. Open: a tapered or one-sided sliding dovetail, breadboard ends (an EDGE of a panel), variable spacing, a dovetail at an angle; the typed pin width and jig spacing need the user's word. Copy and look review fu 1218.
 
 **501. Add joinery, Generate or Refine choosing a dovetail (spec §2, §7, §11; fu 488's twin).** Joinery only LEAVES a dovetailed part
 alone and Generate never authors one: the design schema and `toWireDesign` are byte for byte the same. A joint kind that picks dovetails
@@ -10937,7 +10938,7 @@ unheld is the larger half.
 **776. Splines on compound and offset miters, and on miters off a length end (spec §2).** `slotMiter` reads only a single-slope end miter
 with `face 'length'` whose `miterFields` are non-null; a compound miter (`across`), an offset line and a miter on a width or thickness
 edge have no slot face (`no-miter`), and Spline the miters refuses them (`splineCompound`, `splineOffset`).
-**Status:** open (feature-sized; ask first).
+**Status:** open (feature-sized; ask first). Looked at 2026-12-22 and put back: the compound half needs LEANING corners first. `cornerCandidates` refuses a leaning part before it looks for a compound miter (read in the code, not run), and a splayed box's sides lean; two LEVEL square-turned parts cannot meet flush on one compound plane except end to end (the faces' second edges run (c, 0, -a) and (0, c, -b), never parallel). Do not widen `slotMiter`: every `slotFace` caller takes the face for a rectangle.
 
 **777. Splined miters copy review (for the user).** Every new string is in `splineText.ts` (its ONE home), the builder's calls unless the spec
 quoted them (§7.1 quoted the frame-against-case sentence, §7.3 the success note and the C14 sentence, §6 the Splines row and the bench line):
@@ -11322,7 +11323,7 @@ readout names them.
 **Status:** CLOSED 2026-12-12 (docs only; found stale while choosing the next follow-up): fu 677 shipped it, `9dd462b5` (`index-BcvM-Flm.js`, SCHEMA 52) — a hardware type marked as a dowel of one diameter gets the derived `Dowel joints` line, one per dowel pair (`dowelPairings`, miter and apron pairs alike), and Add apron and Dowel the miters add the marked type (dowel hardware spec `2026-12-10-sloyd-dowel-hardware-design.md`; inv 55).
 
 **822. Dowels on compound and offset miters (spec §2, §10).** Refused as Key the miters refuses them.
-**Status:** open (feature-sized; ask first).
+**Status:** open (feature-sized; ask first). Looked at 2026-12-22 and put back: the compound half needs LEANING corners first. `cornerCandidates` refuses a leaning part before it looks for a compound miter (read in the code, not run), and a splayed box's sides lean; two LEVEL square-turned parts cannot meet flush on one compound plane except end to end (the faces' second edges run (c, 0, -a) and (0, c, -b), never parallel). Do not widen `slotMiter`: every `slotFace` caller takes the face for a rectangle. A right-angle splayed corner tilts the dowel exactly 45°, so `steep` would have to read `hypot(k, rise)` with the tilt bound's own tolerance.
 
 **823. Generate, Refine and joinery authoring dowelled miters (spec §2, §10).** A dowelled part is kept exactly by Refine (a tilted row,
 inv 56) and refused by joinery as any tilted row is; none of them authors the rows.
@@ -14975,3 +14976,10 @@ Rows to 1.` Dev project `Double splines (798)`. **Status:** owed to the user.
 **1217. Angle dimensions: copy and look review (for the user) (fu 1204, 2026-12-22).** The Tape's hints (`A marks one side of an angle`, `One side marked · hover the other side and press A`,
 `One side marked · A keeps the angle, 92.9°`), its four refusals, the list's `Angle 92.9° Leg` and `Rail to Leg, corner on Leg`, the sheet's two notes; the arc's size, and that a label covers a
 small arc from far off. Dev project `Angle dimensions (1204)`. **Status:** owed to the user.
+
+**1218. Sliding dovetails: copy and look review (for the user) (fu 500, 2026-12-22).** The section `Sliding dovetails` (`4 ends meet a face`; Angle, Depth, Socket `Right through` / `Stopped at
+the front` / `Stopped at the back`, `Stopped short by`; `Sliding dovetail the joints`, `Remove sliding dovetails`, `4 sliding dovetails cut.`), its refusals, the two halves' read-only line
+`This is half of a sliding dovetail. To change it, remove the joint and cut it again.`; the cut list's `1/2" sliding dovetail socket, 1/4" deep, sides undercut 14°` and `Sliding dovetail tail 1/2" thick
+at the shoulder and 5/8" at the tip …`. A row's `Remove takes the whole joint: Shelf changes too.` To judge at the bench: whether a shelf flush with the end of a side should be refused (only 1/16" of wood is left
+beyond the socket's floor there, and it is allowed); and the defaults: 14°, a third of the socketed part deep, a 1/16" shoulder each side of the tail, 1/2" short when stopped. Dev project
+`Sliding dovetails (500)`. **Status:** owed to the user.

@@ -1,7 +1,7 @@
 import type { AngleCut, Board, CutFrom, Dimension, HoleRow, Region } from './types';
 import { DIMENSION_ORDER } from './geometry';
 import { hasPlugs } from './plugs';
-import { clippedRegion } from './cuts';
+import { reachedRegion } from './cuts';
 import { endMiterOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, jointSpan, localSegments, recessView, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
@@ -187,7 +187,7 @@ function woodMeets(A: Hole, B: Hole, ea: CutEntry | null, eb: CutEntry | null, e
  *  entering through an end cut's face (`cutEntry`) can be told from one that runs into it. */
 export interface StockPlane { n: V3; d: number; cut: Pick<AngleCut, 'id' | 'kind' | 'face' | 'from'> }
 export interface StockChecks {
-  regions: ReturnType<typeof clippedRegion>[];
+  regions: ReturnType<typeof reachedRegion>[];
   planes: StockPlane[];
   /** Each end's END MITER id (`endMiterOf`: the one miter there, a chamfer beside it allowed: fu 1207), else null — the cut a
    *  TILTED bore enters through (`tiltedEntryOf`; a cut that removes nothing is no end cut). */
@@ -196,7 +196,7 @@ export interface StockChecks {
 export function stockChecks(board: Board): StockChecks {
   board = geometryBoard(board);
   return {
-    regions: board.cuts.map((c) => clippedRegion(board, c)).filter((r) => DIMENSION_ORDER.every((d) => r[d][1] - r[d][0] > HOLE_EPS)),
+    regions: board.cuts.map((c) => reachedRegion(board, c)).filter((r) => DIMENSION_ORDER.every((d) => r[d][1] - r[d][0] > HOLE_EPS)),
     planes: board.angleCuts.flatMap((c) => {
       const h = keptHalfSpace(board, c);
       return h ? [{ n: h.n, d: h.d, cut: { id: c.id, kind: c.kind, face: c.face, from: c.from } }] : [];

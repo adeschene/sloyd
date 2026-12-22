@@ -2,7 +2,7 @@ import { type AngleCut, type Board, type CurveSegment, type Dimension, type Regi
 import { honouredHoles } from './holeFaults';
 import type { CurveSpan, ViewCurve } from './curves';
 import { DIMENSION_ORDER } from './geometry';
-import { clippedRegion, cutRemovesNothing } from './cuts';
+import { cutRemovesNothing, reachedRegion } from './cuts';
 import { deepestCorner, depthAt, endCutOf, keptHalfSpace, touchedRegion, type V3 } from './angleCuts';
 import { holeRegion, mm, type Hole } from './holes';
 import { featureMeetsBox, profileClearOfDisc, shapedFeatures } from './featureRegions';
@@ -279,7 +279,7 @@ function meets(a: Region, z: Region): boolean {
 export function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], endCut: AngleCut | null | 'other', disc?: number): TenonFeature[] {
   const out: TenonFeature[] = [];
   if (endCut === 'other') out.push('angle-cut');
-  if (b.cuts.some((c) => !cutRemovesNothing(b, c) && meets(clippedRegion(b, c), zone))) out.push('cut');
+  if (b.cuts.some((c) => !cutRemovesNothing(b, c) && meets(reachedRegion(b, c), zone))) out.push('cut');
   if (b.angleCuts.some((c) => c !== endCut
     && (() => { const r = touchedRegion(b, c); return r !== null && meets(r, zone); })())) {
     if (!out.includes('angle-cut')) out.push('angle-cut');

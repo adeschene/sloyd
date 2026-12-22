@@ -15,6 +15,7 @@ import { miterSlotsOf, slotFace, type SlotFace } from './miterSlots';
 import { miterKeysOf } from './miterKeys';
 import { biscuitSlotsOf, faceSlotFace } from './biscuitSlots';
 import { camJointEnds } from './camJoint';
+import { slideWays, slidingJointsOf } from './slidingJoints';
 import { housedDirections, housings, type WayOut } from './housings';
 
 /** Slider 0..1 → amount (spec §3). Callers apply it; tuned by eye with the user. */
@@ -158,6 +159,17 @@ function jointDirections(doc: SloydDocument): ReadonlyMap<string, readonly Vec3[
     claimed.add(pairKey(i, j));
     push(i, worldDir({ k: c.k, sign: c.side === 1 ? -1 : 1 }));
     push(j, worldDir({ k: c.k, sign: c.side }));
+  }
+  // A sliding dovetail (sliding dovetails spec S8) is locked along its tail: it slides out of the socket's open end, toward the side the
+  // tail's centre already lies when both ends are open.
+  for (const j of slidingJointsOf(boards)) {
+    claimed.add(pairKey(j.tail, j.socket));
+    const ways = slideWays(boards[j.socket]!, boards[j.socket]!.cuts.find((c) => c.id === j.cut)!);
+    const d = sub(centreOf(boards[j.tail]!), centreOf(boards[j.socket]!));
+    const w = ways.length > 1 ? ways.find((x) => x.sign * d[x.k]! > 1e-6) ?? ways.find((x) => x.sign === 1)! : ways[0];
+    if (!w) continue;
+    push(j.tail, worldDir(w));
+    listOf(j.socket);
   }
   // Last, the pairs no named joint joins (spec X5, X6).
   const housed = new Map<number, { ways: WayOut[]; away: Vec3 }[]>();

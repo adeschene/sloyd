@@ -8,7 +8,7 @@ import {
   DOVETAIL_COUNT_MAX, byDovetailEnd, carriesJLips, dovetailAt, dovetailJLips, dovetailLayout, dovetailsOf, dovetailSpan, dovetailTailWidth, hasDovetails,
   jointLineOf, sameDovetail,
 } from './dovetailModel';
-import { clippedRegion, cutsThatRemoveStock } from './cuts';
+import { reachedRegion, cutsThatRemoveStock } from './cuts';
 import { axisDimensions, boardExtents, endFacing } from './geometry';
 import { leans } from './lean';
 import { hasTenons } from './roundTenons';
@@ -158,7 +158,7 @@ export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
 /**
  * The zone a dovetailed end keeps clear (spec §3.6, the builder check): the span `depth` back from each STORED dovetail's
  * end (a faulted one too: it builds again once fixed), the whole section. A `region` (part-local; a cut's
- * `clippedRegion`) meeting one by more than 1e-9 on every dimension refuses with the zone sentence naming `name`;
+ * `reachedRegion`) meeting one by more than 1e-9 on every dimension refuses with the zone sentence naming `name`;
  * otherwise null. Holes are judged by `holeTouchesBox` against `dovetailZones` (the store's caller).
  */
 export function dovetailZoneRefusal(b: Board, region: Region, name: string = b.name): string | null {
@@ -171,13 +171,13 @@ const DIMS: readonly Dimension[] = ['length', 'width', 'thickness'];
  * A cut (as it would be stored on `b`) reaching a dovetailed end's zone (spec §3.6): the zone sentence naming `name`, else
  * null. Judged as the corner planner judges a corner region: only a cut that removes stock (`cutsThatRemoveStock`), and one
  * running straight THROUGH that end along the dovetail's `dim` (`cutRunsThrough`, the ONE predicate: a drawer bottom's
- * groove) is exempt. Any other cut whose `clippedRegion` meets a zone by more than 1e-9 refuses.
+ * groove) is exempt. Any other cut whose `reachedRegion` meets a zone by more than 1e-9 refuses.
  */
 export function dovetailCutRefusal(b: Board, cut: Cut, name: string = b.name): string | null {
   if (!hasDovetails(b)) return null;
   const probe = { ...b, cuts: [cut] };
   if (cutsThatRemoveStock(probe).length === 0) return null;
-  const r = clippedRegion(probe, cut);
+  const r = reachedRegion(probe, cut);
   const zones = dovetailZones(b);
   const list = dovetailsOf(b);
   const meetsZone = (z: Region) => DIMS.every((x) => Math.min(r[x][1], z[x][1]) - Math.max(r[x][0], z[x][0]) > EPS);

@@ -110,7 +110,7 @@ describe('the bound (spec F2): no deeper than the recess, no tighter than its co
 
 describe('the stored form and the loader (spec F1, F12)', () => {
   it('this build writes 84; the loader keeps a floor and stores no key for a flat one', () => {
-    expect(CURRENT_VERSION).toBe(89);
+    expect(CURRENT_VERSION).toBe(90);
     expect(load(part(rec(C2(), 'min', 0.5, 0.25))).curves[0]!.recess).toEqual({ face: 'min', depth: 0.5, floor: 0.25 });
     expect(load(part(rec(C2(), 'min', 0.5))).curves[0]!.recess).toEqual({ face: 'min', depth: 0.5 });
     // Kept past its bound (well-formed), faulted.

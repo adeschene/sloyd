@@ -1,6 +1,6 @@
 import type { Board, Dimension, Region, RoundTenon } from './types';
 import { bodyTenons, builtTenons, hasRoundPin, kerfTheta, shoulderAt, shoulderSides, tenonSlope, tenonValues } from './roundTenons';
-import { CUT_GEOMETRY_KEYS, pocketCells, pocketEdges, type Point, type Segment } from './cuts';
+import { cutKeysOf, hasUndercut, pocketCells, pocketEdges, undercutPieces, type Point, type Segment } from './cuts';
 import { withMates } from './camBolt';
 import { honouredHoles, openNotch } from './holeFaults';
 import { holePrism, holeRowValues, HOLE_SEGMENTS, type Hole, type Plane } from './holes';
@@ -263,6 +263,15 @@ function buildBodies(board: Board, opts?: { events?: boolean; skipKerf?: (tenonI
     if (faces.length >= 4) out.push({ box: faces === start ? r : null, faces });
   }
   let bodies = out;
+  // An undercut cut's wedges (sliding dovetails spec S2, fu 500), beside the mouth-wide box `pocketCells` removed.
+  if (hasUndercut(board)) {
+    for (const c of board.cuts) {
+      const pieces = undercutPieces(board, c).map((planes) => ({ planes, onArc: planes.map(() => false) }));
+      if (pieces.length === 0) continue;
+      bodies = bodies.flatMap((body) => subtractPieces(body.faces, pieces, c.id)
+        .flatMap((f) => (f === body.faces ? [body] : f.length >= 4 ? [{ box: null, faces: f }] : [])));
+    }
+  }
   // Swept profiles (profile runs b1, Q3; sweep.ts): the curve-free cells (cuts and angle cuts applied) intersected with each
   // built swept profile's pieces in stored order; the through-thickness curves the face outline carries are not applied
   // again. A faulted swept profile builds nothing (Q6). A part with no built swept profile takes the path below unchanged.
@@ -1460,7 +1469,7 @@ function edgesOf(board: Board, bodies: () => readonly Body[], mortises: readonly
 }
 function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   // A built rectangular tenon (apron tenons spec §3.2) takes the bodies path: pocketEdges' grid knows only rectangular cuts.
-  if (board.angleCuts.length === 0 && !shapedPart(board) && builtRectTenons(board).length === 0 && bodyTenons(board).length === 0) return pocketEdges(board);
+  if (board.angleCuts.length === 0 && !shapedPart(board) && builtRectTenons(board).length === 0 && bodyTenons(board).length === 0 && !hasUndercut(board)) return pocketEdges(board);
   const b = bodies();
   if (!shapedPart(board)) {
     // A ROUND rect tenon's arc facets (fu 926, inv 16), and a TAPERED round tenon's cone facets (fu 449): no line between two.
@@ -1566,7 +1575,7 @@ const num = (n: number): string => (Object.is(n, -0) ? '-0' : String(n));
 export function geometryKey(board: Board): string {
   board = geometryBoard(board);
   const val = (v: string | number) => (typeof v === 'number' ? num(v) : v);
-  const cuts = board.cuts.map((c) => CUT_GEOMETRY_KEYS.map((k) => val(c[k])).join(',')).join(';');
+  const cuts = board.cuts.map((c) => cutKeysOf(c).map((k) => val(c[k]!)).join(',')).join(';');
   const angles = board.angleCuts.map((c) => `${JSON.stringify(c.id)}:${angleCutValues(c).map(val).join(',')}`).join(';');
   const holes = board.holes.map((r) => `${JSON.stringify(r.id)}:${holeRowValues(r).map(val).join(',')}`).join(';');
   const curves = board.curves.map((c) => `${JSON.stringify(c.id)}:${curveValues(c)}`).join(';');
