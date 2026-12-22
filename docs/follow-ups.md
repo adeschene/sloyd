@@ -11691,7 +11691,7 @@ would let Auto pick them.
 
 **863. A doubled cut-list line (doubled biscuits spec §10, C7).** The cut list and the hardware total count a doubled joint as `2N` biscuits
 in the one `Biscuit joints` line; nothing says `2 rows of N`. A cut-list line (or a hardware note) could show the rows.
-**Status:** open (feature-sized; ask first).
+**Status:** BUILT 2026-12-22 on `doubled-lines-863` (spec `2026-12-22-sloyd-doubled-lines-design.md`; residue fu 1201, copy review fu 1202).
 
 **864. Three rows and staggered rows (doubled biscuits spec §2, §10; non-goals).** Rows is `Auto`, `1` or `2`, symmetric, on one run. A third
 row on very thick stock, or rows offset along the run, are not built.
@@ -14887,3 +14887,9 @@ Plans, whatever its wood. **Status:** open (record-only).
 
 **1200. Joint inserts on a section: look review (for the user).** The dev project `Section inserts check (fu 796)` with Section on, in the viewport and on Plans: the
 splines, keys and biscuits filled, and the biscuit's colour. **Status:** open (user; not blocking).
+
+**1201. Doubled joints on the hardware line: residue (fu 863, 2026-12-22).** Shop-made loose tenons (a piece on the cut list, not hardware) and dowels do not say
+`2 rows of N`. **Status:** open (record-only).
+
+**1202. Doubled joints on the hardware line: copy review (for the user).** `Biscuit joints: 21 (2 rows of 4 in each of 2 joints)` and `Domino joints: 6 (2 rows of 3)`, dev
+project `Doubled lines check (fu 863)`. **Status:** open (user; not blocking).

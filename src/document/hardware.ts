@@ -5,6 +5,10 @@ import { flatDocument } from './tree';
 import { biscuitJoints } from './splines';
 import { BISCUIT_JOINTS_HOLDER, biscuitTypeName } from './biscuitText';
 import { BISCUIT_SIZES } from './biscuitModel';
+import { acrossPlace, rowsNote } from './biscuitRows';
+import { acrossDim, biscuitSlotsOf } from './biscuitSlots';
+import { miterSlotsOf, slotFace } from './miterSlots';
+import { mortiseAcrossPlace, mortisesOf } from './mortises';
 import type { BiscuitSize, DominoSize } from './types';
 import { dominoOf, looseTenonJoints } from './looseTenons';
 import { DOMINO_JOINTS_HOLDER } from './looseTenonText';
@@ -19,8 +23,9 @@ import { uniqueName } from './names';
 export type HardwareTarget = { kind: 'part'; id: string } | { kind: 'assembly'; path: string } | { kind: 'project' };
 
 /** One STORED holder's line for one type: `each` (typed + linked) of the type, carried `times` over (its placements);
- *  `fromHoles` is the linked share of `each` (hardware-from-holes spec §4.1). */
-export interface HardwareUseLine { holder: string; each: number; times: number; fromHoles: number }
+ *  `fromHoles` is the linked share of `each` (hardware-from-holes spec §4.1). `rows` (fu 863): what a derived biscuit or Domino line
+ *  says of its doubled joints (`rowsNote`); absent when none is doubled. */
+export interface HardwareUseLine { holder: string; each: number; times: number; fromHoles: number; rows?: string }
 export interface HardwareTotal { type: HardwareType; total: number; uses: readonly HardwareUseLine[] }
 
 interface Holder { name: string; hardware: readonly HardwareUse[]; holes: readonly HoleRow[]; times: number }
@@ -87,41 +92,71 @@ function holdersOf(doc: SloydDocument): Holder[] {
 }
 
 const cache = new WeakMap<SloydDocument, readonly HardwareTotal[]>();
-const biscuitCache = new WeakMap<SloydDocument, ReadonlyMap<BiscuitSize, number>>();
+/** A derived size's joints (fu 863): its pairs in all, and each joint's (a recogniser entry's, by index) across places on its first
+ *  part. Two straight parts meet at one place, so an entry is one joint. */
+interface SizeJoints { n: number; joints: Map<number, number[]> }
+function addPair<S>(out: Map<S, SizeJoints>, size: S, joint: number, place: number): void {
+  const at = out.get(size) ?? { n: 0, joints: new Map<number, number[]>() };
+  at.n += 1;
+  at.joints.set(joint, [...(at.joints.get(joint) ?? []), place]);
+  out.set(size, at);
+}
+/** The derived line of a size's pairs (inv 55): its count, and `rows` only when a joint is doubled. */
+function derivedLine(holder: string, s: SizeJoints): HardwareUseLine {
+  const rows = rowsNote([...s.joints.values()]);
+  return { holder, each: s.n, times: 1, fromHoles: 0, ...(rows ? { rows } : {}) };
+}
+
+const biscuitCache = new WeakMap<SloydDocument, ReadonlyMap<BiscuitSize, SizeJoints>>();
 
 /** The biscuit joints' pairs per size (biscuits spec §7; inv 55): ONE biscuit per PAIR of mating slots, miter and face pairs
  *  alike (butt biscuits spec §7), read now off the flat document (every copy, hidden parts included), never stored. THE gate:
  *  with no marked type this returns the empty map WITHOUT building the flat document or calling `biscuitJoints`. Memoised per
  *  document object. */
-function biscuitPairs(doc: SloydDocument): ReadonlyMap<BiscuitSize, number> {
+function biscuitPairs(doc: SloydDocument): ReadonlyMap<BiscuitSize, SizeJoints> {
   const hit = biscuitCache.get(doc);
   if (hit) return hit;
-  const out = new Map<BiscuitSize, number>();
+  const out = new Map<BiscuitSize, SizeJoints>();
   if (doc.hardwareTypes.some((t) => t.biscuit !== undefined)) {
-    for (const j of biscuitJoints(flatDocument(doc))) for (const p of j.pairs) out.set(p.size, (out.get(p.size) ?? 0) + 1);
+    const flat = flatDocument(doc);
+    biscuitJoints(flat).forEach((j, n) => {
+      const b = flat.boards[j.a]!;
+      for (const p of j.pairs) {
+        if (p.kind === 'miter') {
+          const s = miterSlotsOf(b).find((x) => x.id === p.sa)!;
+          addPair(out, p.size, n, acrossPlace(s.inset, s.insetFrom, s.short, slotFace(b, s.end)!.V));
+        } else {
+          const s = biscuitSlotsOf(b).find((x) => x.id === p.sa)!;
+          addPair(out, p.size, n, acrossPlace(s.inset, s.acrossFrom, s.short, b[acrossDim(s)]));
+        }
+      }
+    });
   }
   biscuitCache.set(doc, out);
   return out;
 }
 
-const dominoCache = new WeakMap<SloydDocument, ReadonlyMap<DominoSize, number>>();
+const dominoCache = new WeakMap<SloydDocument, ReadonlyMap<DominoSize, SizeJoints>>();
 
 /** The Domino joints' pairs per size (Dominos spec §7; inv 55 widened): ONE Domino per recognised loose pair `dominoOf` names (THE
  *  decision: both halves marked alike and confirmed), read now off the flat document (every copy, hidden parts included), never
  *  stored. THE gate: with no marked type this returns the empty map WITHOUT building the flat document or calling
  *  `looseTenonJoints`. Memoised per document object. */
-function dominoPairs(doc: SloydDocument): ReadonlyMap<DominoSize, number> {
+function dominoPairs(doc: SloydDocument): ReadonlyMap<DominoSize, SizeJoints> {
   const hit = dominoCache.get(doc);
   if (hit) return hit;
-  const out = new Map<DominoSize, number>();
+  const out = new Map<DominoSize, SizeJoints>();
   if (doc.hardwareTypes.some((t) => t.domino !== undefined)) {
     const flat = flatDocument(doc);
-    for (const j of looseTenonJoints(flat)) {
-      for (let k = 0; k < j.pairs.length; k += 1) {
+    looseTenonJoints(flat).forEach((j, n) => {
+      const b = flat.boards[j.a]!;
+      j.pairs.forEach((p, k) => {
         const size = dominoOf(flat, j, k);
-        if (size !== null) out.set(size, (out.get(size) ?? 0) + 1);
-      }
-    }
+        if (size === null) return;
+        const m = mortisesOf(b).find((x) => x.id === p.ma)!;
+        addPair(out, size, n, mortiseAcrossPlace(b, m));
+      });
+    });
   }
   dominoCache.set(doc, out);
   return out;
@@ -252,11 +287,11 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
       if (any) uses.push({ holder: h.name, each, times: h.times, fromHoles });
     }
     // A marked type's derived line, after its stored-holder lines (biscuits spec §7): one biscuit per joint pair.
-    const biscuits = type.biscuit !== undefined ? biscuitPairs(doc).get(type.biscuit) ?? 0 : 0;
-    if (biscuits > 0) uses.push({ holder: BISCUIT_JOINTS_HOLDER, each: biscuits, times: 1, fromHoles: 0 });
+    const biscuits = type.biscuit !== undefined ? biscuitPairs(doc).get(type.biscuit) : undefined;
+    if (biscuits) uses.push(derivedLine(BISCUIT_JOINTS_HOLDER, biscuits));
     // A marked Domino type's derived line (Dominos spec §7): one Domino per Domino pair.
-    const dominos = type.domino !== undefined ? dominoPairs(doc).get(type.domino) ?? 0 : 0;
-    if (dominos > 0) uses.push({ holder: DOMINO_JOINTS_HOLDER, each: dominos, times: 1, fromHoles: 0 });
+    const dominos = type.domino !== undefined ? dominoPairs(doc).get(type.domino) : undefined;
+    if (dominos) uses.push(derivedLine(DOMINO_JOINTS_HOLDER, dominos));
     // A marked dowel type's derived line (fu 677): one dowel per dowel pair of its diameter.
     const dowels = type.dowel !== undefined ? dowelPairs(doc).find((x) => sameDiameter(x.d, type.dowel!))?.n ?? 0 : 0;
     if (dowels > 0) uses.push({ holder: DOWEL_JOINTS_HOLDER, each: dowels, times: 1, fromHoles: 0 });
@@ -471,9 +506,9 @@ export function holderHardware(doc: SloydDocument, target: HardwareTarget): read
   return (p as { hardware?: readonly HardwareUse[] }).hardware ?? NO_HARDWARE;
 }
 
-/** The cut list's where-used line (spec §4.1): `<holder>: <each>`, ` (N from holes)` when linked, ` × <times>` when placed more than once, joined by `; `. */
+/** The cut list's where-used line (spec §4.1): `<holder>: <each>`, ` (N from holes)` when linked, ` (2 rows of 4)` for doubled joints (fu 863), ` × <times>` when placed more than once, joined by `; `. */
 export function hardwareUseText(t: HardwareTotal): string {
-  return t.uses.map((l) => `${l.holder}: ${l.each}${l.fromHoles > 0 ? ` (${l.fromHoles} from holes)` : ''}${l.times > 1 ? ` × ${l.times}` : ''}`).join('; ');
+  return t.uses.map((l) => `${l.holder}: ${l.each}${l.fromHoles > 0 ? ` (${l.fromHoles} from holes)` : ''}${l.rows ? ` (${l.rows})` : ''}${l.times > 1 ? ` × ${l.times}` : ''}`).join('; ');
 }
 
 /** fu 668 (wording settled by the copy review, fu 1010): where a hole-row link is changed, under a part's link lines in its

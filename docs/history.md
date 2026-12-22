@@ -10527,3 +10527,8 @@ ticked size out of the hint turned out never to act (a ticked size that fits is 
 
 The fourteenth round. The first Plans version hatched each spline as its own piece, and nothing showed: an eighth of an inch on paper is thinner than the gap between hatch
 lines. The area test, cap plus insert against a part with no slots, found a hull that dropped a corner on a leaning part, which no picture had shown.
+
+## Doubled joints on the hardware line (fu 863) — 2026-12-22
+
+The fifteenth round, a small one. The Plans callouts already knew which joints were doubled, so the hardware line reads the same rule. A test for "two parts meeting at two
+corners" passed and proved nothing, since two straight parts cannot; the code it was meant to guard went with it.
