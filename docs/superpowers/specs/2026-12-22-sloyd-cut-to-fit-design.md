@@ -1,6 +1,6 @@
 # Cut to fit: a hand-placed tenon's shoulder cut to the face it meets (fu 739)
 
-Date: 2026-12-22. Status: IN PROGRESS on `cut-to-fit-739`. No schema change. Claude's design (the autonomous backlog run).
+Date: 2026-12-22. Status: BUILT on `cut-to-fit-739`. No schema change. Claude's design (the autonomous backlog run).
 
 ## 1. The gap
 

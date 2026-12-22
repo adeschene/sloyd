@@ -10551,3 +10551,9 @@ The eighteenth round. The entry named chamfers, profiles, bands and rounded corn
 the keys are trimmed, and that on 1/2" stock even an inside easing that takes no wood was refused, because only the kerf's bounding box was asked. The rule became one
 question: does the easing reach the kerf's bottom? A first version also let an Angles chamfer take the corner; it could never be reached, because an end with a second
 cut has no usable miter for any miter joint, so it came out again and is fu 1207.
+
+## Cut to fit (fu 739) — 2026-12-22
+
+The nineteenth round. The cut on a raked leg's face was already worked out, inside Add apron; a hand-placed tenon could not ask for it. The best test was free: square off
+an apron's ends, ask for the cut, and get the same apron back. The advisor's warning shaped the refusals: a shoulder that moves back into the part is outside the promise the
+grow helper was built on, so what it would run over is judged first. Passing over parts far from the tenon made Mortise to fit about four times cheaper as well.

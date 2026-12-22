@@ -10663,7 +10663,9 @@ mortise to it. A tenon whose shoulder has left the face (a changed lean) still n
 **739. A shoulder-to-leg helper for raked legs (spec §11).** Hand fitting into a LEANING part is out of reach by hand (spec §2 G3: Add tenon
 refuses a leaning part, whose shoulders could not be square). Mortise to fit lands a mortise in a raked leg, but making the apron end that
 meets it (end cut on the leg's face) is still Add apron's. A helper that cuts a hand-placed tenon's shoulder to a leg's face would close it.
-**Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 on `cut-to-fit-739`: Cut to fit on a tenon's row (spec `2026-12-22-sloyd-cut-to-fit-design.md`, `cutToFit.ts`) cuts the end so the
+shoulder lies on the face the tenon's centre line meets, a miter or compound miter, or square again; Mortise to fit or Fit again is the next click. No schema change. Residue
+1209, copy review 1210.
 
 **740. Remove does not shorten the part (spec §3, ruling 6).** Editing a tenon's Length grows or shrinks the part; Remove leaves the stock the
 tenon grew. An asymmetry the spec accepted.
@@ -14924,3 +14926,9 @@ long-edge easing that crosses the run near a face and reaches the kerf's bottom 
 on what an easing leaves of the key: 1/2" stock (9/16" deep) with a 3/8" cove leaves about 3/16" on the miter, under fu 802's 1/4". **Status:** open (feature-sized; (a) first).
 **1208. Keys through an eased corner: look review (for the user).** Walnut keys wrapping a 1/4" roundover and a 3/8" cove, in the model, sectioned, exploded and in Plans. Dev project
 `Eased keys check (fu 804)`. **Status:** open (user; not blocking).
+**1209. Cut to fit: residue (fu 739, 2026-12-22).** (a) A rail that leans, or runs at an angle in plan: refused, as Add tenon refuses it (its shoulders could not be square to
+it); Add apron plans one at an angle in plan. (b) An end with NO tenon (a plain butt against a raked leg): Angles by hand. (c) The target is a part's STOCK face: a face made by
+an angle cut or a profile is never found, as Mortise to fit never finds one. **Status:** open (feature-sized; (b) first).
+**1210. Cut to fit: copy review (for the user).** The button `Cut to fit` and its line, `Cut to fit puts the shoulder on Right leg's face: miter 8.5° across the width at the length
+max end, long point on the width min side; Rail gets 3-3/16" longer.`, and its refusals (`cutToFit…` in `rectTenonText.ts`). Dev project `Cut to fit check (fu 739)`.
+**Status:** open (user; not blocking).
