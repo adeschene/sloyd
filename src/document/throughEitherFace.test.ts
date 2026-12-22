@@ -32,6 +32,12 @@ const front = () => add(linkedTableDocument(true), 'Front left', 'Front right');
 const store = () => useStore.getState();
 const load = (d: SloydDocument) => store().replaceDocument(d);
 
+/** The linked legs' one hole stored from its other face (written through one leg: the Shape's). */
+const turnedHole = (d: SloydDocument): SloydDocument => mapWorld(d, (w) => {
+  const first = w.find((b) => mortisesOf(b).length > 0)!.id;
+  return w.map((b) => (b.id === first ? withMortises(b, mortisesOf(b).map((m) => fromOtherFace(b, m)!)) : b));
+});
+
 /** Three plumb legs in a row along X, not linked, 12" apart: one apron each side of the middle leg, BOTH through at one height, the
  *  middle leg holding the first's hole only. */
 function middleLeg(): { doc: SloydDocument; left: Board; right: Board } {
@@ -72,6 +78,11 @@ describe('the seat (E1, E2)', () => {
     const haunched = { ...t, haunchFrom: 'max' as const, haunchInset: 0, haunchLength: 0.5 };
     expect(seatSide(withRectTenons(a, [haunched]), haunched, b, m)).toBeNull();
     expect(seatSide(withRectTenons(a, [haunched]), haunched, withMortises(b, [stepped]), stepped)).toBeNull();
+    // Nor in a blind one whose bottom the shoulder happens to stand on.
+    const blind = { ...rest, depth: 1.25 } as Mortise, u = { ...t, length: 1 };
+    const position: Board['position'] = [a.position[0] + 0.25, a.position[1], a.position[2]];
+    const c = withRectTenons({ ...a, length: a.length - 0.5, position }, rectTenonsOf(a).map((x) => (x.id === t.id ? u : x)));
+    expect(seatSide(c, u, withMortises(b, [blind]), blind)).toBeNull();
   });
 
   it('the shoulder must stand on the EXIT face, and the tenon in line; proud, flush and short all seat', () => {
@@ -102,6 +113,13 @@ describe('one joint per hole (E3, E7)', () => {
     expect(inM(turned)).toHaveLength(1);
   });
 
+  it('a tenon seated at a mouth takes no exit too', () => {
+    const [x] = joints(front());
+    const twin = { ...x!.b, id: 'twin', mortises: [fromOtherFace(x!.b, x!.m)!] };
+    const boards = [x!.a, twin, x!.b];
+    expect(mortiseJointsOf(boards).filter((j) => j.tenon === x!.t.id)).toEqual([{ tenonPart: 0, tenon: x!.t.id, mortisePart: 2, mortise: x!.m.id }]);
+  });
+
   it('Add apron refuses a hole held from the other face; the design check reports a second tenon in it', () => {
     const { doc, right } = middleLeg();
     const less = { ...doc, boards: doc.boards.filter((b) => b.id !== right.id) };
@@ -112,14 +130,15 @@ describe('one joint per hole (E3, E7)', () => {
   });
 
   it('Mortise to fit and Fit again never call the unheld one fitted', () => {
-    const { doc, left, right } = middleLeg();
+    // The holder's tenon cut 1/2" short, so its tip is not a second face at the other's shoulder.
+    const { doc: flush, left, right } = middleLeg();
+    const doc = mapWorld(flush, (w) => w.map((b) => (b.id !== left.id ? b
+      : withRectTenons({ ...b, length: b.length - 0.5 }, rectTenonsOf(b).map((t) => (t.end === 'max' ? { ...t, length: 1 } : t))))));
+    expect(joints(doc).find((x) => x.b.name === 'M')!.a.id).toBe(left.id);
     load(doc);
-    const loser = joints(doc).some((x) => x.b.name === 'M' && x.a.id === left.id) ? right : left;
-    const end = loser.id === right.id ? 'min' : 'max';
-    const r = store().mortiseToFit(loser.id, rectTenonsOf(loser).find((t) => t.end === end)!.id);
-    expect(typeof r === 'string' && r).toBeTruthy();
-    expect(r).not.toBe(MORTISE_FIT_DONE(loser.name));
-    expect(store().fitApron(loser.id)).toBe(apronTaken(loser.id === right.id ? 'Apron' : 'Apron R'));
+    const r = store().mortiseToFit(right.id, rectTenonsOf(right).find((t) => t.end === 'min')!.id);
+    expect(r).toContain('another mortise');
+    expect(store().fitApron(right.id)).toBe(apronTaken('Apron'));
     expect(store().doc).toBe(doc);
   });
 
@@ -176,8 +195,8 @@ describe('drawbore pins (E5)', () => {
     }
   });
 
-  it('an apron added to pinned linked legs takes the pin at both ends', () => {
-    load(front());
+  it.each([false, true])('an apron added to pinned linked legs takes the pin at both ends (the hole stored from the far face: %s)', (flipped) => {
+    load(flipped ? turnedHole(front()) : front());
     const { a, t } = joints(store().doc)[0]!;
     store().setDrawbore(a.id, t.id, SPEC);
     expect(store().addApron(pairNamed(store().doc, 'Back left', 'Back right'), O)).not.toBeTypeOf('string');
@@ -206,14 +225,7 @@ describe('drawbore pins (E5)', () => {
 
 describe('Fit again (E6)', () => {
   it.each(['mouth', 'exit'])('both legs moved: one hole still, moved, its pin kept (the min end at the %s)', (first) => {
-    load(front());
-    if (first === 'exit') {
-      load(mapWorld(store().doc, (w) => { let done = false; return w.map((b) => {
-        if (done || mortisesOf(b).length === 0) return b;
-        done = true;
-        return withMortises(b, mortisesOf(b).map((m) => fromOtherFace(b, m)!));
-      }); }));
-    }
+    load(first === 'exit' ? turnedHole(front()) : front());
     const { a, t } = joints(store().doc)[0]!;
     expect(seatSide(a, t, joints(store().doc)[0]!.b, joints(store().doc)[0]!.m)).toBe(first);
     store().setDrawbore(a.id, t.id, { diameter: 0.25, at: 0.5, draw: 1 / 16, from: 'min', offset: 0 });
@@ -230,6 +242,24 @@ describe('Fit again (E6)', () => {
     expect(isThrough(js[0]!.m)).toBe(true);
     expect(checkDesign(flatDocument(d), NO_LIMITS)).toEqual([]);
   });
+});
+
+it('Fit again: a stale tenon takes the NEARER hole, measured to the face it comes from', () => {
+  // A 1" wide tenon's hole, and an empty hole of the same section 2.3" below it; the apron then dropped 1".
+  const small: TenonApronOptions = { ...O, width: 1.5, tenon: 0.25 };
+  const d = add(linkedTableDocument(true), 'Front left', 'Front right', small);
+  const x = joints(d)[0]!;
+  // Stored from the other face, so for the far end the wanted hole is an exit and the other one a mouth.
+  const low = { ...fromOtherFace(x.b, x.m)!, id: 'low', station: x.m.station + (x.m.alongFrom === 'max' ? 2.3 : -2.3) };
+  const w = mapWorld(d, (ps) => ps.map((b) => (b.id === x.b.id ? withMortises(b, [...mortisesOf(b), low])
+    : b.id === x.a.id ? { ...b, position: [b.position[0], b.position[1] - 1, b.position[2]] } : b)));
+  load(w);
+  expect(joints(w)).toHaveLength(0);
+  const r = store().fitApron(x.a.id);
+  expect(r).toBeNull();
+  const js = joints(store().doc);
+  expect(js.map((j) => j.m.id)).toEqual([x.m.id, x.m.id]);
+  expect(store().doc.shapes.flatMap((s) => s.mortises ?? []).find((m) => m.id === 'low')).toEqual(low);
 });
 
 it('fromOtherFace is its own inverse and the same hole; a blind, stepped or tilted one has no other face', () => {
