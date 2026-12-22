@@ -565,6 +565,9 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
       const circles = svg.querySelectorAll('.plan-dim-datum');
       expect(circles.length).toBeGreaterThan(0);
       expect(circles.length).toBeLessThanOrEqual(PLACED_ROWS_MAX);
+      // Drawn after every placed line, so the extension lines through the datum are masked.
+      const last = [...svg.querySelectorAll('.plan-dim-placed')].at(-1)!;
+      for (const c of circles) expect(last.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const along = axis === 'y' ? 'cy' : 'cx';
       expect(new Set([...circles].map((c) => Number(c.getAttribute(along)).toFixed(3))).size).toBe(1);
       // On one row each draws only its own stretch: none lies over another.

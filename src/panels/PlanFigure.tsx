@@ -259,29 +259,27 @@ function Elevation({ d, at, scale, h, v, view, lines, placedH, placedV }: {
       <Dim a={[x, Y(line.from)]} b={[x, Y(line.to)]} label={line.label} vertical />
     </g>
   );
-  const datumMark = (p: P2) => <circle className="plan-dim-datum" cx={p[0]} cy={p[1]} r={DATUM_R} />;
-  const hPlaced = ({ line, row, label, span, datum }: PackedLine) => {
-    const y = bottom + DIM_BAND + (row + 1) * DIM_ROW - 8;
+  const datumMark = (p: P2, id: string) => <circle key={`pc${id}`} className="plan-dim-datum" cx={p[0]} cy={p[1]} r={DATUM_R} />;
+  const hRow = (row: number) => bottom + DIM_BAND + (row + 1) * DIM_ROW - 8;
+  const vRow = (row: number) => right + DIM_BAND + (row + 1) * DIM_ROW - 8;
+  const hPlaced = ({ line, row, label, span }: PackedLine) => {
+    const y = hRow(row);
     const ext = (p: P2) => <line className="plan-ext" x1={X(p[0])} y1={Y(p[1])} x2={X(p[0])} y2={y + (y > Y(p[1]) ? TICK : -TICK)} />;
     return (
       <g className="plan-dim-placed" key={`ph${line.id}`}>
         {ext(line.a)}
         {ext(line.b)}
-        <Dim a={[X(span[0]), y]} b={[X(span[1]), y]} label={line.label} vertical={false} at={label} />
-        {datum !== undefined && datumMark([X(datum), y])}
-      </g>
+        <Dim a={[X(span[0]), y]} b={[X(span[1]), y]} label={line.label} vertical={false} at={label} />      </g>
     );
   };
-  const vPlaced = ({ line, row, label, span, datum }: PackedLine) => {
-    const x = right + DIM_BAND + (row + 1) * DIM_ROW - 8;
+  const vPlaced = ({ line, row, label, span }: PackedLine) => {
+    const x = vRow(row);
     const ext = (p: P2) => <line className="plan-ext" x1={X(p[0])} y1={Y(p[1])} x2={x + (x > X(p[0]) ? TICK : -TICK)} y2={Y(p[1])} />;
     return (
       <g className="plan-dim-placed" key={`pv${line.id}`}>
         {ext(line.a)}
         {ext(line.b)}
-        <Dim a={[x, Y(span[0])]} b={[x, Y(span[1])]} label={line.label} vertical at={label} />
-        {datum !== undefined && datumMark([x, Y(datum)])}
-      </g>
+        <Dim a={[x, Y(span[0])]} b={[x, Y(span[1])]} label={line.label} vertical at={label} />      </g>
     );
   };
   return (
@@ -294,6 +292,9 @@ function Elevation({ d, at, scale, h, v, view, lines, placedH, placedV }: {
           markup is exactly as before (inv 65). */}
       {placedH && byRowOutermostFirst(placedH).map(hPlaced)}
       {placedV && byRowOutermostFirst(placedV).map(vPlaced)}
+      {/* The circles last: every member's extension line runs through its running line's datum, and the circle masks them. */}
+      {placedH?.map((p) => p.datum !== undefined && datumMark([X(p.datum), hRow(p.row)], p.line.id))}
+      {placedV?.map((p) => p.datum !== undefined && datumMark([vRow(p.row), Y(p.datum)], p.line.id))}
       {h.overall && hDim(h.overall, bottom + DIM_BAND / 2, bottom)}
       {h.chain.map((c) => hDim(c, top - DIM_BAND / 2, top))}
       {v.overall && vDim(v.overall, right + DIM_BAND / 2, right)}

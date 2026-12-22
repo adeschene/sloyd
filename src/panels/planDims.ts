@@ -38,7 +38,6 @@ interface Unit { start: number; end: number; from: number; to: number; i: number
 
 /** Inches: two dimensions are measured from the same place. */
 const DATUM_EPS = 1e-6;
-const sameDatum = (a: number, b: number) => Math.abs(a - b) <= DATUM_EPS;
 
 /**
  * The lines as units, those measured from one place together on running lines (fu 623). The datum (a shared `from`, or a shared
@@ -47,21 +46,37 @@ const sameDatum = (a: number, b: number) => Math.abs(a - b) <= DATUM_EPS;
  * takes exactly its longest member's span, so there are never more rows than without them.
  */
 function withRunning(singles: readonly Unit[], scale: number): Unit[] {
+  // Each distinct place numbered once (values within DATUM_EPS of the one before are the same place), so a pass only counts.
+  const placeOf = (end: 'from' | 'to') => {
+    const ids = new Map<Unit, number>();
+    let last = -Infinity;
+    let id = -1;
+    for (const u of [...singles].sort((p, q) => p[end] - q[end])) {
+      if (u[end] - last > DATUM_EPS) id++;
+      last = u[end];
+      ids.set(u, id);
+    }
+    return { end, ids, done: new Set<number>() };
+  };
+  const places = [placeOf('from'), placeOf('to')];
   let left = [...singles];
   const out: Unit[] = [];
-  const done: { end: 'from' | 'to'; at: number }[] = [];
   for (;;) {
-    let best: { end: 'from' | 'to'; at: number; group: Unit[] } | null = null;
-    for (const end of ['from', 'to'] as const) {
+    let best: { place: (typeof places)[number]; id: number; n: number } | null = null;
+    for (const place of places) {
+      const n = new Map<number, number>();
       for (const u of left) {
-        if (done.some((d) => d.end === end && sameDatum(d.at, u[end]))) continue;
-        const group = left.filter((v) => sameDatum(v[end], u[end]));
-        if (group.length > (best?.group.length ?? 1)) best = { end, at: u[end], group };
+        const id = place.ids.get(u)!;
+        if (!place.done.has(id)) n.set(id, (n.get(id) ?? 0) + 1);
       }
+      for (const [id, k] of n) if (k > (best?.n ?? 1)) best = { place, id, n: k };
     }
     if (!best) return [...out, ...left];
-    const { end, at, group } = best;
-    done.push({ end, at });
+    const { place, id } = best;
+    const { end } = place;
+    place.done.add(id);
+    const group = left.filter((u) => place.ids.get(u) === id);
+    const at = group[0]![end];
     const far = (u: Unit) => (end === 'from' ? u.to : u.from);
     const runs: { last: number; units: Unit[]; members: Unit['members'] }[] = [];
     for (const u of [...group].sort((p, q) => Math.abs(far(p) - at) - Math.abs(far(q) - at) || p.i - q.i)) {

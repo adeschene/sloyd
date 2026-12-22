@@ -162,6 +162,17 @@ describe('packPlaced (placed-dimensions spec §6.2, as amended)', () => {
       const r = packPlaced([line('A', 0, 30), line('B', 0, 10), line('C', 10, 30), line('D', 20, 30)], SCALE, { maxRows: 2 });
       expect(at(r)).toMatchObject({ A: { label: 'atFrom' }, C: { label: 'atFrom' }, D: { label: 'atFrom', datum: 30 }, B: { label: 'centre' } });
     });
+    it('places a hair apart are one place', () => {
+      const r = packPlaced([line('A', 0, 10), line('B', 1e-9, 20)], SCALE, { maxRows: 1 });
+      expect(r.dropped).toEqual([]);
+      expect(packPlaced([line('A', 0, 10), line('B', 1e-3, 20)], SCALE, { maxRows: 1 }).dropped).toHaveLength(1);
+    });
+    it('many places shared by two: a thousand lines are quick', () => {
+      const ls = Array.from({ length: 1000 }, (_, i) => ({ ...line(`l${i}`, Math.floor(i / 2) * 0.01, 50 + ((i * 37) % 1000) * 0.02) }));
+      const t = performance.now();
+      packPlaced(ls, SCALE, { maxRows: 6 });
+      expect(performance.now() - t).toBeLessThan(1500);
+    });
     it('one alone on a running line is an ordinary line', () => {
       const r = packPlaced(heights(10, 10.5, 20), SCALE, { maxRows: 2 });
       expect(at(r)['h10.5']).toEqual({ row: expect.any(Number), label: 'centre', span: [0, 10.5] });
