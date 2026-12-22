@@ -158,6 +158,14 @@ describe('packPlaced (placed-dimensions spec §6.2, as amended)', () => {
       expect(r.dropped).toEqual([]);
       expect(at(r)).toMatchObject({ h30: { label: 'atTo' }, B: { label: 'centre', span: [10, 30] }, C: { label: 'centre', span: [5, 25] } });
     });
+    it('a line measured from both places goes with the one more share', () => {
+      const r = packPlaced([line('A', 0, 30), line('B', 0, 10), line('C', 10, 30), line('D', 20, 30)], SCALE, { maxRows: 2 });
+      expect(at(r)).toMatchObject({ A: { label: 'atFrom' }, C: { label: 'atFrom' }, D: { label: 'atFrom', datum: 30 }, B: { label: 'centre' } });
+    });
+    it('one alone on a running line is an ordinary line', () => {
+      const r = packPlaced(heights(10, 10.5, 20), SCALE, { maxRows: 2 });
+      expect(at(r)['h10.5']).toEqual({ row: expect.any(Number), label: 'centre', span: [0, 10.5] });
+    });
     it('kept only when it leaves fewer out: a long running line never takes the row short ones shared', () => {
       const r = packPlaced([line('A', 0, 5), line('B', 0, 50), line('C', 6, 12), line('D', 13, 20)], SCALE, { maxRows: 1 });
       expect(r.packed.map((p) => p.line.id)).toEqual(['A', 'C', 'D']);

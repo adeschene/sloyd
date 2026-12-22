@@ -567,6 +567,16 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
       expect(circles.length).toBeLessThanOrEqual(PLACED_ROWS_MAX);
       const along = axis === 'y' ? 'cy' : 'cx';
       expect(new Set([...circles].map((c) => Number(c.getAttribute(along)).toFixed(3))).size).toBe(1);
+      // On one row each draws only its own stretch: none lies over another.
+      const rows = new Map<string, [number, number][]>();
+      for (const l of [...svg.querySelectorAll('.plan-dim-placed .plan-dim')].map((g) => g.querySelector('line')!)) {
+        const [p1, p2, across] = (axis === 'y' ? ['y1', 'y2', 'x1'] : ['x1', 'x2', 'y1']).map((n) => Number(l.getAttribute(n))) as [number, number, number];
+        rows.set(across.toFixed(2), [...(rows.get(across.toFixed(2)) ?? []), [Math.min(p1, p2), Math.max(p1, p2)]]);
+      }
+      for (const spans of rows.values()) {
+        spans.sort((p, q) => p[0] - q[0]);
+        for (let j = 1; j < spans.length; j++) expect(spans[j]![0]).toBeGreaterThanOrEqual(spans[j - 1]![1] - 1e-6);
+      }
       const notes = [...container.querySelectorAll('.plans-notes li')].map((li) => li.textContent!);
       expect(notes).toContain(`${view}: dimensions sharing one line are each measured from its circle`);
       expect(notes.some((n) => n.includes('no room'))).toBe(false);
