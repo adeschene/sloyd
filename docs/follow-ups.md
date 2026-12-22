@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 542 (saved view moves and keys; the autonomous backlog run):** DEPLOYED 2026-12-22 in `1e92bdda` (`index-BHqAox7h.js`), no schema change; browser check `docs/browser-verification-saved-view-moves.md`. Owed: look and copy review 1188; residue 1187.
 - **fu 738 (Fit again for a hand-fitted mortise; the autonomous backlog run):** DEPLOYED 2026-12-22 in `6a89d224` (`index-DxO8HM6k.js`), no schema change; browser check `docs/browser-verification-mortise-fit-again.md`. Owed: copy review 1185; residue 1184.
 - **fu 470 (a compound miter typed by hand; the autonomous backlog run):** DEPLOYED 2026-12-22 in `bb633740` (`index-AQN_Wz3H.js`), no schema change; browser check `docs/browser-verification-typed-compound-miter.md`. Owed: copy review 1183; residue 1182.
 - **fu 679 (aprons between legs not square to each other; the autonomous backlog run):** DEPLOYED 2026-12-22 in `c131e629` (`index-DoP13rIj.js`), no schema change; browser check `docs/browser-verification-diagonal-aprons.md`. Owed: copy and look review 1180; residue 1179.
@@ -8862,7 +8863,7 @@ completes); the pictures are the viewport's full resolution (4280 × 2324 here, 
 **542. Saved views: smooth camera transitions and per-view shortcuts (saved views, 2026-10-28).** Going to a view jumps the camera;
 there is no animated move and no keyboard shortcut per view (every shortcut lives in `App`'s one keydown effect, inv 27).
 **Status:** open (ask first).
-**Status:** BUILT 2026-12-22 on `saved-view-moves-542` (spec `2026-12-22-sloyd-saved-view-moves-design.md`): the camera orbits to a saved view, and
+**Status:** CLOSED 2026-12-22, DEPLOYED in `1e92bdda` (`index-BHqAox7h.js`), built on `saved-view-moves-542` (spec `2026-12-22-sloyd-saved-view-moves-design.md`): the camera orbits to a saved view, and
 Shift+1 to Shift+9 go to the first nine. Residue 1187; look and copy review 1188.
 
 **543. X-ray: deferred minors (2026-10-28, the final whole-branch review).** (1) `BoardMesh.tsx`'s `faded` prop comment still names only the
