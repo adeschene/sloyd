@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `1d75fcb8` (master: merge of `cut-to-fit-739`: fu 739, Cut to fit), bundle `index-2D4pfOPw.js`, CSS `index-zwreGDBl.css`, SCHEMA 88** (2026-12-22; `docs/rounds.md`).
-- **Rollback:** to `f743a60a`, `index-Cp4hmTV3.js`, or back to `fa005049`, `index-BWqxSu2m.js`, free; any earlier build REFUSES every project saved at 88 (nearest `d1776ed4`, `index-DsOr6pN-.js`, schema 87): export first. Older boundaries: `docs/rounds.md`.
+- **Production: `82128342` (master: merge of `chamfered-miters-1207`: fu 1207 (a), chamfered miters), bundle `index-BH4l8xb5.js`, CSS `index-zwreGDBl.css`, SCHEMA 88** (2026-12-22; `docs/rounds.md`).
+- **Rollback:** to `1d75fcb8`, `index-2D4pfOPw.js`, or back to `fa005049`, `index-BWqxSu2m.js`, free; any earlier build REFUSES every project saved at 88 (nearest `d1776ed4`, `index-DsOr6pN-.js`, schema 87): export first. Older boundaries: `docs/rounds.md`.
 - **NEXT:** the autonomous backlog run (the user, 2026-12-21; merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1210). Every closure, with its residue and review numbers: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 23415 tests (3 todo) across 902 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 23435 tests (3 todo) across 903 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 1207 (a) (chamfered miters; the autonomous backlog run):** DEPLOYED 2026-12-22 in `82128342` (`index-BH4l8xb5.js`), schema 88 unchanged; browser check `docs/browser-verification-chamfered-miters.md`; no new copy.
 - **fu 739 (Cut to fit; the autonomous backlog run):** DEPLOYED 2026-12-22 in `1d75fcb8` (`index-2D4pfOPw.js`), schema 88 unchanged; browser check `docs/browser-verification-cut-to-fit.md`; copy review fu 1210.
 - **fu 804 (keys through an eased corner; the autonomous backlog run):** DEPLOYED 2026-12-22 in `f743a60a` (`index-Cp4hmTV3.js`), schema 88 unchanged; browser check `docs/browser-verification-eased-keys.md`; look review fu 1208.
 - **fu 802 (keys with a spline or biscuits on one miter; the autonomous backlog run):** DEPLOYED 2026-12-22 in `c9f7e283` (`index-BUQHYgXr.js`), schema 88 unchanged; browser check `docs/browser-verification-keys-with-slots.md`; copy and look review fu 1206.
@@ -14928,7 +14929,7 @@ sends a whole-length chamfer to Angles, so this is the natural way to ask for a 
 long-edge easing that crosses the run near a face and reaches the kerf's bottom (three keys on an eased frame). (c) A band on the mitered side. (d) Auto keeps no floor
 on what an easing leaves of the key: 1/2" stock (9/16" deep) with a 3/8" cove leaves about 3/16" on the miter, under fu 802's 1/4" (an Angles chamfer too, since (a)).
 **(a) BUILT 2026-12-22 (`chamfered-miters-1207`):** `endMiterOf` is the end's one miter whatever chamfers stand beside it, so all four joints find the corner; a kerf is held to its bottom.
-**Status:** (a) CLOSED 2026-12-22; (b), (c), (d) open.
+**Status:** (a) DEPLOYED 2026-12-22 in `82128342`; (b), (c), (d) open.
 **1208. Keys through an eased corner: look review (for the user).** Walnut keys wrapping a 1/4" roundover and a 3/8" cove, in the model, sectioned, exploded and in Plans. Dev project
 `Eased keys check (fu 804)`. **Status:** open (user; not blocking).
 **1209. Cut to fit: residue (fu 739, 2026-12-22).** (a) A rail that leans, or runs at an angle in plan: refused, as Add tenon refuses it (its shoulders could not be square to
