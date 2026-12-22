@@ -4,7 +4,7 @@ import type { Board, Cut, SloydDocument } from './types';
 import { boardBodies, bodyVolume, partGeometry } from './bodies';
 import { checkDesign } from './designCheck';
 import { linkByRole } from './roleLinks';
-import { cutLabel, cutRegion, pocketCells, storedAsShape, stretchCut } from './cuts';
+import { cutLabel, cutRegion, pocketCells, stockProbe, storedAsShape, stretchCut } from './cuts';
 import { builtRectTenons, mirrorRectTenons, rectTenonFaults } from './rectTenons';
 import { slidingJointsOf, slideWays, socketFaults } from './slidingJoints';
 import { removeSlidingPlan, slidingAmong, slidingDovetailPlan, type SlidingFields } from './slidingDovetails';
@@ -15,6 +15,12 @@ import { keptParts, keptWhy } from './leanKeep';
 import { refaceFromEnd, resizeEnd } from './resizeEnd';
 import { buildCutList } from './cutlist';
 import { buildDiagrams } from './diagram';
+import { boxJointPlan, fingerSets } from './boxJoints';
+import { dovetailPlan } from './dovetails';
+import { findTenons } from './tenons';
+import { holeFaults } from './holeFaults';
+import { seatSide } from './mortiseJoints';
+import { snapPointsFor, toWorld } from './snapPoints';
 
 /** Two uprights 3/4" thick standing 24" high, 10" deep, 20" apart inside, and a shelf 3/4" thick butting both, 12" up. */
 function shelfDoc(over: Partial<Board> = {}, shelfDepth = 10): SloydDocument {
@@ -304,6 +310,133 @@ describe('sliding dovetails: drawn, checked and listed', () => {
     const kept = keptParts(p.doc);
     expect(kept.names.sort()).toEqual(['Shelf', 'l']);
     expect(keptWhy(p.doc, kept)).toEqual(['sliding dovetails', 'sliding dovetails']);
+  });
+});
+
+describe('sliding dovetails: what stands beside them', () => {
+  const said = (doc: SloydDocument, ids = ['l', 's']) => slidingDovetailPlan(doc, ids, F, mint);
+  /** The case with a top across both sides, its corners joined, and the shelf up under it. */
+  const topped = (join: (doc: SloydDocument) => { parts: ReadonlyMap<string, Board> } | string, y: number) => {
+    const base = shelfDoc({ position: [0.75, y, 0] });
+    const doc = { ...base, boards: [...base.boards, createBoard({ id: 'top', name: 'Top', length: 21.5, width: 10, position: [0, 24, 0] })] } as SloydDocument;
+    const p = join(doc);
+    if (typeof p === 'string') throw new Error(p);
+    return mapWorld(doc, (w) => w.map((b) => p.parts.get(b.id) ?? b));
+  };
+  it.each([
+    ['dovetails', (d: SloydDocument) => dovetailPlan(d, ['l', 'r', 'top'], { slope: 8, count: 3, swap: false })],
+    ['box joints', (d: SloydDocument) => boxJointPlan(d, ['l', 'r', 'top'], { width: 1, swap: false })],
+  ])('a corner of %s in the socket\'s way refuses; clear of it, it joins', (_n, join) => {
+    expect(said(topped(join, 23.4))).toMatch(/^The socket would (run into another (joint|feature) on|break out of) l/);
+    expect(said(topped(join, 12))).toMatchObject({ joints: 1 });
+  });
+  it('a tenon on the socketed part keeps its shoulder', () => {
+    const doc = mapWorld(shelfDoc({ position: [0.75, 0.6, 0] }), (w) => w.map((b) => (b.id === 'l' ? { ...b, rectTenons: [{ id: 't', end: 'min' as const, length: 1, width: 9, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 }] } : b)));
+    expect(typeof said(doc)).toBe('string');
+    expect(said(doc)).toMatch(/ l/);
+  });
+  it('a banded front edge is no obstacle', () => {
+    const base = shelfDoc();
+    const doc = migrateDocument({ ...base, bandTypes: [{ id: 'bt', name: 'Tape', kind: 'tape', thickness: 0.02, lengthAllowance: 1, tapeWidth: 0.875, pricePerFoot: null }],
+      boards: base.boards.map((b) => (b.id === 'l' ? { ...b, bands: [{ side: { across: 'width', from: 'min' }, type: 'bt' }, { side: { across: 'width', from: 'max' }, type: 'bt' }] } : b)) });
+    expect(part(doc, 'l').bands).toHaveLength(2);
+    const p = run(doc, ['l', 's']);
+    expect(slidingJointsOf(worldParts(p.doc))).toHaveLength(1);
+  });
+  it('half a joint already elsewhere does not block a new one', () => {
+    const base = shelfDoc();
+    const stray = createBoard({ id: 'x', name: 'Stray', length: 24, width: 10, position: [40, 0, 0], cuts: [{ id: 'c', face: 'thickness', from: 'max', across: 'width', offset: 5, width: 0.5, depth: 0.25, stopMin: 0, stopMax: 0, undercut: 0.25 }] });
+    expect(said({ ...base, boards: [...base.boards, stray] } as SloydDocument)).toMatchObject({ joints: 1 });
+  });
+  it('Remove refuses to leave a linked copy half a joint', () => {
+    const base = shelfDoc();
+    const two = { ...base, boards: [...base.boards, { ...base.boards[2]!, id: 's2', name: 'Shelf 2', position: [0.75, 6, 0] }] } as SloydDocument;
+    const p = run(linkByRole(two, new Map([['s', 'shelf'], ['s2', 'shelf']])), ['l', 'r', 's', 's2']);
+    const gone = mapWorld(p.doc, (w) => w);
+    // The two shelves are one Shape: taking the tails off the first takes them off the second, whose sockets stay only if they are not chosen.
+    const l = part(gone, 'l');
+    expect(l.cuts).toHaveLength(2);
+    const back = removeSlidingPlan(gone, ['l', 'r', 's']);
+    expect(back).toMatch(/is linked, and would be left with half a sliding dovetail/);
+  });
+});
+
+describe('sliding dovetails: the recogniser, one rule at a time (spec S4)', () => {
+  const p = run(shelfDoc(), ['l', 's']);
+  const [l, s] = [part(p.doc, 'l'), part(p.doc, 's')];
+  const at = (b: Board, d: number[]): Board => ({ ...b, position: b.position.map((x, i) => x + d[i]!) as Board['position'] });
+  it('a leaning part seats nothing', () => {
+    expect(slidingJointsOf([l, s])).toHaveLength(1);
+    // So little that every distance is still within tolerance: only the rule itself tells.
+    expect(slidingJointsOf([l, { ...s, swing: 1e-6 }])).toEqual([]);
+    expect(slidingJointsOf([{ ...l, lean: { x: 1e-6, z: 0, face: 'width' } }, s])).toEqual([]);
+  });
+  it('a tail out of either end of the run is not seated', () => {
+    expect(slidingJointsOf([l, at(s, [0, 0, -1])])).toEqual([]);
+    expect(slidingJointsOf([l, at(s, [0, 0, 1])])).toEqual([]);
+  });
+  it('a tail pointing away from the socket is not seated', () => {
+    const r = part(run(shelfDoc(), ['r', 's']).doc, 's');
+    const tail = builtRectTenons(r)[0]!;
+    expect(tail.end).toBe('max');
+    // Its shoulder on the left side's inner face, its tip out in the room.
+    const off = 0.75 - (r.position[0] + r.length - tail.length);
+    expect(slidingJointsOf([l, at(r, [off, 0, 0])])).toEqual([]);
+  });
+});
+
+describe('sliding dovetails: the socket is no other joint, and its flare is air (spec S2, S3, S7)', () => {
+  const l = part(run(shelfDoc(), ['l', 's']).doc, 'l');
+  const c = l.cuts[0]!;
+  const by = c.undercut! * c.depth;
+  const plain = ({ undercut: _u, ...x }: Cut): Cut => x;
+  it('never re-written the other way round', () => {
+    // A mouth wider than the run is long: a plain cut like it is stored the other way.
+    const b = createBoard({ length: 24, width: 1, cuts: [{ ...c, offset: 0, width: 24, depth: 0.25, stopMin: 0, stopMax: 0.5 }] });
+    const wide = b.cuts[0]!;
+    expect(storedAsShape({ ...b, cuts: [plain(wide)] }, plain(wide)).across).toBe('length');
+    expect(storedAsShape(b, wide)).toBe(wide);
+  });
+  it('the flare is air to a snap, and the floor corners are the wide ones', () => {
+    const floor = c.from === 'min' ? c.depth : l.thickness - c.depth;
+    const near = c.from === 'min' ? c.depth - 0.01 : l.thickness - c.depth + 0.01;
+    const at = { length: c.offset - by / 2, width: 5, thickness: near };
+    expect(stockProbe(l)(at)).toBe(false);
+    expect(stockProbe({ ...l, cuts: [plain(c)] })(at)).toBe(true);
+    const has = (length: number) => { const w = toWorld(l, { length, width: 0, thickness: floor }); return snapPointsFor(l).some((x) => x.at.every((v, i) => Math.abs(v - w[i]!) < 1e-9)); };
+    expect(has(c.offset - by)).toBe(true);
+    expect(has(c.offset + c.width + by)).toBe(true);
+    expect(has(c.offset)).toBe(false);
+  });
+  it('a tail never seats in a mortise its own size', () => {
+    const s = part(run(shelfDoc(), ['l', 's']).doc, 's');
+    const t = builtRectTenons(s)[0]!;
+    const { flare: _f, ...square } = { ...t, width: 9, widthInset: 0.5 };
+    const mid = 12.375;
+    const bare = { ...l, cuts: [], mortises: [{ id: 'm', face: 'thickness' as const, from: c.from, along: 'length' as const, alongFrom: 'min' as const, station: mid, acrossFrom: 'min' as const, inset: 5, long: t.thickness, short: 9, depth: 0.25 }] };
+    const m = bare.mortises[0]!;
+    const cross = { ...m, along: 'width' as const, station: 5, inset: mid, long: 9, short: t.thickness };
+    const seats = (x: typeof t) => seatSide({ ...s, rectTenons: [x] }, x, { ...bare, mortises: [cross] }, cross);
+    expect(seats(square)).toBe('mouth');
+    expect(seats({ ...square, flare: t.flare! })).toBeNull();
+  });
+  it('is not a finger notch or a tenon\'s shoulder', () => {
+    const notch = (id: string, offset: number): Cut => ({ id, face: 'length', from: 'max', across: 'thickness', offset, width: 1, depth: 0.75, stopMin: 0, stopMax: 0 });
+    const fingers = createBoard({ length: 12, width: 5, cuts: [notch('a', 1), notch('b', 3)] });
+    expect(fingerSets(fingers)).toHaveLength(1);
+    expect(fingerSets({ ...fingers, cuts: fingers.cuts.map((x) => ({ ...x, undercut: 0.1 })) })).toEqual([]);
+    const cheek = (id: string, from: 'min' | 'max'): Cut => ({ id, face: 'thickness', from, across: 'width', offset: 0, width: 1, depth: 0.25, stopMin: 0, stopMax: 0 });
+    const tenon = createBoard({ length: 12, width: 5, cuts: [cheek('a', 'min'), cheek('b', 'max')] });
+    expect(findTenons(tenon)).toHaveLength(1);
+    expect(findTenons({ ...tenon, cuts: tenon.cuts.map((x) => ({ ...x, undercut: 0.1 })) })).toEqual([]);
+  });
+  it('a hole into the flare is a fault though it clears the mouth', () => {
+    const r = 0.05;
+    const row = { id: 'h', face: 'width' as const, from: 'min' as const, diameter: 2 * r, depth: 1, along: 'length' as const, alongFrom: 'min' as const, station: c.offset - r - 0.005, count: 1, pitch: 1,
+      acrossFrom: c.from, inset: c.depth - 0.06 };
+    const { cuts: _c, ...rest } = l;
+    expect(holeFaults({ ...rest, cuts: [plain(c)], holes: [row] }, row)).toEqual([]);
+    expect(holeFaults({ ...l, holes: [row] }, row)).not.toEqual([]);
   });
 });
 
