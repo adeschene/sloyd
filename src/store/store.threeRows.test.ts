@@ -168,6 +168,10 @@ describe('three rows: cut list, metric, the next size down (review)', () => {
     // The slot's own row and drawing note, on both kinds.
     const L = worldParts(miter(3)).find((b) => b.id === 'L')!;
     expect(L.miterSlots!.map((s) => biscuitSlotRow({ ...s, biscuit: s.biscuit! }, f.units, biscuitPlace(L, s))).filter((t) => t.includes(' and centred across, in the miter'))).toHaveLength(2);
+    // Rows at the OTHER end say nothing of a lone centred slot at this one.
+    const [mid] = L.miterSlots!.filter((s) => s.end === 'min' && biscuitPlace(L, s)!.amid);
+    const lone = { ...L, miterSlots: L.miterSlots!.filter((s) => s.end === 'max' || s === mid) };
+    expect(biscuitPlace(lone, mid!)!.amid).toBeUndefined();
     const one = worldParts(butt(3))[0]!;
     const notes = one.biscuitSlots!.map((s) => faceBiscuitNote(s, faceSlotPlace(one, s), [], g.units));
     expect(notes.filter((t) => t.endsWith(' and centred across'))).toHaveLength(notes.length / 3);
