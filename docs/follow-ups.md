@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 738 (Fit again for a hand-fitted mortise; the autonomous backlog run):** DEPLOYED 2026-12-22 in `6a89d224` (`index-DxO8HM6k.js`), no schema change; browser check `docs/browser-verification-mortise-fit-again.md`. Owed: copy review 1185; residue 1184.
 - **fu 470 (a compound miter typed by hand; the autonomous backlog run):** DEPLOYED 2026-12-22 in `bb633740` (`index-AQN_Wz3H.js`), no schema change; browser check `docs/browser-verification-typed-compound-miter.md`. Owed: copy review 1183; residue 1182.
 - **fu 679 (aprons between legs not square to each other; the autonomous backlog run):** DEPLOYED 2026-12-22 in `c131e629` (`index-DoP13rIj.js`), no schema change; browser check `docs/browser-verification-diagonal-aprons.md`. Owed: copy and look review 1180; residue 1179.
 - **fu 1131 (a through mortise entered from either face, so linked legs take a through apron; the autonomous backlog run):** DEPLOYED 2026-12-22 in `d414413c` (`index-B4JlGSrq.js`), no schema change; browser check `docs/browser-verification-through-either-face.md`. Owed: copy review 1178; residue 1177.
@@ -10640,6 +10641,7 @@ fit has no re-fit when the part's lean or length changes after, only Remove and 
 **Status:** open (feature; ask first).
 **Status:** BUILT 2026-12-22 on `mortise-fit-again-738` (spec `2026-12-22-sloyd-mortise-fit-again-design.md`): `Fit again` moves the tenon's empty
 mortise to it. A tenon whose shoulder has left the face (a changed lean) still needs its end re-cut first: 739. Residue 1184; copy review 1185.
+**Status:** DEPLOYED 2026-12-22 in `6a89d224` (`index-DxO8HM6k.js`).
 
 **739. A shoulder-to-leg helper for raked legs (spec §11).** Hand fitting into a LEANING part is out of reach by hand (spec §2 G3: Add tenon
 refuses a leaning part, whose shoulders could not be square). Mortise to fit lands a mortise in a raked leg, but making the apron end that
