@@ -249,6 +249,7 @@ describe('an end seated in a mortise or a bore', () => {
     const into = rail({ length: 20.5 });
     expect(ask(docOf(leg(), into))).toMatchObject({ targetId: 'leg', amount: -0.5 });
     expect(ask(docOf(leg({ mortises: [seat] }), into))).toBeNull();
+    expect(ask(docOf(leg({ mortises: [seat] }), rail()))).toMatchObject({ targetId: 'leg', amount: 2 }); // short of the mortise: to the face
     const bore = hole({ face: 'width', from: 'min', along: 'length', station: 13.5, acrossFrom: 'min', inset: 1.5, diameter: 1, depth: 1 });
     const peg = rail({ length: 20.5, width: 0.5, thickness: 0.5, position: [0, 13.25, -0.25] });
     expect(ask(docOf(leg(), peg))).toMatchObject({ targetId: 'leg', amount: -0.5 });

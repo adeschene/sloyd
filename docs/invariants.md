@@ -1485,7 +1485,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     overturning ruling T9d: the test was `isLevelled`, which re-plans on the project's grid, so an imperial-levelled leg read
     unlevelled in metric; inv 52). `isLevelled` ("Level the ends would change nothing") stays the store's no-op guard only; the
     Lean section's stale note reads `levelledOnFloor` (`isLevelled` without the grid: the top cut present, `levelForLean`, and the
-    foot's level face at world y 0 within 1e-9), so a resize or move that lifts the foot still shows it. **Tenon the legs** (`socketPlan(doc, seatId, diameter,
+    foot's level face at world y 0 within 1e-9), so a resize or move that lifts the foot still shows it (a part whose mitered ends all lie on
+    other parts' faces is left out, `miteredEndsOnFaces`, fu 1209 (b)). **Tenon the legs** (`socketPlan(doc, seatId, diameter,
     tenonLegs)`, the store's `boreLegSockets(seatId, diameter, tenonLegs?)`, the Holes panel's checkbox `Tenon the legs (replaces
     their top tenons)`, on by default): every leg that HAS its socket after the plan (bored now, or already bored) gets its TOP tenon
     fitted in the same `mapWorld` edit and undo entry (`fitTop` / `legTenonPlan`): the top through `levelPlan(leg, units, { topAt:
