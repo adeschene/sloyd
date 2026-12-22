@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 863 (doubled joints on the hardware line; the autonomous backlog run):** DEPLOYED 2026-12-22 in `d1776ed4` (`index-DsOr6pN-.js`), no schema change; browser check `docs/browser-verification-doubled-lines.md`; copy review fu 1202.
 - **fu 796, 805, 838 (joint inserts on a section; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cee3e98f` (`index-ktf7OzG1.js`), no schema change; browser check `docs/browser-verification-insert-caps.md`; look review fu 1200.
 - **fu 860 (Auto and the shop's small biscuits; the autonomous backlog run):** DEPLOYED 2026-12-22 in `ae3ccde6` (`index-BQ6F8j0C.js`), no schema change; browser check `docs/browser-verification-joiner-sizes.md`; copy review fu 1198.
 - **fu 624 (placed dimensions off the piece; the autonomous backlog run):** DEPLOYED 2026-12-22 in `54a9bdaa` (`index-BXOACdgk.js`) with fu 1196, no schema change; browser check `docs/browser-verification-far-dimensions.md`. Owed: look and copy review 1195; residue 1194.
@@ -11691,7 +11692,7 @@ would let Auto pick them.
 
 **863. A doubled cut-list line (doubled biscuits spec §10, C7).** The cut list and the hardware total count a doubled joint as `2N` biscuits
 in the one `Biscuit joints` line; nothing says `2 rows of N`. A cut-list line (or a hardware note) could show the rows.
-**Status:** BUILT 2026-12-22 on `doubled-lines-863` (spec `2026-12-22-sloyd-doubled-lines-design.md`; residue fu 1201, copy review fu 1202).
+**Status:** DEPLOYED 2026-12-22 in `d1776ed4`, built on `doubled-lines-863` (spec `2026-12-22-sloyd-doubled-lines-design.md`; residue fu 1201, copy review fu 1202).
 
 **864. Three rows and staggered rows (doubled biscuits spec §2, §10; non-goals).** Rows is `Auto`, `1` or `2`, symmetric, on one run. A third
 row on very thick stock, or rows offset along the run, are not built.
