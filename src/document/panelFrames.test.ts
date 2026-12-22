@@ -22,6 +22,10 @@ import { PF_CONTAINERS, PF_RAISED_GLASS, PF_RAISED_THIN } from './panelFrameText
 import { explodeOffsets } from './explode';
 import { chamferFields } from './angleCuts';
 import { buildCutList } from './cutlist';
+import { BOX, boxParts, FRAME, frameParts, stile as mStile, rail as mRail } from './splineFixtures';
+import { applySplines, splinePlan } from './splines';
+import { applyKeys, keyPlan } from './keyedMiters';
+import { miterCut } from './angleCuts';
 import { applyBoxJoints, boxJointPlan } from './boxJoints';
 import { applyDovetails, dovetailPlan } from './dovetails';
 import { slidingEndTaken } from './slidingDovetailText';
@@ -989,5 +993,126 @@ describe('raised panels (fu 1240; docs/superpowers/specs/2026-12-22-sloyd-raised
     const p = made(door(), DOOR, RAISED);
     const again = migrateDocument(JSON.parse(JSON.stringify(p.doc)));
     expect(worldParts(again)).toEqual(worldParts(p.doc));
+  });
+});
+
+describe('mitered frames (fu 1226 (d); docs/superpowers/specs/2026-12-22-sloyd-mitered-frames-design.md)', () => {
+  const mitered = (o: Parameters<typeof frameParts>[0] = {}) => docOf(...frameParts(o));
+  const SPLINE = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null };
+  const ok = <T,>(p: T | string): T => { if (typeof p === 'string') throw new Error(p); return p; };
+  const splined = (d: SloydDocument, through: boolean) => applySplines(d, ok(splinePlan(d, FRAME, { ...SPLINE, through })));
+  const keyed = (d: SloydDocument) => applyKeys(d, ok(keyPlan(d, FRAME, { count: null, kerf: null, depth: null, material: null } as never)));
+  /** Watertight, with no flat triangle and no stray short line. */
+  const clean = (d: SloydDocument) => {
+    for (const b of worldParts(d)) {
+      const g = partGeometry(b);
+      const count = new Map<string, number>();
+      let flat = 0;
+      for (const p of g.bodies.map((x) => bodyMesh(b, x, g.holes, g.bodies).positions)) {
+        const key = (i: number) => `${p[3 * i]},${p[3 * i + 1]},${p[3 * i + 2]}`;
+        for (let t = 0; t < p.length / 9; t += 1) {
+          const k = [key(3 * t), key(3 * t + 1), key(3 * t + 2)];
+          if (new Set(k).size < 3) flat += 1;
+          for (let e = 0; e < 3; e += 1) count.set(`${k[e]}|${k[(e + 1) % 3]}`, (count.get(`${k[e]}|${k[(e + 1) % 3]}`) ?? 0) + 1);
+        }
+      }
+      const open = [...count].filter(([edge, n]) => { const [a, c] = edge.split('|'); return (count.get(`${c}|${a}`) ?? 0) !== n; }).length;
+      const short = g.edges.filter(([p, q]) => Math.hypot(p.length - q.length, p.width - q.width, p.thickness - q.thickness) < 1e-6).length;
+      expect([b.name, open, flat, short]).toEqual([b.name, 0, 0, 0]);
+    }
+  };
+  const RABBETS = panelFrameDefaults(createDocument('d').units, 'rabbets');
+  const KINDS: [string, Partial<PanelFrameFields>][] = [['grooves', {}], ['a raised panel', { shape: 'raised' }], ['glass and mitered stops', RABBETS], ['glass and square stops', { ...RABBETS, stops: 'square' }]];
+
+  it('found standing, keyed or splined or not; the stiles the upright pair', () => {
+    const want = { stiles: ['L', 'R'], rails: ['B', 'T'], rows: [[]], openings: 1, up: 1, run: 0, through: 2, mitered: true };
+    for (const d of [mitered(), splined(mitered(), false), keyed(mitered())]) expect(panelFrameOf(d, ['T', 'R', 'B', 'L'])).toEqual(want);
+  });
+  it.each<[string, () => SloydDocument, string[]]>([
+    ['three of the four', mitered, FRAME.slice(1)],
+    ['a fifth part', () => docOf(...frameParts(), createBoard({ id: 'x', position: [40, 0, 0] })), [...FRAME, 'x']],
+    ['a narrower rail', () => mitered({ railWidth: 1 }), FRAME],
+    ['a box\'s miters', () => docOf(...boxParts(0.75)), BOX],
+    ['a part standing off', () => docOf(mStile('L', 'Left', 0, -1), mStile('R', 'Right', 10.75, 1), mRail('T', 'Top', true), mRail('B', 'Bottom', false)), FRAME],
+  ])('not %s', (_n, d, ids) => { expect(panelFrameOf(d(), ids)).toBeNull(); expect(run(d(), ids)).toBeNull(); });
+
+  it.each(KINDS)('%s: cut the parts\' whole length, watertight, nothing found; then splined, through splined or keyed; keys or a through spline first alike', (_n, o) => {
+    const p = made(mitered(), FRAME, o);
+    expect([p.panels, p.tenons, p.length === 0 || p.tenons === 0]).toEqual([1, 0, true]);
+    for (const id of FRAME) {
+      const b = by(p.doc, id);
+      expect(b.cuts.map((c) => [c.across, c.stopMin, c.stopMax, c.depth])).toEqual([['length', 0, 0, 0.375]]);
+      expect([rectTenonsOf(b).length, mortisesOf(b).length, b.length]).toEqual([0, 0, 12]);
+    }
+    clean(p.doc);
+    expect(findings(p.doc)).toEqual([]);
+    for (const d of [splined(p.doc, false), splined(p.doc, true), keyed(p.doc)]) expect(findings(d)).toEqual([]);
+    for (const d of [splined(mitered(), true), keyed(mitered())]) expect(findings(made(d, FRAME, o).doc)).toEqual([]);
+  });
+  it('the panel, its bevels and its stops are where a butted frame has them', () => {
+    expect(box(made(mitered(), FRAME).doc, 'Panel')).toEqual([1.1875, 1.1875, 0.25, 10.8125, 10.8125, 0.5]);
+    const raised = made(mitered(), FRAME, { shape: 'raised' });
+    expect(box(raised.doc, 'Panel').filter((_, i) => i % 3 === 2)).toEqual([0.25, 0.75]);
+    const glass = made(mitered(), FRAME, RABBETS);
+    expect([glass.stops, worldParts(glass.doc).find((b) => b.name === 'Panel')!.material]).toEqual([4, 'glass']);
+    expect(box(glass.doc, 'Panel')).toEqual([1.1875, 1.1875, 0.375, 10.8125, 10.8125, 0.5]);
+    expect(FRAME.map((id) => cutLabel(by(glass.doc, id), by(glass.doc, id).cuts[0]!))).toEqual(FRAME.map(() => expect.stringMatching(/rabbet$/)));
+  });
+  it('a groove the parts already have is kept; one part too narrow behind it refuses', () => {
+    const once = made(mitered(), FRAME).doc;
+    const bare = { ...once, boards: once.boards.filter((b) => !/^Panel/.test((b as Board).name)) } as SloydDocument;
+    expect(by(made(bare, FRAME).doc, 'L').cuts).toHaveLength(1);
+    expect(run(mitered(), FRAME, { groove: 1.3125 })).toBe('Left is too narrow: its groove would leave less than 1/4" of wood behind it.');
+    expect(run(mitered(), FRAME, { ...RABBETS, groove: 1.3125 })).toBe('Left is too narrow: its rabbet would leave less than 1/4" of wood behind it.');
+    expect(typeof made(mitered(), FRAME, { groove: 1.25 })).toBe('object');
+  });
+  it('opposite sides linked, a mirrored pair: one cut between them, and nothing else changed', () => {
+    const d0 = linkByRole(mitered(), new Map([['L', 'side'], ['R', 'side']]));
+    const d = { ...d0, boards: d0.boards.map((b) => (b.id === 'R' ? { ...b, rotation: 0, mirrored: true } : b)) } as SloydDocument;
+    expect(panelFrameOf(d, FRAME)).toMatchObject({ stiles: ['L', 'R'], mitered: true });
+    for (const [, o] of KINDS) {
+      const p = made(d, FRAME, o);
+      expect(p.doc.shapes).toHaveLength(1);
+      expect([by(p.doc, 'L').cuts.length, by(p.doc, 'R').cuts.length]).toEqual([1, 1]);
+      expect(findings(p.doc)).toEqual([]);
+      clean(p.doc);
+    }
+  });
+  it('opposite sides linked, one turned half round: a groove serves both; a rabbet would be on the front of one, and refuses', () => {
+    const d = linkByRole(mitered(), new Map([['L', 'side'], ['R', 'side']]));
+    expect((d.boards[1] as Board).rotation).toBe(180);
+    expect(findings(made(d, FRAME).doc)).toEqual([]);
+    expect(run(d, FRAME, RABBETS)).toBe('Left and Right are linked, but the frame cuts them differently — unlink them first.');
+  });
+  it('framed twice: the second panel refuses', () => {
+    expect(run(made(mitered(), FRAME).doc, FRAME)).toBe('Panel (1) would run into Panel — move or delete Panel first.');
+  });
+  it('a hole or a chamfer in the groove\'s way still refuses', () => {
+    const d = mitered();
+    const chamfer = { id: 'k', kind: 'chamfer' as const, face: 'width' as const, from: 'max' as const, along: 'thickness' as const, alongFrom: 'max' as const, points: [[0, 0.4], [0.4, 0]] as [[number, number], [number, number]] };
+    const cut = { ...d, boards: d.boards.map((b) => (b.id === 'L' ? { ...b, angleCuts: [...(b as Board).angleCuts, chamfer] } : b)) } as SloydDocument;
+    expect(run(cut, FRAME)).toBe('The groove would run into another feature on Left — move or remove that feature first.');
+  });
+  it('lying flat: the longer pair are the stiles, whichever way they lie; in metric; in an assembly placed twice', () => {
+    const k = 1 / 1.016;
+    const flat = (long: 0 | 2, s = 1): SloydDocument => {
+      const part = (id: string, axis: 0 | 2, far: boolean) => {
+        const length = (axis === long ? 20 : 12) * s;
+        const off = far ? ((axis === long ? 12 : 20) - 1.5) * s : 0;
+        const b = createBoard({ id, name: id, posture: 'flat', rotation: axis === 0 ? 0 : 90, length, width: 1.5 * s, thickness: 0.75 * s, position: axis === 0 ? [0, 0, off] : [off, 0, 0] });
+        return { ...b, angleCuts: ([-1, 1] as const).map((e, i) => ({ id: `m${i}`, ...miterCut({ end: endFacing(b, axis, e), across: 'width', longSide: endFacing(b, axis === 0 ? 2 : 0, far ? 1 : -1), ratio: 1 }, b) })) };
+      };
+      return docOf(part('L', 0, false), part('R', 0, true), part('T', 2, false), part('B', 2, true));
+    };
+    for (const long of [0, 2] as const) {
+      expect(panelFrameOf(flat(long), FRAME)).toMatchObject({ stiles: long === 0 ? ['L', 'R'] : ['T', 'B'], up: long, through: 1 });
+      for (const [, o] of KINDS) { const p = made(flat(long), FRAME, o); clean(p.doc); expect(findings(p.doc)).toEqual([]); }
+    }
+    const metric = { ...flat(0, k), units: { display: 'metric-mm', precision: 1 } as unknown as SloydDocument['units'] };
+    for (const held of ['grooves', 'rabbets'] as const) { const p = made(metric, FRAME, panelFrameDefaults(metric.units, held)); clean(p.doc); expect(findings(p.doc)).toEqual([]); }
+    const twice: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: frameParts(), instances: [], hardware: [] }],
+      instances: [0, 1].map((i) => ({ id: `i${i}`, name: `Frame ${i}`, definition: 'D', position: [30 * i, 0, 0], rotation: i * 90 })) as SloydDocument['instances'] };
+    const p = made(twice, FRAME.map((id) => `i0/${id}`));
+    expect([p.doc.definitions[0]!.boards.length, findings(p.doc)]).toEqual([5, []]);
   });
 });

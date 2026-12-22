@@ -13,8 +13,8 @@ import { DimensionField } from './DimensionField';
 
 /**
  * The Frame and panel section (fu 1223), in the multi-selection panel (the caller wraps it in `EditLock`, inv 47): shown when the selected parts are two
- * stiles, the rails butted between them and any muntins between two rails (fu 1226 (a)), and nothing else. Every refusal is the store's, verbatim. Once framed the parts butt no more, so the
- * section goes and its note stays until the document next changes.
+ * stiles, the rails butted between them and any muntins between two rails (fu 1226 (a)), and nothing else. Every refusal is the store's, verbatim. Once framed, the note
+ * stands in the section's place until the document next changes; butted parts are then no frame any more, and mitered ones (fu 1226 (d)) refuse a second panel.
  */
 export function PanelFrame({ ids }: { ids: string[] }) {
   const doc = useStore((s) => s.doc);
@@ -33,7 +33,8 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const [note, setNote] = useDocBound<string | null>(null);
   // The fields go with the section, and their refusals with them (as Sliding dovetails').
   if (frame === null && Object.keys(bad).length > 0) setBad({});
-  if (frame === null) return note ? <p className="link-note">{note}</p> : null;
+  if (note) return <p className="link-note">{note}</p>; // a mitered frame is still one when made
+  if (frame === null) return null;
   const f: PanelFrameFields = { ...panelFrameDefaults(units, held), ...typed };
   const catalog = catalogOf(doc);
   // As the plan reads it: the first rail's when none is picked, or when the project no longer carries the one that was.
@@ -42,6 +43,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const flag = (k: string) => (r: boolean) => setBad((b) => (b[k] === r ? b : { ...b, [k]: r }));
   // The defaults go with the choice (R2): nothing typed for the one is carried to the other.
   const choose = (h: PanelHeld) => { setHeld(h); setTyped({}); setBad({}); setError(null); };
+  const mitered = frame.mitered === true;
   const raised = f.shape === 'raised'; // never with rabbets: `choose` puts the defaults back
   const length = (label: string, key: 'tenon' | 'stock' | 'bevel') => (
     <AutoField label={label} value={f[key]} show={(v) => formatLength(v, units)} parse={(t) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; }}
@@ -56,14 +58,14 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   return (
     <>
       <h3>{PF_HEADING}</h3>
-      <p className="field-note">{pfCount(frame.rails.length, frame.openings - frame.rows.length, frame.openings)}</p>
+      <p className="field-note">{pfCount(frame.rails.length, frame.openings - frame.rows.length, frame.openings, mitered)}</p>
       <div className="field">
         <label htmlFor={heldId}>{PF_FIELD_HELD}</label>
         <select id={heldId} className="input" value={held} onChange={(e) => choose(e.target.value as PanelHeld)}>
           {(Object.keys(PF_HELD) as PanelHeld[]).map((h) => <option key={h} value={h}>{PF_HELD[h]}</option>)}
         </select>
       </div>
-      {held === 'grooves' && (
+      {held === 'grooves' && !mitered && (
         <div className="field">
           <label htmlFor={jointsId}>{PF_FIELD_JOINTS}</label>
           <select id={jointsId} className="input" value={f.joints} onChange={(e) => { change({ joints: e.target.value as PanelJoints, tenon: null }); setBad(({ tenon: _, ...b }) => b); }}>
@@ -82,7 +84,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
       <div className="field-grid field-grid-2" key={held}>
         <DimensionField label={raised ? PF_FIELD_WIDTH : PF_FIELD_PANEL} value={f.panel} units={units} commitUnchanged onCommit={(panel) => change({ panel })} onErrorChange={flag('panel')} />
         <DimensionField label={held === 'grooves' ? PF_FIELD_GROOVE : PF_FIELD_RABBET} value={f.groove} units={units} commitUnchanged onCommit={(groove) => change({ groove })} onErrorChange={flag('groove')} />
-        {!(held === 'grooves' && f.joints === 'stub') && length(PF_FIELD_TENON, 'tenon')}
+        {!mitered && !(held === 'grooves' && f.joints === 'stub') && length(PF_FIELD_TENON, 'tenon')}
         <DimensionField label={PF_FIELD_ROOM} value={f.room} units={units} commitUnchanged min={0} onCommit={(room) => change({ room })} onErrorChange={flag('room')} />
         {raised && length(PF_FIELD_PANEL, 'stock')}
         {raised && length(PF_FIELD_BEVEL, 'bevel')}
