@@ -139,6 +139,12 @@ describe('how far an easing may go (fu 804)', () => {
     expect(miterKeyFaults(eased(chamfer(limit + 0.02)), KEY)).toEqual(['meets']);
   });
 
+  it('a shallow easing that reaches the bottom only at the outside face is refused', () => {
+    const shallow = (size: number) => eased({ ...chamfer(size), depth: 0.1 });
+    expect(miterKeyFaults(shallow(limit - 0.03), KEY)).toEqual([]);
+    expect(miterKeyFaults(shallow(limit + 0.001), KEY)).toEqual(['meets']);
+  });
+
   it('an easing on the inside corner that takes no wood is no fault', () => {
     expect(miterKeyFaults(eased(ease('roundover', 0.25, 'max')), KEY)).toEqual([]);
   });
