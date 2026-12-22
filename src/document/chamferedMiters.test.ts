@@ -90,6 +90,15 @@ describe('endMiterOf', () => {
     expect(endMiterOf({ ...b, angleCuts: [k, c] }, 'min')).toBe(k);
     expect(slotMiter({ ...b, angleCuts: [k, c] }, 'min')).toBeNull();
   });
+  it('a chamfer may take anything above the bottom of a kerf: each end of the bottom is asked', () => {
+    const KEY: MiterKey = { id: 'k', end: 'min', line: 'width', from: 'min', at: 1, kerf: 0.125, depth: 0.375 };
+    // The bottom runs from 0.530" along the outside face to 0.265" in both ways on the miter.
+    const f = (legFace: number, legAlong: number) =>
+      miterKeyFaults({ ...b, angleCuts: [m, id(chamferCut({ face: 'length', from: 'min', along: 'thickness', alongFrom: 'min', legFace, legAlong }, b), 'c')] }, KEY);
+    expect(f(0.5, 0.5)).toEqual([]);
+    expect(f(0.6, 0.3)).toEqual(['breaks-out']); // its end on the outside face
+    expect(f(0.5, 0.7)).toEqual(['off-face', 'breaks-out']); // its end on the miter
+  });
   it('what the chamfer leaves of a key is exact: the triangle less the corner it takes', () => {
     const KEY: MiterKey = { id: 'k', end: 'min', line: 'width', from: 'min', at: 1, kerf: 0.125, depth: 0.375 };
     const p = { ...b, angleCuts: [m, c], miterKeys: [KEY] };

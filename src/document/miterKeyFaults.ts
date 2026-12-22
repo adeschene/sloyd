@@ -37,10 +37,10 @@ function bottomBoxes(p: KeyPrism): Region[] {
  *   no prism to judge (NaN comparisons would read as clear).
  * - `no-miter`: no usable miter at `end` (`keyEdge`), or `line` is not its edge's dimension (`keyPrism` null). Stops here.
  * - `off-face`: the run `[a0, a0 + kerf]` not inside `[0, b[line]]` (tangent allowed: `at` 0 is legal), or `depth ≥ R` (the
- *   bottom reaches the face's far edge; within `HOLE_EPS` of R counts), or a vertex ON the miter face (P, Q of each triangle) on
+ *   bottom reaches the face's far edge; within `HOLE_EPS` of R counts), or the bottom on the miter face (Q of each triangle) on
  *   any OTHER angle cut's removed side.
  * - `breaks-out` (C11: plain containment, NO zero-skin rule, `floorBreaksBox` never called): any of the six vertices outside the
- *   stock box, or on any angle cut's removed side, the end's own miter INCLUDED, each plane at `HOLE_EPS`. P lies ON two box
+ *   stock box or on the end's own miter's removed side, or the bottom (Q, S) on any other angle cut's, each plane at `HOLE_EPS`. P lies ON two box
  *   faces (the outside face and the length end face) and S ON the outside face by construction: that is the kerf's shape, sawn
  *   from outside, not an exemption; the miter-face vertices lie on the own miter only to rounding, so a strict test there
  *   would fault the planner's own output.

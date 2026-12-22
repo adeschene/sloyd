@@ -1,6 +1,5 @@
 import type { Board, MiterKey } from './types';
 import { keptHalfSpace, type V3 } from './angleCuts';
-import { slotMiter } from './miterSlots';
 import { bodyVolume, clipConvex, partGeometry, type BodyFace } from './bodies';
 import { featureTouchesBox, shapedFeatures } from './featureRegions';
 import { bodyPlanes, type Plane } from './holes';
@@ -25,14 +24,12 @@ const MIN_WOOD = 1e-9;
 const ON = 1e-7;
 
 /** Whether a shaped feature reaches the kerf's prism (its box, closed: a near miss only costs the slower,
- *  equal path), or an angle cut other than the end's miter takes wood off it. False with no usable miter. */
+ *  equal path), or an angle cut takes wood off it (the end's own miter never does: the kerf lies on it). False with no usable miter. */
 function kerfEased(b: Board, k: MiterKey): boolean {
   if (b.curves.length === 0 && b.profiles.length === 0 && b.angleCuts.length < 2) return false;
   const p = keyPrism(b, k);
   if (!p) return false;
-  const own = slotMiter(b, k.end)?.id;
   if (b.angleCuts.some((c) => {
-    if (c.id === own) return false;
     const h = keptHalfSpace(b, c);
     return h !== null && [...p.near, ...p.far].some((v) => dot(h.n, v) + h.d < -ON);
   })) return true;
