@@ -14849,4 +14849,4 @@ open (record-only; ask first). **Status:** (e) BUILT 2026-12-16 on branch `reame
 
 **1189. Running dimension lines: residue (fu 623, 2026-12-22).** (a) They appear only when a band is full; there is no way to ask for them. (b) A band that filled up at a larger scale keeps the room of the rows it first asked for. (c) A height too close above the one before it still takes a line of its own. **Status:** open (record-only).
 
-**1190. Running dimension lines: look and copy review (for the user).** Plans on the dev project `Running dims check (fu 623)`: the circle, the values against their ticks, and the note `Front: dimensions sharing one line are each measured from its circle`. **Status:** open (user; not blocking).
+**1190. Running dimension lines: look and copy review (for the user).** Plans on the dev project `Running dims check (fu 623)`: the circle, the values against their ticks, and the note `Front: dimensions sharing one line are each measured from its circle`. The question to judge: could a value between two ticks be read as the gap between them, as on the spacing chain at the left? **Status:** open (user; not blocking).
