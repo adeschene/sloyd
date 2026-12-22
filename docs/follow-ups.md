@@ -11666,7 +11666,7 @@ Note (fu 970, 2026-12-08): both refusals named above are lifted (fu 905 round 1,
 **860. A "my joiner" shop setting so Auto may use FF or H9 (face-frame biscuits spec §8, C3).** Auto walks #20, #10, #0 only, because
 FF and H9 need a different joiner or blade (Porter-Cable's 2" FF blade, Lamello's 78 mm H9 cutter) and Auto cannot know the shop owns one. A setting that says so
 would let Auto pick them.
-**Status:** open (feature-sized; ask first).
+**Status:** open (feature-sized; ask first). **Status:** BUILT 2026-12-22 on `joiner-sizes-860` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-joiner-sizes-design.md`, every call Claude's): two ticks beside Size on Auto, kept by the browser. Browser check `docs/browser-verification-joiner-sizes.md`. Residue 1197; copy review 1198.
 
 **861. Face-frame biscuits: the copy review (fu 848 round).** Owed wording questions, none a defect:
 - The Auto too-narrow tail ` — pick FF or H9 in Size` (spec §5.3, FF-R4): it also shows on carcase joints, and where FF and H9 would be too
@@ -14872,3 +14872,9 @@ there is. (b) The reach (twice the piece's largest size) is fixed. (c) A feature
 
 **1196. The cutting line's letters were black on the dark Plans sheet (found 2026-12-22, fu 624's browser check).** `.plans-cut-mark text` had no fill, so each A by the
 arrows was all but invisible on screen; print was right. **Status:** FIXED 2026-12-22, DEPLOYED in `54a9bdaa`: the text colour, with a value's halo.
+
+**1197. Auto and the shop's small biscuits: residue (fu 860, 2026-12-22).** (a) The standard sizes cannot be unticked, for a shop with only a small joiner. (b) Another
+tab's ticks show after a reload. (c) A tick undone while browser storage is failing comes back when the section is next opened. **Status:** open (record-only).
+
+**1198. Auto and the shop's small biscuits: copy review (for the user).** `Auto may also use` with ticks `H9` and `FF`, under Size in Biscuit the joints and Biscuit the
+miters (dev project `Small biscuits check (fu 860)`), and `Biscuited 1 joint with FF biscuits.` **Status:** open (user; not blocking).

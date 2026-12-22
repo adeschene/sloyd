@@ -7,6 +7,7 @@ import { checked, endWord } from './checkedText';
 import type { ButtKind } from './biscuits';
 import { ceilToTick, floorToTick, formatLength, type Units } from '../units/length';
 import { cap } from './textCase';
+import { SMALL_BISCUIT_SIZES } from './biscuitModel';
 
 /**
  * The words for biscuits (biscuits spec §3.3, §8.3, §9): THE one home (invariant 19) of every biscuit sentence. Copy draft, copy
@@ -364,7 +365,7 @@ export const buttLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same biscuit slots — select every one's joints or unlink first.`;
 
 /** The action's note (spec §8.3): `Biscuited N joints.`, with the sizes when more than one was used (`Biscuited 6 joints with #20 and
- *  #10 biscuits.`), and the doubled joints (doubled biscuits spec §8: `Biscuited 6 joints in 2 rows.` when every one has two rows,
+ *  #10 biscuits.`) or the one is a face-frame size, which needs a cutter of its own (`Biscuited 1 joint with FF biscuits.`, fu 860), and the doubled joints (doubled biscuits spec §8: `Biscuited 6 joints in 2 rows.` when every one has two rows,
  *  `Biscuited 6 joints, 2 in 2 rows.` when some do), or `Nothing biscuited.` when every joint was skipped; then the skips (copy review fu 847 B), grouped by IDENTICAL
  *  reason in the order of each reason's first skip: a reason given twice or more is ONE sentence, capitalised, its joints listed
  *  (`Already biscuited (remove the slots there first): Left – Bottom, Right – Bottom and Divider – Bottom.`), a reason given once
@@ -372,7 +373,7 @@ export const buttLinkSplit = (names: readonly string[]) =>
 export function buttBiscuitedNote(joints: number, sizes: readonly BiscuitSize[], skipped: readonly { a: string; b: string; reason: string }[], doubled = 0): string {
   const rows = doubled > 0 && doubled === joints ? ' in 2 rows' : doubled > 0 && doubled < joints ? `, ${doubled} in 2 rows` : '';
   const head = joints === 0 ? 'Nothing biscuited.'
-    : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 ? ` with ${sizes.map((z) => biscuitSizeLabel(z)).join(' and ')} biscuits` : ''}${rows}.`;
+    : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 || sizes.some((z) => SMALL_BISCUIT_SIZES.includes(z)) ? ` with ${listed(sizes.map((z) => biscuitSizeLabel(z)))} biscuits` : ''}${rows}.`;
   const groups = new Map<string, { a: string; b: string }[]>();
   for (const s of skipped) groups.set(s.reason, [...(groups.get(s.reason) ?? []), s]);
   const lines = [...groups].map(([reason, js]) => (js.length === 1 ? buttSkipped(js[0]!.a, js[0]!.b, reason)

@@ -1003,7 +1003,7 @@ src/
 │   │                     put back, re-planned until nothing more skips; BISCUIT_AGAIN_KEPT on each kept joint's reason); parts are full boards relative
 │   │                     to the ORIGINAL (asserted), so applyBiscuits / applyButtBiscuits write removal and plan in one document); biscuits.again.test.ts
 │   ├── biscuitFixtures.ts TEST-ONLY (never import it from a module): `biscuitFrame(size)`, the four-corner frame with a centred fault-free biscuit slot per end (hardware.biscuits.test.ts, MaterialsDialog.test.tsx).
-│   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (every valid size, largest first: `20 10 0 H9 FF`; schema 44) and AUTO_BISCUIT_SIZES (`20 10 0`: Auto's walk, never FF or H9),
+│   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (every valid size, largest first: `20 10 0 H9 FF`; schema 44) SMALL_BISCUIT_SIZES (`H9 FF`) and autoBiscuitSizes(small) (Auto's walk: `20 10 0`, then the small sizes ticked as the shop's, fu 860),
 │   │                     BLADE_RADIUS (50 mm, inches; the arc-step constant only), biscuitSpec(size) (L, W, T, depth, the row's own blade radius `r` and kerf, and `long` = that blade's chord at that depth; inches; the three standard rows bit for bit as before), isBiscuitSlot (THE predicate:
 │   │                     `biscuit` present), biscuitArcRadius (derived, never stored); biscuitModel.test.ts
 │   ├── biscuitRows.ts    The two-row numbers of doubled biscuits (fu 833, 851; invs 68, 70), numbers only, imports only the document type: RowsField
@@ -1848,6 +1848,7 @@ src/
 │                     get/setBandLibrary (fu 399, `sloyd.bandTypes.v1`, layout 1, the same rule; entries pass `validateBandLibrary` (`document/`: `validateBandTypes`' field rules through one `bandFields`, but the built-in `band-iron-on` is dropped, a solid's wood must be a built-in solid or an `m-s-` id or the ENTRY drops, never pine, and an unknown kind drops rather than refuses); `watchSettings` reports it as `'bands'`);
 │                     unusable or newer value reads empty with `readFailed`, and the dialog never saves over it);
 │                     get/setJointHardware (fu 1032, `sloyd.jointHardware.v1`, layout 1: the browser's remembered price, pack size and (biscuit, cam) weight per joint-hardware marker; the same read-never-writes rule; entries pass `validateJointHardware`, imported from `document/`); `watchSettings(onChange)` (fu 1033: another tab's write to the materials, hardware, shop or joint-hardware store, as a `SettingsStore`; returns the unsubscribe) beside `watchProject`;
+│                     get/setSmallBiscuits (fu 860, `sloyd.joiner.v1`, layout 1: the face-frame biscuit sizes the shop can cut; an unusable value reads none);
 │                     get/setLabelStock (fu 529, `sloyd.labels.v1`, layout 1: the Labels sheet's chosen stock id, per browser;
 │                     neither throws, an unusable value reads null, only the user's choice writes);
 │                     exportProject/exportImage share ONE anchor download helper
@@ -2145,10 +2146,12 @@ src/
                      BiscuitJoints.tsx (butt biscuits §8, inv 70): BiscuitJoints (in the multi-selection panel after BiscuitMiters, inside the
                      same EditLock; renders nothing when buttJoints finds no offered joint; a whole-action refusal shows its sentence with the
                      button disabled): the count from the offered joints' kinds (buttJointsCount: `N joints`, `N joints: B butt, E edge` when mixed), Size (Auto, FF, H9, #0, #10, #20) and Count (blank for Auto, 1 to 24); the store's
-                     `biscuitButts` note (buttBiscuitedNote: `Biscuited N joints`, the sizes when Auto used more than one, then each skipped
+                     `biscuitButts` note (buttBiscuitedNote: `Biscuited N joints`, the sizes when Auto used more than one or the one is H9 or FF, then each skipped
                      joint named, a reason given twice or more as one sentence listing its joints); FaceSlotsPart (Properties' `Biscuit slots` list after the Miter slots list: one read-only row per face slot,
                      faceBiscuitNote over faceSlotPlace (BB-R20), with Remove: the store's `removeBiscuitSlot`, one undo entry);
                      BiscuitJoints.test.tsx, Properties.biscuitSlots.test.tsx
+                     SmallBiscuits.tsx (fu 860): `Auto may also use ☐ H9 ☐ FF` under both biscuit sections while Size is Auto; `useSmallBiscuits` their one state, read from
+                     and kept by the storage singleton, never the document.
                      LooseTenonPicks.tsx (fu 674): the Tenon / Tenon material / Mortise ends selects, shared by LooseTenons and the Apron section's Loose tenon joint.
                      LooseTenons.tsx (loose tenons §7.4, inv 71): LooseTenons (in the multi-selection panel after BiscuitJoints, two or more parts,
                      inside the same EditLock; renders nothing when buttJoints offers no joint, but keeps showing a pending note or refusal (LT-R10,
