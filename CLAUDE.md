@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `dc45772a` (master: merge of `panel-groove-759`: fu 759, a mortise in a panel groove, a haunch filling the groove), bundle `index-BNNRA6Ht.js`, CSS `index-BMxAUWUt.css`, SCHEMA 91** (2026-12-22; `docs/rounds.md`).
-- **Rollback:** to `473de1f7`, `index-Dj1ESBRz.js`, is free (schema 91 both). Builds before `b61fb998` REFUSE every project saved at 91 (nearest `4a489c80`, schema 90): export first. Older boundaries: `docs/rounds.md`.
-- **NEXT:** the autonomous backlog run (the user, 2026-12-21; merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1225). Every closure, with its residue and review numbers: `docs/rounds.md`.
+- **Production: `9d888914` (master: merge of `frame-panel-1223`: fu 1223, frame and panel in one action), bundle `index-1LKfTMDf.js`, CSS `index-BMxAUWUt.css`, SCHEMA 91** (2026-12-22; `docs/rounds.md`).
+- **Rollback:** to `dc45772a`, `index-BNNRA6Ht.js`, is free (schema 91 both). Builds before `b61fb998` REFUSE every project saved at 91 (nearest `4a489c80`, schema 90): export first. Older boundaries: `docs/rounds.md`.
+- **NEXT:** the autonomous backlog run (the user, 2026-12-21; merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1227). Every closure, with its residue and review numbers: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -198,7 +198,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame`**; the carry lands before `migrateDocument`.
    - **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest and that axis is still a smallest among the axes the original tied with it (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
 57. **A lean is placement; `lean.ts` is its ONE home**; `position` stays the PRE-lean min corner; a Turn keeps the WORLD lean (`turnedLean`; a linked one refused, fu 1120 (c)); a level part's `swing` (angle in plan, fu 475) is the same map about the box's centre; `leans` = off the world axes (`tilts` or `swings`).
-58. **A round tenon is a stored end feature; `roundTenons.ts` its ONE home**; tenon-free parts have NO `tenons` key. A SLOPED shoulder (fu 478) is bodies, read only through `shoulderStationAt`, `innerShoulderAt`, `shoulderSides`. A TAPERED one (fu 449) is bodies, seated only at its angle within 1/64" at the mouth; a WEDGED one (fu 1099 (b)) is bodies too (`bodyTenons`), its kerf `roundKerf`; a wedge's turn is `wedgeAngle`, folded by `foldKerf`, its direction read only through `kerfTheta`. A PIN (fu 1099 (d)) is each half's own bore (`roundPinFaults`, `socketPinFaults`), recognised by `roundPin` (between bore lines), written by `setRoundPin` (the leg follow re-pins through it, `followPins`, fu 1113; a re-bore too, `followSocketPins`, fu 1118, and a seat edit, fu 1119, or its turn or move, fu 1117, or its mirror, an assembly's turn or mirror, Align and spacing, fu 1120 (b); a stale-turned seat's re-bore, `staleLegPins`, fu 1120 (a); a leg's own Turn, move or mirror, fu 1120 (c), or an assembly's, `lineSides`; a linked leg's move (typed, the Move tool, Align, spacing, Stretch) that would re-fit its ends unlike its copies refused, `movesRefusal`, fu 1125, fu 1126; no re-pin moves a pin that read pinned, `keepsPinned`, a partner's stored depth kept, `keptDepths`, fu 1127); a STAKED pin (fu 1106) stops in the socket (`pinDepth`) and crosses the tenon obliquely (`pinTurn`/`pinTilt`, read only by `tenonPinDir`).
+58. **A round tenon is a stored end feature; `roundTenons.ts` its ONE home**; tenon-free parts have NO `tenons` key. A SLOPED shoulder (fu 478) is bodies, read only through `shoulderStationAt`, `innerShoulderAt`, `shoulderSides`. A TAPERED one (fu 449) is bodies, seated only at its angle within 1/64" at the mouth; a WEDGED one (fu 1099 (b)) is bodies too (`bodyTenons`), its kerf `roundKerf`; a wedge's turn is `wedgeAngle`, folded by `foldKerf`, its direction read only through `kerfTheta`. A PIN (fu 1099 (d)) is each half's own bore (`roundPinFaults`, `socketPinFaults`), recognised by `roundPin` (between bore lines), written by `setRoundPin`; every follow that re-pins or refuses a move (`followPins`, `followSocketPins`, `staleLegPins`, `lineSides`, `movesRefusal`, `keepsPinned`, `keptDepths`; fu 1113–1127) is in `docs/invariants-condensed.md`; a STAKED pin (fu 1106) stops in the socket (`pinDepth`) and crosses the tenon obliquely (`pinTurn`/`pinTilt`, read only by `tenonPinDir`).
    - **PROHIBITION: never judge a pin fault inside `tenonFaults`, `holeFaults` or `seatedIn`.**
 59. **A square-set lean is `m = T`** (`leanMap`); compound end miters via `hasCompoundCut`, typed through `compoundCut` (fu 470).
 60. **A stretcher is an ordinary part; `stretchers.ts` is the ONE planner**; only a typed tenon depth is stored; a middle (H) rung between two stretchers is the same planner (`lineBetween`, fu 476), and a diagonal (`diagonalLine`, Add stretcher's alone; `rungLine` still refuses, fu 475); shoulders cut to the legs are its `fitted` option, known by their slopes (fu 478); round stock (fu 477) is four roundovers, `roundStock.ts` its ONE home.
@@ -237,7 +237,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 23750 tests (3 todo) across 920 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 23788 tests (3 todo) across 922 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -245,7 +245,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1225; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1227; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
