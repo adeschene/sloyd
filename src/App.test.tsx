@@ -1702,6 +1702,18 @@ describe('App select all, and Delete on the whole selection', () => {
       await user.keyboard('{Escape}');
     });
 
+    it('nothing while Save images is going through the views', async () => {
+      const { user, went } = await mountWithViews();
+      let done = (_: boolean) => {};
+      (viewportProps.current!.handleRef as { current: unknown }).current = { goToCamera: () => { went.push(-1); }, getCamera: () => cam(9), setCamera: () => {},
+        capture: () => Promise.resolve(null), settled: () => new Promise<boolean>((r) => { done = r; }) };
+      const save = screen.queryByRole('button', { name: 'Save images' }) ?? (await user.click(screen.getByRole('button', { name: /^Views/ })), screen.getByRole('button', { name: 'Save images' }));
+      await user.click(save);
+      press(1);
+      expect(went).toEqual([]);
+      await act(async () => { done(false); await Promise.resolve(); done(true); await Promise.resolve(); });
+    });
+
     it('a layout whose digits are shifted keeps typing a length while the tape wants one', async () => {
       const { went, ids } = await mountWithViews();
       act(() => {

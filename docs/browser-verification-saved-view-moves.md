@@ -1,7 +1,7 @@
 # Browser verification — saved view moves and keys (fu 542)
 
 2026-12-22, branch `saved-view-moves-542`, dev server `localhost:5199` in the user's Chrome (Claude driving through claude-in-chrome).
-Dev project `View moves check (fu 542)` (new, left in place): one board, three views (Front and Iso in perspective, Top in orthographic).
+Dev project `View moves check (fu 542)` (new, left in place): one board, four views (Front and Iso in perspective, Top and Side in orthographic).
 The camera was read from the live scene each frame.
 
 | # | Step | Expected | Result |
@@ -12,6 +12,10 @@ The camera was read from the live scene each frame.
 | 4 | Save view 100 ms into a move | the new view equals the one gone to | PASS |
 | 5 | Front 100 ms into a move | Front at once, and it holds | PASS |
 | 6 | Shift+3, orthographic | jumps, right projection and size | PASS |
-| 7 | Console | nothing from the app (one error came from the check's own made-up pointer) | PASS |
+| 7 | Side view zoomed in and saved (orthographic), reached by a jump and by a move | in-between zooms (41 to 56); the end pose the same to the last bit | PASS |
+| 8 | The wheel 100 ms into a move | it stops there | PASS |
+| 9 | Reduced motion (`matchMedia` stubbed) | there within two frames | PASS |
+| 10 | Plans, `Saved views` | four right pictures, Shift+1 ignored meanwhile, the camera back where it was | PASS |
+| 11 | Console | nothing from the app (one error came from the check's own made-up pointer) | PASS |
 
-Not run: `prefers-reduced-motion`. By the user's eye: look and copy review 1188.
+By the user's eye: look and copy review 1188.
