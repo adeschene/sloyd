@@ -8,4 +8,6 @@
 4. Exploded 30% along the joints: the stiles and rails out in the door's plane, tenons on every end; the upright, cross-pieces and panels stay together (fu 1245 (c)). PASS
 5. No console errors. PASS
 
+Checked at `776e5906`. The fix after it (a linked part's tenon must be the one planned; when "further apart" is said) changes nothing on this door and is checked by tests only.
+
 By tests only: seven layouts (staggered, one side, between two uprights, an upright on a cross-piece, beside a middle rail, a pinwheel) each mortised, stubbed, raised and rabbeted; sideways, flat, metric; linked; an assembly placed twice; what is no frame; the refusals.

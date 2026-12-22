@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 1230 (b) (cross-pieces in Frame and panel; the autonomous backlog run):** DEPLOYED 2026-12-22 in `ac3b5cc6` (`index-Bpkq4fyG.js`), no schema change; browser check `docs/browser-verification-cross-pieces.md`; copy and look review fu 1246.
 - **fu 1226 (d) (mitered frames in Frame and panel; the autonomous backlog run):** DEPLOYED 2026-12-22 in `4c2b3ba9` (`index-CSAv5gFC.js`), no schema change; browser check `docs/browser-verification-mitered-frames.md`; copy and look review fu 1244.
 - **fu 1240 (raised panels in Frame and panel; the autonomous backlog run):** DEPLOYED 2026-12-22 in `0b93aad1` (`index-7JqJLIms.js`), no schema change; browser check `docs/browser-verification-raised-panels.md`; copy and look review fu 1242.
 - **fu 1226 (b) (stub tenons in Frame and panel, with fu 1224 (f); the autonomous backlog run):** DEPLOYED 2026-12-22 in `321cb417` (`index-CqH1oruR.js`), no schema change; browser check `docs/browser-verification-stub-frames.md`; copy and look review fu 1239.
@@ -15052,7 +15053,7 @@ opens (no crush allowance). Dev project `Flared mortises (750)`. **Status:** owe
 
 **1230. Muntin residues (fu 1226 (a), 2026-12-22).** (a) Muntins that cross, halved together (a glazed grid; with fu 1226 (c)). (b) A muntin right through a rail, and a rail butted to a muntin (a short cross-piece between a muntin and a stile). (c) A typed length for the muntins' own
 tenons (always Auto today). **Status:** open ((b) first by shop worth).
-**Status:** (b) BUILT 2026-12-22 on branch `cross-pieces-1230` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-cross-pieces-design.md`, every decision Claude's call); no schema change; browser check `docs/browser-verification-cross-pieces.md`; residues fu 1245, review fu 1246. (a) and (c) open.
+**Status:** (b) CLOSED, DEPLOYED 2026-12-22 in `ac3b5cc6` (branch `cross-pieces-1230`; the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-cross-pieces-design.md`, every decision Claude's call); no schema change; browser check `docs/browser-verification-cross-pieces.md`; residues fu 1245, review fu 1246. (a) and (c) open.
 
 **1231. Muntins: copy and look review (for the user) (fu 1226 (a), 2026-12-22).** The word `muntin` for the centre upright (some say mullion or centre stile); `2 stiles, 3 rails, 2 muntins, 4 openings`; `Framed 4 panels: 6 tenons 1-1/2" long and 4 in the muntins 1-5/16" long, grooves 3/8" deep.`;
 `Rail is too narrow for the muntins' tenons — try shallower grooves, or a wider rail.`; 1/4" of wood kept between two muntins' mortises in one rail; the refusal says `muntins'` for a single one too. Dev project `Four-panel door (1226)`. **Status:** owed to the user.
