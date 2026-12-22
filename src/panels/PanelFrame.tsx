@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { panelFrameDefaults, panelFrameOf, type PanelFrameFields } from '../document/panelFrames';
-import { PF_BUTTON, PF_FIELD_GROOVE, PF_FIELD_PANEL, PF_FIELD_ROOM, PF_FIELD_TENON, PF_HEADING, PF_PARSE_LENGTH, pfCount, pfMade } from '../document/panelFrameText';
+import { PF_FIELD_GROOVE, PF_FIELD_PANEL, PF_FIELD_ROOM, PF_FIELD_TENON, PF_HEADING, PF_PARSE_LENGTH, pfButton, pfCount, pfMade } from '../document/panelFrameText';
 import { formatLength, parseLength } from '../units/length';
 import { useDocBound } from './docBound';
 import { AutoField } from './SplineMiters';
@@ -42,7 +42,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
           error={PF_PARSE_LENGTH} onCommit={(tenon) => change({ tenon })} onErrorChange={flag('tenon')} />
         <DimensionField label={PF_FIELD_ROOM} value={f.room} units={units} commitUnchanged min={0} onCommit={(room) => change({ room })} onErrorChange={flag('room')} />
       </div>
-      <button className="add-cut" disabled={Object.values(bad).some(Boolean)} onClick={make}>{PF_BUTTON}</button>
+      <button className="add-cut" disabled={Object.values(bad).some(Boolean)} onClick={make}>{pfButton(frame.rails.length - 1)}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
   );

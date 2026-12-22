@@ -46,6 +46,13 @@ describe('Frame and panel', () => {
     expect(worldParts(s().doc).find((b) => b.name === 'Panel')).toMatchObject({ length: 19.5, width: 12.5 });
     expect(worldParts(s().doc).find((b) => b.id === 't')!.length).toBe(14);
   });
+  it('three rails: two panels, said so', () => {
+    useStore.setState({ doc: { ...createDocument('Door'), boards: [...parts(), createBoard({ id: 'm', name: 'Middle rail', ...S, length: 12, posture: 'on-edge', position: [2.5, 11, 0] })] } });
+    render(<PanelFrame ids={[...IDS, 'm']} />);
+    expect(screen.getByText('2 stiles, 3 rails, 2 openings')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Frame the panels' }));
+    expect(screen.getByText('Framed 2 panels: 6 tenons 1-1/2" long, grooves 3/8" deep.')).toBeTruthy();
+  });
   it('nothing for three of them, and nothing done while exploded', () => {
     const { container } = render(<PanelFrame ids={IDS.slice(1)} />);
     expect(container.innerHTML).toBe('');

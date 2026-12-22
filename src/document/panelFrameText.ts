@@ -2,7 +2,7 @@ import { formatLength, type Units } from '../units/length';
 
 /** Frame and panel's words (fu 1223, frame and panel spec): the section, its note and its refusals. */
 export const PF_HEADING = 'Frame and panel';
-export const PF_BUTTON = 'Frame the panel';
+export const pfButton = (panels: number) => (panels === 1 ? 'Frame the panel' : 'Frame the panels');
 export const PF_FIELD_PANEL = 'Panel thickness';
 export const PF_FIELD_GROOVE = 'Groove depth';
 export const PF_FIELD_TENON = 'Tenon length';

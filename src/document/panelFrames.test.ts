@@ -128,6 +128,11 @@ describe('the frame made', () => {
     const panel = worldParts(p.doc).find((b) => b.name === 'Panel')!;
     expect([panel.length * 25.4, panel.width * 25.4, panel.thickness * 25.4].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([491, 317, 6]);
   });
+  it('parts overlapping elsewhere already are no reason to refuse', () => {
+    const d = docOf(...door().boards as Board[], createBoard({ id: 'x', name: 'X', position: [40, 0, 0] }), createBoard({ id: 'y', name: 'Y', position: [41, 0, 0] }));
+    expect(findings(d).some((v) => v.kind === 'overlap')).toBe(true);
+    expect(made(d, DOOR).tenons).toBe(4);
+  });
   it('a groove already there is kept, not cut twice; a different one refuses', () => {
     const g: Cut = { id: 'mine', face: 'width', from: 'max', across: 'length', offset: 0.25, width: 0.25, depth: 0.375, stopMin: 0, stopMax: 0 };
     const d = docOf(stile('l', 0, { cuts: [g] }), stile('r', 14.5), rail('t', 21.5), rail('b', 0));
