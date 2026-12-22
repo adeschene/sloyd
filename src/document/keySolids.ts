@@ -1,6 +1,7 @@
 import type { Board, MiterKey } from './types';
 import { keptHalfSpace, type V3 } from './angleCuts';
-import { bodyVolume, clipConvex, partGeometry, type BodyFace } from './bodies';
+import { partGeometry } from './bodies';
+import { insideBodies, insidePieces, type Inside } from './insideBodies';
 import { featureTouchesBox, shapedFeatures } from './featureRegions';
 import { bodyPlanes, type Plane } from './holes';
 import { at, clipSegment, convexPiece, dot, type ConvexPiece } from './hulls';
@@ -8,7 +9,6 @@ import { sub } from './vec';
 import { boxOf } from './miterSlotFaults';
 import { keyEdge, keyPlanes, keyPrism, keyVolume, miterKeyLineSet, miterKeyValues, type KeyLine } from './miterKeys';
 import { unionOutline } from './outline';
-import { twinFaces } from './seams';
 import { DIMENSION_ORDER } from './geometry';
 
 /*
@@ -18,8 +18,6 @@ import { DIMENSION_ORDER } from './geometry';
  * wood and the key's are the same solid: the prism inside the bodies. A kerf nothing eases takes the old path, byte for byte.
  */
 
-/** Cubic inches under which a clipped body is no wood (a face of it on the kerf's wall). */
-const MIN_WOOD = 1e-9;
 /** Inches: a point this near a plane is on it (`clipConvex` leaves 1e-12s; a facet is never this fine). */
 const ON = 1e-7;
 
@@ -39,32 +37,11 @@ function kerfEased(b: Board, k: MiterKey): boolean {
   return features.some((f) => featureTouchesBox(view, f, box));
 }
 
-/** The prism inside each of the part's bodies, as convex face lists. Memoised on the part's shared geometry (`partGeometry`, one object
- *  per distinct shape wherever it stands) and the kerf's numbers, so a drag frame clips nothing (viewport/keysPerf.test.ts). */
-function keptBodies(b: Board, k: MiterKey): readonly (readonly BodyFace[])[] {
-  const geometry = partGeometry(b);
-  let per = KEPT.get(geometry);
-  if (!per) { per = new Map(); KEPT.set(geometry, per); }
-  const key = miterKeyValues(k);
-  const hit = per.get(key);
-  if (hit) return hit;
-  const planes = keyPlanes(b, k, 0) ?? [];
-  const out = planes.length === 0 ? [] : geometry.bodies.flatMap((body) => {
-    let faces: BodyFace[] = body.faces;
-    for (const h of planes) {
-      faces = clipConvex(faces, h);
-      if (faces.length < 4) return [];
-    }
-    return bodyVolume({ box: null, faces }) > MIN_WOOD ? [faces] : [];
-  });
-  per.set(key, out);
-  return out;
-}
-const KEPT = new WeakMap<object, Map<string, readonly (readonly BodyFace[])[]>>();
-const PIECES = new WeakMap<readonly (readonly BodyFace[])[], ConvexPiece[]>();
+/** The prism inside each of the part's bodies (`insideBodies`). */
+const keptBodies = (b: Board, k: MiterKey): Inside => insideBodies(partGeometry(b), `key:${miterKeyValues(k)}`, () => keyPlanes(b, k, 0));
 
 /** The stretches of the segment `a`–`z` (an edge of the prism) lying in the kept bodies, merged where they touch. */
-function keptRuns(bodies: readonly (readonly BodyFace[])[], a: V3, z: V3): [V3, V3][] {
+function keptRuns(bodies: Inside, a: V3, z: V3): [V3, V3][] {
   const d = sub(z, a), len2 = dot(d, d);
   const t = (p: V3) => dot(sub(p, a), d) / len2;
   const runs: [number, number][] = [];
@@ -87,18 +64,7 @@ export function kerfPieces(b: Board, k: MiterKey): ConvexPiece[] {
   const planes = keyPlanes(b, k, 0);
   if (!planes) return [];
   if (!kerfEased(b, k)) { const p = convexPiece(planes); return p ? [p] : []; }
-  const kept = keptBodies(b, k);
-  const hit = PIECES.get(kept);
-  if (hit) return hit;
-  const twins = twinFaces(kept.map((faces) => ({ box: null, faces: [...faces] })));
-  const out = kept.map((faces) => {
-    const verts: V3[] = [];
-    for (const f of faces) for (const v of f.verts) if (!verts.some((q) => Math.hypot(q[0] - v[0], q[1] - v[1], q[2] - v[2]) <= 1e-9)) verts.push(v);
-    const seams = bodyPlanes(faces.filter((f) => twins.has(f)));
-    return { planes: bodyPlanes(faces), verts, volume: bodyVolume({ box: null, faces: [...faces] }), ...(seams.length > 0 ? { seams } : {}) };
-  });
-  PIECES.set(kept, out);
-  return out;
+  return insidePieces(keptBodies(b, k));
 }
 
 /** A kerf's volume: `keyVolume`, or in eased wood its pieces'. */

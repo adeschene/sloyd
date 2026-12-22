@@ -12,7 +12,8 @@ import { isBiscuitSlot } from './biscuitModel';
 import { splineAlreadyBiscuited } from './biscuitText';
 import { splineKeysInTheWay } from './keyText';
 import { kerfInWay, kerfStop, leastBeside } from './keySlots';
-import { miterSlotFaults, throughSlotPieces } from './miterSlotFaults';
+import { miterSlotFaults } from './miterSlotFaults';
+import { slotPieces } from './slotSolids';
 import type { MiterSlotFault } from './miterSlots';
 import type { ConvexPiece } from './hulls';
 import { hasEnteringBore, stockChecks } from './holeFaults';
@@ -28,7 +29,7 @@ import { catalogOf } from './materials';
 import {
   SPLINE_COUNT, SPLINE_MATERIAL_UNKNOWN, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE, splineAlready, splineAlreadyDowelled, splineCompound, splineDifferentWays, splineFault,
   splineCutInTheWay, splineLeaning, splineLinkedDisagree, splineLinkSplit, splineMeetsAt, splineOffset, splineOutsideDefinition,
-  splineRatios, splineThroughLengths, splineThroughMeets, splineTooShort, splineTwoParts, type ThroughMeetsKind,
+  splineRatios, splineThroughLengths, splineThroughMeets, splineThroughShaped, splineTooShort, splineTwoParts, type ThroughMeetsKind,
   splineAcrossFrame, splineAcrossOut, splineAcrossWall,
 } from './splineText';
 import { add, dot, scale, sub } from './vec';
@@ -273,7 +274,7 @@ function throughSpan(a: Board, sa: MiterSlot, b: Board, sb: MiterSlot): number {
 
 /**
  * The spline drawn as wood (through splines spec §5.2; the viewport's, Task 10): for every joint pair of two THROUGH slots, its
- * two halves, each that part's slot's wood (`throughSlotPieces`: the prism, minus any rectangular cut it runs through), board-
+ * two halves, each that part's slot's wood (`slotPieces`: the prism, minus what a rectangular cut or a shaped edge takes), board-
  * local to THAT part, keyed by the flat board id (the world occurrence), in the spline's material (`splineOf`). A stopped pair,
  * a faulted slot and an unpaired slot draw nothing (no key). The pieces' union is the slot's wood; never read their count.
  * `joints`: `flat`'s spline joints when the caller has them (`insertCaps.ts`).
@@ -286,8 +287,8 @@ export function throughSplineHalves(flat: FlatDocument, joints: readonly SplineJ
       const { a, sa, b, sb } = pairSlots(flat, j, k);
       if (!isThroughSlot(sa)) continue;
       const material = sa.material ?? a.material;
-      push(a.id, { pieces: throughSlotPieces(a, sa), material });
-      push(b.id, { pieces: throughSlotPieces(b, sb), material });
+      push(a.id, { pieces: slotPieces(a, sa), material });
+      push(b.id, { pieces: slotPieces(b, sb), material });
     }
   }
   return out;
@@ -297,7 +298,7 @@ export function throughSplineHalves(flat: FlatDocument, joints: readonly SplineJ
  * The wood each spline fills in its parts, for weight (through splines spec §6a, C13; Task 8 weighs it): keyed by the flat
  * board id, ONLY for pairs whose `sa` stores a `material` (none stored: no entry, so the weight is chunk 1's C7, byte for byte),
  * one entry per joined slot, in that material. The volume is the slot's own, never the blank: a STOPPED slot's
- * `long · short · depth` (fault-free, so wholly in wood); a THROUGH slot's summed `throughSlotPieces` volumes.
+ * `long · short · depth` (fault-free, so wholly in wood); a THROUGH slot's summed `slotPieces` volumes.
  * fu 794: then each EMPTY slot — a fault-free spline slot in no spline pair — as `material: null`, its wood gone and nothing
  * filling it. A FAULTED slot adds nothing (its prism may leave the wood: kept at the part's weight, as before).
  * fu 835: every FAULT-FREE biscuit slot, a miter slot's (`biscuit`) or a FACE slot (`biscuitSlots`), paired or not, is `material:
@@ -307,7 +308,7 @@ export function throughSplineHalves(flat: FlatDocument, joints: readonly SplineJ
 export function splineFills(flat: FlatDocument): Map<string, { volume: number; material: string | null }[]> {
   const out = new Map<string, { volume: number; material: string | null }[]>();
   const fill = (part: Board, s: MiterSlot) =>
-    (isThroughSlot(s) ? throughSlotPieces(part, s).reduce((t, p) => t + p.volume, 0) : stoppedRun(s).long * s.short * s.depth);
+    (isThroughSlot(s) ? slotPieces(part, s).reduce((t, p) => t + p.volume, 0) : stoppedRun(s).long * s.short * s.depth);
   const push = (id: string, v: { volume: number; material: string | null }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
   const joined = new Set<string>();
   for (const j of splineJoints(flat)) {
@@ -753,6 +754,9 @@ function throughMeetsKind(b: Board, x: MiterSlot, bandTypes: SloydDocument['band
   return clear.length === 1 ? clear[0]! : null;
 }
 
+/** `b` with no angle cut on it but `x`'s own miter (the same diagnosis for an angle cut, fu 790). */
+const ownMiterOnly = (b: Board, x: MiterSlot): Board => ({ ...b, angleCuts: b.angleCuts.filter((c) => c.id === endMiterOf(b, x.end)?.id) });
+
 /** A world part's slots in its storage target's own form, canonical order: the flag flips of `sideAt`'s mirror (inv 44). A
  *  flip is its own inverse, so the same call RAISES a stored form back into the world part's flags. */
 export const storedForm = (doc: SloydDocument, b: Board, ss: MiterSlot[]): MiterSlot[] =>
@@ -912,9 +916,14 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
 
   // Steps 5–8, shared with Biscuit the miters (`confirmSlots`, `finishSlotPlan`).
   const confirmed = confirmSlots(doc, flat, planned, kind, ({ name, x, fault, after, s, c, p }) => {
+    if (kindOf(c).through && (fault === 'off-face' || fault === 'breaks-out') && miterSlotFaults(ownMiterOnly(after, x), x, doc.bandTypes)[0] !== fault)
+      return splineThroughShaped(name, x.end, 'angle cut');
     if (fault !== 'meets') return splineFault(name, x.end, fault);
     // A through slot runs the whole miter: no stop to raise, so the kind it meets is named instead (spec §6).
-    if (kindOf(c).through) return splineThroughMeets(name, x.end, throughMeetsKind(after, x, doc.bandTypes));
+    if (kindOf(c).through) {
+      const kind = throughMeetsKind(after, x, doc.bandTypes);
+      return kind === 'curve' || kind === 'edge profile' ? splineThroughShaped(name, x.end, kind) : splineThroughMeets(name, x.end, kind);
+    }
     // Which stop to raise (SM-R14 (b)): the slot's half toward each run end, judged by the ONE decider (a diagnosis of the
     // planned slot, never a search over stop values); exactly one half meeting names its end's stop, else the plain sentence.
     const halves = ([0, 1] as const).filter((w) => {

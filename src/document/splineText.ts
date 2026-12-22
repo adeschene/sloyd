@@ -171,6 +171,11 @@ export const splineThroughLengths = (a: string, b: string) =>
  *  kind is to blame. */
 export type ThroughMeetsKind = 'curve' | 'box joint' | 'hole' | 'joint' | 'edge profile' | 'band';
 
+/** A planned through slot a shaped edge leaves too little of (fu 790: it may take only the ends of the slot's run). Draft words (copy
+ *  review fu 1212). */
+export const splineThroughShaped = (name: string, end: 'min' | 'max', kind: 'curve' | 'edge profile' | 'angle cut') =>
+  `${kind === 'curve' ? 'A' : 'An'} ${kind} leaves too little of ${endMiter(name, end)} for a through slot — make the ${kind} smaller, or set Slots to Stopped.`;
+
 /** A planned through slot the decider faults `meets` (through splines spec §6): it runs the whole miter, so no stop can clear
  *  what it meets. With no single `kind` to blame, the generic sentence. */
 export function splineThroughMeets(name: string, end: 'min' | 'max', kind: ThroughMeetsKind | null): string {
