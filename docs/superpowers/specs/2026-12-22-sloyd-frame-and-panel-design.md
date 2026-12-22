@@ -22,7 +22,7 @@ Fields, with defaults (inch / metric):
 |---|---|---|
 | Panel thickness | 1/4" / 6 mm | the grooves' width and the tenons' thickness too |
 | Groove depth | 3/8" / 10 mm | |
-| Tenon length | Auto | the lesser of 1-1/2" / 38 mm and the stile less the clearance and 1/4" / 6 mm of wood, down to the grid |
+| Tenon length | Auto | the lesser of 1-1/2" / 38 mm and the stile less the clearance and 1/4" / 6 mm of wood, down to the grid; refused when that is not 1/4" / 6 mm past the groove |
 | Room for the panel | 1/16" / 1.5 mm | left at the bottom of each groove, so the panel is smaller by that on every side |
 
 - **F3. The groove's line is the middle of the thickness every part shares** (the overlap of all their extents across the frame), so thicker legs keep the panel in line with the rails. Each part must keep 1/8" / 3 mm of
@@ -39,11 +39,13 @@ Fields, with defaults (inch / metric):
 
 ## 3. Refusals, each before anything is written
 
-In order: a field that is not a length; parts in different assemblies (the panel would belong to neither); a mirrored assembly (as Add false front); a rail with a tenon already at an end; too thin (F3); the tenon no longer than
-the groove is deep, or the stile too narrow for it; the rail too narrow (F5); a cut in a dovetail's or box joint's zone; what a planner refuses, verbatim; a fault ADDED to any tenon or mortise of a part; the panel running
+In order: a field that is not a length; the room not less than the grooves are deep; parts in different assemblies (the panel would belong to neither); a mirrored assembly (as Add false front); a rail with a tenon already at an end; too thin (F3); the tenon no longer than
+the groove is deep, or the stile too narrow for it; the rail too narrow (F5); a groove running into another feature of its part (a groove already there, exactly the one planned, is kept); a cut in a dovetail's or box joint's zone; a mortise meeting another in the stile
+(two frames on one leg: shorter tenons); what a planner refuses, verbatim; a fault ADDED to any tenon or mortise of a part; the panel running
 into something (`addedOverlaps`).
 
-- **F10. Linked parts.** Two stiles sharing a Shape take one groove between them when the copy stands turned round (each sees the groove on its inner side), and so do rails. When it would leave a groove or a mortise on the
+- **F10. Linked parts.** Two stiles sharing a Shape take one groove between them when the copy stands turned half round (each sees the groove on its inner side), and so do two middle rails.
+  A top and a bottom rail never can: no turn puts a rail's upper edge down. When a link would leave a groove or a mortise on the
   wrong side of a copy, or change a part outside the frame, refuse and say to unlink. Judged on the RESULT: every part of the frame has exactly the features planned for it, every tenon seated, and no other part changed but another
   placement of the same assembly.
 - **F11. An assembly placed twice** gets its panels in each (one stored part).
@@ -52,7 +54,7 @@ The output is asserted against the recognisers: `mortiseJointsOf` seats two join
 
 ## 4. Where
 
-`panelFrames.ts` (recogniser and planner), `panelFrameText.ts` (words), `panels/PanelFrame.tsx` (the section `Frame and panel`, below Sliding dovetails), the store's `framePanel(ids, fields)` (gates, slots, one `edit`).
+`panelFrames.ts` (recogniser and planner), `panelFrameText.ts` (words), `panels/PanelFrame.tsx` (the section `Frame and panel`, above Box joints, being the most particular of them), the store's `framePanel(ids, fields)` (gates, slots, one `edit`).
 
 ## 5. Not here
 
@@ -60,5 +62,5 @@ Stub tenons (fu 1224 (f)); a muntin standing between two rails; raised or solid 
 
 ## 6. Acceptance
 
-The door of fu 759's check, from four plain butted parts, by one click: four joints, the same mortises Mortise to fit gave, no findings. A two-panel door. A cabinet side: legs 1-1/2" square running past the lower rail.
-A frame lying flat, and one turned a quarter. In metric. Inside an assembly placed twice. Linked stiles both ways (turned: made; not turned: refused).
+The door of fu 759's check, from four plain butted parts, by one click: four joints, no fault, no findings, the panel the opening plus its reach. Two frames on one leg. A two-panel door. A cabinet side: legs 1-1/2" square running past the lower rail.
+A frame lying flat, and one turned a quarter. In metric. Inside an assembly placed twice. Linked stiles both ways (turned: made; not turned: refused), linked outer rails refused, linked middle rails made.

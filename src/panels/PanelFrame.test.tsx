@@ -1,0 +1,56 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { PanelFrame } from './PanelFrame';
+import { useStore } from '../store/store';
+import { createBoard, createDocument } from '../document/document';
+import { worldParts } from '../document/tree';
+import { mortiseJointsOf } from '../document/mortiseJoints';
+import type { Board } from '../document/types';
+
+/** The Frame and panel section and the store's action (fu 1223). */
+const S = { width: 2.5, thickness: 0.75 };
+const IDS = ['l', 'r', 't', 'b'];
+const parts = (): Board[] => [
+  createBoard({ id: 'l', name: 'Left stile', ...S, length: 24, posture: 'upright' }), createBoard({ id: 'r', name: 'Right stile', ...S, length: 24, posture: 'upright', position: [14.5, 0, 0] }),
+  createBoard({ id: 't', name: 'Top rail', ...S, length: 12, posture: 'on-edge', position: [2.5, 21.5, 0] }), createBoard({ id: 'b', name: 'Bottom rail', ...S, length: 12, posture: 'on-edge', position: [2.5, 0, 0] }),
+];
+const s = () => useStore.getState();
+const button = () => screen.queryByRole('button', { name: 'Frame the panel' });
+const type = (label: string, text: string) => { const f = screen.getByLabelText(label); fireEvent.focus(f); fireEvent.change(f, { target: { value: text } }); fireEvent.blur(f); };
+beforeEach(() => { useStore.setState({ doc: { ...createDocument('Door'), boards: parts() }, selectedIds: IDS, past: [], future: [], explode: 0, gesturing: false, gestureSnapshotTaken: false }); });
+
+describe('Frame and panel', () => {
+  it('frames it in one undo entry, keeps the selection, says what it made, and goes', () => {
+    const before = s().doc;
+    render(<PanelFrame ids={IDS} />);
+    expect(screen.getByText('2 stiles, 2 rails, 1 opening')).toBeTruthy();
+    fireEvent.click(button()!);
+    expect(mortiseJointsOf(worldParts(s().doc))).toHaveLength(4);
+    expect(s().selectedIds).toEqual(IDS);
+    expect(s().past).toHaveLength(1);
+    expect(screen.getByText('Framed 1 panel: 4 tenons 1-1/2" long, grooves 3/8" deep.')).toBeTruthy();
+    expect(button()).toBeNull();
+    fireEvent.click(document.body);
+    s().undo();
+    expect(s().doc).toEqual(before);
+  });
+  it('typed fields reach the plan; a refusal is shown and nothing changes', () => {
+    render(<PanelFrame ids={IDS} />);
+    type('Tenon length', '1/4');
+    fireEvent.click(button()!);
+    expect(screen.getByRole('alert').textContent).toBe('The tenons must be longer than the grooves are deep.');
+    expect(s().past).toHaveLength(0);
+    type('Tenon length', '1');
+    type('Room for the panel', '1/8');
+    fireEvent.click(button()!);
+    expect(worldParts(s().doc).find((b) => b.name === 'Panel')).toMatchObject({ length: 19.5, width: 12.5 });
+    expect(worldParts(s().doc).find((b) => b.id === 't')!.length).toBe(14);
+  });
+  it('nothing for three of them, and nothing done while exploded', () => {
+    const { container } = render(<PanelFrame ids={IDS.slice(1)} />);
+    expect(container.innerHTML).toBe('');
+    useStore.setState({ explode: 0.5 });
+    expect(s().framePanel(IDS, { panel: 0.25, groove: 0.375, tenon: null, room: 0 })).toBeNull();
+    expect(s().past).toHaveLength(0);
+  });
+});
