@@ -5,7 +5,7 @@ A plywood-panel door is grooved right along its stiles, and the rails' ends are 
 ## 1. The tongue
 
 - **ST0. A plain rectangular tenon may be flush with its part's edge across the WIDTH, on one side or both** (`mayBeFlush`). Until now only a sliding dovetail's tail might. Never one with wedges, a haunch, a pin, round ends or a mitered end, and never across the thickness; no mortise rule changes, so a
-  mortise for a flush tenon at a stile's end still breaks out. Measured: watertight, no sliver, the shoulder's line broken where the tongue leaves the edge flush, inches and millimetres, over the rail's own groove or not. A typed offset that makes it flush is stored as exactly 0 (the loader drops a negative inset).
+  mortise for a flush tenon at a stile's end still breaks out. Measured: watertight, no sliver, the shoulder's line broken where the tongue leaves the edge flush, inches and millimetres, over the rail's own groove or not; every part of 66 metric doors, 40 to 100 mm wide, turned and mirrored. A typed offset that makes it flush is stored as exactly 0 (the loader drops a negative inset).
 - **No schema change.** An older build keeps such a tenon, says `check:` beside it and finds the parts overlapping: loud, and nothing lost (fu 759's precedent; glass bumped because it loaded as pine without a word). Rolling back is free.
 - The other way, two rabbets an end as a dado stack cuts them, was not taken: four cuts a rail, nothing named, nothing resized as one.
 

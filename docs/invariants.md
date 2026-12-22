@@ -4862,8 +4862,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       not finite or negative, a haunch no wider than zero (the tenon's shoulder on that side less `haunchInset`), or a corner of the haunch's
       end outside the stock (a steep end miter, judged at the four corners). A faulted tenon builds NOTHING (as before); an edit is refused
       only when it ADDS a fault, so **a tenon Length SHRINK that would put `haunchLength` at or past the new length adds a `haunch` fault and
-      is refused**. The zero-shoulder rule (AT-SD6) is UNCHANGED for the tenon: a haunch to the edge is the one place wood meets a part face
-      in the shoulder zone. `clear` widens to the strip. The strip's corners are NOT in `rectTenonCorners` / `onRectTenonSurface` (fewer
+      is refused**. The zero-shoulder rule (AT-SD6) stands for a HAUNCHED tenon: its haunch may run to the edge, the tenon itself not (a plain one may be flush
+      across its width, fu 1226 (b)). `clear` widens to the strip. The strip's corners are NOT in `rectTenonCorners` / `onRectTenonSurface` (fewer
       snaps, never a wrong one; fu 762).
       **On `Mortise`:** `haunchSide: CutFrom` (which end of the frame's `long` edge the step extends, FLAG-RELATIVE like the twist's sign:
       `max` is the `+long` end; mirrors never flip it, because `long` is itself flag-relative, pinned by a WORLD test on `chiralPart`),

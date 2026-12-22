@@ -8,7 +8,9 @@ import { mortiseFaults, mortiseGroove, mortisesOf } from './mortises';
 import { mortiseJointsOf } from './mortiseJoints';
 import { mortiseToFitPlan } from './mortiseFit';
 import { stubTenonsOf } from './stubTenons';
-import { checkDesign } from './designCheck';
+import { checkDesign, worldSolids } from './designCheck';
+import { partGeometry } from './bodies';
+import { bodyMesh } from '../viewport/grainTiling';
 import { flatDocument, worldParts } from './tree';
 import { axisFrame, endFacing } from './geometry';
 import { miterFields } from './angleCuts';
@@ -781,6 +783,44 @@ describe('stub tenons (fu 1226 (b); docs/superpowers/specs/2026-12-22-sloyd-stub
     expect(stub(thin(0.5625), DOOR)).toBe('Stile l is too narrow: its groove would leave less than 1/4" of wood behind it.');
     expect(framed(door(), DOOR, { tenon: 0.25 }).length).toBe(0.375);
     expect(framed(door(), DOOR, { tenon: 3 }).length).toBe(0.375);
+  });
+  it('every part it makes in metric is watertight, with no sliver, whichever edge a tongue is placed from', () => {
+    const mm = (v: number) => v / 25.4;
+    const units = { display: 'metric-mm', precision: 1 } as unknown as SloydDocument['units'];
+    const metric = (w: number, o: Partial<Board> = {}): SloydDocument => {
+      const s = { width: mm(w), thickness: mm(19), ...o };
+      const at = (x: number, len: number, y: number): [number, number, number] => (o.rotation === 180 ? [mm(400 - x - len), mm(y), 0] : [mm(x), mm(y), 0]);
+      return { ...docOf(stile('l', 0, { ...s, length: mm(600), position: at(0, w, 0) }), stile('r', 0, { ...s, length: mm(600), position: at(400 - w, w, 0) }),
+        rail('t', 0, { ...s, length: mm(400 - 2 * w), position: at(w, 400 - 2 * w, 600 - w) }), rail('b', 0, { ...s, length: mm(400 - 2 * w), position: at(w, 400 - 2 * w, 0) })), units };
+    };
+    const pair = linked(metric(63), ['l', 'r']);
+    const docs = [...Array.from({ length: 61 }, (_, k) => metric(40 + k)), ...[41, 63, 70, 89].map((w) => metric(w, { rotation: 180 })),
+      { ...pair, boards: pair.boards.map((b) => (b.id === 'r' ? { ...b, mirrored: true } : b)) } as SloydDocument];
+    for (const d of docs) for (const b of worldParts(framed(d, DOOR).doc)) {
+      const g = partGeometry(b);
+      const count = new Map<string, number>();
+      let flat = 0;
+      for (const p of g.bodies.map((x) => bodyMesh(b, x, g.holes, g.bodies).positions)) {
+        const key = (i: number) => `${p[3 * i]},${p[3 * i + 1]},${p[3 * i + 2]}`;
+        for (let t = 0; t < p.length / 9; t += 1) {
+          const k = [key(3 * t), key(3 * t + 1), key(3 * t + 2)];
+          if (new Set(k).size < 3) flat += 1;
+          for (let e = 0; e < 3; e += 1) count.set(`${k[e]}|${k[(e + 1) % 3]}`, (count.get(`${k[e]}|${k[(e + 1) % 3]}`) ?? 0) + 1);
+        }
+      }
+      const open = [...count].filter(([edge, n]) => { const [a, c] = edge.split('|'); return (count.get(`${c}|${a}`) ?? 0) !== n; }).length;
+      const short = g.edges.filter(([p, q]) => Math.hypot(p.length - q.length, p.width - q.width, p.thickness - q.thickness) < 1e-6).length;
+      const thin = worldSolids(b).filter((s) => [0, 1, 2].some((i) => s.max[i]! - s.min[i]! < 1e-6)).length;
+      expect([b.name, Math.round(b.width * 25.4), open, flat, short, thin]).toEqual([b.name, Math.round(b.width * 25.4), 0, 0, 0, 0]);
+    }
+  });
+  it('is found fault with no more than the same frame mortised', () => {
+    const leg = { width: 1.5, thickness: 1.5 };
+    const c = (id: string, x: number, z: number) => stile(id, 0, { ...leg, position: [x, 0, z] });
+    const frames: [SloydDocument, string[]][] = [[door(), DOOR], [docOf(stile('l', 0, { length: 25 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR],
+      [docOf(c('l', 0, 0), c('r', 13.5, 0), rail('t', 21.5, { position: [1.5, 21.5, 0.375] }), rail('b', 5, { position: [1.5, 5, 0.375] })), DOOR],
+      [docOf(...door().boards as Board[], rail('m', 10, { width: 3 }), up('d', 7.5, 2.5, 7.5), up('u', 7.75, 13, 8.5)), [...DOOR, 'm', 'd', 'u']]];
+    for (const [d, ids] of frames) expect(findings(framed(d, ids).doc)).toEqual(findings(made(d, ids).doc));
   });
   it('with rabbets it means nothing', () => {
     const f = { ...panelFrameDefaults(door().units, 'rabbets') };
