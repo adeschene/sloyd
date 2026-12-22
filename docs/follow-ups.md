@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 615, 617, 820 (dimension views, straight dimensions, the hole note; the autonomous backlog run):** DEPLOYED 2026-12-22 in `fa005049` (`index-BWqxSu2m.js`), SCHEMA 88; browser check `docs/browser-verification-dimension-views.md`; copy and look review fu 1203.
 - **fu 863 (doubled joints on the hardware line; the autonomous backlog run):** DEPLOYED 2026-12-22 in `d1776ed4` (`index-DsOr6pN-.js`), no schema change; browser check `docs/browser-verification-doubled-lines.md`; copy review fu 1202.
 - **fu 796, 805, 838 (joint inserts on a section; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cee3e98f` (`index-ktf7OzG1.js`), no schema change; browser check `docs/browser-verification-insert-caps.md`; look review fu 1200.
 - **fu 860 (Auto and the shop's small biscuits; the autonomous backlog run):** DEPLOYED 2026-12-22 in `ae3ccde6` (`index-BQ6F8j0C.js`), no schema change; browser check `docs/browser-verification-joiner-sizes.md`; copy review fu 1198.
@@ -9470,14 +9471,14 @@ the end). Cost if left: an unrelated bore moved (visible on the button and undoa
 **615. Placed dimensions: choosing the view a dimension prints in, and placed dimensions on assembly figures.** A placed dimension prints in a fixed view
 per axis (X and Y in Front, Z in Side; spec §6.1) and only in the piece's trio. A per-dimension view choice, and the assembly figures, the ISO, the
 exploded figure and the section figure, are not built. Placed-dimensions spec §1 non-goals, §6.1.
-**Status:** BUILT 2026-12-22 on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`; assembly and ISO figures are fu 1204; review fu 1203).
+**Status:** DEPLOYED 2026-12-22 in `fa005049`, built on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`; assembly and ISO figures are fu 1204; review fu 1203).
 
 **616. Placed dimensions: dragging a dimension's row or offset.** The sheet packs rows itself (`packPlaced`) and the viewport draws the segment from A
 along the axis; neither can be dragged. Spec §1 non-goals.
 **Status:** open (feature; ask first).
 
 **617. Placed dimensions: aligned, angle, radius and diameter dimensions.** Every placed dimension measures along world X, Y or Z. Spec §1 non-goals.
-**Status:** BUILT 2026-12-22 on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`; aligned only: angle, radius and diameter are fu 1204; review fu 1203).
+**Status:** DEPLOYED 2026-12-22 in `fa005049`, built on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`; aligned only: angle, radius and diameter are fu 1204; review fu 1203).
 
 **618. Placed dimensions: selecting a dimension in the viewport.** The list is how you manage them (hover highlight, ✕). No click-select, no
 Properties panel. Spec §1 non-goals.
@@ -11295,7 +11296,7 @@ Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the se
 **820. An entering bore's position on the cut face in the Holes section (spec §2, §10).** The row stores stock-face numbers (the axis
 back-projected to the end plane, possibly off the stock face, inv 50), so a dowelled miter's Holes rows read odd; showing where each
 bore lands on the miter face is not built.
-**Status:** BUILT 2026-12-22 on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`, P8: the line already gave the place, fu 824 and 829; a note explains the fields; review fu 1203).
+**Status:** DEPLOYED 2026-12-22 in `fa005049`, built on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`, P8: the line already gave the place, fu 824 and 829; a note explains the fields; review fu 1203).
 
 **821. Dowels as hardware (spec §2, §10; with fu 665, 666).** The Hardware list and Buying count no dowels, the aprons' either; the
 readout names them.
