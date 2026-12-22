@@ -58,7 +58,7 @@ The output is asserted against the recognisers: `mortiseJointsOf` seats two join
 
 ## 5. Not here
 
-Stub tenons (fu 1224 (f)); a muntin standing between two rails; raised or solid panels' profile (Raised panel does it after); a removable or glazed rebate; removing the whole frame (undo, or the rows); mitered frames; Generate.
+Stub tenons (fu 1224 (f)); a muntin standing between two rails (since made: `2026-12-22-sloyd-muntins-design.md`, fu 1226 (a)); raised or solid panels' profile (Raised panel does it after); a removable or glazed rebate; removing the whole frame (undo, or the rows); mitered frames; Generate.
 
 ## 6. Acceptance
 

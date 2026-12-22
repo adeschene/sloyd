@@ -15025,7 +15025,8 @@ alone (common on doors with plywood panels) reads with no fault and no finding, 
 `Rail's tenon is no longer than Stile's groove is deep — lengthen the tenon.` To judge at the bench: whether the depth is better given from the groove's floor first. Dev project `Panel door (759)`. **Status:** owed to the user.
 
 **1226. Frame and panel residues (fu 1223, 2026-12-22).** (a) A muntin or a centre stile standing between two rails (a four-panel door). (b) Stub tenons held by the groove alone (with fu 1224 (f)). (c) A rabbet for a loose or glazed
-panel in place of the groove. (d) Mitered frames. (e) Taking the whole frame apart in one action (undo, or the rows, today). (f) Linked outer rails refuse: one Shape would need its groove on both edges. **Status:** open ((a) first by shop worth, then (c)).
+panel in place of the groove. (d) Mitered frames. (e) Taking the whole frame apart in one action (undo, or the rows, today). (f) Linked outer rails refuse: one Shape would need its groove on both edges.
+**Status:** (a) BUILT 2026-12-22 on branch `muntins-1226` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-muntins-design.md`, every decision Claude's call), no schema change; browser check `docs/browser-verification-muntins.md`; residues fu 1230, review fu 1231. (b) to (f) open ((c) first by shop worth).
 
 **1227. Frame and panel: copy and look review (for the user) (fu 1223, 2026-12-22).** The section's words (`2 stiles, 3 rails, 2 openings`, `Room for the panel`, `Frame the panels`, `Framed 2 panels: 6 tenons 1-1/2" long, grooves 3/8" deep.`), the
 defaults (1/4" panel, 3/8" groove, 1/16" room, Auto tenon), the panels' names (`Panel`, `Panel (1)`), and one general refusal that could name the part: a stile dovetailed at its end reads `The mortise would run off its face or into another feature — move it or make it smaller.` Dev project `Frame and panel (1223)`. **Status:** owed to the user.
@@ -15037,3 +15038,9 @@ round tenon's socket (with fu 754). **Status:** open ((a) first by shop worth, t
 **1229. Flared mortises: copy and look review (for the user) (fu 750, 753, 2026-12-22).** The field `Flare each end` (blank `None`) and its refusal; `…, or give the mortise a flare to wedge it blind (fox wedging).`; `1/8" longer at each end on the far face` and
 `undercut 1/8" at each end at the bottom`; `cut to a wedge, driven by the mortise's floor`; `Rail's wedges would spread across Post's mortise, not toward its ends: leave the flare blank.`; no default flare is suggested; the fox wedge exactly as thick as the kerf
 opens (no crush allowance). Dev project `Flared mortises (750)`. **Status:** owed to the user.
+
+**1230. Muntin residues (fu 1226 (a), 2026-12-22).** (a) Muntins that cross, halved together (a glazed grid; with fu 1226 (c)). (b) A muntin right through a rail, and a rail butted to a muntin (a short cross-piece between a muntin and a stile). (c) A typed length for the muntins' own
+tenons (always Auto today). **Status:** open ((b) first by shop worth).
+
+**1231. Muntins: copy and look review (for the user) (fu 1226 (a), 2026-12-22).** The word `muntin` for the centre upright (some say mullion or centre stile); `2 stiles, 3 rails, 2 muntins, 4 openings`; `Framed 4 panels: 6 tenons 1-1/2" long and 4 in the muntins 1-5/16" long, grooves 3/8" deep.`;
+`Rail is too narrow for the muntins' tenons — try shallower grooves, or a wider rail.`; 1/4" of wood kept between two muntins' mortises in one rail. Dev project `Four-panel door (1226)`. **Status:** owed to the user.
