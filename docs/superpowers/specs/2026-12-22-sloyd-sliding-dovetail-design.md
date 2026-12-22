@@ -31,13 +31,14 @@ Left out (they stay open in fu 500): a tapered (easier to assemble) tail, a one-
   the neck not positive, or wedges, a haunch, round ends, a pin or a mitered end with it.
 - Everything that judges what a cut RUNS INTO reads `reachedRegion` (the floor-wide box: conservative, never under-reported); everything that SHOWS or measures one reads
   `clippedRegion` (the mouth).
-- `socketFaults` (`slidingDovetails.ts`): `size` (the floor runs past the part), `closed` (no open end: the tail could never slide in), `meets` (another feature). A faulted
+- `socketFaults` (`slidingJoints.ts`): `size` (the floor runs past the part), `closed` (no open end: the tail could never slide in), `meets` (another feature, judged only
+  over the tail's stretch of the run, so a socket may run out into a back rabbet; an edging band is no obstacle). A faulted
   socket is still cut (a cut always is); it holds nothing.
 
 ## S4 The recogniser: `slidingJoints`
 
-A built flared tenon of `a` and a fault-free undercut cut of `b`, both level: the tenon's axis into the face, its shoulder plane on the face; slopes equal (1e-9); neck = mouth,
-and centred on it (`TOUCH`); the tail's width along the cut's run and inside it (`TOUCH`); length ≤ depth. A flared tenon never seats in a `Mortise` and Mortise
+A built flared tenon of `a` and a fault-free undercut cut of `b`, both level: the tenon's axis into the face, its shoulder plane on the face; slopes equal (1e-9); neck = mouth (1e-6),
+and standing on it (`TOUCH`); the tail's width along the cut's run and inside it (`TOUCH`); length ≤ depth. A flared tenon never seats in a `Mortise` and Mortise
 to fit, Fit again and a drawbore pin are not offered on one.
 
 ## S5 The planner: `slidingDovetailPlan` (Sliding dovetail the joints)
@@ -51,15 +52,19 @@ On two or more parts selected: every END on a broad FACE `buttJoints` finds. The
   tail (select its neighbours too, or unlink it). ALL OR NOTHING, one undo entry; the output is ASSERTED against `slidingJoints`.
 - **Remove** takes tail and socket together, and the part shrinks back.
 
+Modules: the recogniser `slidingJoints.ts`, the planner `slidingDovetails.ts` (apart, so the checks can read the first), the words `slidingDovetailText.ts`.
+
 ## S6 What prints
 
-Cut list: `1/2" sliding dovetail socket, 1/4" deep, sides undercut 14° — …`, and for the tail its neck, tip, length and angle. Properties: the cut row says the angle and hides
-`Cut into` and `Runs across` (they would move the slope to other walls); the tenon row hides wedges, haunch, ends and pin.
+Cut list: `1/2" sliding dovetail socket, 1/4" deep, sides undercut 14° — …`, and for the tail its neck, tip, length and angle. Properties (amended while building):
+BOTH halves are read-only, each row its one line, `SLIDING_HALF_LOCKED` and Remove; the store's `updateCut` and `updateRectTenon` refuse them. The part diagram opens the
+edge view for a tail and draws its slope.
 
 ## S7 Who leaves it alone
 
 A part with an undercut cut is kept whole by Refine (`keptWhole`; the design form has no word for it) and left alone by Joinery (`jointed`), as a mortised part is. A finger set never claims
-an undercut cut; `storedAsShape` and `refaceFromEnd` never re-write one.
+an undercut cut; `storedAsShape` and `refaceFromEnd` never re-write one, and a Stretch across its width or depth is refused. Refine's gate and Repair
+set sockets aside before reading joints back (`claimedCutIds`, as finger sets), so a project cut only by them is not "joined", and refuse when the read-back resized a part under one.
 
 ## S8 The exploded view
 

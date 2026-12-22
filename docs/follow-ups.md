@@ -8421,6 +8421,7 @@ paring allowance.
 part's height must suit) or a new joint (a sliding dovetail's housing; a splayed box's compound corner).
 **Status:** open (feature-sized). The typed pin width and jig spacing need the user's word first: the dovetails spec records both as the user's rulings ("fixed, never
 typed"; "Not jig spacing"), found again 2026-12-22.
+**Status:** NARROWED, BUILT 2026-12-22 on branch `sliding-dovetail-500` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-sliding-dovetail-design.md`, every decision Claude's call; SCHEMA 90): sliding dovetails, an end on a face, square and level, both walls sloped alike, right through or stopped at one end. Open: a tapered or one-sided sliding dovetail, breadboard ends (an EDGE of a panel), variable spacing, a dovetail at an angle; the typed pin width and jig spacing need the user's word. Copy and look review fu 1218.
 
 **501. Add joinery, Generate or Refine choosing a dovetail (spec §2, §7, §11; fu 488's twin).** Joinery only LEAVES a dovetailed part
 alone and Generate never authors one: the design schema and `toWireDesign` are byte for byte the same. A joint kind that picks dovetails
@@ -14975,3 +14976,9 @@ Rows to 1.` Dev project `Double splines (798)`. **Status:** owed to the user.
 **1217. Angle dimensions: copy and look review (for the user) (fu 1204, 2026-12-22).** The Tape's hints (`A marks one side of an angle`, `One side marked · hover the other side and press A`,
 `One side marked · A keeps the angle, 92.9°`), its four refusals, the list's `Angle 92.9° Leg` and `Rail to Leg, corner on Leg`, the sheet's two notes; the arc's size, and that a label covers a
 small arc from far off. Dev project `Angle dimensions (1204)`. **Status:** owed to the user.
+
+**1218. Sliding dovetails: copy and look review (for the user) (fu 500, 2026-12-22).** The section `Sliding dovetails` (`4 ends meet a face`; Angle, Depth, Socket `Right through` / `Stopped at
+the front` / `Stopped at the back`, `Stopped short by`; `Sliding dovetail the joints`, `Remove sliding dovetails`, `4 sliding dovetails cut.`), its refusals, the two halves' read-only line
+`This is half of a sliding dovetail. To change it, remove the joint and cut it again.`; the cut list's `1/2" sliding dovetail socket, 1/4" deep, sides undercut 14°` and `Sliding dovetail tail 1/2" thick
+at the shoulder and 5/8" at the tip …`. Defaults to judge at the bench: 14°, a third of the socketed part deep, a 1/16" shoulder each side of the tail, 1/2" short when stopped. Dev project
+`Sliding dovetails (500)`. **Status:** owed to the user.
