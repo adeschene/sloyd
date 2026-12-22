@@ -1,7 +1,7 @@
 import { offAxisWords } from './offAxisText';
-import type { AngleCut, BiscuitSize, Board, CutFrom, FlatDocument, MiterSlot, Region, SloydDocument } from './types';
+import type { BiscuitSize, Board, CutFrom, FlatDocument, MiterSlot, Region, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { endCutOf, keptHalfSpace, miterFields, miterLongSide } from './angleCuts';
+import { endMiterOf, keptHalfSpace, miterFields, miterLongSide } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import {
   biscuitLens, hasMiterSlots, isThroughSlot, lensVolume, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, throughShear, withMiterSlots, type SlotFace,
@@ -365,8 +365,8 @@ const worldDir = (b: Board, p: V3, d: V3): V3 => sub(world(b, add(p, d)), world(
 /** A mitered end's kept plane in the world: a point on it and its unit normal into the wood (compound and offset miters
  *  included: the candidate test reads planes only, so their refusals are reached). Null with no end miter. */
 function endPlane(b: Board, end: CutFrom): { p: V3; n: V3 } | null {
-  const c = endCutOf(b, end);
-  if (!c || c === 'other') return null;
+  const c = endMiterOf(b, end);
+  if (!c) return null;
   const k = keptHalfSpace(b, c);
   if (!k) return null;
   const x0 = scale(k.n, -k.d);
@@ -427,7 +427,7 @@ export type CornerSide = Omit<Side, 'dir'>;
 /**
  * THE candidate test of a mitered corner among world parts `ids` (spec §7.1), shared by Spline the miters (`findCorners`) and
  * Key the miters (`keyCorners`, keyed miters spec §7.1), or the first refusal. A CANDIDATE is two selected parts' mitered ends
- * (`endCutOf`'s one end miter, usable or not) whose kept planes coincide (normals opposite to 1e-9, `b`'s plane within `TOUCH`
+ * (`endMiterOf`'s one end miter, usable or not, chamfers beside it allowed) whose kept planes coincide (normals opposite to 1e-9, `b`'s plane within `TOUCH`
  * of `a`'s: §6's condition 2) and whose parts' bounds meet within `TOUCH`. Each candidate, in world order, then refuses on:
  * a leaning part; a compound or offset miter (`slotMiter` null); ratios that differ (to 1e-9). A candidate whose two face
  * rectangles do not overlap with positive area (each extent > 1e-9) is no corner. Each surviving candidate goes to `take`
@@ -464,7 +464,7 @@ export function cornerCandidates<T>(
           if (sa ? !(sa.r[1] - sa.r[0] > EPS && sa.q[1] - sa.q[0] > EPS) : !boundsOverlap(A, B)) continue;
           for (const x of [A, B]) if (leans(x)) return offAxisWords(x, words.leaning(x.name));
           for (const [x, e] of [[A, ea], [B, eb]] as const) {
-            if (!slotMiter(x, e)) return (endCutOf(x, e) as AngleCut).across ? words.compound(x.name, e) : words.offset(x.name, e);
+            if (!slotMiter(x, e)) return endMiterOf(x, e)!.across ? words.compound(x.name, e) : words.offset(x.name, e);
           }
           const ra = miterFields(slotMiter(A, ea)!, A)!.ratio;
           const rb = miterFields(slotMiter(B, eb)!, B)!.ratio;

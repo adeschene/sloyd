@@ -156,6 +156,17 @@ export function endCutOf(b: Pick<Board, Dimension | 'angleCuts'>, end: CutFrom):
   return on.length === 1 && on[0]!.kind === 'miter' ? on[0]! : 'other';
 }
 
+/**
+ * The end's miter with any CHAMFERS beside it (fu 1207 (a), chamfered miters spec): the one end miter there, when every other cut on
+ * the end is a chamfer (a mitered corner eased through Angles), else null. What the miter joints read (`slotMiter`, the corner search, a
+ * bore entering the miter): each judges the chamfer's plane itself. `endCutOf` stays the rule for a tenon, whose tip is the whole end.
+ */
+export function endMiterOf(b: Pick<Board, Dimension | 'angleCuts'>, end: CutFrom): AngleCut | null {
+  const on = b.angleCuts.filter((c) => c.face === 'length' && c.from === end && !angleCutRemovesNothing(b, c));
+  const miters = on.filter((c) => c.kind === 'miter');
+  return miters.length === 1 && on.every((c) => c.kind === 'miter' || c.kind === 'chamfer') ? miters[0]! : null;
+}
+
 /** The angle cuts that actually remove stock — what the cut list prints and groups by. */
 export function angleCutsThatRemoveStock(board: Board): AngleCut[] {
   return board.angleCuts.filter((c) => !angleCutRemovesNothing(board, c));

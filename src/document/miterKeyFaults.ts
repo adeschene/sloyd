@@ -37,10 +37,10 @@ function bottomBoxes(p: KeyPrism): Region[] {
  *   no prism to judge (NaN comparisons would read as clear).
  * - `no-miter`: no usable miter at `end` (`keyEdge`), or `line` is not its edge's dimension (`keyPrism` null). Stops here.
  * - `off-face`: the run `[a0, a0 + kerf]` not inside `[0, b[line]]` (tangent allowed: `at` 0 is legal), or `depth ≥ R` (the
- *   bottom reaches the face's far edge; within `HOLE_EPS` of R counts), or a vertex ON the miter face (P, Q of each triangle) on
+ *   bottom reaches the face's far edge; within `HOLE_EPS` of R counts), or the bottom on the miter face (Q of each triangle) on
  *   any OTHER angle cut's removed side.
  * - `breaks-out` (C11: plain containment, NO zero-skin rule, `floorBreaksBox` never called): any of the six vertices outside the
- *   stock box, or on any angle cut's removed side, the end's own miter INCLUDED, each plane at `HOLE_EPS`. P lies ON two box
+ *   stock box or on the end's own miter's removed side, or the bottom (Q, S) on any other angle cut's, each plane at `HOLE_EPS`. P lies ON two box
  *   faces (the outside face and the length end face) and S ON the outside face by construction: that is the kerf's shape, sawn
  *   from outside, not an exemption; the miter-face vertices lie on the own miter only to rounding, so a strict test there
  *   would fault the planner's own output.
@@ -51,8 +51,8 @@ function bottomBoxes(p: KeyPrism): Region[] {
  *   profile (`featureTouchesBox`, closed: fu 780) or a band (`bandsMeetSide` with the kerf's end). All of it is `slotMeets`, the ONE composition.
  * EASED corners (fu 804, eased keys spec): the key is glued in and eased with the corner, so a curve or a profile may take the
  *   corner's edge and any wood above the kerf's BOTTOM (Q to S over the run): it is judged on `bottomBoxes` (closed, conservative
- *   by a box's width), never on the prism's box. What is left of the kerf is `keySolids.ts`'. An Angles chamfer there is an angle
- *   cut, judged as before (and one on the end leaves no usable miter, `slotMiter`: fu 1207).
+ *   by a box's width), never on the prism's box. What is left of the kerf is `keySolids.ts`'. An angle cut (a corner
+ *   chamfered through Angles, fu 1207 (a)) is held to the same bottom, exactly: its plane must keep the bottom's four corners.
  */
 export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandType[]): MiterKeyFault[] {
   const out: MiterKeyFault[] = [];
@@ -74,15 +74,17 @@ export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandT
   const below = (p: V3, q: { n: V3; d: number }) => dot(q.n, p) + q.d < -EPS;
 
   const a0 = k.from === 'min' ? k.at : g.L - k.at - k.kerf;
-  const onFace = [prism.near[0], prism.near[1], prism.far[0], prism.far[1]];
+  // What another angle cut must leave whole: the kerf's bottom (fu 804's rule, exact here: a plane keeps the bottom when it keeps its
+  // four corners). The corner's edge P above it may go, the key eased with the corner.
+  const bottom = [prism.near[1], prism.near[2], prism.far[1], prism.far[2]];
   const offFace = a0 < -EPS || a0 + k.kerf > g.L + EPS || k.depth >= g.R - EPS
-    || others.some((q) => onFace.some((p) => below(p, q)));
+    || others.some((q) => [prism.near[1], prism.far[1]].some((p) => below(p, q)));
   if (offFace) out.push('off-face');
 
   const corners = [...prism.near, ...prism.far];
   const outside = (p: V3) => DIMENSION_ORDER.some((d, i) => p[i]! < -EPS || p[i]! > b[d] + EPS);
   const breaks = corners.some(outside)
-    || others.some((q) => corners.some((p) => below(p, q)))
+    || others.some((q) => bottom.some((p) => below(p, q)))
     || own.some((q) => corners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');
 

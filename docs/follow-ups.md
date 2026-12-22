@@ -11073,6 +11073,8 @@ Buying's line, the Plans key without the material. Spec TS-R16.
 **790. A through slot running into a chamfer, bevel, edge profile or band (spec §2, §9, C6).** Each is still refused (`off-face`,
 `breaks-out` or `meets`); only a RECTANGULAR cut may be run through (TS-R4, R14). A frame with a moulded or chamfered edge is the next
 case to bite: its slot's wood is a convex piece minus a non-box region, and the lines and snaps need the same "air" treatment as a rabbet.
+Since fu 1207 (a) a frame corner chamfered through Angles reaches this too, and the refusal there ("would run off its miter face — make it shorter or narrower") names a
+remedy that cannot help: it should name the chamfer. A box corner's through slot runs along the chamfer and works.
 **Status:** open (feature; ask first).
 
 **791. The kerf's outline on a rabbet's faces as drawn lines (spec §4a, §9).** A through slot opens into a rectangular cut; the kerf's
@@ -14924,7 +14926,9 @@ on Auto. Dev project `Keys and splines check (fu 802)`. **Status:** open (user; 
 (`slotMiter` through `endCutOf`), so Key, Spline, Biscuit and Dowel the miters all skip it, and adding one under keys is refused ("without its end miter"). The Profiles panel
 sends a whole-length chamfer to Angles, so this is the natural way to ask for a chamfered box corner; a chamfer looped round the face, or stopped short of the ends, works. (b) A
 long-edge easing that crosses the run near a face and reaches the kerf's bottom (three keys on an eased frame). (c) A band on the mitered side. (d) Auto keeps no floor
-on what an easing leaves of the key: 1/2" stock (9/16" deep) with a 3/8" cove leaves about 3/16" on the miter, under fu 802's 1/4". **Status:** open (feature-sized; (a) first).
+on what an easing leaves of the key: 1/2" stock (9/16" deep) with a 3/8" cove leaves about 3/16" on the miter, under fu 802's 1/4" (an Angles chamfer too, since (a)).
+**(a) BUILT 2026-12-22 (`chamfered-miters-1207`):** `endMiterOf` is the end's one miter whatever chamfers stand beside it, so all four joints find the corner; a kerf is held to its bottom.
+**Status:** (a) CLOSED 2026-12-22; (b), (c), (d) open.
 **1208. Keys through an eased corner: look review (for the user).** Walnut keys wrapping a 1/4" roundover and a 3/8" cove, in the model, sectioned, exploded and in Plans. Dev project
 `Eased keys check (fu 804)`. **Status:** open (user; not blocking).
 **1209. Cut to fit: residue (fu 739, 2026-12-22).** (a) A rail that leans, or runs at an angle in plan: refused, as Add tenon refuses it (its shoulders could not be square to

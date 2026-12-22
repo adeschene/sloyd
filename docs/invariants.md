@@ -1382,8 +1382,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     one waste run), its end's END MITER (`endCuts`, the cut a tilted bore enters through) has its removed side reached (`squareReaches`;
     Amended fu 828, 2026-12-10: it was "exactly ONE angle cut's removed side is reached", which refused entry to a bore beside a bevel,
     chamfer or taper; every OTHER angle cut is now judged by off-flat over the bore's WOOD piece, `squareEntryOffFlat`, exact, so a
-    taper reached only in the air run is no fault and one reached in the wood still is; an end with NO single end miter, `endCutOf`'s
-    'other', keeps the old count, so every bore that entered before still enters), that cut is an end miter at the bore's own end (`kind 'miter'`, `face 'length'`, `from` the bore's), and EVERY generator
+    taper reached only in the air run is no fault and one reached in the wood still is; an end with NO single end miter, `endMiterOf`
+    null (chamfers beside the miter do not count, fu 1207 (a)), keeps the old count, so every bore that entered before still enters), that cut is an end miter at the bore's own end (`kind 'miter'`, `face 'length'`, `from` the bore's), and EVERY generator
     line crosses its plane strictly inside `(0, depth)` (closed form over the mouth disc, `HOLE_EPS` either side). A tilted bore, a row
     of several, a partial crossing and every bore off-flat today stay `off-flat` (a hand-made bore of exactly this shape kept with an
     `off-flat` note now reads clean: accepted, pinned; and since fu 828 a square bore beside a TAPER its wood clears, off-flat before
@@ -1399,7 +1399,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A TILTED bore may enter too (dowelled miters, fu 680; NO schema change; spec `2026-11-04-sloyd-dowelled-miters-design.md` and its
     *Amended (build)* block).** `cutEntry`'s tilted branch (`tiltedEntryOf`) is a recogniser of its own shape; the square branch above is
     untouched and byte for byte as before (`cutEntrySquare.snapshot.json`; Add apron's bores are pinned by it). For a headless, blind,
-    single-hole tilted bore on the `length` face it names the ENTERED cut first: the end miter at the bore's own end (`endCutOf`, read once
+    single-hole tilted bore on the `length` face it names the ENTERED cut first: the end miter at the bore's own end (`endMiterOf`, fu 1207 (a), read once
     in `stockChecks`; at most one), and NO other plane is a reason to refuse entry (a tilted bore's stored mouth often overhangs into air
     past an edge, where a chamfer or bevel would be "reached" by the air run alone; the fault rules judge every other plane on the wood).
     It enters when `n·bit > HOLE_EPS` (`bit` unnormalised, its face component ±1, so a parameter along it is AXIAL) and every generator
@@ -5069,8 +5069,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       maps a stored list slot by slot (`copyMiterSlot`; Duplicate with a fresh id), so it stays canonical, order kept. Why it matters:
       `groupSignature` and `lowerMiterSlots` compare lists IN ORDER (no sort of their own), so a list stored out of canonical order would
       read two equal Shapes as different.
-    - **The face frame** (`slotFace(b, end)`; `slotMiter(b, end)` the usable miter): the end's ONE end miter by `endCutOf`'s rule (now in
-      `angleCuts.ts`, re-exported by `roundTenons.ts`), single-slope (`across` absent), `face 'length'`, `from === end`, `miterFields`
+    - **The face frame** (`slotFace(b, end)`; `slotMiter(b, end)` the usable miter): the end's ONE end miter by `endMiterOf` (`angleCuts.ts`:
+      whatever CHAMFERS stand beside it, fu 1207 (a): the definition of a usable miter, the same for every joint, no fault rule widened; a tenon's
+      end still reads `endCutOf`), single-slope (`across` absent), `face 'length'`, `from === end`, `miterFields`
       non-null (not an offset line); else no face. `n` is the kept half-space's normal (into the wood); `u` (the long axis) is square
       to the thickness axis in the face, signed toward +width (on a frame miter the face's diagonal, on a case miter the width); `v` is
       ±(n × u) signed toward +thickness; `o` the face's (`min`, `min`) corner; `U × V` the face rectangle. EXACT orthogonality by
@@ -5414,8 +5415,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       lie on the end face only to rounding). **An EASED corner (fu 804, eased keys spec):** the key is glued in and eased with the corner, so
       a curve or a profile may take the corner's edge and any wood above the kerf's BOTTOM; it is judged on `bottomBoxes` (Q to S over
       the run in 16 boxes, closed), never on the prism's box, through `slotMeets`' `bottom`, which ONLY `miterKeyFaults` passes: a slot
-      never waives an easing at its mouth (inv 68, 70). An Angles chamfer is an angle cut, still refused (and one on the end leaves no
-      usable miter for any miter joint, fu 1207). CONSERVATIVE: may over-report, never under-report. The decider lives apart from `miterKeys.ts` (it reads mortises, holes and the
+      never waives an easing at its mouth (inv 68, 70). An ANGLE CUT there (a corner chamfered through
+      Angles, fu 1207 (a)) is held to the same bottom, exactly: its plane keeps the bottom's four corners (`endMiterOf` still finds the miter). CONSERVATIVE: may over-report, never under-report. The decider lives apart from `miterKeys.ts` (it reads mortises, holes and the
       joint zones, which reach `frames.ts`, which imports `miterKeys.ts`: SM-R1's reason). `miterKeyInStock` decides how a kerf is drawn.
     - **Authoring refuses ANY fault; a fault a later edit causes is KEPT and noted:** the checks' `key-fault` (one per kerf and fault kind,
       after the slot faults; `key kerf k of n` on a many-kerf end), the bench line (`miterKeyLine`) and the cut list's kerf line, each

@@ -4,6 +4,8 @@ import type { Board, SloydDocument } from '../document/document';
 import { BOX, boxParts } from '../document/splineFixtures';
 import { applyKeys, keyHalves, keyJoints, keyPlan } from '../document/keyedMiters';
 import { miterKeysOf } from '../document/miterKeys';
+import { chamferCut, miterLongSide } from '../document/angleCuts';
+import { slotMiter } from '../document/miterSlots';
 
 /**
  * Keyed miters drag performance (final review I1, 2026-11-04; inv 50). On a keyed project the viewport rebuilds its key halves
@@ -66,6 +68,14 @@ const EASED = keyedBox(boxParts(0.75).map((b) => ({
   }),
 })));
 
+/** The same box with a 1/8" chamfer on every corner, cut through Angles (fu 1207 (a)): clipped and memoised as the coves are. */
+const CHAMFERED = keyedBox(boxParts(0.75).map((b) => ({
+  ...b,
+  angleCuts: [...b.angleCuts, ...(['min', 'max'] as const).map((end) => ({
+    id: `c-${end}`, ...chamferCut({ face: 'length', from: end, along: 'thickness', alongFrom: miterLongSide(slotMiter(b, end)!, b), legFace: 0.125, legAlong: 0.125 }, b),
+  }))],
+})));
+
 describe('keys perf: a keyed box moved, its joints and key halves rebuilt inside a frame', () => {
   it('the fixture: four parts, 16 kerfs each, four joints of 8 pairs', () => {
     expect(PARTS.map((b) => miterKeysOf(b).length)).toEqual([16, 16, 16, 16]);
@@ -85,6 +95,12 @@ describe('keys perf: a keyed box moved, its joints and key halves rebuilt inside
     expect(keyJoints(flatDocument(EASED)).map((j) => j.pairs.length)).toEqual([8, 8, 8, 8]);
     const min = minOf9((doc) => keyHalves(flatDocument(doc)), EASED);
     if (process.env.KEYS_PERF_LOG) console.log(`KEYS_PERF_EASED_MIN ${min.toFixed(3)}`);
+    expect(min).toBeLessThanOrEqual(EASED_BOUND);
+  });
+  it(`keyHalves per move on corners chamfered through Angles (fu 1207 (a)): at most ${EASED_BOUND} ms (the minimum of 9)`, () => {
+    expect(keyJoints(flatDocument(CHAMFERED)).map((j) => j.pairs.length)).toEqual([8, 8, 8, 8]);
+    const min = minOf9((doc) => keyHalves(flatDocument(doc)), CHAMFERED);
+    if (process.env.KEYS_PERF_LOG) console.log(`KEYS_PERF_CHAMFERED_MIN ${min.toFixed(3)}`);
     expect(min).toBeLessThanOrEqual(EASED_BOUND);
   });
 });

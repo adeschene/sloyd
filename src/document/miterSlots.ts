@@ -1,5 +1,5 @@
 import type { AngleCut, BiscuitSize, Board, CutFrom, Dimension, MiterSlot, Region } from './types';
-import { depthAt, endCutOf, keptHalfSpace, miterFields, miterLongSide, type V3 } from './angleCuts';
+import { depthAt, endMiterOf, keptHalfSpace, miterFields, miterLongSide, type V3 } from './angleCuts';
 import { at, clipSegment, cross, dot, hullOf, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { DIMENSION_ORDER } from './geometry';
 import { HOLE_EPS, PRISM_EPS, type Plane } from './holes';
@@ -147,13 +147,13 @@ export function lowerMiterSlots(stored: MiterSlot[] | undefined, draft: Pick<Boa
 type Part = Pick<Board, Dimension | 'angleCuts'>;
 
 /**
- * The end's ONE usable end miter, the slot's face (spec §3): `endCutOf`'s rule (exactly one cut on the end that removes stock,
- * an end miter `from` that end), and a single slope (no `across`) with `face 'length'` whose shop numbers read
+ * The end's ONE usable end miter, the slot's face (spec §3): `endMiterOf`'s rule (one end miter `from` that end, no other cut
+ * there but a chamfer, whose plane the faults judge: fu 1207), and a single slope (no `across`) with `face 'length'` whose shop numbers read
  * (`miterFields` non-null: not an offset line). Null otherwise: the slot has no face (Task 4's `no-miter`).
  */
 export function slotMiter(b: Part, end: CutFrom): AngleCut | null {
-  const c = endCutOf(b, end);
-  if (!c || c === 'other') return null;
+  const c = endMiterOf(b, end);
+  if (!c) return null;
   if (c.face !== 'length' || c.across || !miterFields(c, b)) return null;
   return c;
 }
