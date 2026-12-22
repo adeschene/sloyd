@@ -925,12 +925,12 @@ describe('partFeatures: the box joint key follows the printed-set lookup (fu 869
     return worldParts(doc).map((b) => [b.id, partFeatures(b, IMPERIAL, [], undefined, undefined, withLookup ? (set) => get(b, set) : undefined)
       .filter((f) => f.tags.some((t) => t.includes(':box:'))).map((f) => [f.tags.join(','), f.text])] as const);
   };
-  it('drawer D: f, l, r and b all print "Box joint, 7 fingers 3/4" wide"', () => {
+  it('drawer D: f, l, r and b all print "Box joint, 7 fingers 3/4" wide"; the front, read alone, its own plain wood too (fu 652)', () => {
     const rows = boxTexts(unevenBoxDrawer({ below: 0, above: 0.5 }), true);
     for (const id of ['f', 'l', 'r', 'b']) {
       const row = rows.find(([i]) => i === id)![1];
       expect(row.length, id).toBe(2);
-      for (const [, text] of row) expect(text, id).toBe('Box joint, 7 fingers 3/4" wide');
+      for (const [, text] of row) expect(text, id).toBe(`Box joint, 7 fingers 3/4" wide${id === 'f' ? ', 1/2" plain above' : ''}`);
     }
   });
   it('without the lookup the front still prints its own reading (the lookup is what changes it)', () => {

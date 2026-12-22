@@ -26,6 +26,7 @@ import { drawbore, type MortiseTenonOf, type ThroughRelation } from './mortiseJo
 import { dovetailFaults } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { slopeText, tailWord } from './dovetailText';
+import { dovetailPlainWords, fingerPlainWords } from './plainWood';
 import { fingerSets, type FingerSet } from './boxJoints';
 import { miterSlotsOf, slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
@@ -62,6 +63,9 @@ export interface PartFeature {
    *  or its mortise (fu 714), the trio's `TrioMortiseTenon.joint` (`mt:…`). Absent everywhere else (never `undefined`). */
   corner?: string;
 }
+
+/** The plain wood at the corner this part's end makes, in the callouts' words (`trioPlainWood`, fu 652). */
+type PlainOf = (dim: Dimension, end: CutFrom) => string | undefined;
 
 const ORIGIN = { length: 0, width: 0, thickness: 0 };
 /** A board-local direction in the drawing's frame, unit length (the composition's turn and mirror resolved by toWorld). */
@@ -228,6 +232,7 @@ const jointFeature = (b: Board, kind: FeatureKind, id: string, text: string, fau
  * `fingerSets` judge): one per stored tenon (`Round tenon <d> dia × <L> long`, the diameter at a hole's precision so tenon
  * and socket read alike; true across its axis), one per stored dovetail (`Through dovetails, …` / `Half-blind dovetails, …,
  * <lap> lap`; true face-on for the tails, end-on along `dim` for the pins), one per recognised finger set (`Box joint, …`,
+ * plus what an uneven corner leaves plain, `1" plain above` (`plainWood.ts`, fu 652: said of the corner, so on both parts),
  * the odd finger only when the set has one — `oddEnd`, never a comparison of recognised numbers (inv 61); true face-on). No
  * role or position words, so a corner's two parts print one string and share a letter. A rect tenon `mortiseTenonOf` seats
  * (unfaulted; the trio's lookup, fu 714) keys the mortise-and-tenon joint line (`mortiseTenonKeyText`) with `corner: joint`,
@@ -235,7 +240,7 @@ const jointFeature = (b: Board, kind: FeatureKind, id: string, text: string, fau
  */
 function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
   fingerSetOf?: (set: FingerSet) => FingerSet | undefined,
-  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined, mortiseTenonOf?: MortiseTenonOf): PartFeature[] {
+  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined, mortiseTenonOf?: MortiseTenonOf, plainOf?: PlainOf): PartFeature[] {
   const f = (n: number) => formatLength(n, units);
   const out: PartFeature[] = [];
   for (const t of b.tenons ?? []) {
@@ -260,15 +265,19 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
   for (const d of dovetailsOf(b)) {
     const lipped = d.lap !== undefined && d.lip !== undefined;
     const head = `${d.lap === undefined ? 'Through' : lipped ? 'Lipped half-blind' : 'Half-blind'} dovetails, ${d.count} ${tailWord(d.count)}, ${slopeText(d.slope)}`;
-    out.push(jointFeature(b, 'dovetail', d.id, d.lap === undefined ? head : lipped ? `${head}, ${f(d.lap)} lap, ${f(d.lip!)} lip` : `${head}, ${f(d.lap)} lap`,
-      dovetailFaults(b, d).length > 0, axisOf(b, d.role === 'tails' ? 'thickness' : d.dim), null));
+    const faulted = dovetailFaults(b, d).length > 0;
+    // An uneven corner's plain wood (fu 652), the corner's own words where the drawing paired it, so both parts share a letter.
+    const plain = faulted ? '' : plainOf?.(d.dim, d.end) ?? dovetailPlainWords(b, d, units);
+    out.push(jointFeature(b, 'dovetail', d.id, `${d.lap === undefined ? head : lipped ? `${head}, ${f(d.lap)} lap, ${f(d.lip!)} lip` : `${head}, ${f(d.lap)} lap`}${plain && `, ${plain}`}`,
+      faulted, axisOf(b, d.role === 'tails' ? 'thickness' : d.dim), null));
   }
   if (b.cuts.length > 0) {
     for (const set of fingerSets(b)) {
       // The corner's reading (uneven corners PR-3): the lookup answers in this board's own frame; the key's id stays the stored set's.
       const printed = fingerSetOf?.(set) ?? set;
       const { count, width, odd } = printed.layout;
-      const text = `Box joint, ${count} fingers ${f(width)} wide${printed.oddEnd === null ? '' : ` (one odd finger ${f(odd)})`}`;
+      const plain = plainOf?.(set.dim, set.end) ?? fingerPlainWords(b, printed, units);
+      const text = `Box joint, ${count} fingers ${f(width)} wide${printed.oddEnd === null ? '' : ` (one odd finger ${f(odd)})`}${plain && `, ${plain}`}`;
       const feature = jointFeature(b, 'box', `${set.dim}-${set.end}`, text, false, axisOf(b, 'thickness'), null);
       // The corner it belongs to (JC-1), asked in this board's own frame; an unpaired end carries none.
       const corner = cornerOf?.(set.dim, set.end);
@@ -283,9 +292,10 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   slotJointOf?: (slotId: string, family: SlotFamily) => SlotJoint | undefined,
   fingerSetOf?: (set: FingerSet) => FingerSet | undefined,
   cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined,
-  mortiseTenonOf?: MortiseTenonOf): PartFeature[] {
+  mortiseTenonOf?: MortiseTenonOf,
+  plainOf?: PlainOf): PartFeature[] {
   const bands = bandFeatures(b, units, bandTypes);
-  const joints = jointFeatures(b, units, relationOf, fingerSetOf, cornerOf, mortiseTenonOf);
+  const joints = jointFeatures(b, units, relationOf, fingerSetOf, cornerOf, mortiseTenonOf, plainOf);
   /*
    * Miter slots, face biscuit slots and key kerfs, read off the STORED part (the one each decider judges), in today's walk order:
    * miter slots, then face slots, then kerfs. An UNJOINED or faulted slot keeps its own key, byte for byte as before:

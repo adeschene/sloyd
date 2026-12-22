@@ -297,14 +297,12 @@ describe('PlanTrio: a placed extension line never strikes through a label (code 
 });
 
 describe('PlanTrio: the box joint key follows the printed-set lookup (fu 869, PR-3)', () => {
-  it('drawer D: ONE key line, the corner\'s reading', () => {
+  it('drawer D: the corner\'s reading, a line for the front\'s two corners with their plain wood and one for the back\'s (fu 652)', () => {
     const doc = unevenBoxDrawer({ below: 0, above: 0.5 });
     const parts = worldParts(doc);
     const { container } = render(<PlanTrio parts={parts} units={IMPERIAL} label="Drawer" keyed={new Set(parts.map((b) => b.id))} fingerSetOf={planFingerSets(doc, null)} />);
     const items = [...container.querySelectorAll('.plans-key li')].map((li) => li.textContent);
-    // ONE line (the count suffix is today's; Task 6 changes what it counts).
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatch(/^A Box joint, 7 fingers 3\/4" wide \(\d+×\)$/);
+    expect(items.map((t) => t!.slice(2)).sort()).toEqual(['Box joint, 7 fingers 3/4" wide (2×)', 'Box joint, 7 fingers 3/4" wide, 1/2" plain above (2×)']);
   });
 });
 
@@ -320,12 +318,12 @@ describe('PlanTrio: one tag per box-joint corner (fu 638, JC-1–JC-5; decision 
     expect(items(container)).toEqual(['A Box joint, 8 fingers 1/2" wide (4×)']);
   });
 
-  it('drawer D, with the printed-set lookup: four tags, one line', () => {
+  it('drawer D, with the printed-set lookup: four tags, one per corner, the front\'s two their own line (fu 652)', () => {
     const doc = unevenBoxDrawer({ below: 0, above: 0.5 });
     const parts = worldParts(doc);
     const { container } = render(<PlanTrio parts={parts} units={IMPERIAL} label="Drawer" keyed={all(parts)} fingerSetOf={planFingerSets(doc, null)} />);
-    expect(marks(container)).toHaveLength(4);
-    expect(items(container)).toEqual(['A Box joint, 7 fingers 3/4" wide (4×)']);
+    expect([...marks(container)].sort()).toEqual(['A', 'A', 'B', 'B']);
+    expect(items(container)).toHaveLength(2);
   });
 
   it('two drawers placed from one definition, stacked and touching: eight tags in the piece trio, four in the assembly trio', () => {

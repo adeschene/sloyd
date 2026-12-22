@@ -11,6 +11,7 @@ import type { BandType, Board, Definition, Instance, Mortise, RectTenon, SloydDo
 import { trioMortiseTenons } from '../document/mortiseJoints';
 import { sharedOf } from '../document/links';
 import { fingerCorners } from '../document/boxJoints';
+import { plainKey, trioPlainWood } from '../document/plainWood';
 import { unevenBoxDrawer } from '../document/boxJointsUnevenFixtures';
 import { planFingerSets, type FingerSetOf } from '../document/fingerCornerKeys';
 import { planAssemblies } from '../document/plans';
@@ -326,8 +327,9 @@ describe('one tag per box-joint corner (fu 638; joint callouts spec, Amended 202
   };
   const featuresOf = (parts: readonly Board[], corners = true, fingerSetOf?: FingerSetOf) => {
     const m = cornerKeys(parts);
+    const plains = trioPlainWood(parts, IMPERIAL, fingerSetOf);
     return parts.flatMap((b) => partFeatures(b, IMPERIAL, [], undefined, undefined, fingerSetOf && ((set) => fingerSetOf(b, set)),
-      corners ? (dim, end) => m.get(`${b.id}|${dim}-${end}`) : undefined));
+      corners ? (dim, end) => m.get(`${b.id}|${dim}-${end}`) : undefined, undefined, (dim, end) => plains.get(plainKey(b.id, dim, end))));
   };
   const SIZE = { width: 2000, height: 2000 };
   const drawer = worldParts(boxJointedDrawer());
@@ -406,11 +408,11 @@ describe('one tag per box-joint corner (fu 638; joint callouts spec, Amended 202
     }
   });
 
-  it('drawer D: four tags and one line, once the printed sets agree (fu 869)', () => {
+  it('drawer D: four tags, one per corner, once the printed sets agree (fu 869); the front\'s two name their plain wood (fu 652)', () => {
     const doc = unevenBoxDrawer({ below: 0, above: 0.5 });
     const parts = worldParts(doc);
     const plan = planKeys(featuresOf(parts, true, planFingerSets(doc, null)), trio(parts), 10, SIZE);
-    expect(plan.lines.map((l) => l.shown)).toEqual(['Box joint, 7 fingers 3/4" wide (4×)']);
+    expect(plan.lines.map((l) => l.shown).sort()).toEqual(['Box joint, 7 fingers 3/4" wide (2×)', 'Box joint, 7 fingers 3/4" wide, 1/2" plain above (2×)']);
     expect(plan.tags).toHaveLength(4);
   });
 
