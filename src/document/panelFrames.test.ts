@@ -1074,6 +1074,7 @@ describe('mitered frames (fu 1226 (d); docs/superpowers/specs/2026-12-22-sloyd-m
   it.each<[string, () => SloydDocument, string[]]>([
     ['three of the four', mitered, FRAME.slice(1)],
     ['a fifth part', () => docOf(...frameParts(), createBoard({ id: 'x', position: [40, 0, 0] })), [...FRAME, 'x']],
+    ['a fifth part in the frame\'s own plane', () => docOf(...frameParts(), createBoard({ id: 'x', posture: 'upright', position: [40, 0, 0] })), [...FRAME, 'x']],
     ['a fifth part standing across', () => docOf(...frameParts(), createBoard({ id: 'x', posture: 'flat', rotation: 90, position: [40, 0, 0] })), [...FRAME, 'x']],
     ['a narrower rail', () => mitered({ railWidth: 1 }), FRAME],
     ['a box\'s miters', () => docOf(...boxParts(0.75)), BOX],
