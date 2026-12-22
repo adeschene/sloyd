@@ -8,7 +8,7 @@ import { worldParts } from '../document/tree';
 import { Properties } from './Properties';
 
 // fu 820: a bore entering a cut at an angle says why its First at and In from differ from the line's place on the cut.
-const NOTE = /First at and In from are measured at the square end/;
+const NOTE = /Depth, First at and In from are measured from the square end/;
 const open = (boards: Board[], id: string) => {
   useStore.getState().replaceDocument({ ...createDocument('T'), boards });
   useStore.getState().selectBoard(id);

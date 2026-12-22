@@ -364,11 +364,11 @@ function atTrueMouth(board: Board, r: HoleRow): HoleRow {
 const DIM_INDEX: Record<Dimension, 0 | 1 | 2> = { length: 0, width: 1, thickness: 2 };
 
 /** The Holes section's note on a tilted bore entering through an end cut (fu 820): its line above gives the place on the cut, while its
- *  First at and In from fields are the stored numbers, the axis traced back through the waste to the square end. Null for every
+ *  Depth, First at and In from fields are the stored numbers, the axis traced back through the waste to the square end. Null for every
  *  other row. Draft words (copy review fu 1203). */
 export function tracedBackNote(board: Board, r: HoleRow): string | null {
   const x = r.count === 1 ? rowEntry(board, r) : null;
-  return x && tiltedHole(x.h) ? 'First at and In from are measured at the square end, before the angle is cut. The line above says where the hole starts on the cut.' : null;
+  return x && tiltedHole(x.h) ? 'Depth, First at and In from are measured from the square end, before the angle is cut. The line at the top gives the place and depth on the cut.' : null;
 }
 
 /** A dowel SQUARE TO ITS MITER FACE (copy review fu 824 item D): `Hole <dia> dia × <wood depth> deep, bored square to the

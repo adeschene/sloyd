@@ -10532,3 +10532,10 @@ lines. The area test, cap plus insert against a part with no slots, found a hull
 
 The fifteenth round, a small one. The Plans callouts already knew which joints were doubled, so the hardware line reads the same rule. A test for "two parts meeting at two
 corners" passed and proved nothing, since two straight parts cannot; the code it was meant to guard went with it.
+
+## Dimension views and straight dimensions (fu 615, 617, 820) — 2026-12-22
+
+The sixteenth round. fu 820 turned out mostly answered already: the Holes line had given the place on the cut since fu 824, and what was missing was why the fields under it
+disagree. The Plans sheet got three new bands for placed dimensions; that the old three did not move was shown by rendering 150 random sheets on both builds. Of the first
+mutants on the layout six survived, because no test looked at labels against each other; a check of every label's box, on hand-made corners and then a seeded sweep, closed all
+but three margins no real label reaches.
