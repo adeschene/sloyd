@@ -217,6 +217,18 @@ describe('Mortise to fit (hand-placed tenons spec §5.2)', () => {
     expect(within(after).getByText(MORTISE_FIT_DONE('Rail'))).toBeInTheDocument();
     expect(within(after).getByRole('button', { name: 'Mortise to fit' })).toBeDisabled();
   });
+  it('Cut to fit (fu 739): offered beside a shoulder on no face, named and measured; gone once it is on one', async () => {
+    const user = userEvent.setup();
+    openAll([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), doorRail()], 'r');
+    act(() => { useStore.getState().addRectTenon('r', 'max', F); });
+    expect(screen.queryByRole('button', { name: 'Cut to fit' })).toBeNull();
+    act(() => { useStore.getState().updateBoard('R', { position: [17.5, 0, 0] }); });
+    expect(screen.getByText("Cut to fit puts the shoulder on Right stile's face: a square end; Rail gets 1/2\" longer.")).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cut to fit' }));
+    expect(screen.queryByRole('button', { name: 'Cut to fit' })).toBeNull();
+    expect(screen.queryByText(/Cut to fit puts/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mortise to fit' })).toBeEnabled();
+  });
   it('Fit again (fu 738): shown only for an empty mortise it can take; its sentence stands in for the refusal', async () => {
     const user = userEvent.setup();
     openAll([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), doorRail()], 'r');

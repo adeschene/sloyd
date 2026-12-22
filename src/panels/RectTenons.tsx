@@ -15,7 +15,7 @@ import { floorToGrid } from '../document/stretchers';
 import { axisFrame, snapStep, snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
 import {
-  ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, MORTISE_REFIT, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseRefitText, mortiseKept, mortiseLine,
+  ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, CUT_TO_FIT, cutToFitText, MORTISE_REFIT, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseRefitText, mortiseKept, mortiseLine,
   rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, haunchOption, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
   wedgesAcrossGrainNote, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, DRAWBORE_TEXT as DT, pegSheetNote, drawboreText, drawborePinOption, mortisePinFaultText, pinCoverNote, pinKept, tenonPinFaultText,
 } from '../document/rectTenonText';
@@ -27,6 +27,7 @@ import { EPS } from '../document/tolerance';
 import { defaultPairOffset, defaultPinOffset, defaultPinSpacing } from '../document/drawbore';
 import { pinMouthCover, stoppedPinDepth } from '../document/pinPlace';
 import { defaultDrawborePlace } from '../document/drawborePlan';
+import { angleLine } from '../document/angleText';
 
 type End = RectTenon['end'];
 const ENDS: readonly End[] = ['min', 'max'];
@@ -415,6 +416,8 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
   const mortiseToFit = useStore((s) => s.mortiseToFit);
   const mortiseRefitCheck = useStore((s) => s.mortiseRefitCheck);
   const refitMortise = useStore((s) => s.refitMortise);
+  const cutToFitCheck = useStore((s) => s.cutToFitCheck);
+  const cutToFit = useStore((s) => s.cutToFit);
   const draft = draftOf(board, tenon);
   const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, withHaunchDefaults(withWedgeDefaults({ ...draft, ...patch }, units), units)) ?? undefined;
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
@@ -443,6 +446,14 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
     if (typeof check !== 'string') return { ready: true, text: said(check, mortiseFitText), refit };
     return { ready: false, text: refit === null ? (typeof again === 'string' ? again : check) : null, refit };
   }, [doc, board.id, tenon.id, mortiseToFitCheck, mortiseRefitCheck]);
+  // Cut to fit (fu 739): offered only while the shoulder lies on no face; its readout and the click are the one decision.
+  const cutTo = useMemo(() => {
+    const plan = cutToFitCheck(board.id, tenon.id);
+    if (plan === null || typeof plan === 'string') return plan;
+    const names = displayNames(doc);
+    const nameOf = (id: string) => names.get(id) ?? id;
+    return { text: cutToFitText(plan, nameOf(board.id), nameOf(plan.targetId), plan.cut && angleLine(plan.after, plan.cut, doc.units), doc.units) };
+  }, [doc, board.id, tenon.id, cutToFitCheck]);
   return (
     <div className="cut" role="group" aria-label={`Tenon at the length ${tenon.end} end`}>
       <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
@@ -455,9 +466,11 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
       {seat && <DrawborePin seat={seat} units={units} onRefused={onRefused} />}
       {fit?.text && <p className="field-note">{fit.text}</p>}
       {fit?.refit && <p className="field-note">{fit.refit}</p>}
+      {cutTo && <p className="field-note">{typeof cutTo === 'string' ? cutTo : cutTo.text}</p>}
       <div className="row">
         <button disabled={!fit?.ready} onClick={() => onRefused(mortiseToFit(board.id, tenon.id))}>{MORTISE_TO_FIT}</button>
         {fit?.refit && <button onClick={() => onRefused(refitMortise(board.id, tenon.id))}>{MORTISE_REFIT}</button>}
+        {cutTo && typeof cutTo !== 'string' && <button onClick={() => onRefused(cutToFit(board.id, tenon.id))}>{CUT_TO_FIT}</button>}
         <button onClick={() => onRefused(removeRectTenon(board.id, tenon.id))}>Remove</button>
       </div>
     </div>

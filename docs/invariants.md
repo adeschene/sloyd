@@ -4738,6 +4738,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       shares it** (no rect tenon seated there, this one in a linked copy included; no Domino's, no loose half). The id, a through hole's face
       (`enteredFrom`) and a pinned tenon's pin (`keepMortisePin`, then `carryDrawbore`) are kept. `keepMortisePin` turns the signs of
       `pinOffset` and `pinStagger` when the re-fit measures the mortise from the other end (fu 1186). Mortise to fit itself never removes one.
+      **Cut to fit** (fu 739; `cutToFit.ts` `cutToFitPlan`, the ONE planner; the store's `cutToFitCheck` / `cutToFit`) is offered only while a
+      built tenon's shoulder lies on NO face (`facesOnShoulder`, shared with Mortise to fit): it puts the shoulder on the stock face the tenon's
+      CENTRE LINE meets nearest it, outward or back, that looks toward the part and lies past the part's other end or its shoulder. The end's
+      miter is replaced (its id kept; none for a square face) and the length changed through `growForTenon`'s `tip`; the tenon's own numbers do
+      not change and no mortise is cut. **The shoulder MOVES here**, so `growForTenon`'s promise (nothing in the trimmed band while the shoulder
+      stays) does not hold: whatever lies between the new shoulder's deepest corner and the old end is refused first, on the part as it was.
+      Over 45° either way is refused. A leaning part and one angled in plan stay refused (residue fu 1209).
       **A curve or profile edit adding a mortise fault is refused** (fu 735): `panels/curveRefusal.ts` `mortiseRefusal` beside
       `holeRefusal`, judged by `mortiseFaults`, refusing only an ADDED fault, wired at every Curves and Profiles site.
       **Remove** (`removeRectTenon`) does not shorten the part (fu 740). **Exploded** locks both sections (`EditLock`, inv 47).

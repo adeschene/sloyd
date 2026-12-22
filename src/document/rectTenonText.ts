@@ -424,6 +424,31 @@ export function mortiseRefitText(p: Parameters<typeof mortiseFitText>[0] & { mov
   return `Fit again replaces the empty mortise ${p.moved > 0 && away !== formatLength(0, units) ? `${away} away` : 'there'}: c${cuts.slice(1)}`;
 }
 
+// ---- Cut to fit (fu 739; drafts for its copy review) -----------------------------------------------------------------------
+
+export const CUT_TO_FIT = 'Cut to fit';
+/** The readout: which face the end is cut to, how (`miter`, the end's bench line, or square) and what it does to the length. */
+export function cutToFitText(p: { copies: number; linked: boolean; amount: number }, part: string, target: string, miter: string | null, units: Units): string {
+  const by = formatLength(Math.abs(p.amount), units);
+  const long = by === formatLength(0, units) ? 'its length stays the same' : `${part} gets ${by} ${p.amount > 0 ? 'longer' : 'shorter'}`;
+  const all = `${p.copies > 1 ? `, in all ${p.copies} copies` : ''}${p.linked ? `${p.copies > 1 ? ' and' : ', with'} its linked parts` : ''}`;
+  return `Cut to fit puts the shoulder on ${target}'s face: ${miter === null ? 'a square end' : `${miter.charAt(0).toLowerCase()}${miter.slice(1)}`}; ${long}${all}.`;
+}
+/** Two parts' faces cross the tenon's centre line equally far from its shoulder. */
+export const CUT_TO_FIT_TWO = (a: string, b: string) => `${a} and ${b} are equally near this tenon — move one to say which the end is cut to.`;
+/** It crosses two faces of ONE part at their shared corner. */
+export const CUT_TO_FIT_CORNER = (target: string) => `This tenon meets ${target} right on a corner — move or turn one so it meets a face.`;
+export const cutToFitTooSteep = (part: string, target: string) =>
+  `${part} meets ${target}'s face at more than 45° off square — too steep for a tenon's shoulder.`;
+/** The shoulder would move back over a feature. `hit` is `rectTenonClearHits`' key. */
+export const cutToFitClears = (part: string, target: string, hit: string) => {
+  const noun = CLEAR_NOUN[hit] ?? 'feature';
+  return `Cutting ${part} back to ${target}'s face would run into ${article(noun)} ${noun} — move or remove the ${noun} first.`;
+};
+export const cutToFitContainers = (part: string, target: string) =>
+  `${part} and ${target} are in different assemblies — Cut to fit works within one assembly.`;
+export const cutToFitMirrored = (part: string) => `Cut to fit can't reach a part inside a mirrored copy yet: ${part}.`;
+
 // ---- The Tenons and Mortises sections' controls (hand-placed tenons spec §3, §4; new copy, to the copy-review follow-up) -----
 
 export const ADD_TENON = 'Add tenon';
