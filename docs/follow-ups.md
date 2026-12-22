@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 802 (keys with a spline or biscuits on one miter; the autonomous backlog run):** DEPLOYED 2026-12-22 in `c9f7e283` (`index-BUQHYgXr.js`), schema 88 unchanged; browser check `docs/browser-verification-keys-with-slots.md`; copy and look review fu 1206.
 - **fu 615, 617, 820 (dimension views, straight dimensions, the hole note; the autonomous backlog run):** DEPLOYED 2026-12-22 in `fa005049` (`index-BWqxSu2m.js`), SCHEMA 88; browser check `docs/browser-verification-dimension-views.md`; copy and look review fu 1203.
 - **fu 863 (doubled joints on the hardware line; the autonomous backlog run):** DEPLOYED 2026-12-22 in `d1776ed4` (`index-DsOr6pN-.js`), no schema change; browser check `docs/browser-verification-doubled-lines.md`; copy review fu 1202.
 - **fu 796, 805, 838 (joint inserts on a section; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cee3e98f` (`index-ktf7OzG1.js`), no schema change; browser check `docs/browser-verification-insert-caps.md`; look review fu 1200.
@@ -11169,7 +11170,7 @@ keys with the grain across the joint` (KM-R9) and `<material> — <t> keys`; (6)
 
 **802. Keys together with a spline on one miter (spec §2, C8).** Each planner refuses an end that has the other's feature, and the
 deciders' `meets` refuses a kerf through a slot. Possible in the shop (a hidden spline and a decorative key), rare.
-**Status:** BUILT 2026-12-22 on `keys-and-splines-802` (spec `2026-12-22-sloyd-keys-with-slots-design.md`): either order, spline or biscuits;
+**Status:** DEPLOYED 2026-12-22 in `c9f7e283`, built on `keys-and-splines-802` (spec `2026-12-22-sloyd-keys-with-slots-design.md`): either order, spline or biscuits;
 residue 1205, copy and look review 1206.
 
 **803. Angled keys (spec §2, C2).** v1 kerfs are square to the corner's edge. The decorative crossing pattern needs a tilt on `MiterKey`
