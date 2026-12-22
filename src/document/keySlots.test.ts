@@ -123,8 +123,7 @@ describe('a spline or biscuits on a keyed miter (fu 802)', () => {
       const [bare, keyed] = [biscuitPlan(doc, ['L', 'T'], BISCUITS), biscuitPlan(key(doc, ['L', 'T']), ['L', 'T'], BISCUITS)];
       if (typeof bare !== 'string' && typeof keyed !== 'string' && bare.size !== keyed.size) sizes.push(`${bare.size}>${keyed.size}`);
     }
-    expect([...new Set(sizes)]).toEqual(['10>0', '20>10', '20>0'].filter((x) => sizes.includes(x)));
-    expect(sizes.length).toBeGreaterThan(0);
+    expect([...new Set(sizes)].sort()).toEqual(['20>0', '20>10']);
   });
 
   it('a frame too small for a biscuit or a spline without its keys does not blame the keys', () => {

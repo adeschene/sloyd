@@ -10,5 +10,7 @@ The user's Chrome over the tunnel, through the panel's own buttons. Dev project 
 | 4 | Section through the frame, walnut keys and maple splines: a key at each corner, the spline behind it, wood between. | PASS |
 | 5 | The cut list's lines name both on one part; no console errors. | PASS |
 | 6 | Keys, Biscuit the miters (refused), Remove keys: the refusal goes; Biscuit then Key the miters both work. | PASS |
+| 7 | 3" frame corner: Biscuit, Key, Biscuit again: the slot stays at 13/16", the key 11/16" deep. | PASS |
+| 8 | Plans: each corner carries both callouts, `Keyed miter, …` with `Splined miter, …` or `Biscuited miter, …`. | PASS |
 
 Found here: a refusal stayed on screen after its advice was followed. Fixed: it goes when the document changes (row 6).
