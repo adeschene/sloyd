@@ -92,7 +92,7 @@ export function panelFrameOf(doc: SloydDocument, ids: readonly string[]): PanelF
   if (axisOf(stiles[1]!, 'length') !== up || run === up) return null;
   const upright = (id: string) => axisOf(id, 'length') === up;
   if (![...rails, ...inner].every((id) => (upright(id) ? axisOf(id, 'width') === run && !rails.includes(id) : axisOf(id, 'length') === run && axisOf(id, 'width') === up))) return null;
-  if (!inner.every((id) => { const m = on(id); return m.length === 2 && m[0] !== m[1] && m.every((x) => upright(x) !== upright(id)); })) return null;
+  if (!inner.every((id) => on(id).length === 2)) return null; // CP1: two whole ends on two parts, which run across it: an end lies on no edge of a part running its own way
   const span = (id: string, k: number) => { const b = world.get(id)!; return [b.position[k]!, b.position[k]! + boardExtents(b)[k]!] as const; };
   /** `list` put in order along world axis `k`; false when two of them leave nothing between them. */
   const inOrder = (list: string[], k: number) => {
@@ -245,9 +245,9 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const whole = w - (outside ? 0 : f.groove) - pastMortise(units);
     const side = (x: Bar) => x.into.indexOf(into);
     const gap = (x: Bar) => Math.max(span(b0(x.id), along)[0] - span(b0(m.id), along)[1], span(b0(m.id), along)[0] - span(b0(x.id), along)[1]) + 2 * inset; // between two tenons
-    const both = bars.some((x) => x.upright === m.upright && side(x) >= 0 && side(x) !== side(m) && gap(x) < pastMortise(units) - EPS);
+    const both = bars.some((x) => side(x) >= 0 && side(x) !== side(m) && gap(x) < pastMortise(units) - EPS);
     const shared = both ? (w - pastMortise(units)) / 2 : Infinity;
-    return { into, both: shared < whole, room: floorToGrid(Math.min(whole, shared) - mortiseClearance(units), units), upright: m.upright };
+    return { into, both, room: floorToGrid(Math.min(whole, shared) - mortiseClearance(units), units), upright: m.upright };
   };
   const rooms = stub ? [] : bars.flatMap((m) => m.into.map((into) => roomIn(m, into)));
   const tight = rooms.find((r) => r.room < holds - EPS);

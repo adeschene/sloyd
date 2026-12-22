@@ -1255,8 +1255,10 @@ describe('cross-pieces (fu 1230 (b); docs/superpowers/specs/2026-12-22-sloyd-cro
       expect(run(d, idsOf(d))).toBe('Part u is too narrow for a muntin\'s tenon — try shallower grooves or stub tenons, or make it wider.');
     });
     it('into a stile: no groove on its far edge to keep clear of', () => {
-      const narrow = lay([v('u', 11, 2.5, 33.5, 3), h('x', 16, 2.5, 11)]);
-      expect(made(narrow, idsOf(narrow)).crosses!.length).toBe(1.5); // 3 - 3/8 - 1/4 - 1/16, no shorter than the rails'
+      const d0 = lay([v('u', 11, 2.5, 33.5, 3), h('x', 16, 2.5, 11)]);
+      const narrow = { ...d0, boards: d0.boards.map((b) => (b.id === 'l' ? { ...b, width: 1.75, position: [0.75, 0, 0] } : b)) } as SloydDocument;
+      const p = made(narrow, idsOf(narrow));
+      expect([p.length, p.crosses!.length]).toEqual([1.4375, 1.4375]); // 1-3/4 - 1/4 - 1/16, the groove's 3/8" not taken off
     });
     it('how near across the part counts, not along the frame', () => {
       const near = (y: number) => { const d = lay([v('u', 11, 2.5, 33.5), h('x', 12, 2.5, 11), h('y', y, 13, 21.5)]); return made(d, idsOf(d)).crosses!.length; };
