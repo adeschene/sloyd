@@ -802,7 +802,7 @@ export default function App() {
       // dialogs own Escape while open, and a grab or anchor behind them must
       // survive it.
       if (e.key === 'Escape') {
-        const { grabbed, tapeAxis, tapeAnchor, tool, cancelGrab, setTapeAxis, clearTapeAnchor, setTool, openPath, closeAssembly, selectedGuideIds, selectGuides } =
+        const { grabbed, tapeAxis, tapeAnchor, tool, cancelGrab, setTapeAxis, clearTapeAnchor, setTool, openPath, closeAssembly, selectedGuideIds, selectGuides, selectedDimension, selectDimension } =
           useStore.getState();
         if (grabbed) {
           e.preventDefault();
@@ -827,6 +827,10 @@ export default function App() {
           // The new last rung (selectable guides spec §5): drop the guide selection.
           e.preventDefault();
           selectGuides([]);
+        } else if (selectedDimension !== null) {
+          // Beside the guide rung: the two never coexist (fu 618).
+          e.preventDefault();
+          selectDimension(null);
         }
         return;
       }
@@ -1068,6 +1072,12 @@ export default function App() {
         if (guideIds.length > 0) {
           e.preventDefault();
           useStore.getState().removeGuides(guideIds);
+          return;
+        }
+        const dimension = useStore.getState().selectedDimension;
+        if (dimension !== null) {
+          e.preventDefault();
+          useStore.getState().removeDimension(dimension);
           return;
         }
         const ids = useStore.getState().selectedIds;

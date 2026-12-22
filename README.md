@@ -124,7 +124,7 @@ built around hand woodworking.
 | Ctrl/Cmd+A | Select all (at the open level) |
 | Ctrl/Cmd+G, Ctrl/Cmd+Shift+G | Group, Ungroup |
 | H, Shift+H, Alt+H | Hide selection, hide others, show all |
-| Delete / Backspace | Delete the selection |
+| Delete / Backspace | Delete the selection (parts, guides or a placed dimension) |
 | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | Undo, redo |
 | Escape | Cancel the current tool step, or close the open assembly |
 | F / Home | Frame the selection / frame everything |

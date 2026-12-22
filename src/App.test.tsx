@@ -2839,6 +2839,41 @@ describe('App edit lock while exploded', () => {
   });
 });
 
+describe('App keys on a selected dimension (fu 618)', () => {
+  const mountWithDimension = async () => {
+    render(<App />);
+    await act(async () => {});
+    const user = userEvent.setup();
+    act(() => {
+      useStore.getState().replaceDocument({ ...useStore.getState().doc, boards: [createBoard({ id: 'b1' })],
+        dimensions: [{ id: 'd1', a: { at: [0, 0, 0] }, b: { at: [5, 0, 0] }, axis: 'x' }, { id: 'd2', a: { at: [0, 0, 0] }, b: { at: [0, 5, 0] }, axis: 'y' }] });
+      useStore.getState().selectDimension('d1');
+    });
+    return user;
+  };
+  it.each(['{Delete}', '{Backspace}'])('%s removes it, one undo entry, and no part', async (key) => {
+    const user = await mountWithDimension();
+    expect(screen.getByText('1 dimension selected — Delete removes it.')).toBeInTheDocument();
+    const before = useStore.getState().past.length;
+    await user.keyboard(key);
+    expect(useStore.getState().doc.dimensions.map((d) => d.id)).toEqual(['d2']);
+    expect(useStore.getState().doc.boards).toHaveLength(1);
+    expect(useStore.getState().past.length).toBe(before + 1);
+    expect(screen.queryByText(/dimension selected/)).toBeNull();
+    await user.keyboard(key);
+    expect(useStore.getState().doc.dimensions).toHaveLength(1);
+  });
+  it('Escape lets it go, after the tool', async () => {
+    const user = await mountWithDimension();
+    act(() => useStore.getState().setTool('tape'));
+    await user.keyboard('{Escape}');
+    expect(useStore.getState().selectedDimension).toBe('d1');
+    await user.keyboard('{Escape}');
+    expect(useStore.getState().selectedDimension).toBeNull();
+    expect(useStore.getState().doc.dimensions).toHaveLength(2);
+  });
+});
+
 describe('App keys on a guide selection (selectable guides, fu 591)', () => {
   const mountWithGuides = async () => {
     render(<App />);

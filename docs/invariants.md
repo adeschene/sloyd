@@ -871,6 +871,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `openPath` filters no guide, and a guide selection never closes an open assembly. **Opening an assembly clears a guide selection**
     (fu 596, the user's ruling 2026-12-09: entering starts with nothing selected, as leaving selects only the assembly it leaves;
     `openAssembly` writes `guideSelectionPatch([])` only when there is one to clear). Never touches `tapeAnchor`/`tapeHover` (inv 24).
+    **A placed dimension (fu 618) is the third kind, one at a time and never beside the others:** `selectedDimension`, written by
+    `selectDimension`; a non-empty part or guide write, `selectBoard(null)`, `openAssembly`, an explode and a new document clear it, and every
+    write of the document or of the hidden set keeps it only while it is drawn (`keptDimension`, `dimensionShown`).
     **A group with any LEANING part rounds the DELTA instead** (`delta = snap(minCorner − bounds.min)` over `partsBounds`; splayed
     legs §6.2, inv 57): its real min corner is not a grid point, and rounding it would lift a levelled foot off the floor. Still one
     delta through `translateBoards`, never rounded inside it; a lean-free group is unchanged byte for byte.

@@ -46,6 +46,25 @@ describe('DimensionsList (placed-dimensions spec §5)', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('(hidden)');
   });
 
+  it('its text selects it and lets it go (fu 618)', async () => {
+    render(<DimensionsList />);
+    const text = screen.getByRole('button', { name: 'Y 29" a point to Top' });
+    expect(text).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(text);
+    expect(st().selectedDimension).toBe('d1');
+    expect(text).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('listitem')).toHaveClass('selected');
+    await userEvent.click(text);
+    expect(st().selectedDimension).toBeNull();
+  });
+
+  it('one that is not drawn cannot be selected (fu 618)', () => {
+    render(<DimensionsList />);
+    act(() => st().setHidden('r1', true));
+    expect(screen.getByRole('button', { name: /^Y 29"/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Delete dimension/ })).toBeEnabled();
+  });
+
   it('hover sets hoveredDimension and leaving clears it', async () => {
     render(<DimensionsList />);
     const row = screen.getByRole('listitem');

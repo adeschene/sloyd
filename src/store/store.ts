@@ -89,7 +89,7 @@ import { pruneMaterials, upsertMaterials, materialUses, validateCustomMaterial, 
 import { MAX_ROW } from '../document/row';
 import { clickTarget } from './assemblyPick';
 import { rekeyViews } from '../document/views';
-import { anchorFor, dimensionAxis, dimensionValue, rekeyDimensions, turnDimensions, DIM_EPS } from '../document/placedDims';
+import { anchorFor, dimensionAxis, dimensionShown, dimensionValue, rekeyDimensions, turnDimensions, DIM_EPS } from '../document/placedDims';
 
 const HISTORY_LIMIT = 50;
 
@@ -514,6 +514,11 @@ interface StoreState {
   /** The placed dimension under the pointer (spec §7): view state, never in the document, undo or autosave. */
   hoveredDimension: string | null;
   setHoveredDimension: (id: string | null) => void;
+  /** The placed dimension selected (fu 618), or null: view state, one at a time, never beside a part or guide selection. Every
+   *  writer keeps it only while it is drawn (`keptDimension`). */
+  selectedDimension: string | null;
+  /** Selects one (a second time lets it go, null clears); a dimension that is not drawn, or an exploded view, selects nothing. */
+  selectDimension: (id: string | null) => void;
 
   addBoard: () => void;
   /**
@@ -1218,6 +1223,7 @@ export interface ViewSnapshot {
   hiddenGuideIds: string[];
   selectedIds: string[];
   selectedGuideIds: string[];
+  selectedDimension: string | null;
   xray: boolean;
   tool: ToolMode;
   stretchGuide: StoreState['stretchGuide'];
@@ -1804,7 +1810,7 @@ export const useStore = create<StoreState>((set, get) => {
     ids: string[],
     hidden: readonly string[] = get().hiddenIds,
     open: string | null = get().openPath,
-  ): { selectedIds: string[]; selectedGuideIds?: string[]; grabbed?: null; stretchGuide?: null } => {
+  ): { selectedIds: string[]; selectedGuideIds?: string[]; selectedDimension?: null; grabbed?: null; stretchGuide?: null } => {
     const held = get().grabbed;
     // Filtered HERE, in the one writer (invariants 42, 43): only direct
     // children of the open assembly (assemblies spec §3.2), never anything
@@ -1819,6 +1825,7 @@ export const useStore = create<StoreState>((set, get) => {
       selectedIds,
       // The kinds never mix (spec §3.2). Written only when there is something to clear, so a re-assertion is not a fresh array.
       ...(selectedIds.length > 0 && get().selectedGuideIds.length > 0 ? { selectedGuideIds: [] } : {}),
+      ...(selectedIds.length > 0 && get().selectedDimension !== null ? { selectedDimension: null } : {}),
       ...(held && !isCovered(held.owner.id, new Set(selectedIds)) ? { grabbed: null } : {}),
       // The stretch guide belongs to a selection (spec §8): drop it when the selection changes, not when it is re-asserted.
       ...(changed && get().stretchGuide ? { stretchGuide: null } : {}),
@@ -1837,11 +1844,18 @@ export const useStore = create<StoreState>((set, get) => {
     ids: readonly string[],
     hiddenGuides: readonly string[] = get().hiddenGuideIds,
     guides: readonly Guide[] = get().doc.guides,
-  ): { selectedGuideIds: string[]; selectedIds?: string[]; grabbed?: null; stretchGuide?: null } => {
+  ): { selectedGuideIds: string[]; selectedIds?: string[]; selectedDimension?: null; grabbed?: null; stretchGuide?: null } => {
     const known = new Set(guides.map((g) => g.id));
     const hidden = new Set(hiddenGuides);
     const selectedGuideIds = [...new Set(ids)].filter((id) => known.has(id) && !hidden.has(id));
-    return selectedGuideIds.length > 0 ? { ...selectionPatch([]), selectedGuideIds } : { selectedGuideIds };
+    return selectedGuideIds.length > 0 ? { ...selectionPatch([]), selectedGuideIds, selectedDimension: null } : { selectedGuideIds };
+  };
+
+  /** `id` while `doc` draws that dimension with `hidden` hidden (fu 618), else null. */
+  const keptDimension = (id: string | null, doc: SloydDocument, hidden: readonly string[]): string | null => {
+    if (id === null) return null;
+    const d = doc.dimensions.find((x) => x.id === id);
+    return d && dimensionShown(worldParts(doc), d, new Set(hidden)) ? id : null;
   };
 
   /** The guide selection kept to the guides of `doc` (an edit, undo or redo may remove one): the SAME array when nothing
@@ -1974,6 +1988,7 @@ export const useStore = create<StoreState>((set, get) => {
       // A selected guide the edit removed is no longer selected (selectable-guides spec §3.4). Before the part patch, which
       // clears the guides outright when the edit selects parts.
       selectedGuideIds: survivingGuides(next),
+      selectedDimension: keptDimension(get().selectedDimension, next, get().hiddenIds),
       // A hidden guide the edit removed (removeGuides, clearGuides) is no longer hidden; the entry above keeps the set
       // from before, so its undo hides it again (inv 43's reconcile, spec §3.4).
       hiddenGuideIds: keptGuides(get().hiddenGuideIds, next),
@@ -2021,7 +2036,10 @@ export const useStore = create<StoreState>((set, get) => {
     const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
     if (same(clean, hiddenIds) && same(cleanGuides, hiddenGuideIds)) return;
     // Only when a guide is selected: an empty guide selection stays the SAME array.
-    const guidePatch = selectedGuideIds.length > 0 ? guideSelectionPatch(selectedGuideIds, cleanGuides) : {};
+    const guidePatch = {
+      selectedDimension: keptDimension(get().selectedDimension, doc, clean),
+      ...(selectedGuideIds.length > 0 ? guideSelectionPatch(selectedGuideIds, cleanGuides) : {}),
+    };
     // Views out (fu 541): the capture loop's hide is not an edit, so it writes the sets and the selection through the same
     // writers and leaves `past`, `future` and the hide run alone (still the ONE gate, inv 43).
     if (!history) {
@@ -2098,6 +2116,7 @@ export const useStore = create<StoreState>((set, get) => {
       hiddenIds: hidden,
       hiddenGuideIds: hiddenGuides,
       openPath: open,
+      selectedDimension: keptDimension(get().selectedDimension, entry.doc, hidden),
       // Selection is never undone; a guide the entry's document lacks, or that it hides, just drops (selectable-guides
       // spec §3.4). Before the part patch, which wins on `selectedIds` (the kinds never mix, so the two agree).
       ...(get().selectedGuideIds.length > 0
@@ -2598,7 +2617,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (next > 0 && get().explode === 0) get().setTool('select');
       // Guides are not drawn while exploded and the Guides list is locked, so a guide selection would be one the user
       // cannot see (selectable-guides spec §7).
-      set({ explode: next, ...(next > 0 ? { stretchGuide: null, selectedGuideIds: [] } : {}) });
+      set({ explode: next, ...(next > 0 ? { stretchGuide: null, selectedGuideIds: [], selectedDimension: null } : {}) });
     },
     openPath: null,
 
@@ -2629,6 +2648,7 @@ export const useStore = create<StoreState>((set, get) => {
     dismissCapRefused: () => { if (get().capRefused !== null) set({ capRefused: null }); },
     tapeNotice: null,
     hoveredDimension: null,
+    selectedDimension: null,
 
     // Changing tools always drops every held point — the two that can be
     // committed from (`grabbed`, `tapeAnchor`) and the tape's hover, which is
@@ -2669,6 +2689,11 @@ export const useStore = create<StoreState>((set, get) => {
       set({ tapeNotice: text === null ? null : { text, anchor: tapeAnchor, hover: tapeHover, axis: tapeAxis, typed: tapeTyped } });
     },
     setHoveredDimension: (id) => set({ hoveredDimension: id }),
+    selectDimension: (id) => {
+      const next = readOnly() || id === get().selectedDimension ? null : keptDimension(id, get().doc, get().hiddenIds);
+      if (next === null) { if (get().selectedDimension !== null) set({ selectedDimension: null }); return; }
+      set({ ...selectionPatch([]), selectedGuideIds: [], selectedDimension: next });
+    },
 
     setTapeTyped: (text) => set({ tapeTyped: text }),
 
@@ -3174,7 +3199,7 @@ export const useStore = create<StoreState>((set, get) => {
     // hover across addBoard()), not at this action.
     // `null` is the user's "select nothing" (the viewport miss): it clears BOTH kinds, explicitly, rather than through
     // the empty-parts rule, which deliberately keeps the guides (selectable-guides spec §3.3).
-    selectBoard: (id) => set(id === null ? { ...selectionPatch([]), selectedGuideIds: [] } : selectionPatch([id])),
+    selectBoard: (id) => set(id === null ? { ...selectionPatch([]), selectedGuideIds: [], selectedDimension: null } : selectionPatch([id])),
 
     // Toggling while PARTS are selected starts a new guide selection: the current guide selection is empty then, since
     // the kinds never mix.
@@ -3305,7 +3330,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (!instanceAt(get().doc, path)) return;
       // fu 596 (the user's ruling): entering starts with nothing selected, guides included, as leaving selects only the
       // assembly it leaves. Written only when there is a guide selection to clear (no fresh array on a re-assertion).
-      set({ openPath: path, ...selectionPatch([], get().hiddenIds, path), ...(get().selectedGuideIds.length > 0 ? guideSelectionPatch([]) : {}) });
+      set({ openPath: path, ...selectionPatch([], get().hiddenIds, path), ...(get().selectedGuideIds.length > 0 ? guideSelectionPatch([]) : {}), selectedDimension: null });
     },
 
     closeAssembly: () => {
@@ -3456,6 +3481,7 @@ export const useStore = create<StoreState>((set, get) => {
         capRefused: null,
         tapeNotice: null,
         hoveredDimension: null,
+        selectedDimension: null,
         explode: 0,
         section: null,
         xray: false,
@@ -5105,7 +5131,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (g.gesturing) return null;
       return {
         doc: g.doc, explode: g.explode, section: g.section, hiddenIds: g.hiddenIds, hiddenGuideIds: g.hiddenGuideIds,
-        selectedIds: g.selectedIds, selectedGuideIds: g.selectedGuideIds, xray: g.xray, tool: g.tool, stretchGuide: g.stretchGuide,
+        selectedIds: g.selectedIds, selectedGuideIds: g.selectedGuideIds, selectedDimension: g.selectedDimension, xray: g.xray, tool: g.tool, stretchGuide: g.stretchGuide,
         grabbed: g.grabbed, tapeAnchor: g.tapeAnchor, tapeHover: g.tapeHover, tapeAxis: g.tapeAxis, tapeTyped: g.tapeTyped,
       };
     },
@@ -5132,7 +5158,8 @@ export const useStore = create<StoreState>((set, get) => {
       applyHidden(snap.hiddenIds, snap.hiddenGuideIds, false);
       const items = itemPaths(get().doc);
       const parts = selectionPatch(snap.selectedIds.filter((x) => items.has(x)));
-      set({ ...parts, ...(parts.selectedIds.length === 0 ? guideSelectionPatch(snap.selectedGuideIds) : {}), xray: snap.xray, tool: snap.tool });
+      set({ ...parts, ...(parts.selectedIds.length === 0 ? guideSelectionPatch(snap.selectedGuideIds) : {}),
+        ...(snap.selectedDimension !== null ? { selectedDimension: keptDimension(snap.selectedDimension, get().doc, get().hiddenIds) } : {}), xray: snap.xray, tool: snap.tool });
       if (get().doc === snap.doc) {
         set({ grabbed: snap.grabbed, tapeAnchor: snap.tapeAnchor, tapeHover: snap.tapeHover, tapeAxis: snap.tapeAxis, tapeTyped: snap.tapeTyped, stretchGuide: snap.stretchGuide });
       }

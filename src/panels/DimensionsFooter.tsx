@@ -5,7 +5,7 @@ import { EditLock } from './EditLock';
 
 /**
  * Placed dimensions as a footer of the side panel (placed-dimensions spec §5), the GuidesFooter pattern exactly: a count,
- * closed by default, opening ITSELF when the count goes up against the count at MOUNT (App keys it by project id), never
+ * closed by default, opening ITSELF when the count goes up against the count at MOUNT (App keys it by project id) or when one is selected, never
  * closing by itself. Renders nothing at 0. Only the list is locked while exploded; the disclosure is view state.
  */
 export function DimensionsFooter() {
@@ -16,6 +16,11 @@ export function DimensionsFooter() {
     if (count > last.current) setOpen(true);
     last.current = count;
   }, [count]);
+  // One selected in the viewport opens the list, so its row shows (fu 618, as fu 591 does for guides).
+  const selected = useStore((s) => s.selectedDimension);
+  useEffect(() => {
+    if (selected !== null) setOpen(true);
+  }, [selected]);
   if (count === 0) return null;
 
   return (
