@@ -7,15 +7,12 @@ import { buttBiscuitPlan } from './biscuits';
 import { createBoard, createDocument, worldParts, type Board, type SloydDocument } from './document';
 import { insertCaps, insertDrawings, jointInserts } from './insertCaps';
 import { applyKeys, keyPlan } from './keyedMiters';
-import { hatchPatterns } from './sectionView';
 import { sectionCaps, type Section, type SectionAxis } from './section';
 import { slotPrism } from './miterSlots';
 import { applySplines, splinePlan } from './splines';
 import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
 import { toWorld } from './snapPoints';
 import { chooseFace } from './lean';
-import { drawView } from './drawing';
-import { sectionViewOf } from './sectionView';
 import { partsBounds } from './worldBounds';
 
 /*
@@ -154,22 +151,16 @@ describe('the inserts fill the slots of a section cap (fu 796, 805, 838)', () =>
 
 describe('the inserts on the Plans section', () => {
   for (const [name, make] of Object.entries(DOCS)) {
-    it(`${name}: two halves are one piece, hatched unlike both its parts`, () => {
+    it(`${name}: two halves are one piece, with no line where they meet`, () => {
       const doc = make();
       const parts = worldParts(doc);
       const inserts = jointInserts(doc);
       let seen = 0;
       for (const s of partsBounds(parts) ? planesOf(parts) : []) {
         const drawn = insertDrawings(parts, inserts, s);
-        const caps = drawView(parts, sectionViewOf(s), undefined, { hiddenLines: false, section: s }).caps ?? [];
-        const hatch = hatchPatterns([...caps, ...drawn]);
-        // The parts keep the hatches they had.
-        const before = hatchPatterns(caps);
-        for (const c of caps) expect(hatch.get(c.part)).toBe(before.get(c.part));
         for (const d of drawn) {
           const hosts = parts.filter((p) => (inserts.get(p.id) ?? []).some((h) => `insert:${h.key}` === d.part));
           expect(hosts).toHaveLength(2);
-          for (const p of hosts) if (hatch.has(p.id) && insertCaps(p, inserts.get(p.id)!.filter((h) => `insert:${h.key}` === d.part), s).length > 0) expect(hatch.get(d.part), `${d.part} ${s.axis} ${s.at}`).not.toBe(hatch.get(p.id));
           if (d.polys.length === 2) {
             seen += 1;
             // No line where the halves meet: the outline is shorter than the two rings by the shared edge, twice.

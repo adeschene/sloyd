@@ -537,8 +537,7 @@ export const SectionBlock = memo(function SectionBlock({ parts, section, units, 
   const d = useMemo(() => drawView(parts, sectionViewOf(section), undefined, { hiddenLines: false, section, bandTypes }), [parts, section, bandTypes]);
   const caps = d.caps ?? [];
   const filled = useMemo(() => (inserts && inserts.size > 0 ? insertDrawings(parts, inserts, section) : []), [parts, inserts, section]);
-  // The inserts come LAST: every part keeps the hatch it had, and an insert takes one that neither of its parts uses.
-  const hatch = useMemo(() => hatchPatterns([...caps, ...filled]), [caps, filled]);
+  const hatch = useMemo(() => hatchPatterns(caps), [caps]);
   const plugHatch = useMemo(() => plugHatches(caps, hatch), [caps, hatch]);
   const title = sectionTitle(section, parts, units);
   const note = exploded && <ul className="plans-notes"><li>Cut through the assembled piece at the viewport's position.</li></ul>;
@@ -577,12 +576,11 @@ export const SectionBlock = memo(function SectionBlock({ parts, section, units, 
               style={{ fill: `url(#${CSS.escape(`${pid}-h${plugHatch.get(c.part)}`)})` }} d={polysPath(c.plugPolys, map)} />
           ))}
           <Lines d={d} map={map} hidden={false} />
-          {/* The joints' inserts (fu 796, 805, 838), one hatch and one outline each: over the lines beyond, which the part's void would
-              show, and under the caps' heavy outlines. */}
+          {/* The joints' inserts (fu 796, 805, 838), a flat tone and one outline each (a 1/8" spline is thinner than any hatch's gap):
+              over the lines beyond, which the part's void would show, and under the caps' heavy outlines. */}
           {filled.map((c) => <path key={`ig${c.part}`} className="plans-plug-ground" d={polysPath(c.polys, map)} />)}
           {filled.map((c) => (
-            <path key={`ih${c.part}`} className="plans-cap plans-insert" data-hatch={hatch.get(c.part)}
-              style={{ fill: `url(#${CSS.escape(`${pid}-h${hatch.get(c.part)}`)})` }} d={polysPath(c.polys, map)} />
+            <path key={`ih${c.part}`} className="plans-insert" d={polysPath(c.polys, map)} />
           ))}
           {filled.map((c) => <path key={`il${c.part}`} className="plans-plug-line plans-insert-line" d={pathOf(c.outline, map)} />)}
           {/* The glue line round each plug (fu 1100 (h)): a part edge's weight over the hatch, under the heavy cap outline. */}

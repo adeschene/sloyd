@@ -1483,6 +1483,7 @@ select.input { cursor: pointer; }
 .plans-figure .plans-plug-ground { fill: var(--surface); stroke: var(--surface); stroke-width: 0.5; } /* fu 1100 (j): paper under a plug's own hatch; the stroke closes the seams between its pieces */
 .plans-figure .plans-cap-outline { stroke-width: 2.5; }
 .plans-figure .plans-plug-line { stroke-width: 1.5; } /* fu 1100 (h): a plug's glue line on the cut, a part edge's weight */
+.plans-figure .plans-insert { fill: currentColor; fill-opacity: 0.45; stroke: none; } /* fu 796, 805, 838: a joint's insert on the cut, a flat tone (thinner than any hatch's gap) */
 .plans-figure .plans-hatch-line { stroke-width: 0.75; }
 
 /* `.cutlist-sheet` is the printable modal itself — every class this round adds
