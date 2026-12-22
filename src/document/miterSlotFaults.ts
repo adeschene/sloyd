@@ -78,14 +78,12 @@ const CORES = new WeakMap<Board, WeakMap<MiterSlot, readonly [number, number] | 
 
 function coreOf(b: Board, s: MiterSlot): readonly [number, number] | null {
   const prism = slotPrism(b, s);
-  const own = slotMiter(b, s.end);
-  if (!prism || !own || !finiteSlot(s)) return null;
+  if (!prism || !finiteSlot(s)) return null;
   const W = b.width;
   const edges = [prism.mouth, prism.floor].flatMap((q) => [[q[0], q[1]], [q[3], q[2]]] as [V3, V3][]);
   let lo = 0, hi = W;
   for (const q of stockChecks(b).planes) {
-    if (q.cut.id === own.id) continue;
-    for (const [a, z] of edges) {
+    for (const [a, z] of edges) {   // the slot's own miter never takes any: the prism stands on it
       const ga = dot(q.n, a) + q.d, gz = dot(q.n, z) + q.d;
       if (ga < -EPS && gz < -EPS) return null;
       if (ga < -EPS) lo = Math.max(lo, (W * ga) / (ga - gz));

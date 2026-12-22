@@ -25,7 +25,7 @@ const cornerChamfer = (leg: number): Ease => (b) => s().addAngleCuts(b.id, (['mi
   const m = endMiterOf(b, end)!;
   return chamferCut({ face: 'length', from: end, along: m.along, alongFrom: miterLongSide(m, b), legFace: leg, legAlong: leg }, b);
 }));
-const profile = (side: (b: Board) => Side, kind: 'roundover' | 'ogee', size: number): Ease => (b) => {
+const profile = (side: (b: Board) => Side, kind: 'roundover' | 'ogee' | 'cove', size: number): Ease => (b) => {
   const sd = { across: 'width', from: side(b) } as const;
   return s().addProfiles(b.id, [{ face: 'max', kind, size, fillet: 0, facing: 'face', run: { start: { side: sd, through: 'min' }, end: { side: sd, through: 'max' } } }]);
 };
@@ -92,6 +92,10 @@ describe('a through spline in a shaped edge (fu 790)', () => {
     const degree = new Map<string, number>();
     for (const p of l.mouth.flat()) { const k = p.map((c) => c.toFixed(6)).join(); degree.set(k, (degree.get(k) ?? 0) + 1); }
     expect([...degree.values()].every((n) => n === 2)).toBe(true); // a closed outline
+    const key = (g: readonly V3[]) => g.map((p) => p.map((c) => c.toFixed(6)).join()).sort().join('|');
+    const all = [...l.mouth, ...l.walls, ...l.floor].map(key);
+    expect(new Set(all).size).toBe(all.length); // each edge once
+    expect(l.exits.every((g) => Math.abs(g[0][1] - g[1][1]) < 0.3)).toBe(true); // none runs along the slot
     const seen = miterSlotDrawingSegments(b, [0, 0, 1], true).filter((g) => g.id === x.id);
     expect(seen).toHaveLength(l.mouth.length + l.exits.length);
   });
@@ -166,8 +170,9 @@ describe('what a shaped edge may not take', () => {
     set(frame());
     expect(ease(FRAME, cornerChamfer(2.6))).toBeNull();
     expect(splined(FRAME)).toMatch(/^An angle cut leaves too little of the miter at Left's length (min|max) end for a through slot — make the angle cut smaller, or set Slots to Stopped\.$/);
-    set(frame());
-    expect(ease(FRAME, profile(outer, 'roundover', 0.5))).toBeNull();
-    expect(splined(FRAME)).toMatchObject({ corners: 4 });
+    set(frame()); // a 0.7" cove on each edge leaves under 1/4" at the slot's depth
+    expect(ease(FRAME, profile(outer, 'cove', 0.7))).toBeNull();
+    expect(ease(FRAME, profile((b) => other(outer(b)), 'cove', 0.7))).toBeNull();
+    expect(splined(FRAME)).toMatch(/^An edge profile leaves too little of the miter at Left's length (min|max) end for a through slot — make the edge profile smaller, or set Slots to Stopped\.$/);
   });
 });
