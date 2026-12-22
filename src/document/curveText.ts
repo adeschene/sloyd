@@ -9,6 +9,7 @@ import { faceOutline, openingWord, sideStretch } from './profilePath';
 import { faceName } from './angleText';
 import { cap } from './textCase';
 import { bowPlace, cornerPlace } from './curvePlace';
+import { roundOf } from './roundStock';
 
 /** A stored path's pieces in words (the fallback for a curve no preset reads): "N arcs and M lines", and, for a path
  *  holding a spline (fu 364), ", and K free curves". Counted on the STORED segments. */
@@ -340,7 +341,7 @@ export function sweptLine(view: Pick<Board, Dimension | 'curves'>, p: ProfileCut
 /** Every curve's line as `{ ids, text }` (spec §4.2, ruling Q6): THE ONE home of the collapse; `ids` names every curve the
  *  line covers (four for a collapsed set of corners), so a part diagram can list the lines of the curves it draws. Four
  *  corner curves on one face with one radius and no fault collapse to one line, printed where the first of them stands. */
-export function curveLineEntries(board: Board, units: Units): { ids: string[]; text: string }[] {
+export function curveLineEntries(board: Board, units: Units): { ids: string[]; text: string; round?: number }[] {
   board = geometryBoard(board);
   // A corner with a `start` (fu 417: one at a shoulder) is never one of four: only corners with none collapse.
   const corners = board.curves.map((c) => ({ c, f: cornerFields(c) })).filter((x) => x.f && !x.f.start && !profileFields(x.c) && !curveFaulted(board, x.c));
@@ -349,7 +350,7 @@ export function curveLineEntries(board: Board, units: Units): { ids: string[]; t
     const key = `${f!.through}|${f!.radius}`;
     (groups.get(key) ?? groups.set(key, []).get(key)!).push(c);
   }
-  const collapsed = new Map<CurveCut, { ids: string[]; text: string }>();
+  const collapsed = new Map<CurveCut, { ids: string[]; text: string; round?: number }>();
   const skip = new Set<CurveCut>();
   for (const [, cs] of groups) {
     // One curve per distinct corner, the first of each in stored order; a duplicate corner keeps its own line.
@@ -368,6 +369,12 @@ export function curveLineEntries(board: Board, units: Units): { ids: string[]; t
   const profs = board.curves.map((c) => ({ c, p: profileFields(c) }))
     .filter((x): x is { c: CurveCut; p: ProfileFields } => !!x.p && !spanOf(x.c) && !curveFaulted(board, x.c));
   const done = new Set<CurveCut>();
+  // Round stock (fu 477, R3): the four that make the part round are ONE line, claimed before a face's four edges.
+  const round = roundOf(board);
+  if (round) {
+    collapsed.set(round.curves[0]!, { ids: round.curves.map((c) => c.id), text: `Turn it round, ${formatLength(round.diameter, units)} diameter, end to end`, round: round.diameter });
+    for (const c of round.curves) { done.add(c); if (c !== round.curves[0]) skip.add(c); }
+  }
   for (const D of ['length', 'width', 'thickness'] as const) {
     for (const S of ['min', 'max'] as const) {
       const here = profs.filter(({ c, p }) => {

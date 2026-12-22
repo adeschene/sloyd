@@ -336,6 +336,24 @@ export function curveOutline(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'i
  *  face the arc runs into; at a rounded corner's join the outline edge lies on the part's face). curvedEdges judges a
  *  stretch of such a line as no edge only where those two faces are all that meet (bodyEdges' `smooth`). */
 export function smoothLines(board: Pick<Board, Dimension | 'curves'>): { k: number; p: V3; n: [V3, V3] }[] {
+  const lines = curveSmoothLines(board);
+  // Round stock spec R4 (fu 477): two curves' tangent joins on ONE line, the flat between them gone (a turned rung, a bullnose): their
+  // own chord faces meet there without a crease.
+  const joins: typeof lines = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const a = lines[i]!, b = lines[j]!;
+      if (a.curve === b.curve || a.k !== b.k || a.p.some((v, x) => Math.abs(v - b.p[x]!) > CURVE_EPS)) continue;
+      for (const x of [0, 1]) for (const y of [0, 1]) if (parallel(a.n[x]!, b.n[y]!)) joins.push({ ...a, n: [a.n[1 - x]!, b.n[1 - y]!] });
+    }
+  }
+  return joins.length === 0 ? lines : [...lines, ...joins];
+}
+
+/** Whether two unit normals are one plane's, either way round. */
+const parallel = (a: V3, b: V3) => Math.abs(Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) - 1) <= 1e-12;
+
+function curveSmoothLines(board: Pick<Board, Dimension | 'curves'>): { k: number; p: V3; n: [V3, V3]; curve: string }[] {
   return board.curves.flatMap((c) => {
     const [u, v] = uvDims(c.through);
     const [ui, vi] = [DIMENSION_ORDER.indexOf(u), DIMENSION_ORDER.indexOf(v)];
@@ -355,7 +373,7 @@ export function smoothLines(board: Pick<Board, Dimension | 'curves'>): { k: numb
       p[ui] = q[0];
       p[vi] = q[1];
       const n: [V3, V3] = [normal(o.pts[(i - 1 + m) % m]!, q), normal(q, o.pts[(i + 1) % m]!)];
-      return [{ k, p, n }];
+      return [{ k, p, n, curve: c.id }];
     });
   });
 }

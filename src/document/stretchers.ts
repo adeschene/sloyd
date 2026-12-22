@@ -5,6 +5,7 @@ import { DEFAULT_MATERIAL } from './types';
 import { boardExtents, snapStep, snapToGrid } from './geometry';
 import { createBoard } from './document';
 import { nextId } from './ids';
+import { roundStock, turnedRound } from './roundStock';
 import { uniqueName } from './names';
 import { holeRowValues, mm, socketPinKeys } from './holes';
 import { camRowIds } from './camBolt';
@@ -242,8 +243,8 @@ function lineBetween(world: readonly Board[], holders: readonly [Board, Board], 
 
 /** A rung's section in the world, square to its (horizontal) axis: `cross` across on the other horizontal axis, `up` on Y.
  *  Add stretcher's is square (the typed rung size); Fit again reads the rung's own (`sectionOf`). */
-interface Section { cross: number; up: number }
-const squareSection = (size: number): Section => ({ cross: size, up: size });
+interface Section { cross: number; up: number; /** Turned round (fu 477, round stock spec R5): its diameter is `cross`. */ round?: true }
+const squareSection = (size: number, round = false): Section => ({ cross: size, up: size, ...(round ? { round: true as const } : {}) });
 
 const isDiagonal = (w: V3) => w[0] !== 0 && w[2] !== 0;
 
@@ -301,7 +302,9 @@ function exitAlong(leg: Board, q0: V3, w: V3): number | null {
  *  section's four sides. -Infinity when none is inside. */
 function farthestWithin(leg: Board, p: V3, w: V3, sec: Section): number {
   const n: V3 = [0 - w[2], 0, w[0]];
-  const sides = [[n, sec.cross], [[0 - n[0], 0, 0 - n[2]], sec.cross], [[0, 1, 0], sec.up], [[0, -1, 0], sec.up]] as [V3, number][];
+  // A round section's sides are a polygon ROUND its circle, so nothing inside it is missed.
+  const sides = (sec.round ? mouthRing(w, 1).map((m) => [m, sec.cross])
+    : [[n, sec.cross], [[0 - n[0], 0, 0 - n[2]], sec.cross], [[0, 1, 0], sec.up], [[0, -1, 0], sec.up]]) as [V3, number][];
   let far = -Infinity;
   for (const body of worldBodyFaces(leg)) {
     let faces = body as BodyFace[];
@@ -316,7 +319,17 @@ function farthestWithin(leg: Board, p: V3, w: V3, sec: Section): number {
 function cornerExits(leg: Board, line: Pick<RungLine, 'p0' | 'p1'>, sec: Section, atStart: boolean): number[] | null {
   const { p, w } = endOf(line, atStart);
   const out: number[] = [];
-  for (const o of cornerOffsets(w, sec)) {
+  if (sec.round) {
+    // All of its circle on the leg's face: the plane's nearest and farthest points on it, exact.
+    const { face, from } = rungEntryOf(leg, w);
+    const mouth = mouthAt(leg, line, atStart);
+    if (mouth !== null && mouthRing(w, sec.cross / 2).every((o) => faceCrossing(leg, [p[0] + o[0], p[1] + o[1], p[2] + o[2]], w, face, from) !== null)) {
+      const g = faceGradient(leg, w);
+      const reach = g ? Math.hypot(...g) * sec.cross / 2 : 0;
+      return [mouth - reach, mouth + reach];
+    }
+  }
+  for (const o of sec.round ? mouthRing(w, sec.cross / 2) : cornerOffsets(w, sec)) {
     const s = exitAlong(leg, [p[0] + o[0], p[1] + o[1], p[2] + o[2]], w);
     if (s === null) return null;
     out.push(s);
@@ -364,7 +377,7 @@ function onEntryFace(leg: Board, line: Pick<RungLine, 'p0' | 'p1'>, sec: Section
   const centre = cross(p);
   if (centre === null || centre <= tipAt + EPS) return false;
   // A diagonal's shoulder may overhang the leg's edge (spec D11): its SOCKET must lie on the face, not the whole section.
-  const rim = isDiagonal(w) ? mouthRing(w, diameter / 2) : cornerOffsets(w, sec);
+  const rim = isDiagonal(w) ? mouthRing(w, diameter / 2) : sec.round ? mouthRing(w, sec.cross / 2) : cornerOffsets(w, sec);
   return rim.every((o) => cross([p[0] + o[0], p[1] + o[1], p[2] + o[2]]) !== null);
 }
 
@@ -604,7 +617,7 @@ export function legsByTarget(doc: SloydDocument, legs: readonly Board[], written
   return out;
 }
 
-function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height: number; size: number; diameter: number; fitted?: boolean }):
+function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height: number; size: number; diameter: number; fitted?: boolean; round?: boolean }):
   StretcherPlan | Refusal {
   const refuse = (sentence: string, holeFault?: HoleFaultKind): Refusal => (holeFault ? { sentence, holeFault } : { sentence });
   // First (final review M2): a size the loader would drop (a socket of diameter <= 0), or no number at all.
@@ -625,7 +638,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   if (typeof line === 'string') return refuse(line);
   const rails = bothRails(world, legs[0], legs[1]);
   const k = line.axis;
-  const fit = fitOn(legs, line, squareSection(o.size), doc.units, nameOf, [o.diameter, o.diameter], NO_DEPTHS, o.fitted);
+  const fit = fitOn(legs, line, squareSection(o.size, o.round), doc.units, nameOf, [o.diameter, o.diameter], NO_DEPTHS, o.fitted);
   if (typeof fit === 'string') return refuse(fit);
   const { L, tips, exits, shoulders, mid } = fit;
 
@@ -643,7 +656,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   const endAt = endsFacing(base, line, mid);
   const tenons: RoundTenon[] = ENDS.map((_, i) => ({ id: nextId(), end: endAt[i]!, diameter: o.diameter, length: tidy(shoulders[i]! - tips[i]!), ...(fit.grads ? slopesOn(base, endAt[i]!, fit.grads[i]!) : {}) }));
   if (tenons.some((t) => t.length <= EPS)) return refuse(stretcherOutOfReach(nameOf(legs[tenons.findIndex((t) => t.length <= EPS)]!)));
-  const rung = withTenons(base, tenons);
+  const rung = withTenons(o.round ? turnedRound(base) : base, tenons);
   for (const t of tenons) {
     const f = tenonFaults(rung, t);
     if (f.length > 0) return refuse(tenonFaultText(f[0]!));
@@ -715,7 +728,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
  * seated row another part's tenon holds (`stretcherTaken`, ruling TFa), a different socket on the axis, too steep
  * (`socketTooSteep`) and a socket fault (`stretcherSocketFaulted`).
  */
-export function stretcherPlan(doc: SloydDocument, legIds: [string, string], o: { height: number; size: number; diameter: number; fitted?: boolean }):
+export function stretcherPlan(doc: SloydDocument, legIds: [string, string], o: { height: number; size: number; diameter: number; fitted?: boolean; round?: boolean }):
   StretcherPlan | string {
   const p = plan(doc, legIds, o);
   return 'sentence' in p ? p.sentence : p;
@@ -869,7 +882,7 @@ function tenonPair(rung: Board): [RoundTenon, RoundTenon] | null {
 /** The rung's world section across its (horizontal) axis: its extents on Y and on the other horizontal axis. */
 function sectionOf(rung: Board, k: 0 | 2): Section {
   const e = boardExtents(rung);
-  return { cross: e[k === 0 ? 2 : 0], up: e[1] };
+  return { cross: e[k === 0 ? 2 : 0], up: e[1], ...(roundStock(rung) !== null ? { round: true as const } : {}) };
 }
 
 /** The world axis (X 0, Z 2) a level part's length runs along, or null when its length is not horizontal. */

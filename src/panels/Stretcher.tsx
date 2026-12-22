@@ -8,6 +8,7 @@ import {
   ADD_STRETCHER, FIT_STRETCHER, STRETCHER_FIELDS, STRETCHER_HEADING, STRETCHER_SHOULDER_OPTIONS, STRETCHER_SHOULDERS, STRETCHER_TO_AXIS, stretcherDepthLabel, stretcherFittedReadout, stretcherReadout, stretcherStale,
   stretcherToAxisLabel,
 } from '../document/stretcherText';
+import { RUNG_SHAPE, RUNG_SHAPE_OPTIONS } from '../document/roundStockText';
 import { holeLengthText } from '../document/holeText';
 import { DimensionField } from './DimensionField';
 
@@ -42,6 +43,7 @@ function pairSignature(world: readonly Board[], a: string, b: string): string {
 }
 
 type Shoulders = keyof typeof STRETCHER_SHOULDER_OPTIONS;
+type RungShape = keyof typeof RUNG_SHAPE_OPTIONS;
 
 /** The Shoulders select (fu 478, fitted shoulders spec F8), Add's and a found stretcher's. */
 function ShouldersField({ value, onChange }: { value: Shoulders; onChange: (v: Shoulders) => void }) {
@@ -63,6 +65,9 @@ export function StretcherSection({ legIds, onAdded }: { legIds: [string, string]
   const [typedSize, setTypedSize] = useState<number | null>(null);
   const [typedDiameter, setTypedDiameter] = useState<number | null>(null);
   const [shoulders, setShoulders] = useState<Shoulders>('square');
+  // Round stock (fu 477, R5): the rung turned round, or left square.
+  const [shape, setShape] = useState<RungShape>('square');
+  const shapeId = useId();
   const [error, setError] = useDocBound<string | null>(null);
   // One flag per field: while any field shows a refusal, Add does not act on the value behind it (fu 218's precedent).
   const [refused, setRefused] = useState({ height: false, size: false, diameter: false });
@@ -79,8 +84,9 @@ export function StretcherSection({ legIds, onAdded }: { legIds: [string, string]
   const add = () => {
     const before = useStore.getState().doc;
     const fitted = shoulders === 'fitted';
-    const plan = stretcherPlan(before, [a, b], { height, size, diameter, fitted });
-    const r = addStretcher([a, b], height, size, diameter, fitted);
+    const round = shape === 'round';
+    const plan = stretcherPlan(before, [a, b], { height, size, diameter, fitted, round });
+    const r = addStretcher([a, b], height, size, diameter, fitted, round);
     setError(r);
     const after = useStore.getState();
     if (r === null && typeof plan !== 'string' && after.doc !== before) {
@@ -97,6 +103,12 @@ export function StretcherSection({ legIds, onAdded }: { legIds: [string, string]
           onCommit={commit(setTypedSize)} onErrorChange={flag('size')} />
         <DimensionField label={STRETCHER_FIELDS.diameter} value={diameter} units={units} format={(v) => holeLengthText(v, units, 'diameter')}
           onCommit={commit(setTypedDiameter)} onErrorChange={flag('diameter')} />
+        <div className="field field-wide">
+          <label htmlFor={shapeId}>{RUNG_SHAPE}</label>
+          <select id={shapeId} className="input" value={shape} onChange={(e) => { setShape(e.target.value as RungShape); setError(null); }}>
+            {(Object.keys(RUNG_SHAPE_OPTIONS) as RungShape[]).map((k) => <option key={k} value={k}>{RUNG_SHAPE_OPTIONS[k]}</option>)}
+          </select>
+        </div>
         <ShouldersField value={shoulders} onChange={(v) => { setShoulders(v); setError(null); }} />
       </div>
       <button className="add-cut" disabled={refused.height || refused.size || refused.diameter} onClick={add}>{ADD_STRETCHER}</button>

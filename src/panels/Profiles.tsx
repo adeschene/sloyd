@@ -9,6 +9,8 @@ import { PROFILE_KIND_LABEL, keptRunout, stoppedSeed, canonicalRun, endPos, endT
 import { openingCurve, openingWord, throughConsistent } from '../document/profilePath';
 import { curveFaultText, curveLine, profileFaultNote, runsStraightNote, sweptLine } from '../document/curveText';
 import { endWord } from '../document/holeText';
+import { roundRefusal, roundStock, squaredAgain, turnedRound } from '../document/roundStock';
+import { ROUND_DIAMETER, SQUARE_AGAIN, TURN_ROUND, roundLine } from '../document/roundStockText';
 import { formatLength } from '../units/length';
 import { DimensionField } from './DimensionField';
 import { Popover } from './Popover';
@@ -455,6 +457,24 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
   );
 }
 
+/** Round stock's ONE row (fu 477, round stock spec R2), in place of its four roundovers': the Diameter, and Square it again. */
+function RoundRow({ board, diameter }: { board: Board; diameter: number }) {
+  const setRound = useStore((s) => s.setRound);
+  const units = useStore((s) => s.doc.units);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setError(null), [board]);
+  return (
+    <div className="cut" data-kind="round">
+      <div className="cut-head"><span className="cut-label curve-label">{roundLine(diameter, units)}</span></div>
+      <div className="field-grid field-grid-2">
+        <DimensionField label={ROUND_DIAMETER} value={diameter} units={units} onCommit={(d) => setRound(board.id, d) ?? undefined} />
+      </div>
+      <button className="add-cut" onClick={() => setError(setRound(board.id, null))}>{SQUARE_AGAIN}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 /** The Profiles section (edge profiles spec §3): one row per stored profile, and + Add profile ▾. */
 export function Profiles({ board: stored }: { board: Board }) {
   const addProfiles = useStore((s) => s.addProfiles);
@@ -481,7 +501,12 @@ export function Profiles({ board: stored }: { board: Board }) {
   // THE fit decider (fu 894 S5, shared with Stop it): the chunk-1 curve's faults, then the preset's own, a fault ADDED to a
   // stored profile (P12; inv 53; R14), a hole into the waste, a mortise broken.
   const fits = (c: Draft): boolean => profileAddRefusal(stored, { ...presetOf(c), id: '__preset0' }, bandTypes, c) === null;
-  const rows = stored.profiles;
+  // Round stock (fu 477): its four are one row; square stock is offered the turning where it fits.
+  const diameter = useMemo(() => roundStock(stored), [stored]);
+  const canTurn = useMemo(() => diameter === null && stored.width === stored.thickness && roundRefusal(stored, turnedRound(stored), bandTypes) === null, [stored, diameter, bandTypes]);
+  const setRound = useStore((s) => s.setRound);
+  const rows = diameter === null ? stored.profiles : squaredAgain(stored).profiles;
+  const count = rows.length + (diameter === null ? 0 : 1);
   // Each kind on the FIRST preset edge its default fits (spec I1); withheld only when none does. Judged once per stored part
   // and units, not per render (a resize drag renders every frame; up to 8 edges × 5 kinds).
   // On a corner-jointed part (JF-SD14), the first FITTING edge the store would take (`clearPlacement`, the store's own decider,
@@ -519,11 +544,13 @@ export function Profiles({ board: stored }: { board: Board }) {
   const all = [...items, ...openingItems];
   return (
     <>
-      <h3>Profiles{rows.length > 0 && <span className="h3-count"> · {rows.length}</span>}</h3>
+      <h3>Profiles{count > 0 && <span className="h3-count"> · {count}</span>}</h3>
+      {diameter !== null && <RoundRow board={stored} diameter={diameter} />}
       {rows.map((profile) => <ProfileRow key={profile.id} board={stored} profile={profile} />)}
       {all.length > 0
         ? <Popover className="add-profile" label={<>+ Add profile<span aria-hidden="true"> ▾</span></>} title="Add an edge profile" items={all} />
-        : <p className="field-note">No profile preset fits this part.</p>}
+        : diameter === null && <p className="field-note">No profile preset fits this part.</p>}
+      {canTurn && <button className="add-cut" onClick={() => setError(setRound(stored.id, stored.width))}>{TURN_ROUND}</button>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
   );
