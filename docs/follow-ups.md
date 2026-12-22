@@ -11131,7 +11131,7 @@ fu 773's, widened.
 
 **798. A double through spline (spec §10 C7).** Count is 1 for a through slot; two through slots on one face are two parallel kerfs, a
 double spline, which the planner never makes and the recogniser would take pair by pair. Rare.
-**Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 (`double-splines-798`; spec `2026-12-22-sloyd-double-splines-design.md`): Rows 1 or 2 in Spline the miters, stopped or through; copy review fu 1215.
 
 **799. A rabbeted picture frame's one undo is not pinned at the store level (Task 7 review).** The browser check confirmed one undo entry
 (check 7 on the box, check 8 on the frame); `store.splines.test.ts` pins it on the box only.
@@ -14961,3 +14961,8 @@ first.` Dev project `Cut an end to fit (1209 b)`. **Status:** (a) record-only un
 **1214. End-to-end joints: copy review (for the user) (fu 849, 2026-12-22).** The two sentences `Select two or more parts that meet square: an end or an edge against a face, an edge or an
 end.` (biscuits and loose tenons), an end-to-end joint counted as `butt` in `8 joints: 6 butt, 2 edge`, and the loose tenon skip
 `Rail left and Rail right are linked, so Rail right would get an open mortise in an end nothing meets — unlink them first`. **Status:** owed to the user.
+
+**1215. Double splines: copy and look review (for the user) (fu 798, 2026-12-22).** The `Rows` field in Spline the miters (Across from inside goes away at 2); the notes
+`Splined 4 corners, 2 rows of 1 spline each` and `Splined 4 corners with 2 rows of through splines`; Plans `Splined miter, 2 rows of 1 slot 1-5/16" × 1/8", 1/2" deep`; the
+refusals `Front and Side left are too thin where they meet for 2 rows of splines — set Rows to 1, or try a thinner kerf.` and `Across places a single row — clear it, or set
+Rows to 1.` Dev project `Double splines (798)`. **Status:** owed to the user.

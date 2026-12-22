@@ -10583,3 +10583,10 @@ one butt joint whose two halves can be the same part, one turned about, and bisc
 rounded from the nearer edge, so biscuits here do too. The review before the merge found what the
 tests had not: links refuse a whole action, so a carcase that had always biscuited was refused once two linked boards lay end to end beside it. A new class in a shared finder
 has to be tried in a selection that already worked. Lamination, the other half of the entry, stays open.
+
+## Double splines (fu 798) — 2026-12-22
+
+Spline the miters gained Rows (1 or 2), stopped or through, over the layout doubled loose tenons use. The recogniser, cut list, drawings and callouts already took two slots at an
+end; only the planner, Spline again, the words and the panel changed. The review before the suite found that the first layout refused every 3/4" mitered box, because equal wall and
+web put the outer row where only 0.16" of wood stands behind it: one grid step in leaves 0.22", so the place is now chosen among those deep enough. It also caught a failing Biscuit
+panel test (a second `Rows` label) that had been counted but not identified. Linked, mirrored and turned copies plan as one row does (the canonical slot order carries it).

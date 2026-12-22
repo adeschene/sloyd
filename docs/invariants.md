@@ -5378,6 +5378,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       or side 1's when side 0's end holds none, as Biscuit the joints again does); a typed Rows wins. On Rows Auto a typed Count must fit
       the two rows' run too: when their stops leave no room for it, the corner takes ONE row at the same size (the butt planner's rule). The success note names
       the size (fu 861). Residue: follow-ups 863-867.
+    - **A double spline (fu 798, spec `2026-12-22-sloyd-double-splines-design.md`).** `SplineFields.rows` 2 plans two rows across the miter face, stopped or through
+      (then TWO through slots at one end, each pairing its own); absent, null or 1 is byte for byte the single row. `rowPlaces` (`splines.ts`) lays them, over
+      `biscuitRows.ts`' `rowDistance`: each the same distance from its own edge of the shared face, on the grid, wall and web as near equal as it allows AMONG the places
+      that leave both rows 3/16" (5 mm) of depth (`depthLimit`); with none, an Auto depth refuses (`splineRowsTooThin`) and a typed one is the decider's. One kerf, one depth and
+      one pair of stops for both rows, the stops clearing cuts and key kerfs in line with EITHER. Never with Across. Nothing about rows is stored: Spline again reads them
+      off the slots' places (`rowsKept`), and derives a CASE corner's depth again when the number of rows changes (a frame corner keeps it).
 
 69. **A miter key kerf is a STORED feature of a part's mitered end (schema 41: `Board.miterKeys?`); `miterKeys.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the corner's edge and the prism, `keyPrism` the ONE reader of a kerf's geometry),

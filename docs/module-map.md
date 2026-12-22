@@ -772,7 +772,7 @@ src/
 │   │                     splineFills (pairs whose `sa` stores a material only: each joined slot's filled volume, for weight; then each EMPTY fault-free non-biscuit slot as `material: null`, fu 794; and every FAULT-FREE biscuit slot, miter or FACE, paired or not, as `material: null` at its DRAWN lens's `lensVolume`, fu 835), miterCorners
 │   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end; its candidate test is cornerCandidates, shared
 │   │                     with keyedMiters' keyCorners, each planner's words a CornerWords), SplineFields, splinePlan (THE planner, pure:
-│   │                     fields, corners, already-slotted, Auto depth then stops (stock faces, angle cuts and rect cut regions: regionNeed, SM-R14) then `long`
+│   │                     fields, corners, already-slotted, one row or two (`rowPlaces`, fu 798), Auto depth then stops (stock faces, angle cuts and rect cut regions: regionNeed, SM-R14) then `long`
 │   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt); splinePlan's optional SplineScope (Spline again, fu 771: only + SplineKept per corner — count, kerf, depth, material, across, through; perCorner null when the corners' counts differ); ACROSS (fu 772: `SplineFields.across`, null/absent centred as before; typed, from the case miter's INSIDE face, side 1 read through world points; acrossPlace refuses a frame corner, a slot off the shared face, a mouth within the wall, or no Auto depth at the place — depthLimit per side); THROUGH: whole equal faces
 │   │                     (splineThroughLengths), one slot per side, no stops, a `meets` named by kind (splineThroughMeets); `material` on both slots or
 │   │                     neither, a catalog id (SPLINE_MATERIAL_UNKNOWN); storage-target agreement
@@ -857,7 +857,7 @@ src/
 │   ├── dominos.ts        THE Domino catalogue (fu 899, schema 45; DF 700 rows fu 916, schema 46; inv 71; NO → units edge: it prints nothing, and divides by a literal 25.4 as `holes.ts`' `mm` does): DOMINOS (the fourteen sizes, DF 500 then DF 700, in mm, thickness × width × length, each with its `machine`, private), dominoMachine (the Tenon select's group), DOMINO_SIZES (the loader's gate, DERIVED from DOMINOS' keys in table order, so a new size cannot miss it), dominoDims (inches); `looseTenons.ts` dominoOf is THE decision which pairs are Dominos; dominos.test, dominoLoad.test
 │   ├── miterAgain.ts     Spline again + Key again (fu 771, 806; spec 2026-12-10 cam-support-again-actions §4; its own module: biscuits.ts imports splines.ts),
 │   │                     numbers only: KEEP (fu 792, 793: a unique symbol, the As now of Material, distinct from null = Same as the part and from any id),
-│   │                     splineAgainPlan(doc, ids, SplineAgainFields: Count null keeps each corner's count; `through` null keeps each corner's kind, a boolean
+│   │                     splineAgainPlan(doc, ids, SplineAgainFields: Count null keeps each corner's count, per row; `rows` null keeps its rows (fu 798), a change derives a case corner's depth again; `through` null keeps each corner's kind, a boolean
 │   │                     CONVERTS it (through → stopped on Count Auto: 1); `material` KEEP keeps, null takes it off, an id sets it) and keyAgainPlan(doc, ids,
 │   │                     KeyAgainFields: `material` likewise):
 │   │                     the finder (findCorners / keyCorners), the corners whose ends hold the kind, C9 (sharedOutsideSelection, the kind's own
@@ -1018,7 +1018,7 @@ src/
 │   │                     `biscuit` present), biscuitArcRadius (derived, never stored); biscuitModel.test.ts
 │   ├── biscuitRows.ts    The two-row numbers of doubled biscuits (fu 833, 851; invs 68, 70), numbers only, imports only the document type: RowsField
 │   │                     (1 | 2 | null for Auto), rowConsts(units) (WEB 1/8" or 3 mm; thick 1 1/2" or 38 mm), rowDistance (the grid step `c` inside the
-│   │                     interval nearest `target`, default w/3 (doubled loose tenons, fu 902, pass w/3 − T/6: equal wall and web), the lower on a tie, null when none), webBound, twoRowNeed (the least width that fits two rows), rowsKept
+│   │                     interval nearest `target`, default w/3 (doubled loose tenons, fu 902, pass w/3 − T/6: equal wall and web), passing over steps `ok` refuses (fu 798: splines, for depth), the lower on a tie, null when none), webBound, twoRowNeed (the least width that fits two rows), rowsKept
 │   │                     (Again's read of a joint's old rows: 2 at two or more distinct across places, else 1), rowsNote (fu 863: the hardware line's `2 rows of 4 in each of 2 joints`, by `printedRows`), acrossPlace(inset, from, short, V) (THE slot's offset from its across
 │   │                     min side, V passed in: both Again planners and the Plans key), printedRows (2 only for exactly two places holding equal counts: whether
 │   │                     a rows split may be PRINTED, slot joint callouts §4.2); biscuitRows.test.ts
