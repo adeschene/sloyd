@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `9d888914` (master: merge of `frame-panel-1223`: fu 1223, frame and panel in one action), bundle `index-1LKfTMDf.js`, CSS `index-BMxAUWUt.css`, SCHEMA 91** (2026-12-22; `docs/rounds.md`).
-- **Rollback:** to `dc45772a`, `index-BNNRA6Ht.js`, is free (schema 91 both). Builds before `b61fb998` REFUSE every project saved at 91 (nearest `4a489c80`, schema 90): export first. Older boundaries: `docs/rounds.md`.
+- **Production: `402b1e8b` (master: merge of `flared-mortise-750`: fu 750 and 753, flared through mortises and fox wedging), bundle `index-C1RMmdWV.js`, CSS `index-BMxAUWUt.css`, SCHEMA 92** (2026-12-22; `docs/rounds.md`).
+- **Rollback:** NOT free: every earlier build REFUSES every project saved at 92 (nearest `9d888914`, `index-1LKfTMDf.js`, schema 91): export first. Older boundaries: `docs/rounds.md`.
 - **NEXT:** the autonomous backlog run (the user, 2026-12-21; merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1229). Every closure, with its residue and review numbers: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -237,7 +237,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 23788 tests (3 todo) across 922 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 23851 tests (3 todo) across 923 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
