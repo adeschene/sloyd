@@ -201,12 +201,12 @@ describe('a mirrored part prints the same numbers (inv 44: flags flipped, geomet
 describe('item E: the no-miter words name the miter face', () => {
   it('a slot with no miter prints no position and says so', async () => {
     const { BISCUIT_FAULT_PHRASE, biscuitSlotFaultSentence } = await import('./biscuitText');
-    expect(BISCUIT_FAULT_PHRASE['no-miter']).toBe('has no miter face to sit in');
+    expect(BISCUIT_FAULT_PHRASE['no-miter']).toBe('has no single miter to sit in');
     expect(biscuitSlotFaultSentence('Rail', 'no-miter')).toBe("This would leave Rail's biscuit slot without a miter face to sit in — remove the slot first.");
     const b0 = part(box(), 'Front');
     const bare = { ...b0, angleCuts: [] };
     const s = b0.miterSlots![0]!;
     expect(biscuitPlace(bare, s)).toBeNull();
-    expect(biscuitSlotNote('20', 'min', ['no-miter'], null, IMPERIAL)).toBe('#20 biscuit slot in the miter at the length min end — check: has no miter face to sit in');
+    expect(biscuitSlotNote('20', 'min', ['no-miter'], null, IMPERIAL)).toBe('#20 biscuit slot in the miter at the length min end — check: has no single miter to sit in');
   });
 });

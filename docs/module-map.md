@@ -579,7 +579,8 @@ src/
 │   │                     storedAsShape, cutsThatRemoveStock, CUT_GEOMETRY_FIELDS (inv 40); stretchCut (inv 64: a rectangular cut
 │   │                     across a stretch line — near keeps its distance to the fixed end, far to the moving end, a crossing cut grows its
 │   │                     one length on `d`; on a shrink it must cover the removed band, else `'crosses'`; the SAME object when unchanged)
-│   ├── angleCuts.ts      AngleCut model (inv 48): ANGLE_CUT_FIELDS (inv 40), keptHalfSpace, depthAt/zeroStation, depthAtCross /
+│   ├── angleCuts.ts      AngleCut model (inv 48): compoundCut / compoundFields / sawSettings (typed compound miters, fu 470; compoundMiter.test.ts),
+│   │                     ANGLE_CUT_FIELDS (inv 40), keptHalfSpace, depthAt/zeroStation, depthAtCross /
 │   │                     deepestCorner (a compound miter's full depth, schema 25, inv 59: every corner or disc-edge reader; deepestCorner all
 │   │                     four corners), hasCompoundCut (THE predicate: joinery's compoundRefusal, Refine's keepsExactly), touchedRegion
 │   │                     (the box a cut can remove) / splitRegion (a cell split around it: contact's flat wood),

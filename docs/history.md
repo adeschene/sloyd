@@ -10478,3 +10478,13 @@ along and across a run rather than along world axes, with today's plans for five
 same, the old refusals now plans, and sixteen more that differed were a bug in production, a through apron along Z between legs of unequal depth that Fit crashed on. Fitting again
 found what a square world hides: an apron that turns still fits its old hole in the leg that stayed, and that hole then stood in its own
 way. The browser found the last one, two pieces in one document, where "three legs" were six.
+
+## Typed compound miters (fu 470) — 2026-12-22
+
+The seventh round of the autonomous run, and a small one: the format, the geometry and the drawings had carried a two-slope end since the
+square-set legs, and only the row that types one was missing. The part worth keeping is what the row showed: the bench line had always
+printed two slopes, and a woodworker setting a saw to them would cut the second one wrong, 20 degrees where the blade wants 17.5. The line now
+gives both. The slope's anchor at the part's centre, right for a leg, means a thicker board leaves its long corner behind; the row says so.
+
+Between the two rounds a timing guard that failed half the time was first blamed on fu 1131, from three runs of each commit. Its minimum had two
+values, and warm-up chose between them (fu 1181).

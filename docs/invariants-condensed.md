@@ -348,6 +348,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     lean is square-set; a Set change on a holed part is refused when τ ≠ 0. **A two-slope square-set leg's level ends are COMPOUND
     miters** (`across`, end miters only: the full text). A document without either is
     byte for byte as before. **Every reader is correct or refuses** (`hasCompoundCut` the ONE predicate).
+    **Typed too** (fu 470): `compoundCut`/`compoundFields` (`miterFields` stays null for one; a part that `leans` stays read-only); a resize
+    leaves the long corner `setIn` off the end, never re-anchored silently; slopes are not saw settings: `sawSettings` converts.
 
 60. **A stretcher is an ordinary part with two round tenons in two BLIND sockets; `stretchers.ts` is the ONE planner (Add, Fit);
     nothing about one is stored but a TYPED tenon depth** (a stretcher-free project is byte for

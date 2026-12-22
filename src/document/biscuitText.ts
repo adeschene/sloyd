@@ -36,7 +36,7 @@ const placeText = (place: BiscuitPlace | null, units: Units) =>
  *  never the spline's `a length, a kerf and a depth` words. */
 export const BISCUIT_FAULT_PHRASE: Record<MiterSlotFault, string> = {
   size: 'is the wrong size for its biscuit',
-  'no-miter': 'has no miter face to sit in',
+  'no-miter': 'has no single miter to sit in',
   'off-face': 'runs off its miter face',
   'breaks-out': 'breaks out of the part',
   meets: 'runs into another cut, hole or joint',
@@ -206,7 +206,7 @@ export function biscuitFault(name: string, end: CutFrom, f: MiterSlotFault): str
   const at = `The biscuit slot in ${endMiter(name, end)}`;
   switch (f) {
     case 'size': return `${at} would be the wrong size for its biscuit.`;
-    case 'no-miter': return `${at} would have no miter face to sit in.`;
+    case 'no-miter': return `${at} would have no single miter to sit in.`;
     case 'off-face': return `${at} would run off its miter face.`;
     case 'breaks-out': return `${at} would break out of the part.`;
     case 'meets': return `${at} would run into another cut, hole or joint.`;

@@ -386,7 +386,7 @@ describe('words and the design check', () => {
     }
     // The miter biscuit slot's phrases are byte for byte as before.
     expect(BISCUIT_FAULT_PHRASE).toEqual({
-      size: 'is the wrong size for its biscuit', 'no-miter': 'has no miter face to sit in', 'off-face': 'runs off its miter face',
+      size: 'is the wrong size for its biscuit', 'no-miter': 'has no single miter to sit in', 'off-face': 'runs off its miter face',
       'breaks-out': 'breaks out of the part', meets: 'runs into another cut, hole or joint',
     });
     expect(biscuitSlotFaultSentence('Rail', 'meets')).toBe("This would run into Rail's biscuit slot — keep it clear or remove the slot first.");

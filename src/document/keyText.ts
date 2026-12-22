@@ -28,7 +28,7 @@ export function keyFaultSentence(name: string, f: MiterKeyFault): string {
 /** A kept fault's phrase (the checks' note, `keyFaultNote`; later the bench line's `— check:`). */
 const FAULT_PHRASE: Record<MiterKeyFault, string> = {
   size: 'needs a width and a depth more than zero',
-  'no-miter': 'has no end miter to sit in',
+  'no-miter': 'has no single miter to sit in',
   'off-face': 'runs off its miter face',
   'breaks-out': 'breaks out of the part',
   meets: 'runs into another cut, hole or joint',
@@ -121,7 +121,7 @@ export function keyFault(name: string, end: 'min' | 'max', f: MiterKeyFault): st
   const at = `The key kerf in ${endMiter(name, end)}`;
   switch (f) {
     case 'size': return `${at} would have no depth — the stock is too thin for it.`;
-    case 'no-miter': return `${at} would have no miter face to sit in.`;
+    case 'no-miter': return `${at} would have no single miter to sit in.`;
     case 'off-face': return `${at} would run off its miter face — make it shallower or use fewer keys.`;
     case 'breaks-out': return `${at} would break out of the part — make it shallower.`;
     case 'meets': return `${at} would run into another cut, hole or joint.`;

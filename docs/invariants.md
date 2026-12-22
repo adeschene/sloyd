@@ -2906,6 +2906,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the bench line and Remove, joinery refuses it, Refine keeps it.
     - Test-only fixtures (`stoolFixture.ts`): `squareStoolLegs` / `squareStoolDocument` (the chunk 1 stool square-set and levelled, its legs
       17.125 in long) and `clearedSquareStoolDocument` (the same after Clear lean). Follow-ups 470–474.
+      **A compound miter is TYPED too (fu 470, spec `docs/superpowers/specs/2026-12-22-sloyd-typed-compound-miter-design.md`)**: on a part ON the world
+      axes a miter row's `Tilt across the <other dimension>` writes `across` through `compoundCut` (its reader `compoundFields`, its inverse), the long
+      corner at the end (`setIn` 0); 0 writes the plain miter, no key. `miterFields` stays null for one: every corner joint reads that. A part that
+      `leans` keeps the line and the remove button. The rise is anchored at the CENTRE of the dimension it crosses, so a resize of that dimension
+      moves the long corner off the end by `setIn`, which edits keep and `Cut to the long corner` clears; never re-anchor it silently. The two stored slopes are NOT
+      saw settings: `sawSettings` is their ONE converter (the blade's tilt is square to the cut, `t / √(1 + w²)`), printed by `angleLine`.
 
 60. **A stretcher is an ordinary part with two round tenons seated in two blind sockets; `stretchers.ts` is the ONE planner of
     Add stretcher and Fit the stretcher again, and nothing about a stretcher is stored but a TYPED tenon depth** (splayed legs chunk 3, fu 438; NO schema

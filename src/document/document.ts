@@ -44,8 +44,8 @@ export * from './treeEdit';
 export * from './treeOps';
 export { boardExtents, boardCenter, reorientedPosition, axisDimensions, DIMENSION_ORDER, positionAxisOf, axisFrame, toWorldOffset, fromWorldOffset, spanToWorldOffset } from './geometry';
 
-export { CHAMFER_EDGES, bevelAcross, bevelCut, bevelFields, chamferCut, chamferFields, defaultBevel, defaultChamfer, defaultRaisedPanel, angleCutRemovesNothing, angleCutValues, defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, TAPER_FOUR, TAPER_TWO, miterCut, miterDegrees, miterFields, miterRatio, taperCut, taperFields } from './angleCuts';
-export type { BevelFields, ChamferFields, MiterFields, V3 } from './angleCuts';
+export { CHAMFER_EDGES, bevelAcross, bevelCut, bevelFields, chamferCut, chamferFields, defaultBevel, defaultChamfer, defaultRaisedPanel, angleCutRemovesNothing, angleCutValues, defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, TAPER_FOUR, TAPER_TWO, miterCut, miterDegrees, miterFields, miterRatio, taperCut, taperFields, compoundCut, compoundFields, deepestCorner } from './angleCuts';
+export type { BevelFields, ChamferFields, CompoundFields, MiterFields, V3 } from './angleCuts';
 export { HOLE_COUNT_MAX, HOLE_EPS, headReach, acrossOf, axialOffset, bodyPlanes, clipPolygon, clipPlan, holeBottom, holePieces, pieceRole, holePrism, holeRing, holeRowValues, holeTouches, holeTouchesBox, minusPrism, ringInside, tiltedHole, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultBoltAndNut, exitDefault, defaultCamLock, defaultCamBoltBore } from './holes';
 export type { Hole, HeadKind, Plane } from './holes';
 export { isTilted, retilt, tiltDegrees, withinTiltBound } from './holeTilt';

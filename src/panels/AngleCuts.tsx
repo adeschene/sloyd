@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import {
   CHAMFER_EDGES, angleCutRemovesNothing, bevelAcross, bevelCut, bevelFields, chamferCut, chamferFields, defaultBevel, defaultChamfer, defaultRaisedPanel,
-  defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, miterCut, miterDegrees, miterFields, miterRatio, taperCut, taperFields, TAPER_FOUR, TAPER_TWO,
+  defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, miterDegrees, miterFields, miterRatio, taperCut, taperFields, compoundCut, compoundFields, deepestCorner, TAPER_FOUR, TAPER_TWO,
 } from '../document/document';
-import { angleLine, STOP_CHAMFER_BUTTON, stopChamferTitle, stopChamferWithheld } from '../document/angleText';
+import { angleLine, LONG_CORNER_TO_END, longCornerOff, TILT_LONG, tiltLabel, STOP_CHAMFER_BUTTON, stopChamferTitle, stopChamferWithheld } from '../document/angleText';
 import { stoppedChamferOf } from '../document/profiles';
 import { optionReason, profileAddRefusal } from './curveRefusal';
 import { mirrorAngleCut } from '../document/angleCuts';
+import { leans } from '../document/lean';
 import { clearPlacement, jointDims } from '../document/jointOverlap';
-import type { AngleCut, BevelFields, Board, ChamferFields, CutFrom, Dimension, MiterFields } from '../document/document';
+import type { AngleCut, BevelFields, Board, ChamferFields, CutFrom, Dimension, CompoundFields, MiterFields } from '../document/document';
 import { DimensionField } from './DimensionField';
 import { AngleField } from './AngleField';
 import { Popover } from './Popover';
@@ -26,8 +27,8 @@ const FACES: { value: string; label: string; face: 'width' | 'thickness'; from: 
 /**
  * One angle cut (angle-cuts spec §7). Its `kind` picks the controls, so an
  * edit never swaps them under the user. Every kind is edited; a stored cut the row cannot represent
- * (a hand-edited file, or a compound miter — square-set legs §4: `miterFields` is null) shows its bench line and a remove
- * button only.
+ * (a hand-edited file; a compound miter on a part off the world axes, which a planner cut to its neighbours) shows its bench
+ * line and a remove button only. Any other compound miter is edited (fu 470): a miter's `Tilt` is its second slope.
  */
 /**
  * fu 296 (holes' and curves' precedent): a cut a later RESIZE pushed past its part is KEPT and noted ("… at this
@@ -65,20 +66,26 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
   const none = angleCutRemovesNothing(board, cut) && (
     <p className="field-note" role="status">{`This ${cut.kind} removes nothing at this size.`}</p>
   );
-  const m = cut.kind === 'miter' ? miterFields(cut, board) : null;
+  const off = leans(board);
+  const plain: MiterFields | null = cut.kind === 'miter' ? miterFields(cut, board) : null;
+  const m: CompoundFields | null = plain ? { ...plain, tilt: 0, tiltLong: 'min', setIn: 0 } : off ? null : compoundFields(cut, board);
   if (m) {
+    const over = m.across === 'width' ? 'thickness' : 'width'; // the dimension the tilt slopes across
     // Returns the refusal (fu 339): a select shows it in the row's alert (`pick`), a field as its own error.
-    const mExcess = board[m.across] * m.ratio - board.length;
-    const setM = (patch: Partial<MiterFields>): string | void => {
-      const next = { ...m, ...patch };
+    const mExcess = deepestCorner(cut, board) - board.length;
+    const setM = (patch: Partial<CompoundFields>): string | void => {
+      const made = compoundCut({ ...m, ...patch }, board); // no tilt left: the plain miter, back at its long point
       // A miter deeper than the part is refused, never written (spec §7) — it would consume the part — unless the stored
       // one already is, at this size, and this edit goes no deeper (fu 296).
-      if (worse(board[next.across] * next.ratio - board.length, mExcess)) return 'Removes more than the length — reduce the angle first.';
+      if (worse(deepestCorner(made as AngleCut, board) - board.length, mExcess)) return 'Removes more than the length — reduce the angle first.';
       setError(null);
-      return updateAngleCut(board.id, cut.id, miterCut(next, board)) ?? undefined; // a joint refusal (spec §4.2)
+      return updateAngleCut(board.id, cut.id, made) ?? undefined; // a joint refusal (spec §4.2)
     };
-    const pickM = (patch: Partial<MiterFields>) => { const r = setM(patch); if (r) setError(r); };
-    const maxDegrees = miterDegrees(board.length / board[m.across]);
+    const cornerOff = longCornerOff(m.setIn, units);
+    const pickM = (patch: Partial<CompoundFields>) => { const r = setM(patch); if (r) setError(r); };
+    // What each slope may still take of the length, the other's kept. The tilt's own bound is the file format's (45°).
+    const maxDegrees = miterDegrees(Math.max(0, board.length - m.setIn - m.tilt * board[over]) / board[m.across]);
+    const maxTilt = miterDegrees(Math.min(1, Math.max(0, board.length - m.setIn - m.ratio * board[m.across]) / board[over]));
     const acrossName = m.across === 'width' ? 'Width' : 'Thickness';
     return (
       <div className="cut">
@@ -110,7 +117,20 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
           </div>
           <AngleField label="Angle" value={miterDegrees(m.ratio)} max={maxDegrees}
             onCommit={(deg) => setM({ ratio: miterRatio(deg) })} />
+          {!off && <AngleField label={tiltLabel(over)} value={miterDegrees(m.tilt)} max={maxTilt} min0
+            onCommit={(deg) => setM({ tilt: miterRatio(deg) })} />}
+          {m.tilt > 0 && <div className="field field-wide">
+            <label htmlFor={`miter-tilt-${cut.id}`}>{TILT_LONG}</label>
+            <select id={`miter-tilt-${cut.id}`} className="input" value={m.tiltLong} onChange={(e) => pickM({ tiltLong: e.target.value as CutFrom })}>
+              <option value="min">{`${cap(over)} — min side`}</option>
+              <option value="max">{`${cap(over)} — max side`}</option>
+            </select>
+          </div>}
         </div>
+        {cornerOff && <>
+          <p className="field-note" role="status">{cornerOff}</p>
+          <button className="add-cut" onClick={() => pickM({ setIn: 0 })}>{LONG_CORNER_TO_END}</button>
+        </>}
         {error && <p className="field-error" role="alert">{error}</p>}
       </div>
     );
