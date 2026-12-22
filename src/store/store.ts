@@ -46,7 +46,7 @@ import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandM
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, libraryMatch, pruneHardwareLinks, sameHardware, withHardwareLink, withRememberedHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
-import { cutToFitPlan, type CutToFit } from '../document/cutToFit';
+import { cutEndToFitPlan, cutToFitPlan, type CutToFit } from '../document/cutToFit';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { carryDrawbore, drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
 import { followPins, followSocketPins, legJointsKept, lineJointsHeld, roundPinPlan, staleLegPins, type RoundPinSpec } from '../document/roundPinPlan';
@@ -911,6 +911,10 @@ interface StoreState {
   cutToFit: (boardId: string, tenonId: string) => string | null;
   /** Cut to fit's ONE decision, for the readout and the click: the plan, then the part's own miter slots, biscuits and keys. */
   cutToFitCheck: (boardId: string, tenonId: string) => CutToFit | string | null;
+  /** Cut to fit for an end with no tenon (fu 1209 (b)): `cutEndToFitPlan`, one undo entry; refused and null as `cutToFit`. */
+  cutEndToFit: (boardId: string, end: CutFrom) => string | null;
+  /** Its ONE decision, for the menu item and the click: the plan, then the part's other joints, its miter slots, biscuits and keys. */
+  cutEndToFitCheck: (boardId: string, end: CutFrom) => CutToFit | string | null;
   /**
    * Drawbore pin (drawbore pins spec D6, fu 711) on rect tenon `tenonId` of the WORLD part `tenonPartId` and the mortise it is
    * seated in (`mortiseJoints`): `spec` writes the tenon's `pinDiameter = diameter`, `pinAt = at − draw` (the draw is derived,
@@ -1400,6 +1404,14 @@ function cutToFitOn(doc: SloydDocument, boardId: string, tenonId: string, id: st
   const plan = cutToFitPlan(doc, boardId, tenonId, id);
   if (plan === null || typeof plan === 'string') return plan;
   return slotRefusal(doc, worldParts(doc).find((b) => b.id === boardId)!, plan.after) ?? plan;
+}
+
+/** Cut to fit's decision for an end with no tenon (fu 1209 (b)): the plan, then what the new end would reach. Pure. */
+function cutEndToFitOn(doc: SloydDocument, boardId: string, end: CutFrom, id: string): CutToFit | string | null {
+  const plan = cutEndToFitPlan(doc, boardId, end, id);
+  if (plan === null || typeof plan === 'string') return plan;
+  const before = worldParts(doc).find((b) => b.id === boardId)!;
+  return jointClearRefusal(doc, before, plan.after) ?? slotRefusal(doc, before, plan.after) ?? plan;
 }
 
 /** The stored tenon for `t` on world part `b` at `end`, or null for a length the grow cannot take (not finite and > 0: the
@@ -4064,6 +4076,17 @@ export const useStore = create<StoreState>((set, get) => {
       const check = get().cutToFitCheck(boardId, tenonId);
       if (check === null || typeof check === 'string') return check;
       const plan = cutToFitOn(get().doc, boardId, tenonId, nextId());
+      if (plan === null || typeof plan === 'string') return plan;
+      edit(() => plan.doc);
+      judgeHeld();
+      return null;
+    },
+    cutEndToFitCheck: (boardId, end) => cutEndToFitOn(get().doc, boardId, end, 'cut-to-fit/trial'),
+    cutEndToFit: (boardId, end) => {
+      if (readOnly() || get().gesturing) return null;
+      const check = get().cutEndToFitCheck(boardId, end);
+      if (check === null || typeof check === 'string') return check;
+      const plan = cutEndToFitOn(get().doc, boardId, end, nextId());
       if (plan === null || typeof plan === 'string') return plan;
       edit(() => plan.doc);
       judgeHeld();

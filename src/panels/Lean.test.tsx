@@ -30,6 +30,22 @@ const POSITION = 'Position is the part before its lean; it leans about the centr
 const { setLean: realSetLean, levelEnds: realLevelEnds } = useStore.getState();
 afterEach(() => { useStore.setState({ setLean: realSetLean, levelEnds: realLevelEnds }); vi.restoreAllMocks(); act(() => useStore.getState().setExplode(0)); });
 
+describe('a brace cut to fit (fu 1209 (b))', () => {
+  it('its mitered ends on other parts read as no stale level; moved off one, the note is back', () => {
+    const brace = createBoard({ id: 'br', name: 'Brace', posture: 'upright', length: 20, width: 2, thickness: 1.5, position: [0, 10, 0], lean: { x: 0.6, z: 0, face: 'width' } });
+    const slab = (id: string, y: number) => createBoard({ id, name: id, posture: 'flat', length: 60, width: 30, thickness: 1, position: [-30, y, -15] });
+    open([brace, slab('top', 34), slab('shelf', 5)], ['br']);
+    act(() => { expect(useStore.getState().cutEndToFit('br', 'max')).toBeNull(); });
+    expect(part('br').angleCuts).toHaveLength(1);
+    expect(screen.queryByText(STALE)).toBeNull(); // the other end is square
+    act(() => { expect(useStore.getState().cutEndToFit('br', 'min')).toBeNull(); });
+    expect(part('br').angleCuts).toHaveLength(2);
+    expect(screen.queryByText(STALE)).toBeNull();
+    act(() => useStore.getState().updateBoard('shelf', { position: [-30, 3, -15] }));
+    expect(screen.getByText(STALE)).toBeInTheDocument();
+  });
+});
+
 describe('the Lean section (splayed legs spec §4)', () => {
   it('shows world rake and splay', () => {
     open([leg()]);

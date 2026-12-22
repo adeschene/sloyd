@@ -10568,3 +10568,10 @@ miter. Splitting them gave all four joints the chamfered corner at once, and the
 The twenty-first round. The draft copied the rabbet's rule: fine as long as some of the mouth is left. The review's counter-example settled it: a taper can leave the whole
 mouth and take the floor along the whole run. So the question became what stands untouched from one end's easing to the other's. It meant amending one of invariant 68's
 prohibitions, which said rectangular cuts only; it now names the one other thing allowed. The clip that keys used in an eased corner turned out to be the same job, and is shared.
+
+## Cut to fit on an end with no tenon (fu 1209 (b)) — 2026-12-22
+
+The twenty-second round. The tenoned end's planner served a bare one by calling it a tenon of no length. What could not be shared was the rule for what stands in the way:
+a tenon refuses a groove or a rounded edge, and nearly every rail has one. A search for a crossing pair of ends turned up a false refusal (the other end's miter judged by its
+box). Leaning parts were to stay out; a diagonal brace is the best use of this, and holding the far end still came to one subtraction. The browser found what no test had: the
+menu line ran off the panel, and the Lean section told the brace its ends were level for another lean.
