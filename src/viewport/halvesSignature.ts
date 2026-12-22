@@ -1,4 +1,5 @@
 import type { ConvexPiece } from '../document/hulls';
+import type { InsertHalf } from '../document/insertCaps';
 
 /**
  * What `BoardMesh`'s spline/key/loose-tenon half meshes read from a part's halves (fu 814): each half's material and every
@@ -10,4 +11,11 @@ import type { ConvexPiece } from '../document/hulls';
 export function halvesSignature(halves: readonly { pieces: readonly Pick<ConvexPiece, 'verts'>[]; material: string }[] | undefined): string {
   if (!halves || halves.length === 0) return '';
   return halves.map((h) => `${h.material}:${h.pieces.map((p) => p.verts.map((v) => v.join(',')).join(';')).join('|')}`).join('/');
+}
+
+/** `halvesSignature` for a section's inserts (fu 796): what `BoardMesh`'s insert fills read of them. `jointInserts` builds new arrays
+ *  per document, so a drag of ANY part would rebuild every fill. The empty string for none. */
+export function insertsSignature(halves: readonly InsertHalf[] | undefined): string {
+  if (!halves || halves.length === 0) return '';
+  return halves.map((h) => `${h.material ?? '-'}:${h.pieces.map((verts) => verts.map((v) => v.join(',')).join(';')).join('|')}`).join('/');
 }

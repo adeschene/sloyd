@@ -9,6 +9,9 @@ walnut) and a frame with #10 biscuits.
 | 2 | Section Front at 3/8": the keys and the biscuits' lenses fill, one lens across each miter. | PASS |
 | 3 | X-ray with one stile selected: its half in full, the others faded, no hole. | PASS |
 | 4 | Plans, Section A–A, both cuts: one toned piece per insert, no line at the miter. | PASS (hatched first: no hatch line landed in a 1/8" spline, so a flat tone). |
-| 5 | Console clean. | PASS |
-
-Not seen on screen: an exploded part still crossed by the plane (exploding moved every part off it), and a loose tenon. Both are held by the area tests.
+| 5 | Second project, `Section inserts maple (fu 796)` (maple 1/4" inserts in walnut, so a fill cannot be taken for a dark kerf): through splines, stopped splines and mid-key cuts filled at every corner. | PASS |
+| 6 | The same, a key's kerf wall exactly on the plane: wood, no key. | PASS (as the area rule says) |
+| 7 | Exploded 30%, box A, Top at 2": each half stays in its own part's end. | PASS |
+| 8 | Two panels leaning alike, biscuited edge to edge: the lens across the seam, in the leaning cut. | PASS |
+| 9 | A loose-tenoned apron: the maple tenon in both legs, its floor gap dark. | PASS |
+| 10 | Console clean. | PASS |

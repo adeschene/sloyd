@@ -10906,7 +10906,7 @@ floor in the edge set; no cavity in the mesh) and no spline solid anywhere. X-ra
 joint by definition), and the slot could be cut out of the mesh as a mortise's tunnel is. The browser check judges the lines by eye.
 **Status:** open (feature; ask first).
 **Status:** NARROWED 2026-11-04 (through splines, branch `through-splines`): a THROUGH spline is drawn as wood in the viewport and in X-ray (per half, in each part's group, flat colour; a section shows the kerf's void, C12); a stopped spline stays hidden, and the cavity in the mesh, the section cap fill and the Plans fill are still open (widened: fu 796).
-**Status:** the through-spline narrowing above was DEPLOYED 2026-11-04 (merge `6cf976fc` of `through-splines`, `index-CtP972Jx.js`, SCHEMA 40); the residue it lists stays open. (Status line caught up 2026-12-14 from git.)
+**Status:** the through-spline narrowing above was DEPLOYED 2026-11-04 (merge `6cf976fc` of `through-splines`, `index-CtP972Jx.js`, SCHEMA 40); the residue it lists stays open. (Status line caught up 2026-12-14 from git.) **Status:** NARROWED again 2026-12-22 (fu 796, `insert-caps-796`): the section cap fill and the Plans fill are built, a stopped spline's too; what is left open is the slot's cavity in the mesh, and a stopped spline in X-ray.
 
 **774. Generate authoring splines (spec §2, §10; fu 322).** Generate and Refine never author a slot; the design schema is byte for byte the
 same, and Refine keeps every slotted part whole so no slot reaches the model. Any `DESIGN_SCHEMA` change is its own round (fu 322).

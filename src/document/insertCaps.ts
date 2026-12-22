@@ -67,7 +67,7 @@ function build(doc: SloydDocument, slotted: boolean, keyed: boolean, loose: bool
   if (slotted) {
     const joints = splineJoints(flat);
     const slot = (i: number, id: string) => miterSlotsOf(flat.boards[i]!).find((s) => s.id === id)!;
-    pairUp('spline', throughSplineHalves(flat), joints, (n, k) => isThroughSlot(slot(joints[n]!.a, joints[n]!.pairs[k]!.sa)));
+    pairUp('spline', throughSplineHalves(flat, joints), joints, (n, k) => isThroughSlot(slot(joints[n]!.a, joints[n]!.pairs[k]!.sa)));
     // A STOPPED spline has no drawn half (it never shows from outside): its slot's prism, exactly.
     joints.forEach((j, n) => j.pairs.forEach((p, k) => {
       const sa = slot(j.a, p.sa);

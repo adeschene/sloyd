@@ -17,6 +17,9 @@ under the autonomous backlog run (the user, 2026-12-21); the look review is fu 1
 - **R6. Plans.** One entry per insert, its two halves together, so no line is drawn where they meet. A flat tone, not a hatch: a 1/8" spline is about
   one unit wide at sheet scale and the hatches' gaps are 4 and 8, so no hatch line landed in it (seen on screen). Painted after the lines beyond, which
   the void would show, and before the caps' heavy outlines.
+- **R7. Under a drag** (a new document each pointer move): the splines are recognised once per build, and the viewport's fills are keyed on
+  `insertsSignature` (as fu 814 did the halves), so moving an unrelated part rebuilds none. Measured: 0.6–2.3 ms a frame, only while a section is on
+  (`insertsPerf.test.ts`).
 - No schema change.
 
 ## Found while building

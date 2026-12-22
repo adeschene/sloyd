@@ -14,7 +14,7 @@ import type { BandType } from '../document/types';
 import type { MaterialCatalog } from '../document/materials';
 import { bandedMesh, bandLooks, bandReadSignature, bandViewSignature } from './bandFaces';
 import { drawsVoid, holeVoidGeometry } from './holeVoids';
-import { halvesSignature } from './halvesSignature';
+import { halvesSignature, insertsSignature } from './halvesSignature';
 import type { ThreeEvent } from '@react-three/fiber';
 import { faceGrainKinds, grainFamily } from './grainFaces';
 import { mortiseInStock, mortiseLines, mortisesOf } from '../document/mortises';
@@ -543,6 +543,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   useEffect(() => () => { cap?.fillGeo.dispose(); cap?.lineGeo.dispose(); cap?.plugGeos.forEach((g) => g.geo.dispose()); }, [cap]);
   // The joints' inserts on the cut (fu 796, 805, 838): splines, keys, loose tenons and biscuits, each in its own wood over the void
   // the part's cap leaves. Its own memo: it reads the partner's wood too, and is rebuilt only for a part that has inserts.
+  const insertsSig = insertsSignature(inserts);
   const insertGeos = useMemo(() => {
     if (!section || !inserts) return null;
     const { normal } = sectionPlaneOf(section);
@@ -555,8 +556,8 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
       const wood = material === null ? BISCUIT_COLOR : catalog.color(material);
       return { geo, color: new THREE.Color(wood).multiplyScalar(CAP_DARKEN), faded: fadedOf(wood).multiplyScalar(CAP_DARKEN) };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- offset: its three numbers are what is read
-  }, [section, inserts, board, catalog, offset?.[0], offset?.[1], offset?.[2]]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- offset: its three numbers are what is read; inserts: insertsSig is
+  }, [section, insertsSig, board, catalog, offset?.[0], offset?.[1], offset?.[2]]);
   useEffect(() => () => insertGeos?.forEach(({ geo }) => geo.dispose()), [insertGeos]);
   const capColor = useMemo(
     () => (faded ? fadedColor : new THREE.Color(color)).clone().multiplyScalar(CAP_DARKEN),
