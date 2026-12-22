@@ -33,7 +33,8 @@ nudged out of line leaves its apron unfittable.
 - **A5. Outside and set-back.** `outsideSign`, `setBackAt`, `linkedOutsideClash` measure along `v`.
 - **A6. Defaults.** Depth and tenon length assume a neighbour apron square to this one. On a piece whose container holds exactly
   THREE upright parts, the neighbour is the real one: the frame between that leg and the third (`apronFrame`, skipped where it
-  refuses). Any other piece: as before on a square run; on a diagonal, no neighbour is assumed.
+  refuses). Any other piece: as before on a square run; on a diagonal, no neighbour is assumed. On a diagonal the joints already in the
+  leg count too (found in the browser: two pieces in one document have six uprights, and the second apron's own default refused).
 - **A7. Found and fitted again.** `apronOf` takes an `on-edge` part that does not lean (`tilts`), swung or not; `cutAsFramed`
   composes the swing; Fit writes `swing` with the length and position, and clears it when the legs are square again. The run's
   nearer axis must still be the apron's own (`apronTurned`). A reversed apron's twin (`halfTurnInPlace`) keeps its swing: the

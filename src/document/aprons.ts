@@ -189,18 +189,6 @@ function corners(r: Run, top: number, width: number, cc: number, thickness: numb
   return out;
 }
 
-/** World point `p` of `leg`'s `face` plane (outward normal `n`) moved LEVEL in that plane to the nearer edge of the face when it is
- *  past one: what a diagonal apron's corner that overhangs the leg's edge is judged as (diagonal aprons spec A3). Level, so a
- *  corner flush with a raked leg's level top stays flush. */
-function ontoFace(leg: Board, p: V3, face: Dimension, n: V3): V3 {
-  const h: V3 = [n[2], 0, 0 - n[0]];
-  const across = (['width', 'thickness'] as const).find((d) => d !== face)!;
-  const at = fromWorld(leg, p)[across];
-  const rate = fromWorld(leg, [p[0] + h[0], p[1], p[2] + h[2]])[across] - at;
-  const t = (Math.min(Math.max(at, 0), leg[across]) - at) / rate;
-  return [p[0] + t * h[0], p[1], p[2] + t * h[2]];
-}
-
 /** Whether world point `p` lies on the kept side of every one of `leg`'s angle cuts (`keptHalfSpace`; its level end cuts
  *  among them), to 1e-9: a top flush with a levelled top lies ON the plane and reaches. */
 function keptByCuts(leg: Board, p: V3): boolean {
@@ -260,7 +248,7 @@ export function apronFrame(legA: Board, legB: Board, o: { top: number; width: nu
     const onFace = (q: V3) => faceCrossing(leg, q, into, entry.face, entry.from) !== null;
     const reach = sec.every((q) => {
       if (!run.u) return onFace(q) && keptByCuts(leg, at(q));
-      const p = ontoFace(leg, at(q), entry.face, pl.n);
+      const p = at(q);
       const l = fromWorld(leg, p).length;
       return l >= -EPS && l <= leg.length + EPS && keptByCuts(leg, p);
     });
@@ -901,6 +889,8 @@ export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
       ? [{ p: (y) => runPoint(third.g, runAt(third.g, third.g.ends[third.end]), y, planeOf(third.g, o.thickness)),
         u: runDir(third.g, 1), toward: towardFrom(third.g, third.end) }]
       : f.u ? [] : ([1, -1] as const).map((s) => ({ p: (y: number): V3 => [at[0], y, at[2]], u: along(c as 0 | 2, 1), toward: along(c as 0 | 2, s) }));
+    // A diagonal is judged against the dowels already in the leg too: its neighbours stand at any angle (A6).
+    const held = f.u ? leg.holes.filter((r) => dowelHolder(world, leg, r, new Set())) : [];
     // Each candidate depth: null when Add's own bore is too steep, else whether every adjacent face is clear.
     const clear = (depth: number): boolean | null => {
       const mine: HoleRow[] = [];
@@ -921,6 +911,7 @@ export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
         const trial = { ...leg, holes: [...mine, ...theirs] };
         if (trial.holes.some((r) => holeFaults(trial, r, { camPairs: false }).length > 0)) return false;
       }
+      if (f.u && mine.some((r) => holeFaults({ ...leg, holes: [...held, ...mine] }, r, { camPairs: false }).length > 0)) return false;
       return true;
     };
     while (n > 1) {
@@ -1560,6 +1551,8 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
         return { entry: rungEntryOf(leg, toward), w: { centre, into: along(c, (0 - s) as 1 | -1), up: [0, 1, 0], long: sec.width, short: o.tenon, depth: len + clr } };
       });
     };
+    // As `defaultLegDepth`: a diagonal is judged against the tenons already in the leg too.
+    const held = f.u ? mortisesOf(leg).filter((m) => mortiseHolder(world, leg, m, new Set(), doc.bandTypes)) : [];
     const clear = (len: number): boolean | null => {
       const mine = mortiseFor(leg, f.entries[i], worldTenonAt(f, i, sec.y, sec.cross, { width: sec.width, tenon: o.tenon }, len + clr));
       if (mine === null) return null;
@@ -1570,6 +1563,8 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
         const trial: Board = { ...leg, holes: [], mortises: ms };
         if (ms.some((m) => mortiseFaults(trial, m, doc.bandTypes).length > 0)) return false;
       }
+      const own: Mortise = { ...mine, id: 'own' };
+      if (f.u && mortiseFaults({ ...leg, holes: [], mortises: [...held, own] }, own, doc.bandTypes).length > 0) return false;
       return true;
     };
     while (n > 1) {

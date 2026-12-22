@@ -8,6 +8,10 @@ export function angleDegrees(c: Pick<AngleCut, 'points'>): number {
   return (Math.atan(Math.abs(q2 - q1) / Math.abs(s2 - s1)) * 180) / Math.PI;
 }
 
+/** Whether a cut with an `across` slope has no other: its line is level along `along` (to 1e-9), so ONE saw angle cuts it. */
+export const acrossOnly = (c: Pick<AngleCut, 'points' | 'across'>): boolean =>
+  c.across !== undefined && Math.abs(c.points[1][1] - c.points[0][1]) <= 1e-9;
+
 const other = (f: 'min' | 'max') => (f === 'min' ? 'max' : 'min');
 
 /**
@@ -48,6 +52,8 @@ export function angleLine(board: Board, c: AngleCut, units: Units): string {
       if (c.across) {
         const lc = compoundLongCorner(c, board)!;
         const through = throughOf(c);
+        // Square along, sloped across alone (a diagonal apron's end on a plumb leg, fu 679): one saw angle, so a plain miter's line.
+        if (acrossOnly(c)) return `Miter ${miterDegrees(Math.abs(c.across.rise)).toFixed(1)}° across the ${through} at the length ${c.from} end, long point on the ${through} ${lc.through} side`;
         return `Compound miter at the length ${c.from} end: ${deg} across the ${c.along}, ${miterDegrees(Math.abs(c.across.rise)).toFixed(1)}° across the ${through}, long corner at the ${c.along} ${lc.along} side and the ${through} ${lc.through} side`;
       }
       return `Miter ${deg} across the ${c.along} at the ${c.face} ${c.from} end, long point on the ${c.along} ${miterLongSide(c, board)} side`;

@@ -3,7 +3,9 @@ import type { Board, SloydDocument } from './types';
 import { createBoard, createDocument, migrateDocument } from './document';
 import { applyApronPlan, pairNamed } from './apronTenonsFixture';
 import { apronFrame, apronOf, apronOverlapNotes, apronPlan, apronRefitPlan, defaultLegDepth, defaultTenonLength, defaultTenonOffset, defaultTop, type ApronOptions, type TenonApronOptions } from './aprons';
-import { APRON_LOOSE_ANGLED, APRON_NOT_SQUARE, apronAngleNote, apronAtCorner, apronMortiseFaulted, apronMortiseWords, apronThroughAngled } from './apronText';
+import { APRON_LOOSE_ANGLED, APRON_NOT_SQUARE, apronAngleNote, apronOutOfReach, apronAtCorner, apronMortiseFaulted, apronMortiseWords, apronThroughAngled } from './apronText';
+import { angleLine } from './angleText';
+import { compoundLongCorner } from './angleCuts';
 import { checkDesign, jointViolations } from './designCheck';
 import { dowelJoints } from './dowelJoints';
 import { mortiseJointsOf } from './mortiseJoints';
@@ -131,6 +133,35 @@ describe('a three-legged piece takes an apron on every side (G1)', () => {
     expect((options(two, 'B', 'C', 'dowels') as ApronOptions).legDepth).toBe(1);
   });
 
+  it('three legs in a row, or in an L, keep the square rule: a neighbour square to the apron', () => {
+    const row = migrateDocument({ ...createDocument('Row'), boards: [leg('A', -12, 0), leg('B', 12, 0), leg('C', 36, 0)] });
+    const two = { ...row, boards: row.boards.slice(0, 2) };
+    for (const kind of ['dowels', 'tenons'] as const) {
+      const { ...a } = options(row, 'A', 'B', kind);
+      expect(a).toEqual(options(two, 'A', 'B', kind));
+    }
+  });
+
+  it('defaults read the joints already in the leg when the piece is not three uprights (A6)', () => {
+    for (const kind of ['dowels', 'tenons'] as const) {
+      const base = tripod(2);
+      const doc = { ...base, boards: [...base.boards, leg('D', 60, 0)] };
+      const done = add(add(doc, 'B', 'C', kind), 'C', 'A', kind);
+      expect(found(done, 'Apron (1)')?.seated).toBe(true);
+      expect(checks(done)).toEqual([]);
+    }
+  });
+
+  it('an end is one saw angle: a plain miter on the bench sheet and in the drawing key', () => {
+    const doc = add(tripod(), 'B', 'C', 'dowels');
+    const a = of(doc, 'Apron');
+    // Its long corner is the one nearer the middle of the leg's face line: read back off the part.
+    for (const c of a.angleCuts) {
+      expect(angleLine(a, c, doc.units)).toBe(`Miter 30.0° across the thickness at the length ${c.from} end, long point on the thickness ${compoundLongCorner(c, a)!.through} side`);
+    }
+    expect(a.angleCuts.map((c) => compoundLongCorner(c, a)!.through).sort()).toEqual(['max', 'min']);
+  });
+
   it('two tenons entering one face that would meet say so, never "taken"', () => {
     const long = (d: SloydDocument, a: string, b: string) => ({ ...options(d, a, b, 'tenons'), tenonLength: 1.25 }) as TenonApronOptions;
     const bare = tripod();
@@ -202,6 +233,23 @@ describe('what it refuses', () => {
     const p = apronPlan(doc, ids, { ...s, joint: 'tenons', tenon: 1 / 4, tenonLength: 1, offset: 0, through: true });
     expect([apronThroughAngled('B'), apronThroughAngled('C')]).toContain(p);
   });
+  it('a top above the legs, by height, not by corner', () => {
+    const doc = tripod(2.5);
+    const ids = pairNamed(doc, 'B', 'C');
+    expect(apronPlan(doc, ids, { ...options(doc, 'B', 'C', 'dowels'), top: 28.5 } as ApronOptions)).toBe(apronOutOfReach('B'));
+  });
+  it('Fit: a through apron or a loose one whose leg moved across the run, naming the angle', () => {
+    const two = migrateDocument({ ...createDocument('P'), boards: [leg('A', -12, 0, 2.5), leg('B', 12, 0, 2.5)] });
+    const through = moved(add(two, 'A', 'B', 'tenons', { through: true }), 'B', 0, 0.25);
+    expect([apronThroughAngled('A'), apronThroughAngled('B')]).toContain(apronRefitPlan(through, of(through, 'Apron').id));
+    const p = apronPlan(two, pairNamed(two, 'A', 'B'), { top: 28, width: 3, thickness: 0.75, joint: 'loose', domino: null, material: null, ends: null });
+    if (typeof p === 'string') throw new Error(p);
+    const loose = moved(applyApronPlan(two, p), 'B', 0, 0.25);
+    expect(apronRefitPlan(loose, of(loose, 'Apron').id)).toBe(APRON_LOOSE_ANGLED);
+    // One swung by hand is a plain part: the loose recogniser reads only parts square to each other.
+    const swung = mapWorld(applyApronPlan(two, p), (w) => w.map((b) => (b.name === 'Apron' ? { ...b, swing: 0.01 } : b)));
+    expect(found(swung, 'Apron')).toBeNull();
+  });
   it('two legs at one point in plan', () => {
     const doc = migrateDocument({ ...createDocument('X'), boards: [leg('A', 0, 0), leg('B', 0, 0)] });
     expect(apronPlan(doc, pairNamed(doc, 'A', 'B'), { top: 28, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 0.5, apronDepth: 1 })).toBe(APRON_NOT_SQUARE);
@@ -239,6 +287,17 @@ describe('fitted again (G2)', () => {
       expect(of(back, 'Apron').length).toBeCloseTo(of(doc, 'Apron').length, 9);
     });
   }
+  it('tenons of two lengths each keep theirs, both shoulders on their legs', () => {
+    for (const end of ['min', 'max'] as const) {
+      const start = add(tripod(2.5), 'B', 'C', 'tenons');
+      const short = mapWorld(start, (w) => w.map((b) => (b.name !== 'Apron' ? b
+        : { ...b, rectTenons: b.rectTenons!.map((t) => (t.end === end ? { ...t, length: 0.75 } : t)) })));
+      const doc = fit(moved(short, 'C', 0.25, 0), 'Apron');
+      expect(of(doc, 'Apron').rectTenons!.map((t) => t.length).sort()).toEqual([0.75, 1.25]);
+      expect(found(doc, 'Apron')!.seated).toBe(true);
+      expect(checks(doc)).toEqual([]);
+    }
+  });
   it('a set-back is kept when one leg moves across the run', () => {
     const start = add(tripod(2.5), 'B', 'C', 'tenons', { setBack: 0.125 });
     const was = found(start, 'Apron')!.offset;
