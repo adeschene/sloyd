@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 739 (Cut to fit; the autonomous backlog run):** DEPLOYED 2026-12-22 in `1d75fcb8` (`index-2D4pfOPw.js`), schema 88 unchanged; browser check `docs/browser-verification-cut-to-fit.md`; copy review fu 1210.
 - **fu 804 (keys through an eased corner; the autonomous backlog run):** DEPLOYED 2026-12-22 in `f743a60a` (`index-Cp4hmTV3.js`), schema 88 unchanged; browser check `docs/browser-verification-eased-keys.md`; look review fu 1208.
 - **fu 802 (keys with a spline or biscuits on one miter; the autonomous backlog run):** DEPLOYED 2026-12-22 in `c9f7e283` (`index-BUQHYgXr.js`), schema 88 unchanged; browser check `docs/browser-verification-keys-with-slots.md`; copy and look review fu 1206.
 - **fu 615, 617, 820 (dimension views, straight dimensions, the hole note; the autonomous backlog run):** DEPLOYED 2026-12-22 in `fa005049` (`index-BWqxSu2m.js`), SCHEMA 88; browser check `docs/browser-verification-dimension-views.md`; copy and look review fu 1203.
@@ -10663,7 +10664,7 @@ mortise to it. A tenon whose shoulder has left the face (a changed lean) still n
 **739. A shoulder-to-leg helper for raked legs (spec §11).** Hand fitting into a LEANING part is out of reach by hand (spec §2 G3: Add tenon
 refuses a leaning part, whose shoulders could not be square). Mortise to fit lands a mortise in a raked leg, but making the apron end that
 meets it (end cut on the leg's face) is still Add apron's. A helper that cuts a hand-placed tenon's shoulder to a leg's face would close it.
-**Status:** BUILT 2026-12-22 on `cut-to-fit-739`: Cut to fit on a tenon's row (spec `2026-12-22-sloyd-cut-to-fit-design.md`, `cutToFit.ts`) cuts the end so the
+**Status:** DEPLOYED 2026-12-22 in `1d75fcb8`, built on `cut-to-fit-739`: Cut to fit on a tenon's row (spec `2026-12-22-sloyd-cut-to-fit-design.md`, `cutToFit.ts`) cuts the end so the
 shoulder lies on the face the tenon's centre line meets, a miter or compound miter, or square again; Mortise to fit or Fit again is the next click. No schema change. Residue
 1209, copy review 1210.
 
