@@ -24,4 +24,4 @@ Not built: dragging rows or offsets (fu 616), angle, radius and diameter dimensi
 
 Tests: `placedDims.views.test.ts`, `PlansSheet.dimViews.test.tsx` (with a seeded sweep of 160 sheets, off-piece ends and very long pieces included: page width, labels on the paper and off each other), the store,
 list, readout, App and viewport files. Mutants: three survive and are margins, not rules: the plan–front gap's share with the plan's rows, how far down a plan-column
-label may start, and the plan rows' extra reach. Each only matters for a label wider than about 80 units, and none is.
+label may start, and the plan rows' extra reach. Each only matters for a label wider than about 80 units; the sweep has no case where it shows, and no test covers it.
