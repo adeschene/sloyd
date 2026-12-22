@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 819 (dowel depths; the autonomous backlog run):** DEPLOYED 2026-12-22 in `162b379e` (`index-D3ucutcf.js`), no schema change; browser check `docs/browser-verification-dowel-depths.md`; copy and look review fu 1219.
 - **fu 500 (sliding dovetails; the autonomous backlog run):** DEPLOYED 2026-12-22 in `f2244da3` (`index-kOaQUcCk.js`), **SCHEMA 90**; browser check `docs/browser-verification-sliding-dovetails.md`; copy and look review fu 1218.
 - **fu 1204 (angle dimensions; the autonomous backlog run):** DEPLOYED 2026-12-22 in `b4038d31` (`index-C8R4jS3J.js`), **SCHEMA 89**; browser check `docs/browser-verification-angle-dimensions.md`; copy and look review fu 1217.
 - **fu 791 (a spline's end outlined in a rabbet; the autonomous backlog run):** DEPLOYED 2026-12-22 in `ce455b7d` (`index-Dd42hccB.js`), schema 88 unchanged; browser check `docs/browser-verification-slot-openings.md`; look review fu 1216.
@@ -11312,7 +11313,7 @@ Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the se
 
 **819. Per-dowel depths (spec §2, §10).** One depth per corner, the same in both parts and for every dowel (C5).
 **Status:** open (feature-sized; ask first).
-**Status:** NARROWED, BUILT 2026-12-22 on branch `dowel-depths-819` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-dowel-depths-design.md`; no schema change): `Depths: Each as deep as fits` gives every dowel of a corner its own depth, and Dowel again keeps it. Still open: a depth typed per dowel, and a different depth in each part (both only by hand, in the hole rows). Review fu 1219.
+**Status:** NARROWED, DEPLOYED 2026-12-22 in `162b379e` (`dowel-depths-819`; the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-dowel-depths-design.md`; no schema change): `Depths: Each as deep as fits` gives every dowel of a corner its own depth, and Dowel again keeps it. Still open: a depth typed per dowel, and a different depth in each part (both only by hand, in the hole rows). Review fu 1219.
 
 **820. An entering bore's position on the cut face in the Holes section (spec §2, §10).** The row stores stock-face numbers (the axis
 back-projected to the end plane, possibly off the stock face, inv 50), so a dowelled miter's Holes rows read odd; showing where each
