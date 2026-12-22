@@ -1341,3 +1341,65 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
     expect(within(row).queryByLabelText(DRAWBORE_TEXT.pin)).toBeNull();
   });
 });
+
+describe('Flare each end (flared mortises spec M9, M15; fu 750, 753)', () => {
+  const FLARE = 'Flare each end';
+  /** A rail with a 2" tenon at its max end, against a 3" post. */
+  const railAndPost = (wedged: boolean) => {
+    const t: RectTenon = { ...tenon, end: 'max', length: 2, width: 2, widthInset: 0.5, ...(wedged ? { wedges: 2 as const, wedgeDepth: 1, wedgeKerf: 1 / 16 } : {}) };
+    openAll([createBoard({ id: 'r', name: 'Rail', posture: 'on-edge', length: 16, width: 3, thickness: 0.75, position: [3, 10, 0], rectTenons: [t] }),
+      createBoard({ id: 'P', name: 'Post', posture: 'upright', length: 30, width: 3, thickness: 3, position: [17, 0, 0] })], 'r');
+  };
+  const row = () => group('Tenon at the length max end');
+  const cut = () => mortisesOf(world('P'))[0]!;
+  it('offered by Mortise to fit for a wedged tenon only', () => {
+    railAndPost(false);
+    expect(within(row()).queryByLabelText(FLARE)).toBeNull();
+    cleanup();
+    railAndPost(true);
+    expect(within(row()).getByLabelText(FLARE)).toHaveValue('');
+    expect(within(row()).getByLabelText(FLARE)).toHaveAttribute('placeholder', 'None');
+    expect(within(row()).getByRole('button', { name: 'Mortise to fit' })).toBeDisabled();
+  });
+  it('typed, it readies the fox-wedged mortise and the click cuts it; the field goes with the seat', async () => {
+    const user = userEvent.setup();
+    railAndPost(true);
+    await type(user, within(row()).getByLabelText(FLARE), '1/8');
+    await user.click(within(row()).getByRole('button', { name: 'Mortise to fit' }));
+    expect(cut()).toMatchObject({ depth: 2 + 1 / 16, flare: 0.125 });
+    expect(useStore.getState().past).toHaveLength(1);
+    expect(within(row()).queryByLabelText(FLARE)).toBeNull();
+  });
+  it('a refused entry disables the button, says so, and is forgotten with the field', async () => {
+    const user = userEvent.setup();
+    railAndPost(true);
+    await type(user, within(row()).getByLabelText(FLARE), '1/8');
+    for (const bad of ['0', 'x']) {
+      await type(user, within(row()).getByLabelText(FLARE), bad);
+      expect(within(row()).getByText('Type a length more than zero, or leave it blank for none.')).toBeInTheDocument();
+      expect(within(row()).getByRole('button', { name: 'Mortise to fit' })).toBeDisabled();
+    }
+    // Unwedged and wedged again: a fresh field, its old refusal and number gone.
+    const wedge = (on: boolean) => act(() => { const d = useStore.getState().doc; useStore.setState({ doc: { ...d, boards: (d.boards as Board[]).map((b) => (b.id === 'r'
+      ? { ...b, rectTenons: rectTenonsOf(b).map(({ wedges: _w, wedgeDepth: _d, wedgeKerf: _k, ...t }) => (on ? { ...t, wedges: 2 as const, wedgeDepth: 1, wedgeKerf: 1 / 16 } : t)) } : b)) } }); });
+    wedge(false); wedge(true);
+    expect(within(row()).getByLabelText(FLARE)).toHaveValue('');
+    await type(user, within(row()).getByLabelText(FLARE), '1/16');
+    expect(within(row()).getByRole('button', { name: 'Mortise to fit' })).toBeEnabled();
+  });
+  it('a stored mortise\'s own: set, kept through Through, cleared; none on a round-ended one', async () => {
+    const user = userEvent.setup();
+    open(part({ mortises: [mortise] }));
+    const field = () => within(group('Mortise 1')).getByLabelText(FLARE);
+    await type(user, field(), '1/8');
+    expect(stored().mortises).toEqual([{ ...mortise, flare: 0.125 }]);
+    await user.click(within(group('Mortise 1')).getByLabelText('Mortise through'));
+    expect(stored().mortises![0]).toMatchObject({ through: true, flare: 0.125 });
+    await user.clear(field());
+    await user.type(field(), '{Enter}');
+    expect('flare' in stored().mortises![0]!).toBe(false);
+    cleanup();
+    open(part({ mortises: [{ ...mortise, ends: 'round' }] }));
+    expect(within(group('Mortise 1')).queryByLabelText(FLARE)).toBeNull();
+  });
+});

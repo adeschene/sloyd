@@ -5,8 +5,8 @@ const load = (guides: unknown[]) => migrateDocument({ ...createDocument('T'), ve
 
 describe('schema 31: construction lines (construction-lines spec §2)', () => {
   it('is the current version (34) and refuses a newer file', () => {
-    expect(CURRENT_VERSION).toBe(91);
-    expect(() => migrateDocument({ ...createDocument('T'), version: 92 })).toThrow(/newer version of Sloyd/);
+    expect(CURRENT_VERSION).toBe(92);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 93 })).toThrow(/newer version of Sloyd/);
   });
   it('loads a 30 file point unchanged, with no axis key', () => {
     const [g] = load([{ id: 'g1', at: [1, 2, 3] }]);

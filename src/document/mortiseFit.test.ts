@@ -402,12 +402,12 @@ describe('Mortise to fit: through or blind from the tenon length (through spec Â
       "Rail's tenon stops 1 mm short of Post's far face: lengthen it by that for a through tenon, or shorten it by 2 mm for a blind one.");
     const w = post(1, { wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16 });
     const wm = { ...w.doc, units: { display: 'metric-mm', precision: 1 } } as SloydDocument;
-    expect(mortiseToFitPlan(wm, 'r', w.id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 13 mm.");
+    expect(mortiseToFitPlan(wm, 'r', w.id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 13 mm, or give the mortise a flare to wedge it blind (fox wedging).");
   });
 
   it('a wedged tenon at L = 1 refuses blind, naming 1/2"', () => {
     const { doc, id } = post(1, { wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16 });
-    expect(mortiseToFitPlan(doc, 'r', id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 1/2\".");
+    expect(mortiseToFitPlan(doc, 'r', id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 1/2\", or give the mortise a flare to wedge it blind (fox wedging).");
   });
 
   it('a wedged tenon in the between band gets WEDGED_BLIND, never the "shorten it" advice', () => {

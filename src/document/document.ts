@@ -595,7 +595,7 @@ export type { Section, SectionAxis } from './section';
  * rebuilds the entry without either, silently, and the next autosave erases a layout set by hand (v88's `view` argument). So a v91 file
  * must be refused by a v90 build.
  */
-export const CURRENT_VERSION = 91;
+export const CURRENT_VERSION = 92;
 
 export class DocumentError extends Error {
   /**
@@ -1186,6 +1186,8 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     // the KEY is dropped (C9: a Domino is round by its size, so its stored form stays one string before and after this round).
     const tilted = [m.tiltAlong, m.tiltAcross, m.twist].some((v) => v !== undefined && v !== 0);
     if (m.ends !== undefined && (m.ends !== 'round' || stepKeys !== 0 || tilted)) continue;
+    // Flared (schema 92, fu 750): positive, on a step-free, square-ended mortise that is no Domino's; anything else drops the mortise.
+    if (m.flare !== undefined && (!positive(m.flare) || stepKeys !== 0 || m.ends !== undefined || m.domino !== undefined)) continue;
     // Drawbore pin (schema 57, fu 711): all three or none; a partial or malformed group drops the entry.
     const pinKeys = [m.pinDiameter, m.pinAt, m.pinFrom].filter((v) => v !== undefined).length;
     if (pinKeys !== 0 && (pinKeys !== 3 || !positive(m.pinDiameter) || !positive(m.pinAt) || !side(m.pinFrom))) continue;
@@ -1211,6 +1213,7 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
       ...(m.ends === 'round' && m.domino === undefined ? { ends: 'round' as const } : {}),
       // Schema 47 (fu 900): a picked tenon material; an unknown id or a non-string drops the KEY, the mortise kept (a key kerf's rule).
       ...(typeof m.material === 'string' && known.has(m.material) ? { material: m.material } : {}),
+      ...(m.flare !== undefined ? { flare: m.flare as number } : {}),
       ...(pinKeys === 3 ? { pinDiameter: m.pinDiameter as number, pinAt: m.pinAt as number, pinFrom: m.pinFrom as CutFrom } : {}),
       ...(m.pinOffset !== undefined ? { pinOffset: m.pinOffset as number } : {}),
       ...(m.pinDepth !== undefined ? { pinDepth: m.pinDepth as number } : {}),

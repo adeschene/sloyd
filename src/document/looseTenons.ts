@@ -1,7 +1,7 @@
 import type { Board, DominoSize, FlatDocument, Mortise, SloydDocument } from './types';
 import { dominoDims } from './dominos';
 import type { V3 } from './angleCuts';
-import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseGroove, mortiseFrame, mortiseShapes, mortisesOf, roundEnded } from './mortises';
+import { hasStep, isFlared, isThrough, mortiseClearance, mortiseFaults, mortiseGroove, mortiseFrame, mortiseShapes, mortisesOf, roundEnded } from './mortises';
 import { HOLE_SEGMENTS } from './holes';
 import { convexPiece, prismPlanes, stadiumRings, type ConvexPiece } from './hulls';
 import { mortiseJoints } from './mortiseJoints';
@@ -51,8 +51,8 @@ const worldDir = (b: Board, p: P, v: P): V3 => unit(sub(world(b, add(p, v)), wor
 /** Every corner of `p` within `TOUCH` of some corner of `q` (`splines.ts`' `covered`, the face biscuit pairs' rule). */
 const covered = (p: readonly V3[], q: readonly V3[]) => p.every((x) => q.some((y) => norm(sub(x, y)) <= TOUCH));
 
-/** A blind, step-free mortise: the only kind that can be a loose half (the gate's cheap test; faults come later). */
-const blindPlain = (m: Mortise) => !isThrough(m) && !hasStep(m);
+/** A blind, step-free, straight mortise: the only kind that can be a loose half (the gate's cheap test; faults come later). */
+const blindPlain = (m: Mortise) => !isThrough(m) && !hasStep(m) && !isFlared(m);
 
 /** Whether `b` carries a blind, step-free mortise: the gate's per-part test, for a caller holding world parts (Viewport's memo). */
 export const hasBlindMortise = (b: Board): boolean => mortisesOf(b).some(blindPlain);

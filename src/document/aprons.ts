@@ -24,7 +24,7 @@ import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
-import { flatMortiseFaults, fromOtherFace, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFrame, mortisesAgree, mortisesOf, sameMortiseBox, withMortises } from './mortises';
+import { flatMortiseFaults, fromOtherFace, hasStep, isFlared, isThrough, mortiseClearance, mortiseDepth, mortiseFrame, mortisesAgree, mortisesOf, sameMortiseBox, withMortises } from './mortises';
 import { claimedMortises, dominoOf, looseOldMortises, looseTenonJoints, looseTenonOf } from './looseTenons';
 import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sameRectTenon, sectionOf, withRectTenons } from './rectTenons';
 import { mortiseJointsOf, seatedInMortise, seatSide, type SeatSide } from './mortiseJoints';
@@ -1258,6 +1258,8 @@ export interface TenonKeep {
   tenons?: readonly [RectTenon, RectTenon];
   /** Each end's mortise depth, the `min` end's first; `'through'` keeps a through mortise through (schema 38), never blind. */
   depths?: readonly [number | 'through', number | 'through'];
+  /** Each end's mortise flare, the `min` end's first (flared mortises spec M10), kept on the plan before it is judged; undefined: straight. */
+  flares?: readonly [number | undefined, number | undefined];
   /** The planned apron's name (Fit again: the fitted apron's display name, so the plan's own refusals name it). */
   name?: string;
 }
@@ -1454,6 +1456,8 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     // Round ends (fu 926, spec §6): the leg mortise takes its tenon's; a round mortise never tilts (a raked leg refuses).
     if (tenon.ends === 'round' && ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0)) return f.u ? APRON_ROUND_ANGLED : MORTISE_FIT_ROUND_TILTED;
     if (tenon.ends === 'round') m.ends = 'round';
+    const flare = keep?.flares?.[i];
+    if (flare !== undefined && tenon.ends !== 'round' && !strip) m.flare = flare;
     const same = mortisesOf(leg).find((x) => seatedInMortise(apron, tenon, leg, x, doc.bandTypes));
     if (same) {
       // Fit again keeps each end's mortise KIND (inv 67; final review item 3): a seated mortise of the other kind is not reused
@@ -1862,7 +1866,7 @@ function sideFacing(leg: Board, m: Mortise, u: V3, exits: boolean): SeatSide | n
   const w: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const d = dotL(w, u), near = Math.SQRT1_2 * Math.hypot(w[0], w[1], w[2]);
   if (d > near) return 'mouth';
-  return exits && isThrough(m) && !hasStep(m) && d < -near ? 'exit' : null;
+  return exits && isThrough(m) && !hasStep(m) && !isFlared(m) && d < -near ? 'exit' : null;
 }
 
 /** A found tenoned apron's tenon offset toward ITS OWN outside face (spec §4.2's outside: away from the middle of the piece,
@@ -1889,7 +1893,7 @@ function endKind(apron: Board, from: CutFrom): 'tenons' | 'dowels' | 'loose' | n
 /** The apron's loose-candidate mortises at end `from` (apron loose tenon spec §6.1): blind and step-free (a loose half's shape,
  *  `looseTenons.ts`' `blindPlain`), on its `length` face from that end, in stored order. */
 function looseEndMortises(apron: Board, from: CutFrom): Mortise[] {
-  return mortisesOf(apron).filter((m) => m.face === 'length' && m.from === from && !isThrough(m) && !hasStep(m));
+  return mortisesOf(apron).filter((m) => m.face === 'length' && m.from === from && !isThrough(m) && !hasStep(m) && !isFlared(m));
 }
 
 /** Mortise `m`'s mouth centre on `b` and the unit world direction OUT of `b` along its axis. */
@@ -1911,7 +1915,7 @@ function looseLegAtEnd(world: readonly Board[], apron: Board, ms: readonly Morti
   const axes = ms.map((m) => mortiseOutward(apron, m));
   for (const b of world) {
     if (b.id === apron.id || b.posture !== 'upright') continue;
-    const own = mortisesOf(b).filter((m) => !isThrough(m) && !hasStep(m));
+    const own = mortisesOf(b).filter((m) => !isThrough(m) && !hasStep(m) && !isFlared(m));
     if (own.length === 0) continue;
     const reach = Math.max(...own.map((m) => mortiseDepth(b, m)));
     if (axes.every(({ p, u }) => bodySpans(b, p, u).some(([lo, hi]) => Math.min(reach, hi) - Math.max(0, lo) > TOUCH))) return b;
@@ -2123,7 +2127,7 @@ function usedLooseMortise(apron: Board, am: Mortise, leg: Board, partners: Reado
   const { p, u } = mortiseOutward(apron, am);
   const same = (x: number, y: number) => Math.abs(x - y) <= EPS;
   const near = ms.filter((m) => {
-    if (taken.has(m.id) || isThrough(m) || hasStep(m) || claimed.has(`${leg.id}\u0000${m.id}`)) return false;
+    if (taken.has(m.id) || isThrough(m) || hasStep(m) || isFlared(m) || claimed.has(`${leg.id}\u0000${m.id}`)) return false;
     const partner = partners.get(`${leg.id}\u0000${m.id}`);
     if (partner && !except.has(partner.part)) return false;
     return ((same(m.long, am.long) && same(m.short, am.short)) || (same(m.long, am.short) && same(m.short, am.long)))
@@ -2220,7 +2224,7 @@ function sharedPlansAgree(a: Shape, b: Shape): boolean {
 /** Planned mortise `planned` of `leg` written from the face `old` is stored from, when that is its other face and it is the same hole
  *  from both (`fromOtherFace`); otherwise itself (fu 1131). */
 export function enteredFrom(leg: Board, planned: Mortise, old: Mortise | null | undefined): Mortise {
-  if (!old || !isThrough(old) || hasStep(old) || old.face !== planned.face || old.from === planned.from) return planned;
+  if (!old || !isThrough(old) || hasStep(old) || isFlared(old) || old.face !== planned.face || old.from === planned.from) return planned;
   return fromOtherFace(leg, planned) ?? planned;
 }
 
@@ -2502,6 +2506,7 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
         offset: f.offset, tenons, name: nameOf(apron),
         depths: ([0, 1] as const).map((i) => (m.mortises[i] ? (through[i] ? 'through' as const : mortiseDepth(legs[i]!, m.mortises[i]!) - (f.tenons[i]!.length - tenons[i]!.length)) : undefined)
           ?? tenons[i]!.length + f.clearance[i]!) as [number | 'through', number | 'through'],
+        flares: [m.mortises[0]?.flare, m.mortises[1]?.flare],
       }, except))(capped(f.tenons))
       : apronPlan(base, ids, {
         top: f.top, width: e[1], thickness, dowels: f.dowels, diameter: f.diameter, legDepth: f.legDepth, apronDepth: f.apronDepth,

@@ -97,7 +97,7 @@ describe('a level part at an angle in plan (fu 475, spec D1-D7)', () => {
 describe('storing it (schema 86)', () => {
   const load = (b: object) => (migrateDocument(JSON.parse(JSON.stringify({ ...docWith(rail()), boards: [{ ...rail(), ...b }] }))).boards[0] as Board);
   it('keeps a good one and drops a bad one, never the part', () => {
-    expect(CURRENT_VERSION).toBe(91);
+    expect(CURRENT_VERSION).toBe(92);
     expect(load({}).swing).toBe(S);
     for (const bad of [0, 1.01, -1.01, 'x', null, 1e999]) expect('swing' in load({ swing: bad })).toBe(false);
     expect('swing' in load({ posture: 'upright' })).toBe(false);

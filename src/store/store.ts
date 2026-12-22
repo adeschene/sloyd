@@ -938,21 +938,21 @@ interface StoreState {
    * user and a definition's every copy carry it, inv 45/46). Refused, before `edit()`, with the plan's refusal, then Add
    * mortise's gates on the receiver with the mortise added: a rectangular tenon of the receiver it would run into
    * (`MORTISE_MEETS_RECT`), a dovetail or finger zone. Null and nothing done while exploded or gesturing, and for a stale
-   * part or tenon id. One undo entry.
+   * part or tenon id. One undo entry. `flare`: the mortise's, for a wedged tenon (flared mortises spec M9).
    */
-  mortiseToFit: (boardId: string, tenonId: string) => string | null;
+  mortiseToFit: (boardId: string, tenonId: string, flare?: number) => string | null;
   /**
    * Mortise to fit's ONE decision (fix round 1, controller ruling 2), for the readout and the click alike: `mortiseToFitPlan`
    * on the current document, then the receiver's gates on it with the mortise added (`rectTenonHit` with `MORTISE_MEETS_RECT`,
    * `holesZoneRefusal`). The refusal sentence, or the plan. Edits nothing; throws for a stale part or tenon id, as the plan.
    */
-  mortiseToFitCheck: (boardId: string, tenonId: string) => FitPlan | string;
+  mortiseToFitCheck: (boardId: string, tenonId: string, flare?: number) => FitPlan | string;
   /** Fit again for a hand-fitted mortise (fu 738): `mortiseRefitPlan`'s mortise written over the receiver's empty one, its id kept,
    *  through `mapWorld`; a pinned tenon's joint keeps its pin (`carryDrawbore`). One undo entry. Refused as `mortiseRefitCheck`
    *  says; null and nothing done when nothing is offered, while exploded or gesturing, and for a stale id. */
-  refitMortise: (boardId: string, tenonId: string) => string | null;
+  refitMortise: (boardId: string, tenonId: string, flare?: number) => string | null;
   /** Fit again's ONE decision, for the readout and the click: the plan, then Mortise to fit's gates with the old mortise gone. Null: nothing to offer. Throws for a stale id, as the plan. */
-  mortiseRefitCheck: (boardId: string, tenonId: string) => MortiseRefit | string | null;
+  mortiseRefitCheck: (boardId: string, tenonId: string, flare?: number) => MortiseRefit | string | null;
   /** Cut to fit (fu 739): the end of rect tenon `tenonId`'s part cut so its shoulder lies on the face its centre line meets
    *  (`cutToFitPlan`); it cuts no mortise. One undo entry. Refused as `cutToFitCheck` says; null and nothing done when nothing is
    *  offered, while exploded or gesturing, and for a stale id. */
@@ -1542,6 +1542,8 @@ export type MortiseInput = Pick<Mortise, 'face' | 'from' | 'along' | 'alongFrom'
 export type MortiseEdit = Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth' | 'through'> & {
   /** Round ends (fu 926): `'round'` sets them, `null` removes them, absent keeps the stored value. */
   ends?: 'round' | null;
+  /** The flare (flared mortises spec M15): a number sets it, `null` removes it, absent keeps the stored value (Through on or off too). */
+  flare?: number | null;
 };
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
@@ -4115,9 +4117,9 @@ export const useStore = create<StoreState>((set, get) => {
       judgeHeld();
       return null;
     },
-    mortiseToFitCheck: (boardId, tenonId) => {
+    mortiseToFitCheck: (boardId, tenonId, flare) => {
       const doc0 = get().doc;
-      const plan = mortiseToFitPlan(doc0, boardId, tenonId);
+      const plan = mortiseToFitPlan(doc0, boardId, tenonId, flare);
       if (typeof plan === 'string') return plan;
       const receiver = worldParts(doc0).find((b) => b.id === plan.receiverId)!;
       // The trial mortise's id: a `/` is never in a stored id (inv 33); the click mints the real one.
@@ -4126,13 +4128,13 @@ export const useStore = create<StoreState>((set, get) => {
       return rectTenonHit(receiver, trial, MORTISE_MEETS_RECT) ?? holesZoneRefusal(doc0, receiver, [], [added])
         ?? slotRefusal(doc0, receiver, trial) ?? plan; // splined miters spec §4
     },
-    mortiseToFit: (boardId, tenonId) => {
+    mortiseToFit: (boardId, tenonId, flare) => {
       if (readOnly() || get().gesturing) return null;
       const doc0 = get().doc;
       const world = worldParts(doc0);
       const part = world.find((b) => b.id === boardId);
       if (!part || !rectTenonsOf(part).some((t) => t.id === tenonId)) return null;
-      const plan = get().mortiseToFitCheck(boardId, tenonId);
+      const plan = get().mortiseToFitCheck(boardId, tenonId, flare);
       if (typeof plan === 'string') return plan;
       const added: Mortise = { ...plan.mortise, id: nextId() };
       const receiver = world.find((b) => b.id === plan.receiverId)!;
@@ -4141,9 +4143,9 @@ export const useStore = create<StoreState>((set, get) => {
       judgeHeld();
       return null;
     },
-    mortiseRefitCheck: (boardId, tenonId) => {
+    mortiseRefitCheck: (boardId, tenonId, flare) => {
       const doc0 = get().doc;
-      const plan = mortiseRefitPlan(doc0, boardId, tenonId);
+      const plan = mortiseRefitPlan(doc0, boardId, tenonId, flare);
       if (plan === null || typeof plan === 'string') return plan;
       const receiver = worldParts(doc0).find((b) => b.id === plan.receiverId)!;
       const next: Mortise = { ...plan.mortise, id: plan.replaces };
@@ -4151,11 +4153,11 @@ export const useStore = create<StoreState>((set, get) => {
       return rectTenonHit(receiver, trial, MORTISE_MEETS_RECT)
         ?? holesZoneRefusal(doc0, receiver, [], [next]) ?? slotRefusal(doc0, receiver, trial) ?? plan;
     },
-    refitMortise: (boardId, tenonId) => {
+    refitMortise: (boardId, tenonId, flare) => {
       if (readOnly() || get().gesturing) return null;
       const part = worldParts(get().doc).find((b) => b.id === boardId);
       if (!part || !rectTenonsOf(part).some((t) => t.id === tenonId)) return null;
-      const plan = get().mortiseRefitCheck(boardId, tenonId);
+      const plan = get().mortiseRefitCheck(boardId, tenonId, flare);
       if (plan === null || typeof plan === 'string') return plan;
       const next: Mortise = { ...plan.mortise, id: plan.replaces };
       edit((doc) => carryDrawbore(doc, mapWorld(doc, (w) => w.map((b) =>
@@ -4198,11 +4200,12 @@ export const useStore = create<StoreState>((set, get) => {
       // A Domino mortise is read-only even unpaired (Dominos spec §7, C5): its numbers always match its declared size. Paired wins
       // (the sentence above); only an unpaired one reaches here.
       if (cur.domino !== undefined) return DOMINO_MORTISE_LOCKED;
-      const { depth: _d, through: _t, ends: _e, ...rest } = cur;
+      const { depth: _d, through: _t, ends: _e, flare: _f, ...rest } = cur;
+      const flare = p.flare === undefined ? cur.flare : p.flare ?? undefined;
       const ends = p.ends === undefined ? cur.ends : p.ends === 'round' ? 'round' as const : undefined;
       const merged: Mortise = { ...rest, station: p.station, inset: p.inset, long: p.long, short: p.short,
         ...(p.through ? { through: true as const } : p.depth !== undefined ? { depth: p.depth } : {}),
-        ...(ends === 'round' ? { ends } : {}) };
+        ...(ends === 'round' ? { ends } : {}), ...(flare !== undefined ? { flare } : {}) };
       // Rebuilt in the canonical key order (`id`, then MORTISE_FIELDS', the loader's), so an edited tilted mortise's JSON
       // matches a freshly loaded one's (final review item 6). Absent keys stay absent.
       const next = Object.fromEntries((['id', ...Object.keys(MORTISE_FIELDS)] as (keyof Mortise)[])

@@ -10,7 +10,7 @@ import { buildNesting, fitsStock, packOnto, grainFootprint, type Nesting, type P
 import { splinePlaneNote, splineStockLabel } from './splineText';
 import { keyPlaneNote, keyStockLabel } from './keyText';
 import { looseTenonPlaneNote, looseTenonRoundNote, looseTenonStockLabel } from './looseTenonText';
-import { wedgePlaneNote, wedgeStockLabel } from './wedgeText';
+import { wedgeFatText, wedgePlaneNote, wedgeStockLabel } from './wedgeText';
 import { pegPlaneNote, pegStockLabel } from './pegText';
 import { formatLength, formatLengthBare, formatSize, imperialAt, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
@@ -564,7 +564,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       return isSplinePiece(part.id) ? splinePlaneNote(part.name, stockText, to)
         : isKeyPiece(part.id) ? keyPlaneNote(part.name, stockText, to)
         : isLooseTenonPiece(part.id) ? looseTenonPlaneNote(part.name, stockText, to, rounded.has(part.id))
-        : isWedgePiece(part.id) ? wedgePlaneNote(part.name, stockText, to)
+        : isWedgePiece(part.id) ? wedgePlaneNote(part.name, stockText, wedgeFatText(part.thickness, units))
         : isPegPiece(part.id) ? pegPlaneNote(part.name, stockText, to)
         : `${part.name}: plane ${stockText} stock to ${to}`;
     }

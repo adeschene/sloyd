@@ -130,6 +130,24 @@ describe('a mortised part\'s mesh is watertight (every directed edge matched, ex
     expect(mortiseTriangles).toBe(8 * board.mortises!.length + 2 * blind);
     expect(unmatched).toBe(0);
   });
+  // A FLARED mortise (flared mortises spec M4, fu 750, fu 753): a frustum, its far ring longer than its mouth.
+  const flare = (m: Mortise): Mortise => ({ ...m, flare: 0.125 });
+  const flaredCases: [string, Board][] = [
+    ['blind on a post', { ...post, mortises: [flare(square)] }],
+    ['through on a post', { ...post, mortises: [flare(thr(square))] }],
+    ['blind, tilted and twisted on a leaning stool leg', { ...leg0, mortises: [flare(twisted)] }],
+    ['through, tilted and twisted on a leaning stool leg', { ...leg0, mortises: [flare(thr(twisted))] }],
+    ['through on a split arch', { ...archedAlone, mortises: [flare(thr(archMortise))] }],
+    ['blind, beside another and a pin row', { ...busy, mortises: [flare(square), second] }],
+    ['below a round tenon on a shaped leg', { ...tenoned, mortises: [flare(thr({ ...square, station: 7, long: 2 }))] }],
+  ];
+  it.each(flaredCases)('flared, %s: watertight', (_n, board) => {
+    for (const m of board.mortises!) expect(mortiseFaults(board, m), m.id).toEqual([]);
+    const { triangles, unmatched, mortiseTriangles } = unmatchedEdges(board);
+    expect(triangles).toBeGreaterThan(0);
+    expect(mortiseTriangles).toBe(8 * board.mortises!.length + 2 * board.mortises!.filter((m) => !m.through).length);
+    expect(unmatched).toBe(0);
+  });
   it('a square through mortise leaves no body face triangle over either mouth (centred positions)', () => {
     const { bodies, holes, mortises } = partGeometry(throughPost);
     const ext = [16, 1.5, 1.5];

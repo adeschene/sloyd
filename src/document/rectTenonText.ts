@@ -121,6 +121,7 @@ export function mortiseFaultText(f: MortiseFault, b?: Board, m?: Mortise): strin
     case 'breaks-out': return 'The mortise would break out of the part — move it or make it smaller.';
     case 'meets': return 'The mortise would meet another mortise or a hole — move it or remove it first.';
     case 'round-shape': return "A round-ended mortise can't be stepped or tilted: make its ends square first.";
+    case 'flare-shape': return "A flared mortise can't be stepped or round-ended: clear its flare first.";
   }
 }
 
@@ -254,6 +255,10 @@ export function mortiseText(m: Mortise, units: Units, b?: Board, vertical = true
   return `${m.ends === 'round' && !m.domino ? 'Round-ended mortise' : 'Mortise'} ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${mortiseExtras(m, units, b, vertical)}`;
 }
 
+/** A flared mortise's clause (flared mortises spec §6, fu 750, fu 753; drafts for its copy review), empty for a straight one. */
+const flareWords = (m: Pick<Mortise, 'flare' | 'through'>, units: Units) => (m.flare === undefined ? ''
+  : m.through ? `, ${formatLength(m.flare, units)} longer at each end on the far face` : `, undercut ${formatLength(m.flare, units)} at each end at the bottom`);
+
 /** What follows a mortise's position words: the chopping tilt (a hole row's words), the turn in degrees and the stepped slot. THE one
  *  home, shared by `mortiseText` and `mortiseTenonKeyText` (fu 714). */
 function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical: boolean): string {
@@ -278,7 +283,8 @@ function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical:
       : `${formatLength(m.pinAt - Math.abs(g) / 2, units)} and ${formatLength(m.pinAt + Math.abs(g) / 2, units)} in from the face, the farther one toward ${fartherEnd(m, g, b, vertical)}`;
   const pin = m.pinDiameter === undefined || m.pinAt === undefined ? ''
     : `, bored ${m.pinDepth === undefined ? 'through ' : ''}for ${pins}${at}${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre toward ${fartherEnd(m, m.pinOffset, b, vertical)}` : ''}${stop}`;
-  return `${past ? `, the depth${past}` : ''}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
+  const flare = flareWords(m, units);
+  return `${past ? `, the depth${past}` : ''}${flare}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
 }
 
 /** The end of a mortise's long span its staggered pair's FARTHER bore lies toward (pin stagger spec G9, fu 1064): the `+` bore (away
@@ -410,9 +416,15 @@ export const mortiseFitHaunchAcross = (part: string, receiver: string) =>
 export const MORTISE_FIT_BETWEEN = (part: string, receiver: string, lengthen: number, shorten: number, units: Units) =>
   `${part}'s tenon stops ${formatLength(lengthen, units)} short of ${receiver}'s far face: lengthen it by that for a through tenon, or shorten it by ${formatLength(shorten, units)} for a blind one.`;
 
-/** A wedged tenon would plan a blind mortise (through spec §6.2; copy-review candidate): wedges need the far face. */
-export const MORTISE_FIT_WEDGED_BLIND = (part: string, lengthen: number, units: Units) =>
-  `${part}'s wedged tenon needs a through mortise: lengthen it by ${formatLength(lengthen, units)}.`;
+/** A wedged tenon would plan a blind mortise (through spec §6.2; copy-review candidate): wedges need the far face, or a flared blind mortise
+ *  whose floor drives them (`fox`: this tenon could have one; flared mortises spec M9, fu 753). */
+export const MORTISE_FIT_WEDGED_BLIND = (part: string, lengthen: number, units: Units, fox = false) =>
+  `${part}'s wedged tenon needs a through mortise: lengthen it by ${formatLength(lengthen, units)}${fox ? ', or give the mortise a flare to wedge it blind (fox wedging)' : ''}.`;
+
+/** A flare typed for a tenon whose width lies across the mortise (a flat rail into a post; flared mortises spec M9): the flare is at the mortise's
+ *  two ends, and the wedges would spread past its sides, across the receiver's grain. Draft for its copy review. */
+export const MORTISE_FIT_FLARE_ACROSS = (part: string, receiver: string) =>
+  `${part}'s wedges would spread across ${receiver}'s mortise, not toward its ends: leave the flare blank.`;
 
 /** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>` (`<short> × <long> through mortise in <Receiver>` when through), `in all N copies of
  *  <Receiver>` for a receiver placed more than once, `and its linked parts` for one with Shape mates, `, tilted` when the
@@ -427,7 +439,8 @@ export function mortiseFitText(p: { mortise: Omit<Mortise, 'id'>; tilted: boolea
   const kind = p.mortise.through ? `${size} through ${noun}` : `${size}, ${f(p.mortise.depth ?? 0)} deep ${noun}`;
   // A stepped mortise (haunched tenons spec §6.2; copy review fu 756 B): the slot clause (`stepWords`), BEFORE `, tilted`.
   const words = stepWords(p.mortise as Mortise, units, receiverBoard);
-  return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${words ? `, ${words}` : ''}${p.tilted ? ', tilted' : ''}`;
+  const flare = flareWords(p.mortise, units);
+  return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${flare}${words ? `, ${words}` : ''}${p.tilted ? ', tilted' : ''}`;
 }
 
 /** Fit again's readout (fu 738): which mortise goes, then what is cut (`mortiseFitText`). `moved` 0: the old one is in the new one's
@@ -530,7 +543,11 @@ export const MORTISE_FIELDS_TEXT = {
   face: 'Mortise face', along: 'Mortise along', alongFrom: 'Mortise from', acrossFrom: 'Mortise side', station: 'Mortise station',
   inset: 'Mortise inset', long: 'Mortise length', short: 'Mortise width', depth: 'Mortise depth', through: 'Mortise through',
   ends: 'Mortise ends',
+  // Flared mortises spec M9, M15 (drafts for its copy review): blank is `None`.
+  flare: 'Flare each end',
 } as const;
+/** The flare fields' refusal. */
+export const FLARE_ERROR = 'Type a length more than zero, or leave it blank for none.';
 
 /** Why an Ends or Haunch select is disabled (round-edged cut tenons spec §5, fu 926; drafts for the copy review fu 928). */
 export const ENDS_HAUNCHED = "A haunched tenon can't have round edges: remove the haunch first.";

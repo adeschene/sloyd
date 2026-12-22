@@ -85,12 +85,16 @@ export function hullsMeet(A: Hull, B: Hull): boolean {
 /** `mortisePrism`'s construction for any CONVEX prism given by its mouth and bottom rings (each bottom vertex a mouth vertex + the
  *  same vector along the axis): one side plane per ring edge, then the mouth's cap, then the bottom's — N sides and two caps (a
  *  quadrilateral's four sides, exactly as before; a round-ended mortise's stadium, fu 898). The caps are pushed OUT by `push`
- *  (PRISM_EPS by default; `0`, the exact prism, for `throughSlotPieces`). */
+ *  (PRISM_EPS by default; `0`, the exact prism, for `throughSlotPieces`). A TAPERED one (a flared mortise, whose rings differ): each side
+ *  plane holds its own ring edge and that edge's own generator; a straight prism is computed as it always was, to the bit. */
 export function prismPlanes(mouth: readonly V3[], bottom: readonly V3[], push = PRISM_EPS): Plane[] {
   const n = mouth.length;
   const c: V3 = [0, 0, 0];
   for (const p of [...mouth, ...bottom]) for (let i = 0; i < 3; i += 1) c[i] += p[i]! / (2 * n);
   const axis = unit([bottom[0]![0] - mouth[0]![0], bottom[0]![1] - mouth[0]![1], bottom[0]![2] - mouth[0]![2]]);
+  const generator = (i: number): V3 => [bottom[i]![0] - mouth[i]![0], bottom[i]![1] - mouth[i]![1], bottom[i]![2] - mouth[i]![2]];
+  const g0 = generator(0);
+  const tapered = mouth.some((_, i) => len(at(generator(i), -1, g0)) > EPS);
   const inward = (n: V3, p: V3, push: number): Plane => {
     const u = unit(n);
     const k = dot(u, c) - dot(u, p) < 0 ? -1 : 1;
@@ -100,7 +104,7 @@ export function prismPlanes(mouth: readonly V3[], bottom: readonly V3[], push = 
   const out: Plane[] = [];
   for (let i = 0; i < n; i += 1) {
     const a = mouth[i]!, b = mouth[(i + 1) % n]!;
-    out.push(inward(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], axis), a, 0));
+    out.push(inward(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], tapered ? generator(i) : axis), a, 0));
   }
   // The caps: the mouth's and the bottom's planes are parallel (the bottom is parallel to the face).
   const [m0, m1, ml] = [mouth[0]!, mouth[1]!, mouth[n - 1]!];
