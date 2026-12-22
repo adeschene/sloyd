@@ -10468,3 +10468,13 @@ already read a bore from the side the tenon enters, and the square ones now do t
 there" and "holds the joint": at the mouth they are one question, and from two faces they are not, so Mortise to fit and Fit again would
 have called a second apron fitted while the check called it an overlap. Mutation left six survivors on the first tests; five were the
 tests' (an offset the wrong way, two holes both entered from one side), one is recorded.
+
+## Aprons at an angle in plan (fu 679) — 2026-12-22
+
+The sixth round of the autonomous run, and the apron's half of what fu 475 did for stretchers. Measured first, the draft's rule that all
+four corners of the end land on the leg's face would have refused the case the round was for: a 3/4" apron at 30° overhangs even a 2" leg by
+a hair. The end plane is the leg's own face, so an overhang cuts nothing, and only the centre line has to land. The planner was rewritten to measure
+along and across a run rather than along world axes, with today's plans for five pieces captured before and compared after: 1,060 lines the
+same, the old refusals now plans, and sixteen more that differed were a bug in production, a through apron along Z between legs of unequal depth that Fit crashed on. Fitting again
+found what a square world hides: an apron that turns still fits its old hole in the leg that stayed, and that hole then stood in its own
+way. The browser found the last one, two pieces in one document, where "three legs" were six.

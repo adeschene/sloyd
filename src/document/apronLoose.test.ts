@@ -14,7 +14,7 @@ import { apronOf, apronPlan, apronRefitPlan, type ApronPlan, type ApronRefitPlan
 import { mapWorld, storageKey } from './treeEdit';
 import { linkByRole } from './roleLinks';
 import { withMortises } from './mortises';
-import { apronClosureDisagrees, apronLooseInUse, apronLooseDifferentMortise, apronLooseLinkedMeet, apronMortiseLinkNote, APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseNoJoint, apronMirrored, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
+import { APRON_LOOSE_ANGLED, apronClosureDisagrees, apronLooseInUse, apronLooseDifferentMortise, apronLooseLinkedMeet, apronMortiseLinkNote, APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseNoJoint, apronMirrored, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
 import { formatLength } from '../units/length';
 import { dominoName } from './looseTenonText';
 import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
@@ -142,12 +142,8 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5)', () => {
         ? { ...b, lean: { x: 0.1, z: 0, face: chooseFace(createBoard({ posture: 'upright' }), 0.1, 0) } } : b)) };
       expect(plan(leaning, 'Front left', 'Front right')).toBe(looseLeaning('Front left'));
     });
-    it('the frame\'s own refusal (not square)', () => {
-      const t = table();
-      const r = plan(t, 'Front left', 'Back right');
-      expect(typeof r).toBe('string');
-      expect(r).toBe(apronPlan(t, pairNamed(t, 'Front left', 'Back right'),
-        { top: 28, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 1, apronDepth: 1 }));
+    it('legs not square to each other: the angle, never a loose tenon the planner can\'t lay (fu 679)', () => {
+      expect(plan(table(), 'Front left', 'Back right')).toBe(APRON_LOOSE_ANGLED);
     });
     it('a joint the planner skips refuses the whole Add, naming a leg', () => {
       const r = plan(table(), 'Front left', 'Front right', { thickness: 0.3 });

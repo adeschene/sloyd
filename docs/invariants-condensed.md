@@ -426,6 +426,11 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     a tilting or twisting mortise refuses (`apronThroughLeaning`); legs sharing one Shape take ONE hole for both ends (fu 1131), but
     haunched, or overlapping without lining up, refuse (`apronThroughShared`); `wedged` only with it (2 kerfs, `wedgeDefaults`); absent = byte
     for byte blind; Fit keeps it via `TenonKeep.depths: 'through'`.
+    **At an ANGLE IN PLAN** (fu 679): legs not square to each other, on `diagonalLine`, `on-edge` with a `swing`; `ApronFrame.u` on a
+    diagonal ALONE and every number along or across the run through `runAt`/`crossAt`/`runPoint` (square = byte for byte as before;
+    never `p[axis]`); placed by its CENTRE; a corner may overhang a leg's edge, the centre line must meet its face (`apronAtCorner`);
+    loose and through refuse; defaults read the real third leg (`thirdLegFrame`) and, on a diagonal, the joints already there; Fit writes
+    or clears `swing`, an apron about to turn leaving all its own holes out of the plan. Turned 90 the `min` end is at the world MAX.
 
 67. **A rect tenon and a mortise are STORED features; `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
     fault decider; `seatedInMortise` is the ONE recogniser.** Joinery leaves both alone (inv 41; it may loose-tenon them, inv 71). A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A

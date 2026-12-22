@@ -4554,6 +4554,25 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       mortise is reused, as for a blind Add, only when the planned tenon seats in it (`seatedInMortise`): a left-over through one is; a
       blind one there is met by the planned one and refuses (`apronDifferentMortise`). `apronOf`'s tenon kind reports `through` and `wedged` end by end;
       Fit again keeps both through `TenonKeep.depths: 'through'` (never through `o.through`).
+      **An apron at an ANGLE IN PLAN (fu 679, spec `docs/superpowers/specs/2026-12-22-sloyd-diagonal-aprons-design.md`)**: legs not square to each
+      other take one along the line between their axis points (`apronLine`: `rungLine`, and ONLY its not-square answer goes to
+      `diagonalLine`, stretchers' ONE diagonal line), `on-edge`, turned to the nearer axis, with a `swing` (inv 57). `ApronFrame.u` (the
+      run's unit direction, positive along `axis`) is set on a diagonal ALONE, and every number along or across a run is read and
+      written through `runAt` / `crossAt` / `runPoint`: on a square run they are the array entries themselves, so a square apron is byte
+      for byte as before; never index `p[axis]` in new code. Its box is placed by its CENTRE (`cornerAbout`, the swing's pivot). Its end
+      planes are the legs' face planes, so a corner may OVERHANG a leg's edge without entering the leg: only the centre line must meet
+      the entry face (`apronAtCorner`), the mouths are the joints' deciders' to judge. Dowels and blind tenons only: a loose one
+      (`APRON_LOOSE_ANGLED`) and a through one, new or kept (`apronThroughAngled`), refuse. Two tenons entering ONE face at different
+      angles that meet read `meets`, never "taken". The defaults read the REAL neighbour on a piece of exactly three uprights
+      (`thirdLegFrame`), and on a diagonal the joints already in the leg. `apronOf` accepts a swung part (never loose-tenoned);
+      `apronOffset` reads the end still seated when one leg moved across the run; Fit writes `swing`, and `undefined` when the legs are square
+      again; an apron about to TURN leaves every hole it uses out of the planning document, those it still fits in the leg that stayed
+      among them; a stale one's hole is looked for among those running its own way (`alongside`), its neighbour's being 60° off in the
+      same face. Turned 90, a length runs toward −Z, so the `min` end is at the world MAX: a tenoned apron's corner moves back by the
+      tenon at the world min, whichever end that is.
+      On a piece whose legs share one store (`legsShared`: a link, one definition) a square apron's defaults judge the square neighbours
+      BESIDE the real one: the shared leg also carries its mates' joints, on faces this pair never meets. The panel's memo key holds the
+      third leg on a piece of exactly three uprights. A round-edged tenon refuses an angle (`APRON_ROUND_ANGLED`).
 67. **A rectangular tenon and a mortise are STORED features of a part (schema 37: `Board.rectTenons?`, `Board.mortises?`);
     `rectTenons.ts` is the tenon's ONE home and ONE fault decider (`rectTenonFaults`), `mortises.ts` the mortise's ONE geometry home
     and ONE fault decider (`mortiseFaults`), and `mortiseJoints.ts` `seatedInMortise` the ONE recogniser of the joint — the THIRD

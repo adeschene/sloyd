@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDocBound } from './docBound';
 import { useStore } from '../store/store';
-import { displayNames, worldParts } from '../document/document';
+import { displayNames, parentPath, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
 import {
   apronDepth, apronDowel, apronOf, apronOverlapNotes, apronPlan, apronTenonOffset, apronThickness, apronWidth, defaultLegDepth, defaultTenon,
@@ -19,11 +19,14 @@ import { DimensionField } from './DimensionField';
 export interface AddedApron { apron: string; doc: SloydDocument; notes: string[] }
 
 /** What the Top and Depth in leg defaults read of the document, as ONE string (a primitive, inv 43; ruling T5c): the two
- *  world legs, the second's X and Z relative to the first's (Y kept), so a common horizontal move does not recompute. */
+ *  world legs, the second's X and Z relative to the first's (Y kept), so a common horizontal move does not recompute. On a
+ *  piece of exactly three uprights the defaults read the third leg too (diagonal aprons spec A6), so it joins the key. */
 function pairSignature(world: readonly Board[], a: string, b: string): string {
   const legs = [a, b].map((id) => world.find((p) => p.id === id));
   if (!legs[0] || !legs[1]) return '';
   const [x0, , z0] = legs[0].position;
+  const ups = world.filter((p) => p.posture === 'upright' && parentPath(p.id) === parentPath(a));
+  if (ups.length === 3) legs.push(...ups.filter((p) => p.id !== a && p.id !== b));
   return JSON.stringify(legs.map((l) => ({ ...l, position: [l!.position[0] - x0, l!.position[1], l!.position[2] - z0] })));
 }
 
