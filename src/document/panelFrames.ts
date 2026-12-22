@@ -36,7 +36,7 @@ import { EPS } from './tolerance';
 
 /**
  * FRAME AND PANEL in one action (fu 1223, spec `2026-12-22-sloyd-frame-and-panel-design.md`): two stiles, the rails butted between them and any muntins
- * between two rails (muntins spec, fu 1226 (a)) get their grooves, haunched tenons, mortises and panels. All or nothing; everything made is an ordinary feature or an ordinary part, nothing says they belong
+ * between those, upright or across (cross-pieces spec, fu 1230 (b)), get their grooves, haunched tenons, mortises and panels. All or nothing; everything made is an ordinary feature or an ordinary part, nothing says they belong
  * together. The panels sit in grooves, or in rabbets with no haunch and the tenons in whole wood (rabbeted frames spec, fu 1226 (c)). The rules of a mortise in a groove are `mortises.ts`' (`mortiseGroove`, fu 759); each mortise is `mortiseToFitPlan`'s.
  */
 
@@ -150,6 +150,8 @@ function miteredFrameOf(doc: SloydDocument, ids: readonly string[]): PanelFrame 
 
 const near = (x: number, y: number) => Math.abs(x - y) <= 1e-6;
 const CUT_NUMBERS = ['offset', 'width', 'depth', 'stopMin', 'stopMax'] as const;
+const TENON_NUMBERS = ['length', 'width', 'widthInset', 'thickness', 'thicknessInset'] as const;
+const sameTenon = (x: RectTenon, y: Omit<RectTenon, 'id'>) => x.widthFrom === y.widthFrom && x.thicknessFrom === y.thicknessFrom && x.haunchFrom === y.haunchFrom && TENON_NUMBERS.every((k) => near(x[k], y[k]));
 const sameGroove = (x: Cut, y: Omit<Cut, 'id'>) => x.undercut === undefined && x.face === y.face && x.from === y.from && x.across === y.across
   && CUT_NUMBERS.every((k) => near(x[k], y[k]));
 
@@ -247,7 +249,8 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const gap = (x: Bar) => Math.max(span(b0(x.id), along)[0] - span(b0(m.id), along)[1], span(b0(m.id), along)[0] - span(b0(x.id), along)[1]) + 2 * inset; // between two tenons
     const both = bars.some((x) => side(x) >= 0 && side(x) !== side(m) && gap(x) < pastMortise(units) - EPS);
     const shared = both ? (w - pastMortise(units)) / 2 : Infinity;
-    return { into, both, room: floorToGrid(Math.min(whole, shared) - mortiseClearance(units), units), upright: m.upright };
+    const alone = floorToGrid(whole - mortiseClearance(units), units);
+    return { into, both: both && alone >= holds - EPS, room: floorToGrid(Math.min(whole, shared) - mortiseClearance(units), units), upright: m.upright };
   };
   const rooms = stub ? [] : bars.flatMap((m) => m.into.map((into) => roomIn(m, into)));
   const tight = rooms.find((r) => r.room < holds - EPS);
@@ -368,7 +371,12 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   if (amiss !== undefined) return linkedTo(amiss);
 
   for (const { part: rail, t } of tenons) {
-    if (rectTenonAt(part(rail), t.end)) continue; // given by a linked part's: none was here before
+    const given = rectTenonAt(part(rail), t.end); // by a linked part's: none was here before
+    if (given) {
+      // CP5: in a flat frame an upright and a cross-piece can be linked, and theirs are two lengths.
+      if (!sameTenon(given, t)) return linkedTo(rail);
+      continue;
+    }
     const id = mint();
     const grown = growForTenon(out, rail, t.end, t.length, (b) => [...rectTenonsOf(b), { id, ...t }]);
     if (typeof grown === 'string') return grown;

@@ -12,7 +12,7 @@ A door with one tall upright down its middle and short level pieces butted to it
 
 - **CP4. A tenon's room (N7) is asked of the part it goes INTO**, whichever that is: its width, less its far groove unless it is a stile or an outer rail, and half of what is left where another muntin comes the other way within 1/4" / 6 mm of it along that part. Refused by name: `Muntin is too narrow for tenons from both sides — set them further apart along it, or try shallower grooves or stub tenons, or make it wider.`
   (a 1-1/2" upright with level cross-pieces both sides, 3/8" grooves: the likeliest one).
-- **CP5. Two lengths**: the upright muntins' one and the cross-pieces' one, each the shortest its own need. Level cross-pieces either side of a 2" upright get 13/16"; the upright's own tenons in the rails keep their 1-1/2".
+- **CP5. Two lengths**: the upright muntins' one and the cross-pieces' one, each the shortest its own need. Level cross-pieces either side of a 2" upright get 13/16"; the upright's own tenons in the rails keep their 1-1/2". In a frame lying flat an upright and a cross-piece can be LINKED: where theirs are two lengths the frame refuses, as linked.
 - **CP6.** Grooves on both edges of every muntin, along its whole length; rabbets, panels, raised panels, glass and stops by opening: nothing new.
 - **CP7. Said:** `2 stiles, 2 rails, 1 muntin, 2 cross-pieces, 4 openings`; `Framed 4 panels: 6 tenons 1-1/2" long and 4 in the cross-pieces 13/16" long, grooves 3/8" deep.`
 

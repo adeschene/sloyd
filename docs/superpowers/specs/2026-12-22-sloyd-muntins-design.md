@@ -2,6 +2,7 @@
 
 A four-panel door has a centre upright between its rails. Frame and panel (fu 1223, spec `2026-12-22-sloyd-frame-and-panel-design.md`, F1 to F11) refuses to show for one: a part that butts two rails is neither stile nor rail.
 Every decision is Claude's (delegated). No schema change.
+**N1 and N7 widened by `2026-12-22-sloyd-cross-pieces-design.md` (CP1, CP4, CP5, fu 1230 (b)):** a muntin may stand on any two parts of the frame that cross it, and level ones have a length of their own.
 
 ## 1. What is a frame now
 

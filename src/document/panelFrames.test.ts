@@ -1254,6 +1254,10 @@ describe('cross-pieces (fu 1230 (b); docs/superpowers/specs/2026-12-22-sloyd-cro
       const d = lay([v('u', 11, 2.5, 33.5, 1.25), h('x', 16, 2.5, 11)]);
       expect(run(d, idsOf(d))).toBe('Part u is too narrow for a muntin\'s tenon — try shallower grooves or stub tenons, or make it wider.');
     });
+    it('too narrow for one side alone: moving them apart is not offered', () => {
+      const d = lay([v('u', 11, 2.5, 33.5, 1.25), h('x', 16, 2.5, 11), h('y', 16, 12.25, 21.5)]);
+      expect(run(d, idsOf(d))).toBe('Part u is too narrow for a muntin\'s tenon — try shallower grooves or stub tenons, or make it wider.');
+    });
     it('into a stile: no groove on its far edge to keep clear of', () => {
       const d0 = lay([v('u', 11, 2.5, 33.5, 3), h('x', 16, 2.5, 11)]);
       const narrow = { ...d0, boards: d0.boards.map((b) => (b.id === 'l' ? { ...b, width: 1.75, position: [0.75, 0, 0] } : b)) } as SloydDocument;
@@ -1291,6 +1295,26 @@ describe('cross-pieces (fu 1230 (b); docs/superpowers/specs/2026-12-22-sloyd-cro
       sound(d, p);
       expect([p.doc.shapes!.length, findings(p.doc)]).toEqual([1, []]);
     }
+  });
+  it('two uprights linked with a cross-piece between them: made with one turned half round, refused as they lie', () => {
+    for (const turn of [180, 0] as const) {
+      const base = lay([v('u', 7, 2.5, 33.5), v('w', 15, 2.5, 33.5), h('x', 16, 9, 15)]);
+      const d = linkByRole({ ...base, boards: base.boards.map((b) => (b.id === 'w' ? { ...b, rotation: turn } : b)) } as SloydDocument, new Map([['u', 'up'], ['w', 'up']]));
+      expect(d.shapes).toHaveLength(1);
+      if (turn === 0) { expect(run(d, idsOf(d))).toBe('Part u and Part w are linked, but the frame cuts them differently — unlink them first.'); continue; }
+      const p = made(d, idsOf(d));
+      sound(d, p);
+      expect([p.doc.shapes!.length, findings(p.doc)]).toEqual([1, []]);
+    }
+  });
+  it('lying flat, an upright linked to a cross-piece: one tenon cannot be two lengths, so it refuses', () => {
+    const inner = [h('m', 25, 2.5, 21.5, 3), v('a', 11, 28, 33.5), v('u', 7, 2.5, 25), v('w', 14.5, 2.5, 25), h('x', 12, 9, 14.5)];
+    const plain = lay(inner, 'flat');
+    expect([made(plain, idsOf(plain)).muntins!.length, made(plain, idsOf(plain)).crosses!.length]).toEqual([1.5, 1.3125]);
+    const d = linkByRole(plain, new Map([['a', 'bar'], ['x', 'bar']]));
+    expect(d.shapes).toHaveLength(1);
+    expect(run(d, idsOf(d))).toBe('Part a and Part x are linked, but the frame cuts them differently — unlink them first.');
+    expect(made(d, idsOf(d), { tenon: 1 }).crosses!.length).toBe(1); // the same length for both: made
   });
   it('in an assembly placed twice: once made, both have it', () => {
     const d: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: lay(LEVEL).boards, instances: [], hardware: [] }],
