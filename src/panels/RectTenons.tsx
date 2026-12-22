@@ -15,7 +15,7 @@ import { floorToGrid } from '../document/stretchers';
 import { axisFrame, snapStep, snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
 import {
-  ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
+  ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, MORTISE_REFIT, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseRefitText, mortiseKept, mortiseLine,
   rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, haunchOption, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
   wedgesAcrossGrainNote, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, DRAWBORE_TEXT as DT, pegSheetNote, drawboreText, drawborePinOption, mortisePinFaultText, pinCoverNote, pinKept, tenonPinFaultText,
 } from '../document/rectTenonText';
@@ -413,6 +413,8 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
   const removeRectTenon = useStore((s) => s.removeRectTenon);
   const mortiseToFitCheck = useStore((s) => s.mortiseToFitCheck);
   const mortiseToFit = useStore((s) => s.mortiseToFit);
+  const mortiseRefitCheck = useStore((s) => s.mortiseRefitCheck);
+  const refitMortise = useStore((s) => s.refitMortise);
   const draft = draftOf(board, tenon);
   const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, withHaunchDefaults(withWedgeDefaults({ ...draft, ...patch }, units), units)) ?? undefined;
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
@@ -427,15 +429,20 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
     // The check throws for a stale part or tenon id; only that case (the part or tenon gone from the document this render
     // reads) is quiet. Anything else is a real error and is rethrown.
     let check: ReturnType<typeof mortiseToFitCheck>;
-    try { check = mortiseToFitCheck(board.id, tenon.id); } catch (e) {
+    let again: ReturnType<typeof mortiseRefitCheck>;
+    try { check = mortiseToFitCheck(board.id, tenon.id); again = mortiseRefitCheck(board.id, tenon.id); } catch (e) {
       const live = worldParts(doc).find((b) => b.id === board.id);
       if (!live || !rectTenonsOf(live).some((t) => t.id === tenon.id)) return null;
       throw e;
     }
-    if (typeof check === 'string') return { ready: false, text: check };
-    const name = displayNames(doc).get(check.receiverId) ?? check.receiverId;
-    return { ready: true, text: mortiseFitText(check, name, doc.units, worldParts(doc).find((b) => b.id === check.receiverId)) };
-  }, [doc, board.id, tenon.id, mortiseToFitCheck]);
+    const said = <P extends { receiverId: string }>(p: P, words: (p: P, name: string, units: typeof doc.units, on?: Board) => string) =>
+      words(p, displayNames(doc).get(p.receiverId) ?? p.receiverId, doc.units, worldParts(doc).find((b) => b.id === p.receiverId));
+    // Fit again (fu 738): its sentence stands in for Mortise to fit's refusal (that mortise is what is in the way), and beside its
+    // readout when a second mortise could be cut too; a refused re-fit is said only when neither can be done.
+    const refit = again !== null && typeof again !== 'string' ? said(again, mortiseRefitText) : null;
+    if (typeof check !== 'string') return { ready: true, text: said(check, mortiseFitText), refit };
+    return { ready: false, text: refit === null ? (typeof again === 'string' ? again : check) : null, refit };
+  }, [doc, board.id, tenon.id, mortiseToFitCheck, mortiseRefitCheck]);
   return (
     <div className="cut" role="group" aria-label={`Tenon at the length ${tenon.end} end`}>
       <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
@@ -446,9 +453,11 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}
       {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults, tenon.pinSpacing !== undefined)}</p>}
       {seat && <DrawborePin seat={seat} units={units} onRefused={onRefused} />}
-      {fit && <p className="field-note">{fit.text}</p>}
+      {fit?.text && <p className="field-note">{fit.text}</p>}
+      {fit?.refit && <p className="field-note">{fit.refit}</p>}
       <div className="row">
         <button disabled={!fit?.ready} onClick={() => onRefused(mortiseToFit(board.id, tenon.id))}>{MORTISE_TO_FIT}</button>
+        {fit?.refit && <button onClick={() => onRefused(refitMortise(board.id, tenon.id))}>{MORTISE_REFIT}</button>}
         <button onClick={() => onRefused(removeRectTenon(board.id, tenon.id))}>Remove</button>
       </div>
     </div>

@@ -416,11 +416,20 @@ export function mortiseFitText(p: { mortise: Omit<Mortise, 'id'>; tilted: boolea
   return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${words ? `, ${words}` : ''}${p.tilted ? ', tilted' : ''}`;
 }
 
+/** Fit again's readout (fu 738): which mortise goes, then what is cut (`mortiseFitText`). `moved` 0: the old one is in the new one's
+ *  way; else how far apart their mouths are. */
+export function mortiseRefitText(p: Parameters<typeof mortiseFitText>[0] & { moved: number }, receiver: string, units: Units, receiverBoard?: Board): string {
+  const cuts = mortiseFitText(p, receiver, units, receiverBoard);
+  const away = formatLength(p.moved, units);
+  return `Fit again replaces the empty mortise ${p.moved > 0 && away !== formatLength(0, units) ? `${away} away` : 'there'}: c${cuts.slice(1)}`;
+}
+
 // ---- The Tenons and Mortises sections' controls (hand-placed tenons spec §3, §4; new copy, to the copy-review follow-up) -----
 
 export const ADD_TENON = 'Add tenon';
 export const ADD_MORTISE = 'Add mortise';
 export const MORTISE_TO_FIT = 'Mortise to fit';
+export const MORTISE_REFIT = 'Fit again';
 
 /** The tenon fields (spec §3.1). Each names its feature: Properties shows the part's own Length, Width and Thickness, and
  *  the Add forms are always mounted, so a bare label would be a second field of the same name on the page. The offsets are

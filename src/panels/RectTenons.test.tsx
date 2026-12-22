@@ -217,6 +217,24 @@ describe('Mortise to fit (hand-placed tenons spec §5.2)', () => {
     expect(within(after).getByText(MORTISE_FIT_DONE('Rail'))).toBeInTheDocument();
     expect(within(after).getByRole('button', { name: 'Mortise to fit' })).toBeDisabled();
   });
+  it('Fit again (fu 738): shown only for an empty mortise it can take; its sentence stands in for the refusal', async () => {
+    const user = userEvent.setup();
+    openAll([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), doorRail()], 'r');
+    act(() => { useStore.getState().addRectTenon('r', 'max', F); });
+    await user.click(screen.getByRole('button', { name: 'Mortise to fit' }));
+    expect(screen.queryByRole('button', { name: 'Fit again' })).toBeNull();
+    act(() => { useStore.getState().updateBoard('r', { position: [3, 11, 0] }); });
+    expect(screen.getByText('Fit again replaces the empty mortise there: cuts a 1/4" × 2", 1-1/16" deep mortise in Right stile')).toBeInTheDocument();
+    expect(screen.queryByText(/would meet another mortise/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mortise to fit' })).toBeDisabled();
+    act(() => { useStore.getState().updateBoard('r', { position: [3, 18, 0] }); });
+    expect(screen.getByRole('button', { name: 'Mortise to fit' })).toBeEnabled();
+    expect(screen.getByText('Cuts a 1/4" × 2", 1-1/16" deep mortise in Right stile')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Fit again' }));
+    expect(mortisesOf(world('R'))).toHaveLength(1);
+    expect(screen.getByText(MORTISE_FIT_DONE('Rail'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fit again' })).toBeNull();
+  });
   it('a refusal is the readout and the button is disabled (a rail with no stile at its end)', () => {
     open(rail());
     act(() => { expect(useStore.getState().addRectTenon('p', 'max', F)).toBeNull(); });

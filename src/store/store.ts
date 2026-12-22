@@ -69,7 +69,7 @@ import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
 import { slotFaultSentence } from '../document/splineText';
-import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
+import { mortiseRefitPlan, mortiseToFitPlan, type FitPlan, type MortiseRefit } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, foldKerf, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons, tenonPinKeys } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, WEDGE_TURN_BOUND, tenonFaultText } from '../document/tenonText';
@@ -891,6 +891,13 @@ interface StoreState {
    * `holesZoneRefusal`). The refusal sentence, or the plan. Edits nothing; throws for a stale part or tenon id, as the plan.
    */
   mortiseToFitCheck: (boardId: string, tenonId: string) => FitPlan | string;
+  /** Fit again for a hand-fitted mortise (fu 738): `mortiseRefitPlan`'s mortise written over the receiver's empty one, its id kept,
+   *  through `mapWorld`; a pinned tenon's joint keeps its pin (`carryDrawbore`). One undo entry. Refused as `mortiseRefitCheck`
+   *  says; null and nothing done when nothing is offered, while exploded or gesturing, and for a stale id. */
+  refitMortise: (boardId: string, tenonId: string) => string | null;
+  /** Fit again's ONE decision, for the readout and the click: the plan, then Mortise to fit's gates with the old mortise gone (a
+   *  zone it already lay in is not refused, as `updateMortise`). Null: nothing to offer. Throws for a stale id, as the plan. */
+  mortiseRefitCheck: (boardId: string, tenonId: string) => MortiseRefit | string | null;
   /**
    * Drawbore pin (drawbore pins spec D6, fu 711) on rect tenon `tenonId` of the WORLD part `tenonPartId` and the mortise it is
    * seated in (`mortiseJoints`): `spec` writes the tenon's `pinDiameter = diameter`, `pinAt = at − draw` (the draw is derived,
@@ -3981,6 +3988,30 @@ export const useStore = create<StoreState>((set, get) => {
       const receiver = world.find((b) => b.id === plan.receiverId)!;
       // Fu 1062: a pinned (shared) tenon's new joint takes the closure's pin in the same edit (`carryDrawbore`).
       edit((doc) => carryDrawbore(doc, mapWorld(doc, (w) => w.map((b) => (b.id === receiver.id ? withMortises(b, [...mortisesOf(b), added]) : b)))));
+      judgeHeld();
+      return null;
+    },
+    mortiseRefitCheck: (boardId, tenonId) => {
+      const doc0 = get().doc;
+      const plan = mortiseRefitPlan(doc0, boardId, tenonId);
+      if (plan === null || typeof plan === 'string') return plan;
+      const receiver = worldParts(doc0).find((b) => b.id === plan.receiverId)!;
+      const old = mortisesOf(receiver).find((m) => m.id === plan.replaces)!;
+      const next: Mortise = { ...plan.mortise, id: old.id };
+      const trial = withMortises(receiver, mortisesOf(receiver).map((m) => (m.id === old.id ? next : m)));
+      return rectTenonHit(receiver, trial, MORTISE_MEETS_RECT)
+        ?? (mortiseZoneHit(receiver, [old]) === mortiseZoneHit(receiver, [next]) ? null : holesZoneRefusal(doc0, receiver, [], [next]))
+        ?? slotRefusal(doc0, receiver, trial) ?? plan;
+    },
+    refitMortise: (boardId, tenonId) => {
+      if (readOnly() || get().gesturing) return null;
+      const part = worldParts(get().doc).find((b) => b.id === boardId);
+      if (!part || !rectTenonsOf(part).some((t) => t.id === tenonId)) return null;
+      const plan = get().mortiseRefitCheck(boardId, tenonId);
+      if (plan === null || typeof plan === 'string') return plan;
+      const next: Mortise = { ...plan.mortise, id: plan.replaces };
+      edit((doc) => carryDrawbore(doc, mapWorld(doc, (w) => w.map((b) =>
+        (b.id === plan.receiverId ? withMortises(b, mortisesOf(b).map((m) => (m.id === next.id ? next : m))) : b)))));
       judgeHeld();
       return null;
     },

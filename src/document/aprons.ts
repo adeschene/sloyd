@@ -2219,7 +2219,7 @@ function sharedPlansAgree(a: Shape, b: Shape): boolean {
 
 /** Planned mortise `planned` of `leg` written from the face `old` is stored from, when that is its other face and it is the same hole
  *  from both (`fromOtherFace`); otherwise itself (fu 1131). */
-function enteredFrom(leg: Board, planned: Mortise, old: Mortise | null | undefined): Mortise {
+export function enteredFrom(leg: Board, planned: Mortise, old: Mortise | null | undefined): Mortise {
   if (!old || !isThrough(old) || hasStep(old) || old.face !== planned.face || old.from === planned.from) return planned;
   return fromOtherFace(leg, planned) ?? planned;
 }
@@ -2227,7 +2227,7 @@ function enteredFrom(leg: Board, planned: Mortise, old: Mortise | null | undefin
 /** Planned mortise `planned` with `from`'s drawbore pin keys (its `pinOffset` too, D11, a stopped pin's `pinDepth`, fu 1058, and a pair's `pinSpacing`, fu 1063, and `pinStagger`, fu 1064, and the picked `pegMaterial`, fu 1067) when it has none of its own (drawbore pins spec D8: Fit again
  *  carries the OLD mortise's pin onto the refit one), appended in `MORTISE_FIELDS`' order (they are its last). A pin the move
  *  faults is kept and noted (`mortisePinFaults`), never refused here. */
-function keepMortisePin(planned: Mortise, from: Mortise | null | undefined): Mortise {
+export function keepMortisePin(planned: Mortise, from: Mortise | null | undefined): Mortise {
   if (planned.pinDiameter !== undefined || !from || from.pinDiameter === undefined || from.pinAt === undefined || from.pinFrom === undefined) return planned;
   return { ...planned, pinDiameter: from.pinDiameter, pinAt: from.pinAt, pinFrom: from.pinFrom, ...(from.pinOffset !== undefined ? { pinOffset: from.pinOffset } : {}),
     ...(from.pinDepth !== undefined ? { pinDepth: from.pinDepth } : {}), ...(from.pinSpacing !== undefined ? { pinSpacing: from.pinSpacing } : {}),
