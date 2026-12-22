@@ -80,7 +80,9 @@ describe('Claude and joinery (G6, G7)', () => {
   });
   it('no joint site to a glass shelf, where a wooden one has one at each end', () => {
     const side = (id: string, x: number) => createBoard({ id, name: id, length: 24, width: 10, thickness: 0.75, posture: 'upright', rotation: 90, position: [x, 0, 0] });
-    const at = (material: string) => findSites(flatDocument(docOf([side('l', 0), side('r', 30.75), createBoard({ id: 's', name: 's', material, length: 30, width: 10, thickness: 0.75, position: [0.75, 10, 0] })]))).length;
-    expect([at('pine'), at('glass')]).toEqual([2, 0]);
+    const shelf = (material: string) => createBoard({ id: 's', name: 's', material, length: 30, width: 10, thickness: 0.75, position: [0.75, 10, 0] });
+    const at = (material: string) => findSites(flatDocument(docOf([side('l', 0), side('r', 30.75), shelf(material)]))).length;
+    const first = (material: string) => findSites(flatDocument(docOf([shelf(material), side('l', 0), side('r', 30.75)]))).length;
+    expect([at('pine'), at('glass'), first('pine'), first('glass')]).toEqual([2, 0, 2, 0]);
   });
 });

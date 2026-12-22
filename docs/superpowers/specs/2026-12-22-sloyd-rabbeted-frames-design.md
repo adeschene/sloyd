@@ -28,7 +28,7 @@ ordinary rectangular cuts. Measured first on a door made by hand: four joints se
 - **R6. Tenons:** a third of the shared thickness, down to the grid, in its middle. Across the width as F5 and N6, but inset 1/8" / 3 mm MORE than the rabbet's depth on an edge that faces an opening: a tenon lies wholly in full-thickness wood, every mortise in
   the full face, and there is wood between the mortise and the rabbet's end. (Flush, that wall has no thickness: the mesh closes, but the rabbet's corner shows the wall and the tenon's edge in one plane.) **Never a haunch:** no rabbet runs out to an end for one to fill. Horns and legs running past need no case of their own.
 - **R7. Lengths** as F5 and N7, but the least is 1/2" / 12 mm (a tenon enters whole wood; there is no groove for it to get past), and a typed length need only be more than zero. A muntin's room in a middle rail still ends at the rabbet's floor in its far edge.
-- **R8. Panels** as F8 (the depth less the room into each rabbet), flat against the back of the lip. Material the first rail's: there is no glass among the materials (residue).
+- **R8. Panels** as F8 (the depth less the room into each rabbet), flat against the back of the lip. Material the first rail's (since fu 1232 (b), glass until picked: glass spec G5).
 - **R9. Said:** `Framed 1 panel: 4 tenons 1-1/2" long, rabbets 3/8" deep.` Every other word says rabbet for groove.
 
 ## 3. Refusals (besides those that stand)

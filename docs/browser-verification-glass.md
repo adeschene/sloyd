@@ -10,5 +10,6 @@
 6. X-ray with a stile selected: the pane fades with the other parts, no darker. PASS
 7. Cut list, Buying: `Glass — 1/8": 1 piece cut to size, 1.72 sq ft · no price`, `This project's price per sq ft ($)`, `As bought: about 2.8 lb`; no sheet layout. No console errors. PASS
 8. One live compile of Refine's schema with glass (6 custom solids, 4 edgings, 3,136 chars, `max_tokens` 16): HTTP 200, `req_011CiHF4mTVxZojCFPEr6kJD`. PASS
+9. By eye: `Panel material` under `Rabbet the other face`, reading Glass; in Materials & prices, a Glass group with `Density 156 lb/ft³` and `Price per sq ft ($)`, closed without saving. A second, unframed door was added to the project for this. PASS
 
-By tests only: the Materials & prices field, project prices, a project's own material called Glass, Generate never offered it, joinery sites, the wood pickers.
+By tests only: typing and saving the glass price, project prices, a project's own material called Glass, Generate never offered it, joinery sites, the wood pickers.

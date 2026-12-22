@@ -15059,7 +15059,8 @@ the Front or Side view, the top on a frame lying flat; the panels still named `P
 
 **1234. Glass residues (fu 1232 (b), 2026-12-22).** (a) A see-through CUSTOM material (acrylic, mirror, frosted, smoked): one tint and one opacity today. (b) What stands behind a pane is hidden on Plans, as behind any part. (c) Edging, joints and `Grain runs` are still offered on a selected pane.
 (d) A library material the user called Glass is no longer listed in the material picker, as any library entry named like a built-in (one a project already carries keeps working). (e) A spline, key or wedge with no picked wood takes its part's own, so one in a glass part would be glass and is not
-bought: only by joining a pane by hand. (f) The panels Frame and panel makes are named `Panel`, glass or not.
+bought: only by joining a pane by hand. (f) The panels Frame and panel makes are named `Panel`, glass or not. (g) A part joinery joined and then switched to glass: Refine refuses
+(`cannot account for this design's joints`), as a glass part is no joint site; switching it back restores it.
 **Status:** open ((a) first by shop worth).
 
 **1235. Glass: copy and look review (for the user) (fu 1232 (b), 2026-12-22).** `Glass`: its tint (`#b7d1c9`), how see-through it is (0.35), no shadow; `Panel material` (the first rail's in grooves, Glass in rabbets); `2 pieces cut to size, 3.40 sq ft`; `Price per sq ft ($)`. Dev project `Glass (1232 b)`.

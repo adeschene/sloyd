@@ -1525,7 +1525,7 @@ src/
 │   │                     OPENINGS (fu 1154 (e), opening dimensions spec D1–D7): `DiagramView.openings?` (`DiagramOpening`: box from each min end, three runs per axis), a cut-out's, handhold's or pocket's read only through `cutoutFields`/`handholdFields` (`openingBox`, strictly inside the face) in a view drawing its waste; PartDiagram.tsx `openingLeader` appends one row and one column after every existing leader; no depth (a pocket's stays in its bench line, D3)
 │   ├── nesting.ts        buildNesting, shelf FFD; formatDims (invs 19, 22, 23); packOnto (by-the-piece boards,
 │                         grain locked, largest size opened first) and grainFootprint
-│   ├── materials.ts      custom materials (inv 49): validateCustomMaterial(s), mintMaterialId, MaterialCatalog — Fu 1099 (b): a round tenon's `wedgeMaterial` is a use (parts and Shapes).
+│   ├── materials.ts      custom materials (inv 49): validateCustomMaterial(s), mintMaterialId, MaterialCatalog — Fu 1099 (b): a round tenon's `wedgeMaterial` is a use (parts and Shapes). fu 1232 (b): `woodIds` (what a spline, key, loose tenon or wedge may be made of: no glass), `hasGlass` (whether Refine is offered it); glass.test.ts.
 │   │                     catalogOf(doc) (built-ins + doc.materials, memoised on the array) / builtInCatalog; materialUses (band
 │   │                     types' solid materials included, inv 54; a miter slot's spline `material` too, on a part, a definition's board and a shape: through splines, inv 49),
 │   │                     pruneMaterials, upsertMaterials (same object when unchanged), pickerLibrary (one label per picker)
