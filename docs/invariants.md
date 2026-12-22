@@ -4205,7 +4205,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **Miter keys (inv 69):** likewise (`keyedAcross`: `<Part> has keyed miters, so it can't be stretched — move the line off it.`).
     **Face biscuit slots (inv 70):** likewise (`biscuitSlotsAcross`: `<Part> has biscuit slots, so it can't be stretched — move the line
     off it.`); a part wholly on one side moves with its slots as a placement.
-65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis (schema 33; fu 253; spec
+65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis, or `aligned` (schema 33, 88; fu 253; spec
     `2026-10-31-sloyd-placed-dimensions-design.md`).** `SloydDocument.dimensions: PlacedDimension[]` (`{ id, a, b, axis }`; always present,
     `[]` when none), each anchor exactly one of `{ part, frac }`, `{ part, local }`, `{ at }` (`types.ts`).
     - **`placedDims.ts` holds the ONE resolver, `resolveAnchor(parts, anchor)`, and the ONE converter the other way, `anchorFor(parts, p)`.**
@@ -4242,7 +4242,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       captures the held objects and the typed text it was raised against and `shownTapeNotice` (the ONE reader) returns its text only while
       `tapeAnchor` and `tapeHover` are still those objects (`===`), `tapeAxis` is equal and `tapeTyped` is equal (inv 28: typing or
       clearing the box re-answers D, so the notice goes); no site clears it, `setTapeTyped` included (Amended rulings 7, 16).
-    - **Load (`validateDimensions`)** DROPS a malformed entry (a non-string id, an `axis` outside x/y/z, an anchor that is none of the three
+    - **Straight (aligned) dimensions (schema 88, fu 617):** `axis: 'aligned'` is the distance between the points, kept by Shift+D
+      (`keepTapeDimension(true)`, both handlers), refused under an axis lock (the readout shows another number). It has no axis to turn
+      (`turnDimensions` skips it). On Plans only where it reads TRUE; the lock refusal above now also names Shift+D.
+    - **The view it prints in (schema 88, fu 615):** `dimensionViews` is the ONE decider (X Front or Plan, Y Front or Side, Z Side or Plan,
+      the first the default; aligned, those it is parallel to); `printView` reads the stored `view` through it, so one it cannot print in is
+      IGNORED, never repaired; `setDimensionView` is the one writer and stores the default as no key. On load a `view` that is not one
+      drops the KEY alone. The bump: an 87 build drops an aligned dimension and every `view`, silently.
+    - **Load (`validateDimensions`)** DROPS a malformed entry (a non-string id, an `axis` outside x/y/z/aligned, an anchor that is none of the three
       shapes, a `frac` value outside 0/0.5/1, a non-finite number) and KEEPS a well-formed one whose part is gone. Ids by `takeId` in their
       own scope (inv 33). **A `part` is a hint, resolved at read time and never repaired or dropped on load** (the `views[].hidden`
       exception to inv 33). No v32→v33 step; the bump exists for the refusal gate (a 32 build would rebuild the document without
@@ -4266,12 +4273,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       still prints. Not drawn while exploded; not drawn in Save image's clean frame (Amended ruling 9, fu 622: its labels are drei `Html`);
       not pickable and not a snap source (`raycast={() => null}`); the section cut does not clip it.
     - **The Plans sheet.** `placedDimLines(parts, dims, units)` (the label string is assembled THERE, inv 19: `formatLengthBare`, bare mm in
-      metric, inv 52) routes X to Front along the paper, Y to Front up it, Z to Side along it (Side's right is −Z); Plan gets none. They
+      metric, inv 52) sends each to its view (`printView`; Side's right is −Z), along the paper or up it; a slanted aligned one is drawn beside its
+      points, and one no view shows at its true length is named in a note (`skewNote`). They
       print in the PIECE's trio only, always (no checkbox), on the same side as that axis's overall dimension, in rows beyond it
       (`packPlaced`, `panels/planDims.ts`): sorted by occupied start, a row reused when the gap is at least `DIM_LABEL_PAD`; a label that
       fits its span is centred in it, else it sits by ROOM (past `to`, else before `from`, else past `to` with the layout reserving the
-      overhang, so no label clips: Amended ruling 3). **At most `PLACED_ROWS_MAX` (6) rows per band** (front-below, front-right,
-      side-below): a line that would open a 7th first sends the band's lines that share a datum onto RUNNING lines (`withRunning`, fu 623; kept only
+      overhang, so no label clips: Amended ruling 3). **At most `PLACED_ROWS_MAX` (6) rows per band** (below and right of each view;
+      the plan's column stands over the side view): a line that would open a 7th first sends the band's lines that share a datum onto RUNNING lines (`withRunning`, fu 623; kept only
       if fewer are then left out, a sheet that fits is untouched; circle at the datum, `runningNote`), and one still without a row is not
       drawn and the figure's notes name it (`noRoomNote`); one whose span or an anchor's
       projection lies off the piece gets paper of its own (`paperFor`, fu 624: the drawings' own bounds never move, the views stay in line; its rows clear
@@ -4281,10 +4289,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       project's sheet and drawings are byte for byte as before** (pinned; its file gains only `dimensions: []` and version 33).
     - **The `→ units` edge:** `placedDims.ts` imports `units/length` for `placedDimLines`' labels alone (`formatLengthBare`); the viewport
       and the list format the value with `formatLength`, the document's own `Units`.
-    - **Left out on purpose (fu 615–624):** a per-dimension view, assembly figures, dragging, aligned/angle/radius/diameter,
+    - **Left out on purpose (fu 616, 619, 1204):** assembly figures, dragging, angle/radius/diameter,
       Refine carrying them, a typed offset, an ordinate style (built in part, fu 623).
     **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
-    Follow-ups 615–628.
+    Follow-ups 615–628, 1204.
 
 66. **An apron is an ordinary `on-edge` part with end miters and single-hole dowel rows; `aprons.ts` is the ONE planner of Add apron
     and Fit the apron again, and nothing about an apron is stored** (fu 480, dowelled plumb aprons; NO schema change; spec

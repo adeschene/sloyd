@@ -756,9 +756,13 @@ export interface PlacedDimension {
   id: string;
   a: DimAnchor;
   b: DimAnchor;
-  /** The world axis the dimension measures along. */
-  axis: TapeAxis;
+  /** The world axis the dimension measures along, or `aligned` (schema 88, fu 617): the straight distance between the two points. */
+  axis: DimAxis;
+  /** The sheet view it prints in (schema 88, fu 615); absent, or one it cannot print in: the first of `dimensionViews`. */
+  view?: DimView;
 }
+export type DimAxis = TapeAxis | 'aligned';
+export type DimView = 'front' | 'side' | 'top';
 
 export type Guide = GuidePoint | GuideLine | GuideRay;
 export type AnyLine = GuideLine | GuideRay;

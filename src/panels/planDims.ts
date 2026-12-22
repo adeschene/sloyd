@@ -163,11 +163,13 @@ export function packPlaced(lines: readonly PlacedLine[], scale: number, room: { 
 export const runningNote = (view: string, packed: readonly PackedLine[]) =>
   (packed.some((p) => p.datum !== undefined) ? `${view}: dimensions sharing one line are each measured from its circle` : null);
 
-type NotDrawn = readonly { axis: 'X' | 'Y' | 'Z'; line: PlacedLine }[];
+type NotDrawn = readonly PlacedLine[];
+/** A dimension as the sheet's notes name it: its axis letter, or `straight` (fu 617). */
+const axisName = (l: PlacedLine) => (l.axis === 'aligned' ? 'straight' : l.axis.toUpperCase());
 const notDrawn = (view: string, dropped: NotDrawn, why: (n: number) => string): string | null => {
   if (dropped.length === 0) return null;
   const n = dropped.length;
-  return `${view}: ${n} placed dimension${n === 1 ? '' : 's'} not drawn — ${why(n)} (${dropped.map((d) => `${d.axis} ${d.line.label}`).join(', ')})`;
+  return `${view}: ${n} placed dimension${n === 1 ? '' : 's'} not drawn — ${why(n)} (${dropped.map((d) => `${axisName(d)} ${d.label}`).join(', ')})`;
 };
 
 /** One view's note for the placed dimensions its rows had no room for (ruling 2), each named by its axis and its own

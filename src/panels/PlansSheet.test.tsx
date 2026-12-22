@@ -549,7 +549,7 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
       const { svg, top, front, side, scale, text, unmount } = farSheet([{ id: 'd', axis, a: { at: a }, b: { at: b } }]);
       expect(text, name).not.toContain('not drawn');
       const [x1, y1, x2, y2] = seg(svg);
-      const k = ({ x: 0, y: 1, z: 2 } as const)[axis];
+      const k = ({ x: 0, y: 1, z: 2, aligned: 0 } as const)[axis];
       expect(Math.abs(axis === 'y' ? y2! - y1! : x2! - x1!), name).toBeCloseTo(Math.abs(b[k] - a[k]) * scale, 6);
       expect([top.x0, top.x1], name).toEqual([front.x0, front.x1]);
       expect([side.y0, side.y1], name).toEqual([front.y0, front.y1]);

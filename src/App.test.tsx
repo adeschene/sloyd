@@ -3015,7 +3015,19 @@ describe('App D keeps a dimension (placed-dimensions spec §3)', () => {
     const user = await setup(2);
     await user.keyboard('d');
     expect(dims()).toHaveLength(0);
-    expect(screen.getByTestId('tape-readout-error')).toHaveTextContent('Lock an axis (X, Y or Z) to keep a dimension.');
+    expect(screen.getByTestId('tape-readout-error')).toHaveTextContent('Lock an axis (X, Y or Z) to keep a dimension, or press Shift+D to keep the straight distance.');
+  });
+
+  it('Shift+D keeps the straight distance, from the page and from the focused empty box (fu 617)', async () => {
+    const user = await setup(2);
+    await user.keyboard('{Shift>}D{/Shift}');
+    expect(dims().map((d) => d.axis)).toEqual(['aligned']);
+    const box = screen.getByLabelText('Guide distance from anchor') as HTMLInputElement;
+    await user.click(box);
+    expect(document.querySelector('.tape-readout-hint')!.textContent).toMatch(/Shift\+D keeps the straight distance$/);
+    await user.keyboard('{Shift>}D{/Shift}');
+    expect(dims().map((d) => d.axis)).toEqual(['aligned', 'aligned']);
+    expect(box.value).toBe('');
   });
 
   it('the same pair after an axis lock keeps a dimension on that axis', async () => {

@@ -153,3 +153,19 @@ describe('paintDimLabels (the capture paints each label as the CSS draws it)', (
     expect(calls).toEqual([]);
   });
 });
+
+describe('an aligned dimension in the viewport (fu 617)', () => {
+  const drawn = (b: [number, number, number]) => placedDimsDrawn({ ...createDocument(), dimensions: [{ id: 's', a: { at: [0, 0, 0] }, b: { at: b }, axis: 'aligned' }] }, [])[0]!;
+  it('point to point with no leg, its value at the middle, its ticks level and square to it', () => {
+    const d = drawn([2, 6, 3]);
+    expect([d.seg, d.mid, d.value, d.leg]).toEqual([[[0, 0, 0], [2, 6, 3]], [1, 3, 1.5], 7, false]);
+    for (const [lo, hi] of d.ticks) {
+      const t = hi.map((v, i) => v - lo[i]!);
+      expect(t[1]).toBe(0);
+      expect(t[0]! * 2 + t[2]! * 3).toBeCloseTo(0, 12);
+      expect(Math.hypot(...t)).toBeGreaterThan(0.1);
+    }
+    expect(d.ticks.map(([lo, hi]) => lo.map((v, i) => (v + hi[i]!) / 2))).toEqual([[0, 0, 0], [2, 6, 3]]);
+  });
+  it('an upright one ticks along X', () => expect(drawn([0, 5, 0]).ticks[0]!.map((p) => p.slice(1))).toEqual([[0, 0], [0, 0]]));
+});

@@ -1542,7 +1542,7 @@ src/
 │   │                     `stretchBoxJoints.test.ts`) and `placedChiral`; every number dyadic
 │   ├── views.ts          saved views (saved views spec §2): `rekeyViews(doc, rekey, lift)` applies an edit's item-path re-key (and a dissolved
 │   │                     assembly's `lift`) to every view's `hidden`, in the SAME edit as the live `hiddenIds`; `validateViews` is in document.ts (schema 29)
-│   ├── placedDims.ts     THE placed-dimensions home (inv 65, fu 253): `resolveAnchor` (the ONE anchor→world reader; `frac` scales the part's CURRENT
+│   ├── placedDims.ts     THE placed-dimensions home (inv 65, fu 253): `dimensionViews` / `printView` (which Plans view one prints in, fu 615), `skewNote` (fu 617), `resolveAnchor` (the ONE anchor→world reader; `frac` scales the part's CURRENT
 │   │                     `geometryBoard` size, `local` keeps its station, both through `toWorld`; a missing part → null = detached), `anchorFor` (the ONE
 │   │                     snap point→anchor converter, by geometry within `DIM_EPS`; `DimAnchor | null`, null for a board point whose part is gone),
 │   │                     `dimensionValue`, `dimensionAxis` (D's decider: the locked axis, else the one differing axis, else the 'Lock an axis' refusal;

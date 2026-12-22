@@ -363,6 +363,16 @@ function atTrueMouth(board: Board, r: HoleRow): HoleRow {
 }
 const DIM_INDEX: Record<Dimension, 0 | 1 | 2> = { length: 0, width: 1, thickness: 2 };
 
+/** The Holes section's note on a bore entering through an end cut (fu 820): its line gives the place and depth on the cut, while its Depth
+ *  field, and a tilted one's First at and In from, are the stored numbers, traced back through the waste to the square end. Null for every
+ *  other row. Draft words (copy review fu 1203). */
+export function tracedBackNote(board: Board, r: HoleRow): string | null {
+  const x = r.count === 1 ? rowEntry(board, r) : null;
+  if (!x) return null;
+  return tiltedHole(x.h) ? 'Depth, First at and In from are measured from the square end, before the angle is cut. The line at the top gives the place and depth on the cut.'
+    : 'Depth is measured from the square end, before the angle is cut. The line at the top gives the depth from the cut.';
+}
+
 /** A dowel SQUARE TO ITS MITER FACE (copy review fu 824 item D): `Hole <dia> dia × <wood depth> deep, bored square to the
  *  miter face at the length <end> end, <x> from the long point and <y> from the <dim> <side> side`. The depth is the in-wood
  *  depth from the face (`entryInWood`), which, the bit being square to the face, is the depth the jig sets; no tilt words. */

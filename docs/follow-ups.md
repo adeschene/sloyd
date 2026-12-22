@@ -8408,7 +8408,8 @@ paring allowance.
 **500. A typed pin width, variable spacing, jig spacing, sliding dovetails, a dovetail at an angle (spec §2, §11).** The pin is fixed at
 1/4" (6 mm) by the user's ruling; spacing is the hand-cut rule only. Each of these is a new layout input (and, for a jig, a fixed pitch the
 part's height must suit) or a new joint (a sliding dovetail's housing; a splayed box's compound corner).
-**Status:** open (feature-sized).
+**Status:** open (feature-sized). The typed pin width and jig spacing need the user's word first: the dovetails spec records both as the user's rulings ("fixed, never
+typed"; "Not jig spacing"), found again 2026-12-22.
 
 **501. Add joinery, Generate or Refine choosing a dovetail (spec §2, §7, §11; fu 488's twin).** Joinery only LEAVES a dovetailed part
 alone and Generate never authors one: the design schema and `toWireDesign` are byte for byte the same. A joint kind that picks dovetails
@@ -9469,14 +9470,14 @@ the end). Cost if left: an unrelated bore moved (visible on the button and undoa
 **615. Placed dimensions: choosing the view a dimension prints in, and placed dimensions on assembly figures.** A placed dimension prints in a fixed view
 per axis (X and Y in Front, Z in Side; spec §6.1) and only in the piece's trio. A per-dimension view choice, and the assembly figures, the ISO, the
 exploded figure and the section figure, are not built. Placed-dimensions spec §1 non-goals, §6.1.
-**Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`; assembly and ISO figures are fu 1204; review fu 1203).
 
 **616. Placed dimensions: dragging a dimension's row or offset.** The sheet packs rows itself (`packPlaced`) and the viewport draws the segment from A
 along the axis; neither can be dragged. Spec §1 non-goals.
 **Status:** open (feature; ask first).
 
 **617. Placed dimensions: aligned, angle, radius and diameter dimensions.** Every placed dimension measures along world X, Y or Z. Spec §1 non-goals.
-**Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`; aligned only: angle, radius and diameter are fu 1204; review fu 1203).
 
 **618. Placed dimensions: selecting a dimension in the viewport.** The list is how you manage them (hover highlight, ✕). No click-select, no
 Properties panel. Spec §1 non-goals.
@@ -11294,7 +11295,7 @@ Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the se
 **820. An entering bore's position on the cut face in the Holes section (spec §2, §10).** The row stores stock-face numbers (the axis
 back-projected to the end plane, possibly off the stock face, inv 50), so a dowelled miter's Holes rows read odd; showing where each
 bore lands on the miter face is not built.
-**Status:** open (feature-sized; ask first).
+**Status:** BUILT 2026-12-22 on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`, P8: the line already gave the place, fu 824 and 829; a note explains the fields; review fu 1203).
 
 **821. Dowels as hardware (spec §2, §10; with fu 665, 666).** The Hardware list and Buying count no dowels, the aprons' either; the
 readout names them.
@@ -14894,3 +14895,11 @@ splines, keys and biscuits filled, and the biscuit's colour. **Status:** open (u
 
 **1202. Doubled joints on the hardware line: copy review (for the user).** `Biscuit joints: 21 (2 rows of 4 in each of 2 joints)` and `Domino joints: 6 (2 rows of 3)`, dev
 project `Doubled lines check (fu 863)`. **Status:** open (user; not blocking).
+
+**1203. Dimension views and straight dimensions: copy and look review (for the user).** The `Straight` rows, the view select, the Shift+D hint and refusals, the note
+for one that slants out of every view, the slanted line's look on Plans (24 units off), and the hole note (`Depth, First at and In from are measured from the square
+end…`). Dev projects `Dimension views check (fu 615)`, `Dowelled miter note check (fu 820)`. **Status:** open (user; not blocking).
+
+**1204. Placed dimensions: angle, radius and diameter dimensions, and placed dimensions on the assembly, ISO, exploded and section figures** (what is left of fu 615 and
+617). An angle needs a third anchor. An assembly figure is drawn once per definition, so a dimension kept on one placement would need mapping into it.
+**Status:** open (feature; ask first).

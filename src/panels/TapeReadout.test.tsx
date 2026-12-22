@@ -120,14 +120,14 @@ describe('TapeReadout lines (construction-lines spec §3.2, plan A1)', () => {
 
     it('the hint offers the line with a hover, the distance without', () => {
       oblique();
-      expect(hint()).toBe('Enter for a line through both points, or type a distance');
+      expect(hint()).toBe('Enter for a line through both points, or type a distance · Shift+D keeps the straight distance');
       act(() => useStore.getState().setTapeHover(null));
       expect(hint()).toBe('Type a distance, Enter to place');
     });
 
     it('the hint says an already-stored line is there', () => {
       oblique(true);
-      expect(hint()).toBe('That line is already there; type a distance');
+      expect(hint()).toBe('That line is already there; type a distance · Shift+D keeps the straight distance');
     });
 
     it('a typed 3 with a hover still adds a guide point', async () => {

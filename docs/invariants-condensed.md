@@ -406,12 +406,13 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     **PROHIBITION: do not stretch a feature with `resizeEnd`'s rebase (it keeps far features in the world, which breaks every joint
     past the line), and do not let `writeBackParts` split a definition or a Shape silently.**
 
-65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis.** `placedDims.ts` holds the
+65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis, or `aligned` (fu 617).** `placedDims.ts` holds the
     ONE resolver (`resolveAnchor`) and the ONE snap-point→anchor converter (`anchorFor`: `null` when the part is gone, never a
     silent `{at}`). A lattice anchor is a FRACTION of its part's size; other part anchors are LOCAL; guide or offset anchors are
     world points. A `part` is a hint resolved at read time, never repaired on load (inv 33); Group/Ungroup re-key it in the same
     edit. A detached anchor never re-attaches to another part; a detached dimension is drawn nowhere, and the list and the sheet
-    SAY so. Dimension-free sheets and drawings are byte for byte as before. **PROHIBITION: never store a dimension's value, and
+    SAY so. `dimensionViews` decides which Plans views one can print in (fu 615); a stored `view` it cannot print in is ignored; an
+    aligned one prints only at its true length, else a note says so. Dimension-free sheets and drawings are byte for byte as before. **PROHIBITION: never store a dimension's value, and
     never resolve an anchor anywhere but `resolveAnchor`.**
 
 66. **An apron is an ordinary `on-edge` part with end miters and single-hole dowel rows; `aprons.ts` is the ONE planner (Add apron, Fit);

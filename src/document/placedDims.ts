@@ -4,9 +4,9 @@ import { geometryBoard } from './profiles';
 import { axisDimensions } from './geometry';
 import { isCovered, worldParts } from './tree';
 import type { Rekey } from './treeOps';
-import type { Board, DimAnchor, DimFrac, Dimension, PlacedDimension, SloydDocument, TapeAxis } from './types';
+import type { Board, DimAnchor, DimAxis, DimFrac, DimView, Dimension, PlacedDimension, SloydDocument, TapeAxis } from './types';
 import type { Vec3 } from './lineModel';
-import { FRONT, SIDE, type P2, type View } from './drawing';
+import { FRONT, SIDE, TOP, type P2, type View } from './drawing';
 import { formatLengthBare, type Units } from '../units/length';
 import { dot } from './vec';
 
@@ -65,11 +65,12 @@ export function anchorFor(parts: readonly Board[], p: SnapPoint): DimAnchor | nu
   return { part: board.id, frac };
 }
 
-/** A placed dimension's length: `|b − a|` along its axis, or `null` when either end is detached (spec §2). */
+/** A placed dimension's length: `|b − a|` along its axis (an aligned one's, straight), or `null` when either end is detached (spec §2). */
 export function dimensionValue(parts: readonly Board[], d: PlacedDimension): number | null {
   const a = resolveAnchor(parts, d.a);
   const b = resolveAnchor(parts, d.b);
   if (!a || !b) return null;
+  if (d.axis === 'aligned') return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const i = AXES.indexOf(d.axis);
   return Math.abs(b[i]! - a[i]!);
 }
@@ -84,8 +85,13 @@ export function dimensionShown(parts: readonly Board[], d: PlacedDimension, hidd
  * The ONE D decider (spec §3): which axis a kept Tape measurement measures along, or why it refuses. With a lock, that
  * axis (refused when the points are level along it); otherwise the one axis they differ on. Two or three differing axes
  * with none locked refuse: guessing would print a number the user did not mean. Said before `edit()`.
+ * `straight` (Shift+D, fu 617): the aligned dimension, refused under a lock, whose readout shows another number.
  */
-export function dimensionAxis(a: Vec3, b: Vec3, locked: TapeAxis | null): { axis: TapeAxis } | { refusal: string } {
+export function dimensionAxis(a: Vec3, b: Vec3, locked: TapeAxis | null, straight = false): { axis: DimAxis } | { refusal: string } {
+  if (straight) {
+    if (locked) return { refusal: 'Unlock the axis to keep the straight distance.' };
+    return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) > DIM_EPS ? { axis: 'aligned' } : { refusal: 'The two points are in the same place.' };
+  }
   const differs = AXES.filter((_, i) => Math.abs(b[i]! - a[i]!) > DIM_EPS);
   if (locked) {
     if (!differs.includes(locked)) return { refusal: `The two points are level along ${locked.toUpperCase()}.` };
@@ -93,7 +99,7 @@ export function dimensionAxis(a: Vec3, b: Vec3, locked: TapeAxis | null): { axis
   }
   if (differs.length === 1) return { axis: differs[0]! };
   if (differs.length === 0) return { refusal: 'The two points are level along X.' };
-  return { refusal: 'Lock an axis (X, Y or Z) to keep a dimension.' };
+  return { refusal: 'Lock an axis (X, Y or Z) to keep a dimension, or press Shift+D to keep the straight distance.' };
 }
 
 /**
@@ -129,7 +135,8 @@ export function turnDimensions(before: SloydDocument, after: SloydDocument): Slo
   };
   let changed = false;
   const dimensions = after.dimensions.map((d) => {
-    if (!onParts.includes(d) || !('part' in d.a) || !('part' in d.b)) return d;
+    // An aligned dimension has no axis to turn (fu 617).
+    if (!onParts.includes(d) || d.axis === 'aligned' || !('part' in d.a) || !('part' in d.b)) return d;
     const ta = remap(d.a.part, d.axis);
     const tb = d.b.part === d.a.part ? ta : remap(d.b.part, d.axis);
     if (ta === null || ta !== tb || ta === d.axis) return d;
@@ -156,33 +163,65 @@ export function rekeyDimensions(doc: SloydDocument, rekey: Rekey): SloydDocument
   return changed ? { ...doc, dimensions } : doc;
 }
 
+const VIEWS: Record<DimView, View> = { front: FRONT, side: SIDE, top: TOP };
+const AXIS_VIEWS: Record<TapeAxis, readonly DimView[]> = { x: ['front', 'top'], y: ['front', 'side'], z: ['side', 'top'] };
+/** Inches: how far an aligned dimension may lean out of a view and still read true there. */
+const TRUE_EPS = 1e-6;
+
+/** The views a dimension can print in (fu 615), its default first: the two its axis lies in; for an aligned one those it reads TRUE in
+ *  (it lies parallel to the paper), so none for one that slants out of all three. Empty when detached. */
+export function dimensionViews(parts: readonly Board[], d: PlacedDimension): readonly DimView[] {
+  const a = resolveAnchor(parts, d.a);
+  const b = resolveAnchor(parts, d.b);
+  if (!a || !b) return [];
+  if (d.axis !== 'aligned') return AXIS_VIEWS[d.axis];
+  const run = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+  return (['front', 'side', 'top'] as const).filter((v) => Math.abs(dot(run, VIEWS[v].toward)) <= TRUE_EPS);
+}
+
+/** The view it prints in: the one picked, when it can print there, else the default; null when it can print in none. */
+export function printView(d: PlacedDimension, views: readonly DimView[]): DimView | null {
+  return d.view !== undefined && views.includes(d.view) ? d.view : views[0] ?? null;
+}
+
 /** One placed dimension on the Plans sheet (spec §6.2), in its view's drawing coordinates (inches): `from < to` along the
  *  view direction, `a` and `b` the anchors projected into the view, the label built here (inv 19). */
-export interface PlacedLine { id: string; from: number; to: number; a: P2; b: P2; label: string }
-
+export interface PlacedLine { id: string; from: number; to: number; a: P2; b: P2; label: string; axis: DimAxis }
+/** One view's placed dimensions: rows along the paper, rows up it, and the slanted ones drawn beside what they measure (fu 617). */
+export interface ViewLines { h: PlacedLine[]; v: PlacedLine[]; slanted: PlacedLine[] }
+/** The sheet's placed dimensions by view; `skew` those that read true in no view, `detached` how many lost their part. */
+export type PlacedLines = Record<DimView, ViewLines> & { skew: string[]; detached: number };
 
 /**
- * The sheet's placed dimensions (spec §6.1): X in Front along the paper, Y in Front up it, Z in Side along it (Side's right
- * is −Z); Plan gets none. Anchors resolve through `resolveAnchor` only (inv 65); a detached dimension is counted, never
- * listed. Labels are `formatLengthBare` (inv 52: bare mm in metric), measured later by the panel layer (inv 19).
+ * The sheet's placed dimensions (spec §6.1; fu 615): each in its own view (`dimensionViews`: X in Front or Plan, Y in Front or Side, Z
+ * in Side or Plan; Side's right is −Z), along the paper or up it. An aligned one that runs along or up the paper takes a row like any
+ * other; a slanted one is drawn beside its two points. Anchors resolve through `resolveAnchor` only (inv 65); a detached dimension is
+ * counted, never listed. Labels are `formatLengthBare` (inv 52: bare mm in metric), measured later by the panel layer (inv 19).
  */
-export function placedDimLines(parts: readonly Board[], dims: readonly PlacedDimension[], units: Units):
-  { frontH: PlacedLine[]; frontV: PlacedLine[]; sideH: PlacedLine[]; detached: number } {
-  const out = { frontH: [] as PlacedLine[], frontV: [] as PlacedLine[], sideH: [] as PlacedLine[], detached: 0 };
-  const route: Record<TapeAxis, [View, 0 | 1, PlacedLine[]]> = { x: [FRONT, 0, out.frontH], y: [FRONT, 1, out.frontV], z: [SIDE, 0, out.sideH] };
+export function placedDimLines(parts: readonly Board[], dims: readonly PlacedDimension[], units: Units): PlacedLines {
+  const none = (): ViewLines => ({ h: [], v: [], slanted: [] });
+  const out: PlacedLines = { front: none(), side: none(), top: none(), skew: [], detached: 0 };
   for (const d of dims) {
     const pa = resolveAnchor(parts, d.a);
     const pb = resolveAnchor(parts, d.b);
     if (!pa || !pb) { out.detached++; continue; }
-    const [view, k, list] = route[d.axis];
+    const name = printView(d, dimensionViews(parts, d));
+    if (name === null) { out.skew.push(formatLengthBare(dimensionValue(parts, d)!, units)); continue; }
+    const view = VIEWS[name];
     const a: P2 = [dot(pa, view.right), dot(pa, view.up)];
     const b: P2 = [dot(pb, view.right), dot(pb, view.up)];
-    const from = Math.min(a[k], b[k]);
-    const to = Math.max(a[k], b[k]);
-    list.push({ id: d.id, from, to, a, b, label: formatLengthBare(to - from, units) });
+    const level = (k: 0 | 1) => Math.abs(b[k] - a[k]) <= TRUE_EPS;
+    const k: 0 | 1 | null = d.axis !== 'aligned' ? (Math.abs(view.right[AXES.indexOf(d.axis)]!) === 1 ? 0 : 1) : level(1) ? 0 : level(0) ? 1 : null;
+    const from = k === null ? 0 : Math.min(a[k], b[k]);
+    const to = k === null ? dimensionValue(parts, d)! : Math.max(a[k], b[k]);
+    out[name][k === null ? 'slanted' : k === 0 ? 'h' : 'v'].push({ id: d.id, from, to, a, b, label: formatLengthBare(to - from, units), axis: d.axis });
   }
   return out;
 }
+
+/** The sheet's note for aligned dimensions no view shows at their true length (fu 617). Draft words (copy review fu 1203). */
+export const skewNote = (labels: readonly string[]) =>
+  `${labels.length === 1 ? '1 straight dimension' : `${labels.length} straight dimensions`} not drawn: ${labels.length === 1 ? 'it slants' : 'they slant'} out of all three views (${labels.join(', ')})`;
 
 /** The sheet's one note for detached dimensions (spec §6.3): nothing disappears silently. */
 export const detachedNote = (n: number) =>

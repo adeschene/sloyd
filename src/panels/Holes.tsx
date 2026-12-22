@@ -3,7 +3,7 @@ import { useStore, HOLE_OPEN_NOT_PLAIN, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, TAPE
 import { formatLength, isMetric, type Units } from '../units/length';
 import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultBoltAndNut, exitDefault, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, boredTaper, deadSockets, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, SOCKET_DEAD, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
-import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo, boltFitText, boltUseLabel } from '../document/holeText';
+import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, tracedBackNote, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo, boltFitText, boltUseLabel } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
 import { pointHonoured, pointRefusal, rowEntry, type PointRefusal } from '../document/holeFaults';
 import { hasSocketPin, openPlain, taperPlain, validTaper } from '../document/holes';
@@ -303,6 +303,7 @@ function HoleRowView({ board, row, library, dead = false }: { board: Board; row:
   // pointed); a stored point that is not used reads as one note.
   const honoured = pointHonoured(board, { ...row, point: true });
   const unused = row.point !== undefined ? pointRefusal(board, row) : null;
+  const traced = tracedBackNote(board, row);
   return (
     <div className="cut">
       <div className="cut-head">
@@ -463,6 +464,7 @@ function HoleRowView({ board, row, library, dead = false }: { board: Board; row:
           </select>
         </div>
       </div>
+      {traced && <p className="field-note">{traced}</p>}
       {tilted && row.head === undefined && <p className="field-note">{HEAD_ON_TILT}</p>}
       {unused !== null && <p className="field-note">{POINT_UNUSED[unused]}</p>}
       {row.head === 'countersink' && reach !== null && <p className="field-note">{`Depth ${formatLength(reach, units)}`}</p>}

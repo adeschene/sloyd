@@ -22,10 +22,10 @@ const part = (doc: SloydDocument) => doc.boards[0] as Board;
 
 describe('schema 25: square-set leans and the across slope (square-set legs spec §3.4)', () => {
   it('a v24 file loads unchanged at the current version with no new keys', () => {
-    expect(CURRENT_VERSION).toBe(87);
+    expect(CURRENT_VERSION).toBe(88);
     const lean = { x: 0.1, z: 0.25, face: 'thickness' };
     const doc = at(24, { angleCuts: [MITER], lean });
-    expect(doc.version).toBe(87);
+    expect(doc.version).toBe(88);
     expect(part(doc).angleCuts).toStrictEqual([MITER]);
     expect(part(doc).lean).toStrictEqual(lean);
     expect('across' in part(doc).angleCuts[0]!).toBe(false);
@@ -100,7 +100,7 @@ describe('schema 25: square-set leans and the across slope (square-set legs spec
   });
 
   it('a v34 file is refused', () => {
-    expect(() => at(88)).toThrow(DocumentError);
+    expect(() => at(89)).toThrow(DocumentError);
   });
 });
 

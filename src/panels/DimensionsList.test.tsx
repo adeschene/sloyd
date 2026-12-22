@@ -81,4 +81,30 @@ describe('DimensionsList (placed-dimensions spec §5)', () => {
     act(() => st().undo());
     expect(st().doc.dimensions).toHaveLength(1);
   });
+
+  it('the selected row offers the views it can print in; a pick is one undo entry, the default no key (fu 615)', async () => {
+    render(<DimensionsList />);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    act(() => st().selectDimension('d1'));
+    const pick = screen.getByRole('combobox', { name: 'View it prints in' });
+    expect(pick).toHaveValue('front');
+    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Front', 'Side']);
+    const before = st().past.length;
+    await userEvent.selectOptions(pick, 'Side');
+    expect(st().doc.dimensions[0]!.view).toBe('side');
+    expect(st().past.length).toBe(before + 1);
+    expect(st().selectedDimension).toBe('d1');
+    await userEvent.selectOptions(pick, 'Front');
+    expect('view' in st().doc.dimensions[0]!).toBe(false);
+    act(() => { st().setDimensionView('d1', 'top'); st().setDimensionView('d1', 'front'); st().setDimensionView('no', 'front'); });
+    expect(st().past.length).toBe(before + 2);
+  });
+
+  it('a straight one reads Straight, and offers no view when it reads true in one only (fu 617)', () => {
+    st().replaceDocument(docWith([{ id: 'd1', a: { at: [0, 0, 0] }, b: { at: [3, 4, 0] }, axis: 'aligned' }]));
+    render(<DimensionsList />);
+    act(() => st().selectDimension('d1'));
+    expect(screen.getByRole('listitem')).toHaveTextContent('Straight 5" a point to a point');
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
 });
