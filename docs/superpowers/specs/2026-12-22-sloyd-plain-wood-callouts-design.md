@@ -11,5 +11,6 @@ nothing. The user asked for the backlog; design choices below are Claude's.
   A box corner speaks only where both callouts print the corner's reading: read alone, the taller part may count its plain wood as an odd finger, and
   a line saying both would name one piece of wood twice.
 - **W4.** Corners with different plain wood are different lines, so different letters. That is right: they are laid out differently.
-- **W5.** A faulted dovetail says nothing of it, on either part. Even corners read byte for byte as before. View only: nothing stored, no schema change.
+- **W5.** A faulted dovetail's plain wood is never named, on either part; a sound taller part whose partner is faulted still names its own (true, and the fault's words part
+  the letters already). Even corners read byte for byte as before. View only: nothing stored, no schema change.
 - One home: `src/document/plainWood.ts`.

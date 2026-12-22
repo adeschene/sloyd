@@ -43,7 +43,7 @@ import type { SlotFamily, SlotJoint } from './slotJointKeys';
 
 /**
  * The Plans sheet's feature keys (feature callouts spec §2.2, §3): ONE home for a feature's identity, the segment tags it
- * owns, its key line (a short bench line: what it is and its key size, never where — the tag on the drawing is the where,
+ * owns, its key line (a short bench line: what it is and its key size, never where, but for an uneven corner's plain wood, fu 652 — the tag on the drawing is the where,
  * and the part diagram has the stations) and the directions it shows true from. Lengths through the document's units
  * (inv 52); every string built here (inv 19).
  */
@@ -234,7 +234,7 @@ const jointFeature = (b: Board, kind: FeatureKind, id: string, text: string, fau
  * <lap> lap`; true face-on for the tails, end-on along `dim` for the pins), one per recognised finger set (`Box joint, …`,
  * plus what an uneven corner leaves plain, `1" plain above` (`plainWood.ts`, fu 652: said of the corner, so on both parts),
  * the odd finger only when the set has one — `oddEnd`, never a comparison of recognised numbers (inv 61); true face-on). No
- * role or position words, so a corner's two parts print one string and share a letter. A rect tenon `mortiseTenonOf` seats
+ * role or position words (the plain wood's direction is the corner's, the same on both), so a corner's two parts print one string and share a letter. A rect tenon `mortiseTenonOf` seats
  * (unfaulted; the trio's lookup, fu 714) keys the mortise-and-tenon joint line (`mortiseTenonKeyText`) with `corner: joint`,
  * its tag and true axis unchanged; otherwise today's tenon line.
  */

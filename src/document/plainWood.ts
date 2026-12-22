@@ -64,7 +64,8 @@ export const plainKey = (part: string, dim: Dimension, end: CutFrom) => `${part}
 /**
  * The plain wood at each paired corner of a drawing's parts, under BOTH its ends: only the taller part keeps any, and its partner's
  * callout must say it too, or one joint would take two letters. Paired by the two joints' own pairings (`storedCorners`,
- * `fingerCorners`), never by nearness; a corner with a faulted dovetail says nothing. `fingerSetOf` is the callouts' own lookup: a box
+ * `fingerCorners`), never by nearness; a corner with a faulted dovetail is not looked up (a sound
+ * taller part then names its own). `fingerSetOf` is the callouts' own lookup: a box
  * corner speaks only where BOTH callouts print the corner's reading, for the other one counts the plain wood as an odd finger.
  */
 export function trioPlainWood(parts: readonly Board[], units: Units, fingerSetOf?: FingerSetOf): Map<string, string> {
