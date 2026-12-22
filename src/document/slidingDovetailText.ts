@@ -49,6 +49,9 @@ export const slidingLinked = (part: string) =>
 /** Why joinery leaves a part with half a sliding dovetail alone (`leftAloneReason`; spec S7). */
 export const slidingLeftAlone = (part: string) => `${part} has a sliding dovetail, so joinery leaves its size and place alone`;
 
+/** Refine's refusal when reading a joined project's other joints back would resize a part under its socket (spec S7). */
+export const slidingThroughJoints = (part: string) => `Refine can't yet keep a sliding dovetail on a part whose size other joints changed: ${part}.`;
+
 /** The bench words of a socket's walls, after its depth. */
 export const undercutWords = (undercut: number) => `sides undercut ${slopeAngle(undercut)}`;
 /** A tail's bench words: `Sliding dovetail tail 1/2" at the shoulder, 5/8" at the tip, …`. */

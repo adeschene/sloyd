@@ -414,3 +414,9 @@ export function keptNote(doc: SloydDocument): string | null {
     'Fit the rest of the design to them, and do not return a part with any of these names: one would be dropped.',
   ].join('\n');
 }
+
+/** The cuts of `b` that are a joint of their own, never one the joint read-back explains: a finger set's (box-joints spec §7) and every
+ *  undercut one (sliding dovetails spec S7), seated or not. Refine and Repair set them aside; the design form never describes them. */
+export const claimedCutIds = (b: Board): ReadonlySet<string> => new Set([
+  ...fingerSets(b).flatMap((f) => f.cutIds), ...b.cuts.filter((c) => c.undercut !== undefined).map((c) => c.id),
+]);
