@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 796, 805, 838 (joint inserts on a section; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cee3e98f` (`index-ktf7OzG1.js`), no schema change; browser check `docs/browser-verification-insert-caps.md`; look review fu 1200.
 - **fu 860 (Auto and the shop's small biscuits; the autonomous backlog run):** DEPLOYED 2026-12-22 in `ae3ccde6` (`index-BQ6F8j0C.js`), no schema change; browser check `docs/browser-verification-joiner-sizes.md`; copy review fu 1198.
 - **fu 624 (placed dimensions off the piece; the autonomous backlog run):** DEPLOYED 2026-12-22 in `54a9bdaa` (`index-BXOACdgk.js`) with fu 1196, no schema change; browser check `docs/browser-verification-far-dimensions.md`. Owed: look and copy review 1195; residue 1194.
 - **fu 618 (select a placed dimension; the autonomous backlog run):** DEPLOYED 2026-12-22 in `47a6fcb5` (`index-BnLMdZXr.js`) with fu 1191, no schema change; browser check `docs/browser-verification-select-dimension.md`. Owed: look and copy review 1193; residue 1192.
@@ -11106,7 +11107,7 @@ area threshold `EPS·(U + short)` is unexplained there too). A wall rule per reg
 **796. The spline as a fill in section caps and on the Plans sheet (spec §9; fu 773 widened).** A section through a through spline shows the
 kerf's void (C12, TS-R11, kept by the user's eye); the cap fill and the Plans sheet's fill (hatched, in the spline's material) are
 fu 773's, widened.
-**Status:** BUILT 2026-12-22 on `insert-caps-796` (spec `2026-12-22-sloyd-insert-caps-design.md`, `insertCaps.ts`; residue fu 1199, look review fu 1200).
+**Status:** DEPLOYED 2026-12-22 in `cee3e98f`, built on `insert-caps-796` (spec `2026-12-22-sloyd-insert-caps-design.md`, `insertCaps.ts`; residue fu 1199, look review fu 1200).
 
 **797. Doubled edge-on strokes of a through slot's drawing segments (Task 5 review; spec R2).** A through slot's drawing segments bypass
 `outline`'s edge-on collapse, so a face seen exactly edge-on can draw two strokes for one line. Not seen on the Plans sheet.
@@ -11178,7 +11179,7 @@ case; the kerf's wood would be the prism minus the removed region.
 
 **805. The key as a fill in section caps and on the Plans sheet (spec §2, §5; fu 796's sibling).** A section through a key shows the
 kerf's void; the Plans sheet draws the kerf's lines with no fill.
-**Status:** BUILT 2026-12-22 on `insert-caps-796` (spec `2026-12-22-sloyd-insert-caps-design.md`, `insertCaps.ts`; residue fu 1199, look review fu 1200).
+**Status:** DEPLOYED 2026-12-22 in `cee3e98f`, built on `insert-caps-796` (spec `2026-12-22-sloyd-insert-caps-design.md`, `insertCaps.ts`; residue fu 1199, look review fu 1200).
 
 **806. Key the miters again (spec §2).** A resize or angle edit keeps the kerfs' numbers and a caused fault is KEPT and noted (a resized
 rail shows the kerf fault); a re-plan action would re-key the corner (fu 771's sibling).
@@ -11421,7 +11422,7 @@ Widened by fu 853 (face biscuit joints).
 
 **838. A biscuit fill in section caps and on the Plans sheet (spec §2, §10).** The biscuit is not drawn: a section cap shows the slot's void,
 the Plans sheet its lines (as a spline's fill, fu 796).
-**Status:** BUILT 2026-12-22 on `insert-caps-796` (spec `2026-12-22-sloyd-insert-caps-design.md`, `insertCaps.ts`; residue fu 1199, look review fu 1200).
+**Status:** DEPLOYED 2026-12-22 in `cee3e98f`, built on `insert-caps-796` (spec `2026-12-22-sloyd-insert-caps-design.md`, `insertCaps.ts`; residue fu 1199, look review fu 1200).
 
 **839. Generate, Refine and joinery authoring biscuits (spec §2, §10; fu 322).** A biscuited part is kept whole by Refine and refused by
 joinery and Repair as any slot is; none of them authors a slot. Generate's schema is byte-identical.
