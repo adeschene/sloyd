@@ -622,6 +622,13 @@ export interface RoundTenon {
   pinDiameter?: number;
   pinAt?: number;
   pinAcross?: 'width' | 'thickness';
+  /**
+   * A SLOPED shoulder (fu 478, fitted shoulders spec F1, schema 87): how far the shoulder's length station moves, toward the
+   * length's max, per inch along the part's width and thickness, from the section's centre; finite, non-zero, within ±1.5.
+   * Absent — never 0 — means square that way. `length` stays the axis's: shoulder to tip where the axis crosses both.
+   */
+  slopeWidth?: number;
+  slopeThickness?: number;
   /** An OBLIQUE pin (fu 1106, staked pins spec K3, schema 76), degrees, only beside the pin group (else the loader drops the
    *  TENON): `pinTurn` turns the pin about the tenon's axis from `pinAcross` (width toward thickness, thickness toward −width),
    *  in (−45, 45]; `pinTilt` tilts it toward the TIP, |·| < 45. The pin is a LINE: `foldPin` keeps one stored form. Absent = 0

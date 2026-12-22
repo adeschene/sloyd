@@ -12,7 +12,7 @@ import { leans } from './lean';
 import { partBounds } from './worldBounds';
 import { LEVEL_EPS, levelFaces, overlapArea, worldBodyFaces, type LevelFace } from './leanContacts';
 import { REST_AREA, TOUCH } from './checkTolerances';
-import { builtTenons, shoulderAt } from './roundTenons';
+import { builtTenons, innerShoulderAt } from './roundTenons';
 import { builtRectTenons, rectTenonCorners } from './rectTenons';
 import { builtDovetails, dovetailJStrips, dovetailLayout, dovetailRun, dovetailSpan, jointLineOf } from './dovetails';
 import { carriesJLips } from './dovetailModel';
@@ -594,8 +594,8 @@ export function contactRegions(b: Board): Region[] {
     else hi = Math.min(hi, L - t.start);
   }
   for (const t of builtTenons(b)) {
-    if (t.end === 'min') lo = Math.max(lo, shoulderAt(b, t));
-    else hi = Math.min(hi, shoulderAt(b, t));
+    if (t.end === 'min') lo = Math.max(lo, innerShoulderAt(b, t));
+    else hi = Math.min(hi, innerShoulderAt(b, t));
   }
   // A built RECT tenon (apron tenons §5.1, inv 38): trimmed at its shoulder's INNERMOST stock corner (`rectTenonCorners`' last
   // four, the shoulder face's outer corners; the shoulder plane is affine over the section, so its extremes are corners) —

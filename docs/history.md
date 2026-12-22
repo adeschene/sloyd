@@ -10440,3 +10440,12 @@ places where "almost" was wrong (bounds that would have turned twice, a pivot ha
 refusal). Measuring first, with the real bore and fault code, set the limits: 1-3/4" legs take a 5/8" tenon to 30° by 0.009", and
 45° never, so a square table's X stays refused. The planner's four corner lines also turned out not to be enough for a shoulder:
 at 30° the leg's own edge stands inside the rung's width and further out than all four.
+
+## Shoulders cut to the legs (fu 478) — 2026-12-22
+
+The third round of the autonomous run, and the answer to the gap the diagonals had just made plain. The slope is stored on the round
+tenon, as numbers a bench can use, not as "fitted": the planner writes it and everything else only reads a plane. The draft's
+one real hole was found in review: the overlap check takes a seated tenon away by cutting the rung at its shoulder, and it cut
+SQUARE, so every flush shoulder would have read as running into its leg. A rung on square faces stores nothing, so choosing the
+option there is the same rung to the last bit. Thirty-two mutants; a first pass reported nineteen survivors, ten of them only because
+the runner read the first four lines of a long failure.

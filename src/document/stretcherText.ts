@@ -57,6 +57,12 @@ export const stretcherLinkNote = (part: string) => `${part} got this socket too,
  *  (`ceilToTick`; final review M1): it prints under "up to", a bound never understated. */
 export const stretcherReadout = (a: string, b: string, h: number, g: number, units: Units) =>
   `Between ${a} and ${b}, ${formatLength(h, units)} up · shoulder gap up to ${formatLength(ceilToTick(g, units), units)}`;
+/** A stretcher whose shoulders are cut to its legs and lie on them (fu 478, fitted shoulders spec F8). */
+export const stretcherFittedReadout = (a: string, b: string, h: number, units: Units) =>
+  `Between ${a} and ${b}, ${formatLength(h, units)} up · shoulders cut to the legs`;
+/** The Shoulders select (F8), on Add stretcher and on a found one. */
+export const STRETCHER_SHOULDERS = 'Shoulders';
+export const STRETCHER_SHOULDER_OPTIONS = { square: 'Square', fitted: 'Cut to the legs' } as const;
 /** A stretcher whose tenons are no longer seated (§6.2). */
 export const stretcherStale = (a: string, b: string) => `No longer fits ${a} and ${b} — Fit the stretcher again.`;
 /** A re-fit's closure plans one shared row in two places (§6.3). */

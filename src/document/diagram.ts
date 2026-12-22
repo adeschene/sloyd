@@ -13,7 +13,7 @@ import { formatLengthBare, type Units } from '../units/length';
 import { angleCutsThatRemoveStock, keptHalfSpace, throughOf } from './angleCuts';
 import { angleLine } from './angleText';
 import { curveOutline, cutoutFields, handholdFields, jointSpan, recessView, spanOf, twiceArea, uvDims } from './curves';
-import { builtTenons, endCutOf, kerfTheta, shoulderAt, tenonSlope, tenonTip } from './roundTenons';
+import { builtTenons, endCutOf, kerfTheta, shoulderAt, shoulderStationAt, slopedShoulder, tenonSlope, tenonTip } from './roundTenons';
 import { builtRectTenons, hasHaunch, kerfBottomPlane, kerfSlabs, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { curveLineEntries } from './curveText';
 import { DRAWING_CURVE_TOLERANCE, DRAWING_CURVE_SEGMENTS_MAX } from './curveDrawing';
@@ -302,6 +302,9 @@ export interface DiagramTenon {
    * tenon carries a wedge, so an unwedged tenon keeps exactly its keys.
    */
   kerf?: [number, number][][];
+  /** A SLOPED shoulder (fu 478, F9), side views only: `line` the shoulder's station on the view's near face at v = 0 and v = V,
+   *  `start` where each side (v = V/2 − r, then + r, at the section's centre in depth) leaves it. Absent when square. */
+  slope?: { line: [number, number]; start: [number, number] };
 }
 
 /**
@@ -561,6 +564,17 @@ function tipStations(b: Board, t: RoundTenon, vertical: Dimension): [number, num
   const k = tenonSlope(t), u = t.end === 'max' ? 1 : -1, s = shoulderAt(b, t);
   const at = (sg: number) => -(h.d + h.n[di]! * (b[depth] / 2) + h.n[vi]! * (c + sg * (r + k * u * s))) / (h.n[0] - sg * h.n[vi]! * k * u);
   return [at(-1), at(1)];
+}
+
+/** A sloped shoulder in a side view (`DiagramTenon.slope`, fu 478). A side's generator v = c + sg·(r − k·u·(x − s)) meets the
+ *  shoulder x = s + m·(v − c), m the slope along the view's vertical, at x − s = m·sg·r / (1 + m·sg·k·u). */
+function shoulderLine(b: Board, t: RoundTenon, view: { face: Dimension; from: CutFrom; vertical: Dimension }): { line: [number, number]; start: [number, number] } {
+  const near = view.from === 'max' ? b[view.face] : 0;
+  const at = (v: number) => (view.vertical === 'width' ? shoulderStationAt(b, t, v, near) : shoulderStationAt(b, t, near, v));
+  const m = (view.vertical === 'width' ? t.slopeWidth : t.slopeThickness) ?? 0;
+  const k = tenonSlope(t), u = t.end === 'max' ? 1 : -1, s = shoulderAt(b, t);
+  const start = (sg: number) => s + (m * sg * t.diameter) / 2 / (1 + m * sg * k * u);
+  return { line: [at(0), at(b[view.vertical])], start: [start(-1), start(1)] };
 }
 
 /** A curve's waste outline seen down its `through`, clipped to the face, board inches. */
@@ -958,6 +972,10 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   }
   // A tenoned part with no side view opens the thickness view (the band precedent), so it always shows its shoulder —
   // after every feature has opened its views and before the holes and curves are drawn into them.
+  // A sloped shoulder (fu 478) shows only in the view across its slope: each axis it slopes on opens that view when neither side is there.
+  for (const [k, face] of [['slopeWidth', 'thickness'], ['slopeThickness', 'width']] as const) {
+    if (tenons.some((t) => t[k] !== undefined) && ![...views.values()].some((v) => v.face === face)) ensure(face, 'min');
+  }
   if ((tenons.length > 0 || rects.length > 0) && ![...views.values()].some((v) => v.face !== 'length')) ensure('thickness', 'min');
   // A banded part's marks ride on every thickness view, so one is opened when there is none (edge banding 2, Q1) — here, with
   // the tenon's, so the holes and curves below are drawn into it like any other view (code review R9: opened after them, it
@@ -1334,7 +1352,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const kerf = tenonKerf(stored, t, v.face, v.vertical);
         return { end: t.end, diameter: t.diameter, shoulder: shoulderAt(stored, t), ...(tip ? { tip } : {}),
           ...(t.taper !== undefined ? { taper: { slope: tenonSlope(t), tip: tenonTip(t) } } : {}),
-          ...(kerf ? { kerf } : {}) };
+          ...(kerf ? { kerf } : {}), ...(v.face !== 'length' && slopedShoulder(t) ? { slope: shoulderLine(stored, t, v) } : {}) };
       });
     }
   }

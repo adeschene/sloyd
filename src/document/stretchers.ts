@@ -16,7 +16,7 @@ import { socketFaultWords } from './holeText';
 import { worldBodies } from './drawing';
 import { toWorld } from './snapPoints';
 import { boreAlongAxis, boreEnds, faceCrossing, partAxis, roundTo, rungEntryOf, rungSocketRow, shoulderStep, socketTooSteep, type WorldAxis } from './legSockets';
-import { builtTenons, shoulderAt, TENON_FIELDS, tenonAt, tenonFaults, tenonsOf, tenonStep, withTenons } from './roundTenons';
+import { builtTenons, hasRoundPin, shoulderAt, slopedShoulder, TENON_FIELDS, tenonAt, tenonFaults, tenonsOf, tenonStep, withTenons } from './roundTenons';
 import { tenonFaultText } from './tenonText';
 import { seatedIn } from './tenonJoints';
 import { TOUCH } from './checkTolerances';
@@ -445,7 +445,35 @@ const ENDS = [true, false] as const;
 /** THE fit on a rung's axis (spec §3.3), Add stretcher's and Fit again's: `L`, each end's tip `tips[i]` short of its leg's
  *  axis point, each end's corner exits and its shoulder's distance from the axis point (`shoulders`, the slack split evenly),
  *  the rung's centre `mid`, and each end's socket depth when typed (`depths`, fu 479: bored EXACT). */
-interface Fit { L: number; tips: [number, number]; depths: Depths; exits: [number[], number[]]; shoulders: [number, number]; mid: V3 }
+interface Fit { L: number; tips: [number, number]; depths: Depths; exits: [number[], number[]]; shoulders: [number, number]; mid: V3; grads: [V3 | null, V3 | null] | null }
+
+/** How the plane of `leg`'s entry face runs across a rung entering along `w` (fu 478, fitted shoulders spec F6): the world gradient, square
+ *  to `w`, of its distance along `w`; null when the face is square to the rung (1e-9). */
+function faceGradient(leg: Board, w: V3): V3 | null {
+  const { face, from } = rungEntryOf(leg, w);
+  const at = (v: number): V3 => toWorld(leg, { length: 0, width: 0, thickness: 0, [face]: v }) as V3;
+  const n = sub(from === 'max' ? at(1) : at(0), from === 'max' ? at(0) : at(1));
+  const nw = dot(n, w);
+  const g: V3 = [w[0] - n[0] / nw, w[1] - n[1] / nw, w[2] - n[2] / nw];
+  return Math.hypot(g[0], g[1], g[2]) <= EPS ? null : g;
+}
+
+/** A planned tenon number as stored, float noise off it (1e-10, well inside every seat and contact tolerance): the cut list matches
+ *  cuts EXACTLY (inv 18), and two rungs that are one piece came out 0.8750000000000003 and 0.8749999999999994 long. */
+const tidy = (v: number) => Math.round(v * 1e10) / 1e10;
+
+/** The shoulder slopes on `rung`'s tenon at `end` that lay it on a face of gradient `g` (F6): the length runs along `w` from the
+ *  `min` end and against it from the `max` one. */
+function slopesOn(rung: Board, end: RoundTenon['end'], g: V3 | null): Pick<RoundTenon, 'slopeWidth' | 'slopeThickness'> {
+  if (!g) return {};
+  const o = toWorld(rung, { length: 0, width: 0, thickness: 0 });
+  const along1 = (d: 'width' | 'thickness') => (end === 'min' ? 1 : -1) * dot(g, sub(toWorld(rung, { length: 0, width: 0, thickness: 0, [d]: 1 }), o));
+  const sw = tidy(along1('width')), st = tidy(along1('thickness'));
+  return { ...(Math.abs(sw) > EPS ? { slopeWidth: sw } : {}), ...(Math.abs(st) > EPS ? { slopeThickness: st } : {}) };
+}
+
+/** Whether a stretcher's shoulders are CUT TO ITS LEGS (F7): either tenon carries a slope. */
+const isFitted = (ts: readonly RoundTenon[]) => ts.some(slopedShoulder);
 
 /**
  * The least typed depth (fu 479): TOUCH plus the LARGEST half grid step (imperial 1/32"; metric's 0.5 mm is less). The slack
@@ -473,7 +501,7 @@ function mouthAt(leg: Board, line: Pick<RungLine, 'p0' | 'p1'>, atStart: boolean
  * amount. With no depth typed both want 0, which is the default arithmetic exactly (`tips` equal, `mid` the axis points' middle).
  */
 function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, units: Units, nameOf: (b: Board) => string,
-  diameters: readonly [number, number], depths: Depths = NO_DEPTHS): Fit | string {
+  diameters: readonly [number, number], depths: Depths = NO_DEPTHS, fitted = false): Fit | string {
   const k = line.axis;
   const D = line.u ? Math.hypot(line.p1[0] - line.p0[0], line.p1[2] - line.p0[2]) : Math.abs(line.p1[k] - line.p0[k]);
   const want: number[] = [];
@@ -497,6 +525,11 @@ function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, unit
     if (!e) return line.u ? stretcherAtCorner(nameOf(leg)) : stretcherOutOfReach(nameOf(leg));
     exits.push(e);
   }
+  // Shoulders cut to the legs (fu 478, F6): each centred where the axis leaves its leg's face, exact; the leg is all behind that plane.
+  // Neither face sloped: today's square shoulders (F6), so a fitted rung on square legs is an ordinary one.
+  const g = fitted ? ENDS.map((atStart, i) => faceGradient(legs[i]!, endOf(line, atStart).w)) : [];
+  const grads = g.some((x) => x !== null) ? [g[0]!, g[1]!] as [V3 | null, V3 | null] : null;
+  const mouths = grads ? ENDS.map((atStart, i) => mouthAt(legs[i]!, line, atStart)!) : [];
   const sA = stationOf(exits[0]!);
   const sB = stationOf(exits[1]!);
   const S = floorToGrid(D - sA - sB, units);
@@ -508,7 +541,7 @@ function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, unit
   const cross = line.p0[k === 0 ? 2 : 0];
   const h = line.p0[1];
   return {
-    L, tips, depths, exits: [exits[0]!, exits[1]!], shoulders: [sA + slack / 2, sB + slack / 2],
+    L, tips, depths, exits: [exits[0]!, exits[1]!], shoulders: grads ? [mouths[0]!, mouths[1]!] : [sA + slack / 2, sB + slack / 2], grads,
     mid: line.u ? along([(line.p0[0] + line.p1[0]) / 2, h, (line.p0[2] + line.p1[2]) / 2], line.u, (tips[0] - tips[1]) / 2)
       : k === 0 ? [c, h, cross] : [cross, h, c],
   };
@@ -571,7 +604,7 @@ export function legsByTarget(doc: SloydDocument, legs: readonly Board[], written
   return out;
 }
 
-function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height: number; size: number; diameter: number }):
+function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height: number; size: number; diameter: number; fitted?: boolean }):
   StretcherPlan | Refusal {
   const refuse = (sentence: string, holeFault?: HoleFaultKind): Refusal => (holeFault ? { sentence, holeFault } : { sentence });
   // First (final review M2): a size the loader would drop (a socket of diameter <= 0), or no number at all.
@@ -592,7 +625,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   if (typeof line === 'string') return refuse(line);
   const rails = bothRails(world, legs[0], legs[1]);
   const k = line.axis;
-  const fit = fitOn(legs, line, squareSection(o.size), doc.units, nameOf, [o.diameter, o.diameter]);
+  const fit = fitOn(legs, line, squareSection(o.size), doc.units, nameOf, [o.diameter, o.diameter], NO_DEPTHS, o.fitted);
   if (typeof fit === 'string') return refuse(fit);
   const { L, tips, exits, shoulders, mid } = fit;
 
@@ -608,7 +641,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
     grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
   });
   const endAt = endsFacing(base, line, mid);
-  const tenons: RoundTenon[] = ENDS.map((_, i) => ({ id: nextId(), end: endAt[i]!, diameter: o.diameter, length: shoulders[i]! - tips[i]! }));
+  const tenons: RoundTenon[] = ENDS.map((_, i) => ({ id: nextId(), end: endAt[i]!, diameter: o.diameter, length: tidy(shoulders[i]! - tips[i]!), ...(fit.grads ? slopesOn(base, endAt[i]!, fit.grads[i]!) : {}) }));
   if (tenons.some((t) => t.length <= EPS)) return refuse(stretcherOutOfReach(nameOf(legs[tenons.findIndex((t) => t.length <= EPS)]!)));
   const rung = withTenons(base, tenons);
   for (const t of tenons) {
@@ -661,7 +694,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   const notes = after.filter((b) => !legIds.includes(b.id) && JSON.stringify(b.holes) !== JSON.stringify(before.get(b.id)?.holes))
     .map((b) => stretcherLinkNote(nameOf(b)));
   if (rung.swing !== undefined) notes.push(stretcherAngleNote(degreesOf(Math.abs(rung.swing))));
-  const gap = Math.max(gapOf(exits[0]!, shoulders[0]!), gapOf(exits[1]!, shoulders[1]!));
+  const gap = fit.grads ? 0 : Math.max(gapOf(exits[0]!, shoulders[0]!), gapOf(exits[1]!, shoulders[1]!));
   return { rung, container, legs: out, notes, gap };
 }
 
@@ -682,7 +715,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
  * seated row another part's tenon holds (`stretcherTaken`, ruling TFa), a different socket on the axis, too steep
  * (`socketTooSteep`) and a socket fault (`stretcherSocketFaulted`).
  */
-export function stretcherPlan(doc: SloydDocument, legIds: [string, string], o: { height: number; size: number; diameter: number }):
+export function stretcherPlan(doc: SloydDocument, legIds: [string, string], o: { height: number; size: number; diameter: number; fitted?: boolean }):
   StretcherPlan | string {
   const p = plan(doc, legIds, o);
   return 'sentence' in p ? p.sentence : p;
@@ -818,8 +851,12 @@ export interface FoundStretcher {
   height: number;
   /** Both tenons `seatedIn` a row of their leg. */
   seated: boolean;
-  /** The larger end's widest shoulder-corner gap (THE gap helper, ruling P1), measured along the rung's own axis. */
+  /** The larger end's widest shoulder-corner gap (THE gap helper, ruling P1), measured along the rung's own axis; 0 when fitted. */
   gap: number;
+  /** Its shoulders are cut to its legs (fu 478, F7): `flush` while they still lie on them, `off` once they do not. */
+  fitted?: 'flush' | 'off';
+  /** A leg's face is not square to the rung, so its shoulders could be cut to it (F8). */
+  slopes: boolean;
 }
 
 /** The rung's tenons by end, `min` first, when it has both. */
@@ -901,17 +938,32 @@ function railsStretcherOf(world: readonly Board[], rung: Board): FoundStretcher 
   return foundOn(rung, k, ts, [a, b]);
 }
 
+/** How far a fitted shoulder may miss its leg's face, in inches and in slope, and still read as lying on it. */
+const FLUSH = 1e-6;
+
 /** A found stretcher's numbers between its two holders, either kind: seated, the gap (ruling P1), the height. */
 function foundOn(rung: Board, k: 0 | 2, ts: [RoundTenon, RoundTenon], [a, b]: [Board, Board]): FoundStretcher {
   const seated = ([[ts[0], a], [ts[1], b]] as const).every(([t, leg]) => leg.holes.some((r) => seatedIn(rung, t, leg, r)));
   const line = { p0: tenonSegment(rung, ts[0])[1], p1: tenonSegment(rung, ts[1])[1] };
   const sec = sectionOf(rung, k);
   let gap = 0;
+  const fitted = isFitted(ts);
+  let flush = true;
+  let slopes = false;
   for (const [i, atStart] of ENDS.entries()) {
-    const e = cornerExits(i === 0 ? a : b, line, sec, atStart);
+    const leg = i === 0 ? a : b;
+    const g = faceGradient(leg, endOf(line, atStart).w);
+    slopes ||= g !== null;
+    if (fitted) {
+      const mouth = mouthAt(leg, line, atStart);
+      const want = slopesOn(rung, ts[i]!.end, g);
+      flush &&= mouth !== null && Math.abs(mouth - ts[i]!.length) <= FLUSH && (['slopeWidth', 'slopeThickness'] as const).every((k) => Math.abs((want[k] ?? 0) - (ts[i]![k] ?? 0)) <= FLUSH);
+      continue;
+    }
+    const e = cornerExits(leg, line, sec, atStart);
     if (e) gap = Math.max(gap, gapOf(e, ts[i]!.length));
   }
-  return { legs: [a, b], height: partAxis(rung).p[1], seated, gap };
+  return { legs: [a, b], height: partAxis(rung).p[1], seated, gap, ...(fitted ? { fitted: flush ? 'flush' as const : 'off' as const } : {}), slopes };
 }
 
 /** Whether two rows agree to 1e-9: every `holeRowValues` entry, strings exactly, numbers within 1e-9. */
@@ -988,9 +1040,10 @@ interface Member { rung: Board; found: FoundStretcher; rows: [HoleRow | null, Ho
  * turned-rung sentence when the axis now runs along the other world axis (or the other way along it), the fit, the tenons'
  * faults, too steep; then the shared rows: one planned by two rungs must agree to 1e-9 (`stretcherClosureDisagrees`, the
  * two rungs named); then two rungs on ONE Shape: what each writes to it (`length`, `tenons`, lowered into the Shape) must
- * agree to 1e-9 (`stretcherLinkedDisagree`, both named), and is then written once; then, on the final rows, a different socket on a rung's axis and a socket fault (`holeFaults`).
+ * agree to 1e-9 (`stretcherLinkedDisagree`, both named), and is then written once; `shoulders` (fu 478, F8) re-cuts the selected
+ * rung's and its Shape mates'; absent, each rung keeps its own kind (F7); then, on the final rows, a different socket on a rung's axis and a socket fault (`holeFaults`).
  */
-export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | string {
+export function refitPlan(doc: SloydDocument, rungId: string, shoulders?: 'square' | 'fitted'): RefitPlan | string {
   const world = worldParts(doc);
   const names = displayNames(doc);
   const nameOf = (b: Board) => names.get(b.id) ?? b.name;
@@ -1070,7 +1123,9 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
     if (!turning && line.axis !== ownAxis) return stretcherTurned(nameOf(rung));
     // Each end's typed depth (fu 479), by tenon order: kept across every re-fit.
     const pair = tenonPair(rung)!;
-    const fit = fitOn(legs, line, sectionOf(rung, ownAxis), doc.units, nameOf, [pair[0].diameter, pair[1].diameter], [pair[0].depth, pair[1].depth]);
+    const mine = m === members[0] || (rung.shape !== undefined && rung.shape === members[0]!.rung.shape);
+    const fitted = shoulders !== undefined && mine ? shoulders === 'fitted' : isFitted(pair);
+    const fit = fitOn(legs, line, sectionOf(rung, ownAxis), doc.units, nameOf, [pair[0].diameter, pair[1].diameter], [pair[0].depth, pair[1].depth], fitted);
     if (typeof fit === 'string') return fit;
     const keep = (v: number, stored: number) => (Math.abs(v - stored) <= EPS ? stored : v);
     const length = keep(fit.L, rung.length);
@@ -1082,7 +1137,24 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
     // The rung's min end must still face its min tenon's leg (line.p0): a rung reversed along its axis runs the other way.
     const moved0 = { ...rung, ...heading, length, position };
     if (endsFacing(moved0, line, fit.mid)[0] !== 'min') return stretcherTurned(nameOf(rung));
-    const tenons = pair.map((t, i) => ({ ...t, length: keep(fit.shoulders[i]! - fit.tips[i]!, t.length) }));
+    const recut = fit.grads !== null || isFitted(pair);
+    const tenons = pair.map((t, i): RoundTenon => {
+      const plain = { ...t, length: keep(tidy(fit.shoulders[i]! - fit.tips[i]!), t.length) };
+      if (!recut) return plain;
+      // Shoulders cut to the legs, or squared again (fu 478, F6): the slopes the faces need, and a pin left where it is in the leg.
+      const { slopeWidth: sw, slopeThickness: st, ...square } = plain;
+      const to2 = fit.grads ? slopesOn(moved0, t.end, fit.grads[i]!) : {};
+      const kept = { ...(to2.slopeWidth !== undefined ? { slopeWidth: keep(to2.slopeWidth, sw ?? Infinity) } : {}),
+        ...(to2.slopeThickness !== undefined ? { slopeThickness: keep(to2.slopeThickness, st ?? Infinity) } : {}) };
+      const row = m.rows[i];
+      if (!hasRoundPin(t) || t.pinAt === undefined || !row) return { ...square, ...kept };
+      const [s0, tip0] = tenonSegment(rung, t);
+      const out = Math.hypot(...sub(tip0, s0));
+      const w0 = sub(s0, tip0).map((v) => v / out) as V3;
+      const was = dot(sub(s0, boreEnds(legs[i]!, row)[0]), w0);
+      const is = fit.shoulders[i]! - (mouthAt(legs[i]!, line, i === 0) ?? 0);
+      return { ...square, ...kept, pinAt: keep(tidy(t.pinAt + is - was), t.pinAt) };
+    });
     const bad = tenons.findIndex((t) => t.length <= EPS);
     if (bad >= 0) return stretcherOutOfReach(nameOf(legs[bad]!));
     const next = withTenons(moved0, tenonsOf(rung).map((t) => tenons.find((x) => x.id === t.id) ?? t));

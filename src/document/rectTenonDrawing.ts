@@ -2,7 +2,7 @@ import type { Board, RoundTenon } from './types';
 import type { Vec3 } from './lineModel';
 import { builtRectTenons, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { fromWorld, toWorld } from './snapPoints';
-import { endCutOf, shoulderAt, bodyTenons, tenonSlope } from './roundTenons';
+import { endCutOf, shoulderAt, slopedShoulder, bodyTenons, tenonSlope } from './roundTenons';
 import { coneGenerators } from './holes';
 import { keptHalfSpace, type V3 } from './angleCuts';
 
@@ -103,7 +103,9 @@ export function taperedTenonSilhouettes(b: Board, toward: readonly number[]): { 
       }
       const nl = Math.hypot(1, k);
       const n: V3 = [(k * u) / nl, rho[1] / nl, rho[2] / nl];
-      const A = X(rho, 0), E = X(rho, run);
+      // A sloped shoulder (fu 478): the generator starts where it meets the shoulder's plane, u·σ = m·(r − k·σ), m its rise along ρ.
+      const m = slopedShoulder(t) ? (t.slopeWidth ?? 0) * rho[1] + (t.slopeThickness ?? 0) * rho[2] : 0;
+      const A = X(rho, m === 0 ? 0 : (m * t.diameter) / 2 / (u + k * m)), E = X(rho, run);
       const W = (p: V3) => toWorld(b, { length: p[0], width: p[1], thickness: p[2] }) as Vec3;
       const wA = W(A), wn = W([A[0] + n[0], A[1] + n[1], A[2] + n[2]]);
       out.push({ A: wA, E: W(E), lift: [PROBE * (wn[0] - wA[0]), PROBE * (wn[1] - wA[1]), PROBE * (wn[2] - wA[2])], id: t.id });

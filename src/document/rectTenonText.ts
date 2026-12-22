@@ -90,7 +90,7 @@ export const rectTenonRemoveFirst = (part: string) => `${part} has a tenon — r
 // ---- Add tenon and tenon edits (hand-placed tenons spec §3; new copy, to the copy-review follow-up) ------------------------
 
 /** Add tenon on a leaning part (spec §3.1: the lean refusal's words). */
-export const rectTenonLeaning = (part: string) => `${part} leans — a tenon needs square shoulders; clear the lean first.`;
+export const rectTenonLeaning = (part: string) => `${part} leans — a rectangular tenon needs square shoulders; clear the lean first.`;
 
 /** Add tenon on an end that already has one (at most one per end). */
 export const RECT_TENON_END_TAKEN = 'This end already has a tenon.';

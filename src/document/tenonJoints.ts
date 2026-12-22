@@ -3,7 +3,7 @@ import { holeFaults } from './holeFaults';
 import type { V3 } from './angleCuts';
 import { depthAt } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
-import { builtTenons, endCutOf, hasRoundPin, isOblique, roundPinFaults, roundPinHole, sameTenon, shoulderAt, tenonAt, tenonSlope } from './roundTenons';
+import { builtTenons, endCutOf, hasRoundPin, isOblique, roundPinFaults, roundPinHole, sameTenon, shoulderAt, shoulderSides, slopedShoulder, tenonAt, tenonSlope } from './roundTenons';
 import { socketPinFaults, socketPinHole } from './socketPins';
 import { hasSocketPin, type Hole } from './holes';
 import { boreAlongAxis, boreEnds, partAxis } from './legSockets';
@@ -163,12 +163,20 @@ export function tenonJoints(doc: FlatDocument): TenonJoint[] {
  * `b`'s world bodies (`worldBodyFaces`) clipped to tenon `t`'s shoulder's kept half-space — the side toward the part's
  * interior. Exactly the wood that is not the tenon: the zone past the shoulder holds nothing but the tenon (any other
  * feature there is a `meets-feature` fault, and a faulted tenon is never seated). The shoulder is square to the axis
- * (spec §3.1), so its world plane is normal to the world axis through the shoulder's centre. A body clipped away entirely
+ * (spec §3.1), so its world plane is normal to the world axis through the shoulder's centre; a SLOPED one (fu 478) is its own plane. A body clipped away entirely
  * (fewer than 4 faces left) is dropped.
  */
 export function withoutTenon(faces: BodyFace[][], b: Board, t: RoundTenon): BodyFace[][] {
   const out = outward(b, t);
   const s = onAxis(b, shoulderAt(b, t));
+  if (slopedShoulder(t)) {
+    // Fu 478 (F2): the sloped plane itself, its local normal carried to the world through the part's placement.
+    const { n } = shoulderSides(b, t).stock;
+    const at = { length: shoulderAt(b, t), width: b.width / 2, thickness: b.thickness / 2 };
+    const nw = sub(toWorld(b, { length: at.length + n[0], width: at.width + n[1], thickness: at.thickness + n[2] }), s);
+    const slope = { n: nw as V3, d: 0 - dot(nw, s) };
+    return faces.map((body) => clipConvex(body, slope)).filter((body) => body.length >= 4);
+  }
   // Kept: (s − x)·out ≥ 0, i.e. (−out)·x + s·out ≥ 0 (clipConvex keeps n·x + d ≥ 0).
   const h = { n: neg(out), d: dot(s, out) };
   return faces.map((body) => clipConvex(body, h)).filter((body) => body.length >= 4);

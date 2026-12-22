@@ -68,8 +68,8 @@ describe('the writer and the reader (spec S1, S2)', () => {
 });
 
 describe('the loader (spec S8)', () => {
-  it('the version is 86; a square cut-out and a square pocket are kept', () => {
-    expect(CURRENT_VERSION).toBe(86);
+  it('the version is 87; a square cut-out and a square pocket are kept', () => {
+    expect(CURRENT_VERSION).toBe(87);
     expect(cutoutFields(load(part(cutoutCurve(F))).curves[0]!)).toEqual(F);
     const p = load(part(pocket()));
     expect(p.curves[0]!.recess).toEqual(P);

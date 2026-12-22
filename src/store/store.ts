@@ -978,7 +978,7 @@ interface StoreState {
    * done while exploded (inv 47) or gesturing (the store's convention: there is no sentence for either), and for a stale
    * leg id (the hole actions').
    */
-  addStretcher: (legIds: [string, string], height: number, size: number, diameter: number) => string | null;
+  addStretcher: (legIds: [string, string], height: number, size: number, diameter: number, fitted?: boolean) => string | null;
   /** Add the cam-and-bolt joint between a side and a shelf end (`camJointPlan`): the refusal sentence; null when nothing was
    *  done silently (exploded, gesturing, a stale id, a planner bug); else the notes (linked parts that gained a row).
    *  It also FITS again (fu 602): the same call on a joined, since-moved pair moves B's bores in place, in the same one entry. */
@@ -998,6 +998,9 @@ interface StoreState {
    * success; null and nothing while exploded or gesturing, or for a stale id.
    */
   setStretcherDepth: (rungId: string, end: 'min' | 'max', depth: number | null) => string | null;
+  /** A stretcher's shoulders cut to its legs' faces, or square (fu 478, fitted shoulders spec F8): its closure re-fit so (`refitPlan`),
+   *  ONE edit; the refusal, or null. The kind it already is: nothing, no entry (inv 4). */
+  setStretcherShoulders: (rungId: string, shoulders: 'square' | 'fitted') => string | null;
   /**
    * Add apron (aprons spec §6.1) between world legs `legIds`: `apronPlan` decides every refusal before `edit()` (its sentence
    * returned), then ONE `edit`: the apron inserted into the legs' container and written to its world placement through the
@@ -2223,9 +2226,9 @@ export const useStore = create<StoreState>((set, get) => {
    * Fit the stretcher again's write (fu 479 shares it with `setStretcherDepth`): `refitPlan` on `base` (the current document, or
    * it with a typed depth written), the zone and slot refusals before `edit()`, then ONE edit writing `base` with the plan.
    */
-  const writeRefit = (base: SloydDocument, rungId: string): string | null => {
+  const writeRefit = (base: SloydDocument, rungId: string, shoulders?: 'square' | 'fitted'): string | null => {
     const world0 = worldParts(base);
-    const plan = refitPlan(base, rungId);
+    const plan = refitPlan(base, rungId, shoulders);
     if (typeof plan === 'string') return plan;
     // Before edit(), as Add stretcher (fu 508, 664): a socket the re-fit MOVES into a dovetail or finger zone refuses; a row it
     // leaves where it was (one already in a zone: a kept state) is not judged again.
@@ -3790,6 +3793,9 @@ export const useStore = create<StoreState>((set, get) => {
         ...(next.wedges !== undefined && next.wedgeFat !== undefined ? { wedgeFat: next.wedgeFat } : {}),
         // Fu 1099 (d): the pin group rides a field edit whole (spec R8); `setRoundPin` is its writer.
         ...tenonPinKeys(next),
+        // Fu 478 (F1): a sloped shoulder rides a field edit too; 0 or absent is square, no key.
+        ...(next.slopeWidth ? { slopeWidth: next.slopeWidth } : {}),
+        ...(next.slopeThickness ? { slopeThickness: next.slopeThickness } : {}),
       };
       if (sameTenon(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const replaced = (b: Board) => withTenons(b, tenonsOf(b).map((t) => (t.id === tenonId ? after : t)));
@@ -4277,13 +4283,13 @@ export const useStore = create<StoreState>((set, get) => {
       return notes.length > 0 ? { note: notes.join(' ') } : null;
     },
 
-    addStretcher: (legIds, height, size, diameter) => {
+    addStretcher: (legIds, height, size, diameter, fitted = false) => {
       if (readOnly() || get().gesturing) return null;
       const doc0 = get().doc;
       const world0 = worldParts(doc0);
       if (!legIds.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
       // Every refusal (the legs, the axis, the fit, the tenons, each socket) is decided here, before edit().
-      const plan = stretcherPlan(doc0, legIds, { height, size, diameter });
+      const plan = stretcherPlan(doc0, legIds, { height, size, diameter, fitted });
       if (typeof plan === 'string') return plan;
       const { rung, container, legs } = plan;
       // Dovetails spec §3.6, before edit(): a socket in a dovetailed leg's zone.
@@ -4354,6 +4360,18 @@ export const useStore = create<StoreState>((set, get) => {
       // refitPlan throws for a part that is not a stretcher: the button shows only for one.
       if (!stretcherOf(world0, rung)) return STRETCHER_NOT_A_STRETCHER;
       return writeRefit(doc0, rungId);
+    },
+
+    setStretcherShoulders: (rungId, shoulders) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      const rung = world0.find((b) => b.id === rungId);
+      if (!rung) return null; // a stale id
+      const found = stretcherOf(world0, rung);
+      if (!found) return STRETCHER_NOT_A_STRETCHER;
+      if ((found.fitted !== undefined) === (shoulders === 'fitted')) return null;
+      return writeRefit(doc0, rungId, shoulders);
     },
 
     setStretcherDepth: (rungId, end, depth) => {
