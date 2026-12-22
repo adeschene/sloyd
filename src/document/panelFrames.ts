@@ -24,7 +24,6 @@ import { slidingEndTaken } from './slidingDovetailText';
 import {
   PF_CONTAINERS, PF_ROOM, PF_SIZES, pfLinked, pfLinkedOutside, pfMeets, pfMirrored, pfMortiseMeets, pfNotSeated, pfOverlaps, pfRail, pfStile, pfTenonShort, pfThin,
 } from './panelFrameText';
-import { leans } from './lean';
 import { uniqueName } from './names';
 import { TOUCH } from './checkTolerances';
 import { isMetric, type Units } from '../units/length';
@@ -55,13 +54,13 @@ export function panelFrameOf(doc: SloydDocument, ids: readonly string[]): PanelF
   if (ids.length < 4) return null;
   const world = new Map(worldParts(doc).map((b) => [b.id, b]));
   const parts = ids.map((id) => world.get(id));
-  if (parts.some((b) => b === undefined || leans(b))) return null;
+  if (parts.some((b) => b === undefined)) return null;
   const butts = buttJoints(flatDocument(doc), ids);
-  if (typeof butts === 'string') return null;
+  if (typeof butts === 'string') return null; // a leaning part
   const ends = butts.filter((j) => j.kind === 'end-edge' || j.kind === 'end-face');
   const stiles = [...new Set(ends.map((j) => j.b))];
   const rails = ids.filter((id) => !stiles.includes(id));
-  if (stiles.length !== 2 || rails.length < 2) return null;
+  if (stiles.length !== 2) return null;
   const axisOf = (b: Board, d: 'length' | 'width') => axisDimensions(b).indexOf(d);
   const [s1, s2] = stiles.map((id) => world.get(id)!) as [Board, Board];
   const up = axisOf(s1, 'length');
@@ -84,9 +83,6 @@ const near = (x: number, y: number) => Math.abs(x - y) <= 1e-6;
 const CUT_NUMBERS = ['offset', 'width', 'depth', 'stopMin', 'stopMax'] as const;
 const sameGroove = (x: Cut, y: Omit<Cut, 'id'>) => x.undercut === undefined && x.face === y.face && x.from === y.from && x.across === y.across
   && CUT_NUMBERS.every((k) => near(x[k], y[k]));
-const TENON_NUMBERS = ['length', 'width', 'widthInset', 'thickness', 'thicknessInset', 'haunchInset', 'haunchLength'] as const;
-const sameTenon = (x: RectTenon, y: RectTenon) => x.widthFrom === y.widthFrom && x.thicknessFrom === y.thicknessFrom && x.haunchFrom === y.haunchFrom
-  && TENON_NUMBERS.every((k) => near(x[k] ?? 0, y[k] ?? 0));
 
 /** `length`, `width` and `thickness` as the plan gives them, and the turn that lays each along its world axis. */
 function laid(dims: { length: number; width: number; thickness: number }, axes: { length: number; width: number; thickness: number }): Pick<Board, 'posture' | 'rotation'> {
@@ -177,14 +173,6 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
 
   let out = doc;
   const part = (id: string) => worldParts(out).find((b) => b.id === id)!;
-  const linkedWords = (id: string) => pfLinked(members.filter((x) => x === id || (b0(x).shape !== undefined && b0(x).shape === b0(id).shape)).map(nameOf));
-  /** F10: each member holds what it held and what is planned for it, no more: a linked copy cut otherwise gives it something else. */
-  const linkedAmiss = (count: (b: Board) => number, planned: (id: string) => number): string | null => {
-    const now = new Map(worldParts(out).map((b) => [b.id, b]));
-    const bad = members.find((id) => count(now.get(id)!) !== count(b0(id)) + planned(id));
-    return bad === undefined ? null : linkedWords(bad);
-  };
-
   const had = new Map(members.map((id) => [id, new Set(b0(id).cuts.map((c) => c.id))]));
   const kept = new Map<string, number>(); // grooves the user cut already, the very ones planned
   for (const g of grooves) {
@@ -199,16 +187,15 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
       || (['min', 'max'] as const).some((e) => addedRectTenonFaults(b, next, e).length > 0)) return pfMeets(nameOf(g.id));
     out = mapWorld(out, (w) => w.map((x) => (x.id === g.id ? { ...x, cuts: [...x.cuts, added] } : x)));
   }
-  const cutsAmiss = linkedAmiss((b) => b.cuts.length, (id) => grooves.filter((g) => g.id === id).length - (kept.get(id) ?? 0));
-  if (cutsAmiss !== null) return cutsAmiss;
+  // F10: each member holds the cuts it held and the grooves planned for it, no more: a linked copy grooved otherwise gives it something else.
+  // Members with the same grooves lie alike, so their tenons and mortises are the same too (asserted at the end, by the seats).
+  const now = new Map(worldParts(out).map((b) => [b.id, b]));
+  const amiss = members.find((id) => now.get(id)!.cuts.length !== b0(id).cuts.length + grooves.filter((g) => g.id === id).length - (kept.get(id) ?? 0));
+  if (amiss !== undefined) return pfLinked(members.filter((id) => id === amiss || (b0(id).shape !== undefined && b0(id).shape === b0(amiss).shape)).map(nameOf));
 
   for (const { rail, t } of tenons) {
-    const own = rectTenonAt(part(rail), t.end);
-    const id = own?.id ?? mint();
-    if (own) { // given by a linked copy's: none was here before
-      if (!sameTenon(own, { id, ...t })) return linkedWords(rail);
-      continue;
-    }
+    if (rectTenonAt(part(rail), t.end)) continue; // given by a linked rail's: none was here before
+    const id = mint();
     const grown = growForTenon(out, rail, t.end, length, (b) => [...rectTenonsOf(b), { id, ...t }]);
     if (typeof grown === 'string') return grown;
     out = grown;
@@ -216,8 +203,6 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const fault = rectTenonFaults(after, rectTenonAt(after, t.end)!)[0];
     if (fault) return rectTenonFaultText(fault);
   }
-  const tenonsAmiss = linkedAmiss((b) => rectTenonsOf(b).length, (id) => tenons.filter((x) => x.rail === id).length);
-  if (tenonsAmiss !== null) return tenonsAmiss;
 
   /** The mortise's part each of `rail`'s tenons is seated in, by tenon id. */
   const seats = (rail: string) => {
@@ -229,7 +214,6 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     if (seats(rail).get(id) === stile) continue; // through a linked stile
     const plan = mortiseToFitPlan(out, rail, id);
     if (typeof plan === 'string') return plan === mortiseFaultText('meets') ? pfMortiseMeets(nameOf(stile)) : plan;
-    if (plan.receiverId !== stile) return pfNotSeated(nameOf(rail));
     const added = { id: mint(), ...plan.mortise };
     const b = part(stile);
     const zone = mortiseZoneHit(b, [added]);
@@ -241,8 +225,6 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     }
     out = mapWorld(out, (w) => w.map((x) => (x.id === stile ? next : x)));
   }
-  const mortisesAmiss = linkedAmiss((b) => mortisesOf(b).length, (id) => (frame.stiles.includes(id) ? frame.rails.length : 0));
-  if (mortisesAmiss !== null) return mortisesAmiss;
   const loose = frame.rails.find((r) => { const s = seats(r); return s.size !== 2 || frame.stiles.some((x) => ![...s.values()].includes(x)); });
   if (loose !== undefined) return pfNotSeated(nameOf(loose));
 

@@ -9,6 +9,9 @@ import { checkDesign } from './designCheck';
 import { flatDocument, worldParts } from './tree';
 import { partBounds } from './worldBounds';
 import { linkByRole } from './roleLinks';
+import { PF_CONTAINERS } from './panelFrameText';
+import { applyBoxJoints, boxJointPlan } from './boxJoints';
+import { applyDovetails, dovetailPlan } from './dovetails';
 
 /** Frame and panel in one action (fu 1223): docs/superpowers/specs/2026-12-22-sloyd-frame-and-panel-design.md. */
 type Plan = { doc: SloydDocument; panels: number; tenons: number; length: number };
@@ -143,11 +146,31 @@ describe('refusals', () => {
     expect(refused(door(), DOOR, { room: -0.1 })).toMatch(/zero or more/);
     expect(refused(door(), DOOR, { tenon: 0.375 })).toMatch(/longer than the grooves are deep/);
     sound(door(), made(door(), DOOR, { room: 0 }));
+    expect(made(door(), DOOR, { tenon: 0.5 }).length).toBe(0.5); // typed: any longer than the groove
   });
   it('too thin beside the groove, a stile too narrow, a rail too narrow, each named', () => {
     expect(refused(door(), DOOR, { panel: 0.5625 })).toMatch(/^Stile l would keep less than 1\/8"/);
     expect(refused(docOf(stile('l', 1.75, { width: 0.75 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR)).toMatch(/^Stile l is too narrow/);
     expect(refused(docOf(stile('l', 0), stile('r', 14.5), rail('t', 23, { width: 1 }), rail('b', 0)), DOOR)).toMatch(/^Rail t is too narrow/);
+  });
+  it('Auto by the narrower stile, whichever it is', () => {
+    expect(made(docOf(stile('l', 0), stile('r', 14.5, { width: 1.5 }), rail('t', 21.5), rail('b', 0)), DOOR).length).toBe(1.1875);
+    expect(made(docOf(stile('l', 1, { width: 1.5 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR).length).toBe(1.1875);
+  });
+  it('a rail with a tenon already, and another part standing where a stile is', () => {
+    const t = { id: 'own', end: 'min' as const, length: 1, width: 1.5, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+    expect(refused(docOf(stile('l', 0), stile('r', 14.5), rail('t', 21.5, { rectTenons: [t] }), rail('b', 0)), DOOR)).toBe('Rail t already has a tenon on that end — remove it first.');
+    expect(refused(docOf(stile('z', 0, { name: 'Twin' }), ...door().boards as Board[]), DOOR)).toMatch(/sits on both Twin and Stile l/);
+  });
+  it('dovetails or box joints on a stile\'s end', () => {
+    const cap = createBoard({ id: 'c', name: 'Cap', width: 2.5, thickness: 0.75, length: 9, posture: 'flat', rotation: 90, position: [0, 23.25, 0.75] });
+    const d = docOf(...door().boards as Board[], cap);
+    const boxed = applyBoxJoints(d, boxJointPlan(d, ['l', 'c'], { width: 0.5, swap: false }) as never);
+    expect(by(boxed, 'l').cuts.length).toBeGreaterThan(0);
+    expect(run(boxed, DOOR)).toBe('The groove would run into another feature on Stile l — move or remove that feature first.');
+    const tailed = applyDovetails(d, dovetailPlan(d, ['l', 'c'], { slope: 8, count: null, swap: false, joint: 'through' }) as never);
+    expect(by(tailed, 'l').dovetails).toBeDefined();
+    expect(run(tailed, DOOR)).toBe('The mortise would run off its face or into another feature — move it or make it smaller.');
   });
   it('a panel already standing in the opening', () => {
     const d = docOf(...door().boards as Board[], createBoard({ id: 'p', name: 'Old panel', length: 19, width: 12, thickness: 0.25, posture: 'upright', position: [2.5, 2.5, 0.25] }));
@@ -193,7 +216,7 @@ describe('linked parts and assemblies (F10, F11)', () => {
     expect(run(placed({}, { mirrored: true, position: [80, 0, 0] } as object), DOOR.map((id) => `i1/${id}`))).toMatch(/mirrored copy yet/);
     expect(typeof run(placed({}, { mirrored: true, position: [80, 0, 0] } as object), DOOR.map((id) => `i0/${id}`))).toBe('object');
     const two: SloydDocument = { ...placed({ position: [0, 0, 0] }), boards: [stile('q', 14.5)], definitions: [{ id: 'D', boards: door().boards.filter((b) => b.id !== 'r'), instances: [], hardware: [] }] };
-    expect(run(two, ['i0/l', 'i0/t', 'i0/b', 'q'])).toMatch(/different assemblies/);
+    expect(run(two, ['i0/l', 'i0/t', 'i0/b', 'q'])).toBe(PF_CONTAINERS);
   });
   it('two frames on one leg: the second frame\'s tenons would meet the first\'s in the leg, which refuses; shorter ones fit', () => {
     // A cabinet corner: legs 1-1/2" square, a side frame along x and a back frame along z on the same leg, the rails flush with the legs' outsides.
