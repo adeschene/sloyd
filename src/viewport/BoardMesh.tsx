@@ -18,7 +18,7 @@ import { halvesSignature, insertsSignature } from './halvesSignature';
 import type { ThreeEvent } from '@react-three/fiber';
 import { faceGrainKinds, grainFamily } from './grainFaces';
 import { mortiseInStock, mortiseLines, mortisesOf } from '../document/mortises';
-import { isThroughSlot, miterSlotLines, miterSlotsOf, miterSlotSignature } from '../document/miterSlots';
+import { isThroughSlot, miterSlotsOf, miterSlotSignature } from '../document/miterSlots';
 import type { ConvexPiece } from '../document/hulls';
 import { miterSlotInStock } from '../document/miterSlotFaults';
 import { biscuitSlotSignature, biscuitSlotsOf, faceSlotLines } from '../document/biscuitSlots';
@@ -26,6 +26,7 @@ import { biscuitSlotInStock } from '../document/biscuitSlotFaults';
 import { miterKeysOf, miterKeySignature } from '../document/miterKeys';
 import { miterKeyInStock } from '../document/miterKeyFaults';
 import { kerfLineSet } from '../document/keySolids';
+import { slotDrawing } from '../document/slotSolids';
 import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh, plugFacesMesh } from './grainTiling';
 import { capFill } from './capFill';
 import { geometryBoard, shapedPart } from '../document/profiles';
@@ -380,7 +381,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     const slots = miterSlotsOf(board);
     const regions = slots.some(isThroughSlot) ? stockChecks(board).regions : [];
     for (const s of slots) {
-      const l = miterSlotLines(board, s, miterSlotInStock(board, s, bandTypes), regions);
+      const l = slotDrawing(board, s, miterSlotInStock(board, s, bandTypes), regions);
       for (const [a, b] of [...l.mouth, ...l.walls, ...l.floor]) {
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }

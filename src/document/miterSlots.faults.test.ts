@@ -269,11 +269,13 @@ describe('a through slot — each kind', () => {
     expect(faults(b, through(b, 'max', { inset: V - THROUGH_KERF + 0.01 }))).toContain('off-face');
     expect(faults(b, through(b, 'max', { inset: V - THROUGH_KERF }))).not.toContain('off-face');
   });
-  it('off-face: a chamfer on that end clipping a mouth corner; without the chamfer it is not off-face', () => {
-    const chamfer: AngleCut = { id: 'c', kind: 'chamfer', face: 'thickness', from: 'max', along: 'length', alongFrom: 'max', points: [[0, 0.6], [2.5, 0]] };
+  it('off-face: a chamfer on that end that leaves under 1/4" of the run whole (fu 790); a little more is clean, and so is no chamfer', () => {
+    // It clears the slot, 1/16" in, where it is under 1/16" deep: past 2.33" from the end (a 2.5" miter: 0.17" left), or 2.24".
+    const chamfer = (to: number): AngleCut => ({ id: 'c', kind: 'chamfer', face: 'thickness', from: 'max', along: 'length', alongFrom: 'max', points: [[0, 0.6], [to, 0]] });
     const b = frame();
     const high: MiterSlot = { ...through(b, 'max'), insetFrom: 'max', inset: 0.0625 };
-    expect(faults({ ...b, angleCuts: [...b.angleCuts, chamfer] }, high)).toContain('off-face');
+    expect(faults({ ...b, angleCuts: [...b.angleCuts, chamfer(2.6)] }, high)).toContain('off-face');
+    expect(faults({ ...b, angleCuts: [...b.angleCuts, chamfer(2.5)] }, high)).toEqual([]);
     expect(faults(b, high)).not.toContain('off-face');
   });
   it('breaks-out: depth past the part (a case miter, n with a thickness component); the planned depth does not', () => {

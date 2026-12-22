@@ -5202,9 +5202,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       TS-R3); a RECTANGULAR cut region is the ONE exemption from `meets` (the slot opens into a rabbet, groove, dado or notch: G7), its wood
       the prism minus every region (`throughSlotPieces`, in `miterSlotFaults.ts` beside the decider because `stockChecks` reaches
       `miterSlots.ts`: TS-R1; `ConvexPiece`, `convexPiece`, `piecesMinusBox` in the leaf `hulls.ts`), judged by the whole-mouth test (`meets`
-      whenever no mouth is left in wood, an empty piece list included: TS-R4). A chamfer, bevel, edge profile, curve, band or bore still faults as
-      before. **PROHIBITION: do not widen inv 67's haunch exemption, or any existing fault rule, to let a through slot pass: the through rule
-      is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and the region waiver is for rectangular cuts only.**
+      whenever no mouth is left in wood, an empty piece list included: TS-R4). **A SHAPED EDGE (fu 790, amending TS-R4's "rectangular cuts only"; Claude's
+      call, 2026-12-22):** another angle cut, a curve or a profile may take the slot at the ENDS of its run, since the spline is glued in long and
+      trimmed with the edge. `slotCore` (`miterSlotFaults.ts`) is the ONE decider: the stretch of the part's width that nothing shaped touches (an
+      angle cut exactly, a curve or profile on slices, closed), ONE run of at least 1/4", else null and every term faults as before; so a taper that takes
+      the floor along the whole run, or a cut-out across its middle, is still refused, and the mouth left beside a rectangular cut is measured on the
+      core. What is drawn, snapped, filled and weighed is the prism inside the bodies, only through `slotSolids.ts` (`slotPieces`, `slotDrawing`,
+      `throughSlotSnaps`; the clip itself `insideBodies.ts`, shared with `keySolids.ts`). A band, bore, tenon, mortise or zone still faults. **PROHIBITION: do not widen inv 67's haunch exemption, or any existing fault rule, to let a through slot pass: the through rule
+      is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and what may take a through slot's run is a rectangular cut or, at the run's ENDS only, a shaped edge that leaves it a core (`slotCore`, fu 790): nothing else.**
       **PROHIBITION: never store a through slot's run (`station`, `long`) and never pair a through slot with a stopped one (C3).** A
       through slot pairs only with a through slot (`splineJoints`' condition 0), both fault-free, faces and mouths coinciding as chunk 1's.
       **Lines and snaps (inv 16):** a through slot's lines are clipped by every rectangular region box GROWN past each stock face it reaches
@@ -5415,7 +5420,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       lie on the end face only to rounding). **An EASED corner (fu 804, eased keys spec):** the key is glued in and eased with the corner, so
       a curve or a profile may take the corner's edge and any wood above the kerf's BOTTOM; it is judged on `bottomBoxes` (Q to S over
       the run in 16 boxes, closed), never on the prism's box, through `slotMeets`' `bottom`, which ONLY `miterKeyFaults` passes: a slot
-      never waives an easing at its mouth (inv 68, 70). An ANGLE CUT there (a corner chamfered through
+      never reads `bottom` (a through one has its own rule at its run's ends, `slotCore`, fu 790; inv 68, 70). An ANGLE CUT there (a corner chamfered through
       Angles, fu 1207 (a)) is held to the same bottom, exactly: its plane keeps the bottom's four corners (`endMiterOf` still finds the miter). CONSERVATIVE: may over-report, never under-report. The decider lives apart from `miterKeys.ts` (it reads mortises, holes and the
       joint zones, which reach `frames.ts`, which imports `miterKeys.ts`: SM-R1's reason). `miterKeyInStock` decides how a kerf is drawn.
     - **Authoring refuses ANY fault; a fault a later edit causes is KEPT and noted:** the checks' `key-fault` (one per kerf and fault kind,

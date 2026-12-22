@@ -10562,3 +10562,9 @@ grow helper was built on, so what it would run over is judged first. Passing ove
 
 The twentieth round, and small: one question ("what is this end's one cut?") was being asked for two purposes. A tenon needs the whole end; a slot or kerf needs only the
 miter. Splitting them gave all four joints the chamfered corner at once, and the key rule from fu 804 came back in, now that it can be reached.
+
+## Through splines out of a shaped edge (fu 790) — 2026-12-22
+
+The twenty-first round. The draft copied the rabbet's rule: fine as long as some of the mouth is left. The review's counter-example settled it: a taper can leave the whole
+mouth and take the floor along the whole run. So the question became what stands untouched from one end's easing to the other's. It meant amending one of invariant 68's
+prohibitions, which said rectangular cuts only; it now names the one other thing allowed. The clip that keys used in an eased corner turned out to be the same job, and is shared.

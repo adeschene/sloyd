@@ -11,12 +11,18 @@ import { insertsSignature } from './halvesSignature';
 /** Section inserts under a drag (fu 796; inv 50): with a section on, Viewport builds `jointInserts` per DOCUMENT, so once a pointer move.
  *  Each run moves one part by a micro-inch, as a drag frame does; the MINIMUM of 9 after 100 warm-ups (load only inflates a run).
  *  Bounds: 3 × the median, rounded up. Measured 2026-12-22, five runs: keys (64 kerfs) 2.16–4.24, median 2.27; splines 0.56–0.80, median 0.59;
- *  biscuits 1.04–1.11, median 1.09. Lowered only, never raised (inv 50). */
+ *  biscuits 1.04–1.11, median 1.09; splines out of a rounded edge (fu 790) 1.04–1.23, median 1.06. Lowered only, never raised (inv 50). */
 const box = (): SloydDocument => ({ ...createDocument('Box'), boards: boxParts(0.75) });
+const rounded = () => {
+  const s = { across: 'width', from: 'max' } as const;
+  return boxParts(0.75).map((b): Board => ({ ...b, profiles: [{ id: 'e', face: 'max', kind: 'roundover', size: 0.375, fillet: 0, facing: 'face', run: { start: { side: s, through: 'min' }, end: { side: s, through: 'max' } } }] }));
+};
 const ok = <T,>(p: T | string): T => { if (typeof p === 'string') throw new Error(p); return p; };
 const DOCS: Record<string, [SloydDocument, number]> = {
   keys: [((d) => applyKeys(d, ok(keyPlan(d, BOX, { count: 8, kerf: null, depth: null, material: null }))))(box()), 7],
   splines: [((d) => applySplines(d, ok(splinePlan(d, BOX, { count: 1, kerf: null, depth: null, stops: [null, null], through: true, material: null }))))(box()), 2],
+  // Fu 790: every top edge rounded over, so each half is its prism inside the bodies (memoised per shape).
+  'splines out of a rounded edge': [((d) => applySplines(d, ok(splinePlan(d, BOX, { count: 1, kerf: null, depth: null, stops: [null, null], through: true, material: null }))))({ ...box(), boards: rounded() }), 4],
   biscuits: [((d) => applyBiscuits(d, ok(biscuitPlan(d, BOX, { size: 'FF', count: null }))))(box()), 4],
 };
 let tick = 0;

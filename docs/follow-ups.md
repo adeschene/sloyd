@@ -11076,7 +11076,9 @@ Buying's line, the Plans key without the material. Spec TS-R16.
 case to bite: its slot's wood is a convex piece minus a non-box region, and the lines and snaps need the same "air" treatment as a rabbet.
 Since fu 1207 (a) a frame corner chamfered through Angles reaches this too, and the refusal there ("would run off its miter face — make it shorter or narrower") names a
 remedy that cannot help: it should name the chamfer. A box corner's through slot runs along the chamfer and works.
-**Status:** open (feature; ask first).
+**BUILT 2026-12-22 (`through-slot-edges-790`; spec `2026-12-22-sloyd-shaped-through-slots-design.md`):** a chamfer, bevel, edge profile or curve may take the ENDS of a through slot's
+run, leaving at least 1/4" of it whole (`slotCore`); the refusal names what to make smaller. A BAND over the slot's end is still refused: fu 1211.
+**Status:** CLOSED 2026-12-22 but for the band (fu 1211).
 
 **791. The kerf's outline on a rabbet's faces as drawn lines (spec §4a, §9).** A through slot opens into a rectangular cut; the kerf's
 outline on the rabbet's own faces is not a drawn line (the mouth, floor and walls are clipped by the grown regions, TS-R14), so the Plans
@@ -14938,3 +14940,10 @@ an angle cut or a profile is never found, as Mortise to fit never finds one. **S
 **1210. Cut to fit: copy review (for the user).** The button `Cut to fit` and its line, `Cut to fit puts the shoulder on Right leg's face: miter 8.5° across the width at the length
 max end, long point on the width min side; Rail gets 3-3/16" longer.`, and its refusals (`cutToFit…` in `rectTenonText.ts`). Dev project `Cut to fit check (fu 739)`.
 **Status:** open (user; not blocking).
+
+**1211. A through slot under a band (fu 790's residue, 2026-12-22).** Edging over the edge a through spline comes out of is still refused (`bandsMeetSide`). At the bench the
+band goes on after the spline is trimmed, so the slot stops at the core and the band hides it; the model is the FINISHED size (inv 54), so the slot's wood, lines, snaps, weight
+and blank would all have to stop at the band's inner face, and no reader of a slot's wood knows the band types. **Status:** open (feature-sized).
+
+**1212. Through splines in a shaped edge: copy review (for the user).** `An angle cut leaves too little of the miter at Left's length max end for a through slot — make the angle cut
+smaller, or set Slots to Stopped.` (also `An edge profile`, `A curve`). Dev project `Through splines in shaped edges (790)`. **Status:** owed to the user.

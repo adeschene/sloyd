@@ -2,7 +2,7 @@ import type { BandType, Board } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
-import { camGroove, camGrooveRims, camLoop, coneSilhouettes, FLOOR_SNAP, HOLE_EPS, headsMeet, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type HeadsMeet, type Hole } from './holes';
+import { camGroove, camGrooveRims, camLoop, coneSilhouettes, FLOOR_SNAP, headsMeet, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type HeadsMeet, type Hole } from './holes';
 import { hasPlugs } from './plugs';
 import { boxPlanes, cutEntry, holeInStock, notchLines, openNotch, pluggedEnds, slideToCut, stockChecks, type CutEntry, type PluggedEnds } from './holeFaults';
 import { fromWorld, toWorld } from './snapPoints';
@@ -15,6 +15,7 @@ import { biscuitSlotsOf, faceBiscuitLens, faceSlotLines, faceSlotPrism, hasBiscu
 import { biscuitSlotInStock } from './biscuitSlotFaults';
 import { hasMiterKeys, miterKeysOf } from './miterKeys';
 import { kerfLineSet } from './keySolids';
+import { slotDrawing } from './slotSolids';
 import { roundMouthOnSurface } from './roundTenons';
 import { boreSpan, cavitySpan, crossingLoops } from './pinCrossings';
 import { miterKeyInStock } from './miterKeyFaults';
@@ -841,14 +842,12 @@ export function miterSlotDrawingSegments(b: Board, toward: readonly number[], vi
     const push = (segs: [V3, V3][]) => out.push(...segs.map(([A, E]) => ({ A: P(A), E: P(E), id: s.id })));
     if (isThroughSlot(s)) {
       // A THROUGH slot opens into a rectangular cut and exits on the width faces (through splines spec §4a, C11): always the
-      // lines minus the cut regions, never the raw prism. Visible-only keeps the mouth and the segments lying ON a width face
-      // (the u-end walls and the floor's u-end edges, visible wood edges), which no-hidden-line views would otherwise lose.
+      // lines minus the cut regions, or its outline in a shaped edge (`slotDrawing`, fu 790), never the raw prism. Visible-only keeps
+      // the mouth and the `exits` (the edges where it comes out of the part), which no-hidden-line views would otherwise lose.
       const clean = miterSlotInStock(b, s, bandTypes);
-      const l = miterSlotLines(b, s, clean, stockChecks(b).regions);
-      // ON one width face: both endpoints on the SAME plane (a floor's long edge runs from one width face to the other).
-      const onWidth = ([A, E]: [V3, V3]) => [0, b.width].some((w) => Math.abs(A[1]! - w) <= HOLE_EPS && Math.abs(E[1]! - w) <= HOLE_EPS);
+      const l = slotDrawing(b, s, clean, stockChecks(b).regions);
       push(l.mouth);
-      push(visibleOnly ? [...l.walls, ...l.floor].filter(onWidth) : [...l.walls, ...l.floor]);
+      push(visibleOnly ? l.exits : [...l.walls, ...l.floor]);
       continue;
     }
     if (!miterSlotInStock(b, s, bandTypes)) {
