@@ -801,7 +801,8 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
   });
   const lengthRef = useRef<HTMLInputElement>(null);
   const guidesSelected = useStore((s) => s.selectedGuideIds.length);
-  const dimensionSelected = useStore((s) => s.selectedDimension !== null);
+  // `angle` when it is one: its arc cannot be dragged (fu 616).
+  const dimensionSelected = useStore((s) => (s.selectedDimension === null ? null : s.doc.dimensions.some((d) => d.id === s.selectedDimension && d.axis === 'angle') ? 'angle' : 'length'));
   // The last Add stretcher's link notes (spec §4): the Add selects the new rung, which unmounts the multi-selection panel
   // that made it, so they are held here and shown in the rung's own panel while it is selected and the document is the
   // one the Add made (another selection, an edit or an undo retires them).
@@ -841,7 +842,7 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
             : `${guidesSelected} guides selected \u2014 Delete removes them, H hides them.`}
         </p>
       )}
-      {dimensionSelected && <p className="empty">1 dimension selected — Delete removes it.</p>}
+      {dimensionSelected && <p className="empty">{dimensionSelected === 'angle' ? '1 dimension selected — Delete removes it.' : '1 dimension selected — drag it to move its line. Delete removes it.'}</p>}
       {/* Spec §5.1: the project's hardware, or the OPEN assembly's own (an open assembly cannot be selected from inside). */}
       {openPath && openName !== null
         ? <Hardware key={openPath} target={{ kind: 'assembly', path: openPath }} heading={`${openName} hardware`} onNewHardwareType={newHardware} hardwareLibrary={hardwareLibrary} />

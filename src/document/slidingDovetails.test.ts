@@ -525,9 +525,9 @@ describe('sliding dovetails: the socket is no other joint, and its flare is air 
 describe('schema 90', () => {
   const p = run(shelfDoc());
   it('round-trips, and refuses a later version', () => {
-    expect(CURRENT_VERSION).toBe(90);
+    expect(CURRENT_VERSION).toBe(91);
     expect(migrateDocument(JSON.parse(JSON.stringify(p.doc)))).toEqual(p.doc);
-    expect(() => migrateDocument({ ...p.doc, version: 91 })).toThrow(/newer version/);
+    expect(() => migrateDocument({ ...p.doc, version: 92 })).toThrow(/newer version/);
   });
   it.each([[0], [-0.1], [1.5], ['x'], [null]])('a slope of %s drops the entry, never the key alone', (bad) => {
     const raw = JSON.parse(JSON.stringify(p.doc)) as { boards: { id: string; cuts?: { undercut: unknown }[]; rectTenons?: { flare: unknown }[] }[] };

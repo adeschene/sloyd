@@ -12,7 +12,7 @@ describe('schema 35: Dovetail.plainMin, plainMax (uneven corners spec §6)', () 
     migrateDocument({ ...createDocument('T'), version, boards: [{ ...side, ...(dovetails === undefined ? {} : { dovetails }) }] });
   const dovetailsOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).dovetails;
 
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(90));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(91));
 
   it('a v34 document with through, half-blind and lipped dovetails loads as its v34 self: no plain key anywhere', () => {
     const lipped = [{ ...tails, lap: 0.25, lip: 0.25 }, { ...pins, lap: 0.25, lip: 0.25, lipEdges: 'both' }];
@@ -55,6 +55,6 @@ describe('schema 35: Dovetail.plainMin, plainMax (uneven corners spec §6)', () 
   });
 
   it('a version 39 document is refused', () => {
-    expect(() => at(91, [pins])).toThrow(/newer version/);
+    expect(() => at(92, [pins])).toThrow(/newer version/);
   });
 });

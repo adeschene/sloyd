@@ -771,6 +771,12 @@ export interface LengthDimension {
   axis: DimAxis;
   /** The sheet view it prints in (schema 88, fu 615); absent, or one it cannot print in: the first of `dimensionViews`. */
   view?: DimView;
+  /** How far the drawn line stands off its points in the viewport (schema 91, fu 616): a world vector, inches; absent: on them. Read only
+   *  through `offsetOf`, which takes out what runs along the dimension. It moves the picture, never the value or an anchor (inv 65). */
+  offset?: [number, number, number];
+  /** The row it asks for on the Plans sheet, 0 the nearest the drawing (schema 91, fu 616); absent: packed where it fits. A preference:
+   *  `packPlaced` gives it up when honouring it would leave a dimension out. */
+  row?: number;
   apex?: undefined;
 }
 /** The angle at `apex` between `a` and `b` (schema 89, fu 1204; angle dimensions spec §2). No `view`: its plane is parallel to one at most. */
@@ -781,6 +787,8 @@ export interface AngleDimension {
   a: DimAnchor;
   b: DimAnchor;
   view?: undefined;
+  offset?: undefined;
+  row?: undefined;
 }
 export type DimAxis = TapeAxis | 'aligned';
 export type DimView = 'front' | 'side' | 'top';

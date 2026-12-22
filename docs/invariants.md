@@ -4257,6 +4257,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       state, not a held point (inv 24): `tapeSide` keeps an ANCHOR and the `tapeAnchor` object it was marked against, read only through
       `shownTapeSide`; `setTapeAnchor` clears it, for a snap candidate is one cached object and the same corner picked again after Escape would
       bring the old side back.
+    - **Where its line is drawn, and which row it asks for (schema 91, fu 616; spec `2026-12-22-sloyd-dimension-placing-design.md`):** two optional keys
+      on a LENGTH, never on an angle, independent of each other; neither touches the value or an anchor. `offset` (a world vector) stands the
+      viewport's line off its points: read ONLY through `offsetOf`, which takes out what runs along the dimension, and drawn only by
+      `placedDimsDrawn` (the picker and Save image follow it), a dashed leg from each point. It is dragged on the dimension ALREADY selected
+      (`GuidePicker`, numbers in `dimDrag.ts`; any other press orbits), one direction at a time, one gesture (inv 4), only the moved part
+      rounded (inv 25). `turnDimensions` carries it through `axisFrame` when both ends' parts turned alike, a half turn included, which keeps the
+      axis; else it keeps its place in the world. `row` (0 nearest) is a PREFERENCE on the sheet: `packPlaced` places the lines that ask first and packs
+      the rest round them, and gives every preference up when one line would be left out. Never let a row cost a drawn dimension.
     - **The view it prints in (schema 88, fu 615):** `dimensionViews` is the ONE decider (X Front or Plan, Y Front or Side, Z Side or Plan,
       the first the default; aligned, those it is parallel to); `printView` reads the stored `view` through it, so one it cannot print in is
       IGNORED, never repaired; `setDimensionView` is the one writer and stores the default as no key. On load a `view` that is not one

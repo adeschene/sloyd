@@ -2853,7 +2853,7 @@ describe('App keys on a selected dimension (fu 618)', () => {
   };
   it.each(['{Delete}', '{Backspace}'])('%s removes it, one undo entry, and no part', async (key) => {
     const user = await mountWithDimension();
-    expect(screen.getByText('1 dimension selected — Delete removes it.')).toBeInTheDocument();
+    expect(screen.getByText('1 dimension selected — drag it to move its line. Delete removes it.')).toBeInTheDocument();
     const before = useStore.getState().past.length;
     await user.keyboard(key);
     expect(useStore.getState().doc.dimensions.map((d) => d.id)).toEqual(['d2']);

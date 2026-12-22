@@ -5,6 +5,7 @@ import { createBoard, createDocument } from '../document/document';
 import { assemblyDoc } from '../document/treeFixtures';
 import type { PlacedDimension, SloydDocument } from '../document/types';
 import { DimensionsList } from './DimensionsList';
+import { Properties } from './Properties';
 
 const st = () => useStore.getState();
 const F0 = { length: 0, width: 0, thickness: 0 } as const;
@@ -91,6 +92,32 @@ describe('DimensionsList (placed-dimensions spec §5)', () => {
     expect(st().doc.dimensions).toHaveLength(0);
     act(() => st().undo());
     expect(st().doc.dimensions).toHaveLength(1);
+  });
+
+  it('the selected row offers the sheet row it asks for, and puts back a line dragged off its points (fu 616)', async () => {
+    render(<DimensionsList />);
+    act(() => st().selectDimension('d1'));
+    const pick = screen.getByRole('combobox', { name: 'Row on the sheet' });
+    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Row: Auto', 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6']);
+    expect(pick).toHaveValue('');
+    await userEvent.selectOptions(pick, 'Row 2');
+    expect(st().doc.dimensions[0]!.row).toBe(1);
+    await userEvent.selectOptions(pick, 'Row: Auto');
+    expect('row' in st().doc.dimensions[0]!).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Put back' })).toBeNull();
+    act(() => st().setDimensionOffset('d1', [3, 0, 0]));
+    await userEvent.click(screen.getByRole('button', { name: 'Put back' }));
+    expect(st().doc.dimensions[0]).toEqual(toTop);
+  });
+
+  it('Properties says a selected length can be dragged, and an angle only that Delete removes it (fu 616)', () => {
+    const c = (n: 0 | 1, w: 0 | 1) => ({ part: 'r1', frac: { length: n, width: w, thickness: 0 as const } });
+    st().replaceDocument(docWith([toTop, { id: 'g', axis: 'angle', apex: c(0, 0), a: c(1, 0), b: c(0, 1) }]));
+    render(<Properties />);
+    act(() => st().selectDimension('d1'));
+    expect(screen.getByText(/dimension selected/)).toHaveTextContent('1 dimension selected — drag it to move its line. Delete removes it.');
+    act(() => st().selectDimension('g'));
+    expect(screen.getByText(/dimension selected/)).toHaveTextContent('1 dimension selected — Delete removes it.');
   });
 
   it('the selected row offers the views it can print in; a pick is one undo entry, the default no key (fu 615)', async () => {

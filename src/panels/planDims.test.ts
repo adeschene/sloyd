@@ -216,6 +216,80 @@ describe('packPlaced (placed-dimensions spec §6.2, as amended)', () => {
   });
 });
 
+describe('a line that asks for a row (fu 616)', () => {
+  const SCALE = 10;
+  const line = (id: string, from: number, to: number, row?: number): PlacedLine => ({ id, from, to, a: [from, 0], b: [to, 0], label: 'a', axis: 'x', ...(row === undefined ? {} : { row }) });
+  const rows = (ls: PlacedLine[], maxRows?: number) => Object.fromEntries(packPlaced(ls, SCALE, maxRows === undefined ? {} : { maxRows }).packed.map((p) => [p.line.id, p.row]));
+
+  it('takes it, and the rest go round it', () => {
+    const [A, B, C] = [line('A', 0, 30), line('B', 0, 20), line('C', 0, 10)];
+    expect(rows([A, B, C])).toEqual({ C: 0, B: 1, A: 2 });
+    expect(rows([{ ...A, row: 0 }, B, C])).toEqual({ A: 0, C: 1, B: 2 });
+    expect(rows([A, B, { ...C, row: 2 }])).toEqual({ B: 0, A: 1, C: 2 });
+    // Two asking for one row: the first along keeps it, the next goes one further out; at the last row, inward.
+    expect(rows([{ ...A, row: 0 }, { ...B, row: 0 }, C])).toEqual({ B: 0, A: 1, C: 2 });
+    expect(rows([{ ...A, row: 2 }, { ...B, row: 2 }, C])).toEqual({ C: 0, B: 1, A: 2 });
+    expect(rows([{ ...A, row: 2 }, { ...B, row: 2 }, C], 3)).toEqual({ C: 0, A: 1, B: 2 });
+  });
+  it('shares it with one it clears, and a row nobody took closes up', () => {
+    expect(rows([line('A', 0, 10, 1), line('B', 12, 20, 1), line('C', 0, 20)])).toEqual({ C: 0, A: 1, B: 1 });
+    expect(rows([line('A', 0, 10, 5)])).toEqual({ A: 0 });
+    expect(rows([line('A', 0, 10, 4), line('B', 12, 20)])).toEqual({ A: 1, B: 0 });
+    // Rows 6 and 4 asked for, by two lines alone: the one that asked to be farther out is, whichever comes first along.
+    for (const m of [undefined, 6]) {
+      expect(rows([line('A', 0, 20, 5), line('B', 1, 20, 3)], m)).toEqual({ B: 0, A: 1 });
+      expect(rows([line('A', 0, 20, 3), line('B', 1, 20, 5)], m)).toEqual({ A: 0, B: 1 });
+    }
+  });
+  it('keeps the label room on both sides of one already placed', () => {
+    // B asks for the row and stands at 10.5 to 20; A ends 5 units before it, inside DIM_LABEL_PAD, so it goes out one.
+    expect(rows([line('A', 0, 10), line('B', 10.5, 20, 0)])).toEqual({ B: 0, A: 1 });
+    expect(rows([line('A', 0, 9.6), line('B', 10.5, 20, 0)])).toEqual({ B: 0, A: 0 });
+  });
+  it('says how far a label past its end overhangs, for the layout to reserve', () => {
+    const [short, room] = [line('A', 20, 20.25, 1), { lo: 190, hi: 205 }];
+    const r = packPlaced([short, line('B', 0, 20)], SCALE, room);
+    expect(r.packed.find((p) => p.line.id === 'A')).toMatchObject({ label: 'past', row: 1 });
+    expect(r.overhang).toBeCloseTo(202.5 + EXT_GAP + labelWidth('a') - 205, 9);
+  });
+  it('is given up when a line would be left out for it: exactly the packing without it', () => {
+    // Two rows hold these four only as A|B over C|D; A asked into C's row and D out of it leaves one without.
+    const ls = [line('A', 0, 10), line('B', 11, 30), line('C', 0, 19), line('D', 20, 30)];
+    const asked = [{ ...ls[0]!, row: 0 }, ls[1]!, ls[2]!, { ...ls[3]!, row: 0 }];
+    const bare = packPlaced(ls, SCALE, { maxRows: 2 });
+    const r = packPlaced(asked, SCALE, { maxRows: 2 });
+    expect(bare.dropped).toEqual([]);
+    expect(r.packed.map((p) => [p.line.id, p.row])).toEqual(bare.packed.map((p) => [p.line.id, p.row]));
+  });
+  it('over many sheets: with none asking nothing changes; with some, none is lost that was drawn, no two overlap and no row is empty', () => {
+    let seed = 11;
+    const rnd = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    let honoured = 0;
+    for (let k = 0; k < 400; k++) {
+      const ls = Array.from({ length: 2 + rnd(8) }, (_, i) => { const f = rnd(25); return line(`l${i}`, f, f + 1 + rnd(12)); });
+      const maxRows = 1 + rnd(6);
+      const hi = 200 + rnd(200);
+      const bare = packPlaced(ls, SCALE, { maxRows, hi });
+      const some = ls.map((l) => (rnd(2) === 0 ? { ...l, row: rnd(8) } : l));
+      const r = packPlaced(some, SCALE, { maxRows, hi });
+      expect(r.dropped.length).toBeLessThanOrEqual(bare.dropped.length);
+      expect([...r.packed.map((p) => p.line.id), ...r.dropped.map((l) => l.id)].sort()).toEqual(ls.map((l) => l.id).sort());
+      const used = new Set(r.packed.map((p) => p.row));
+      expect([...used].sort()).toEqual([...used].map((_, i) => i));
+      expect(used.size).toBeLessThanOrEqual(maxRows);
+      if (r.dropped.length > 0 || r.packed.some((p) => p.datum !== undefined)) continue;
+      honoured++;
+      const reach = (p: (typeof r.packed)[number]) => [p.line.from * SCALE - (p.label === 'before' ? EXT_GAP + labelWidth('a') : 0), p.line.to * SCALE + (p.label === 'past' ? EXT_GAP + labelWidth('a') : 0)] as const;
+      for (const row of used) {
+        const u = r.packed.filter((p) => p.row === row).map(reach).sort((p, q) => p[0] - q[0]);
+        for (let j = 1; j < u.length; j++) expect(u[j]![0]).toBeGreaterThanOrEqual(u[j - 1]![1] + DIM_LABEL_PAD - 1e-9);
+      }
+      expect(r.overhang).toBeCloseTo(Math.max(0, ...r.packed.filter((p) => p.label === 'past').map((p) => reach(p)[1] - hi)), 9);
+    }
+    expect(honoured).toBeGreaterThan(150);
+  });
+});
+
 describe('noRoomNote (Amended ruling 2)', () => {
   const l = (label: string, axis: PlacedLine['axis']): PlacedLine => ({ id: label, from: 0, to: 1, a: [0, 0], b: [1, 0], label, axis });
   it('names each dropped dimension by axis and its own label', () => {

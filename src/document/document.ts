@@ -590,8 +590,12 @@ export type { Section, SectionAxis } from './section';
  * tail. No step; one not in (0, 1] DROPS THE ENTRY. Harm a v89 build would do: its `validateCuts` and `validateRectTenons` rebuild both
  * field by field and drop the slopes, silently, so the socket is a plain dado and the tail a square tenon as thick as its tip, wider than
  * that dado; the next autosave erases the joint. So a v90 file must be refused by a v89 build.
+ * v91 (fu 616, dimension placing spec): a placed length's `offset` (how far its line stands off its points in the viewport) and `row` (the
+ * row it asks for on the sheet). No step; one that is malformed drops the KEY alone. Harm a v90 build would do: its `validateDimensions`
+ * rebuilds the entry without either, silently, and the next autosave erases a layout set by hand (v88's `view` argument). So a v91 file
+ * must be refused by a v90 build.
  */
-export const CURRENT_VERSION = 90;
+export const CURRENT_VERSION = 91;
 
 export class DocumentError extends Error {
   /**
@@ -1885,7 +1889,10 @@ export function validateDimensions(raw: unknown): PlacedDimension[] {
     if (!a || !b) continue;
     // A `view` that is not one drops the KEY alone (schema 88): the dimension prints in its default view.
     const view = e.view === 'front' || e.view === 'side' || e.view === 'top' ? { view: e.view } as const : {};
-    out.push({ id: takeId(e.id, seen), a, b, axis: e.axis, ...view });
+    // `offset` and `row` likewise (schema 91, fu 616): the line sits on its points, or its row is packed.
+    const off = finite3(e.offset);
+    const row = typeof e.row === 'number' && Number.isInteger(e.row) && e.row >= 0 ? { row: e.row } : {};
+    out.push({ id: takeId(e.id, seen), a, b, axis: e.axis, ...view, ...(off && off.some((c) => c !== 0) ? { offset: off } : {}), ...row });
   }
   return out;
 }

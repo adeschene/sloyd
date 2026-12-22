@@ -11,7 +11,7 @@ const W0 = { across: 'width', from: 'min' } as const;
 const L1 = { across: 'length', from: 'max' } as const;
 
 describe('loading schema 19 (edge banding spec §2.3)', () => {
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(90));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(91));
   it('a v18 file loads with the built-in band type and no bands', () => {
     const d = migrateDocument({ ...raw({ boards: [part()] }), version: 18, bandTypes: undefined });
     expect(d.bandTypes).toEqual([BUILT_IN_BAND]);
@@ -84,6 +84,6 @@ describe('loading schema 19 (edge banding spec §2.3)', () => {
     expect(d.bandTypes[1]).toMatchObject({ material: 'm-s-wenge' });
   });
   it('a file newer than the current version is refused by the version gate', () => {
-    expect(() => migrateDocument({ ...raw({}), version: 91 })).toThrow(/newer version/);
+    expect(() => migrateDocument({ ...raw({}), version: 92 })).toThrow(/newer version/);
   });
 });

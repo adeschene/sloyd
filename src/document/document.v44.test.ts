@@ -11,12 +11,12 @@ describe('schema 44: BiscuitSize H9 and FF (face-frame biscuits spec §4)', () =
     migrateDocument({ ...createDocument('T'), version, ...extra, boards: [{ ...base, ...boardExtra }] });
   const board = (d: { boards: unknown[] }) => d.boards[0] as Board;
 
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(90));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(91));
 
   it('a v43 file with a "0" miter slot and a "20" face slot migrates to exactly the same boards', () => {
     const extra = { miterSlots: [miter('0')], biscuitSlots: [face('20')] };
     const a = at(43, extra), b = at(44, extra);
-    expect(a.version).toBe(90);
+    expect(a.version).toBe(91);
     expect(a.boards).toEqual(b.boards);
     expect(JSON.stringify(a.boards)).toBe(JSON.stringify(b.boards));
     expect(board(a).miterSlots).toEqual([miter('0')]);

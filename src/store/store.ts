@@ -94,7 +94,7 @@ import { pruneMaterials, upsertMaterials, materialUses, validateCustomMaterial, 
 import { MAX_ROW } from '../document/row';
 import { clickTarget } from './assemblyPick';
 import { rekeyViews } from '../document/views';
-import { anchorFor, angleOf, dimensionAxis, dimensionShown, dimensionValue, dimensionViews, printView, rekeyDimensions, resolveAnchor, turnDimensions, DIM_EPS } from '../document/placedDims';
+import { anchorFor, angleOf, dimensionAxis, dimensionShown, dimensionValue, dimensionViews, offsetOf, printView, rekeyDimensions, resolveAnchor, turnDimensions, DIM_EPS } from '../document/placedDims';
 
 const HISTORY_LIMIT = 50;
 
@@ -1257,6 +1257,11 @@ interface StoreState {
   /** The sheet view a placed dimension prints in (fu 615): one undo entry, the default view stored as no key; refused as `removeDimension`,
    *  and a no-op for the view it already prints in or one it cannot. */
   setDimensionView: (id: string, view: DimView) => void;
+  /** Stands a length's drawn line off its points (fu 616), or puts it back with null (or an offset that leaves nothing square to it): one undo
+   *  entry, inside the viewport's drag gesture one for the whole drag. Refused while exploded or detached; an angle has none. */
+  setDimensionOffset: (id: string, offset: [number, number, number] | null) => void;
+  /** The row a length asks for on the sheet (fu 616), 0 the nearest; null: packed where it fits. One undo entry. */
+  setDimensionRow: (id: string, row: number | null) => void;
   /** Remove a placed dimension: one undo entry; refused while exploded, a no-op for an unknown id. */
   removeDimension: (id: string) => void;
   /** Saved views (spec §3): each is one undo entry, allowed while exploded (inv 47 carve-out), refused mid-gesture. */
@@ -5269,6 +5274,28 @@ export const useStore = create<StoreState>((set, get) => {
       const { view: _was, ...rest } = d;
       const next = view === views[0] ? rest : { ...rest, view };
       edit((doc) => ({ ...doc, dimensions: doc.dimensions.map((x) => (x.id === id ? next : x)) }));
+    },
+
+    // Not refused mid-gesture: the drag is one, and its first write takes the snapshot (inv 4).
+    setDimensionOffset: (id, offset) => {
+      if (readOnly()) return;
+      const d = get().doc.dimensions.find((x) => x.id === id);
+      if (!d || d.axis === 'angle') return;
+      const parts = worldParts(get().doc);
+      const [a, b] = [resolveAnchor(parts, d.a), resolveAnchor(parts, d.b)];
+      if (!a || !b) return;
+      const next = offset === null ? null : offsetOf({ ...d, offset }, a, b);
+      if (next === null ? d.offset === undefined : d.offset !== undefined && next.every((c, i) => c === d.offset![i])) return;
+      const { offset: _was, ...rest } = d;
+      edit((doc) => ({ ...doc, dimensions: doc.dimensions.map((x) => (x.id === id ? (next === null ? rest : { ...rest, offset: next }) : x)) }));
+    },
+
+    setDimensionRow: (id, row) => {
+      if (readOnly() || get().gesturing) return;
+      const d = get().doc.dimensions.find((x) => x.id === id);
+      if (!d || d.axis === 'angle' || (row === null ? d.row === undefined : d.row === row)) return;
+      const { row: _was, ...rest } = d;
+      edit((doc) => ({ ...doc, dimensions: doc.dimensions.map((x) => (x.id === id ? (row === null ? rest : { ...rest, row }) : x)) }));
     },
 
     removeDimension: (id) => {

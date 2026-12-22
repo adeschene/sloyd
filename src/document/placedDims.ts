@@ -1,14 +1,14 @@
 import { toWorld, fromWorld } from './snapPoints';
 import type { SnapPoint } from './snapPoints';
 import { geometryBoard } from './profiles';
-import { axisDimensions } from './geometry';
+import { axisDimensions, axisFrame } from './geometry';
 import { isCovered, worldParts } from './tree';
 import type { Rekey } from './treeOps';
 import type { AngleDimension, Board, DimAnchor, DimAxis, DimFrac, DimView, Dimension, LengthDimension, PlacedDimension, SloydDocument, TapeAxis } from './types';
 import type { Vec3 } from './lineModel';
 import { FRONT, SIDE, TOP, type P2, type View } from './drawing';
 import { formatLengthBare, type Units } from '../units/length';
-import { cross, dot, sub } from './vec';
+import { cross, dot, len, scale, sub } from './vec';
 import { anchorsOf } from './dimAnchors';
 
 /**
@@ -97,6 +97,24 @@ export function dimensionValue(parts: readonly Board[], d: LengthDimension): num
   return Math.abs(b[i]! - a[i]!);
 }
 
+/**
+ * How far a length's drawn line stands off its points (fu 616): the stored vector less what runs along the dimension, whose direction an edit
+ * can turn; `null` when that leaves nothing. The ONE reader of `offset`; `a` and `b` are its resolved points.
+ */
+export function offsetOf(d: LengthDimension, a: Vec3, b: Vec3): [number, number, number] | null {
+  if (d.offset === undefined) return null;
+  const o: [number, number, number] = [...d.offset];
+  if (d.axis === 'aligned') {
+    const run = sub(b, a);
+    const l = len(run);
+    if (l <= DIM_EPS) return null;
+    const u = scale(run, 1 / l);
+    const along = dot(o, u);
+    for (const i of [0, 1, 2] as const) o[i] -= along * u[i];
+  } else o[AXES.indexOf(d.axis)] = 0;
+  return len(o) <= DIM_EPS ? null : o;
+}
+
 /** Whether the viewport draws a placed dimension: every anchor resolves, none is on a hidden part (inv 43), and an angle is one. What is
  *  not drawn is not selected either (fu 618). */
 export function dimensionShown(parts: readonly Board[], d: PlacedDimension, hidden: ReadonlySet<string>): boolean {
@@ -156,10 +174,32 @@ export function turnDimensions(before: SloydDocument, after: SloydDocument): Slo
     const dim = axisDimensions(b0)[AXES.indexOf(axis)]!;
     return AXES[axisDimensions(b1).indexOf(dim)]!;
   };
+  /** World vector `v` carried by part `id`'s turn (fu 616), through the ONE turn table (inv 44): exact, and `v`'s own numbers when it did not turn. */
+  const carry = (id: string, v: Vec3): [number, number, number] | null => {
+    const b0 = was.get(id);
+    const b1 = now.get(id);
+    if (!b0 || !b1) return null;
+    const [f0, f1] = [axisFrame(b0), axisFrame(b1)];
+    return f1.map((m) => {
+      const i = f0.findIndex((x) => x.dim === m.dim);
+      return f0[i]!.reversed === m.reversed ? v[i]! : 0 - v[i]!;
+    }) as [number, number, number];
+  };
+  /** A line off its points stays on the side of the parts it was put (fu 616), when both ends' parts turned alike; else it keeps its place in
+   *  the world. A half turn keeps the axis and still flips it, so this is asked before the axis is. */
+  const turnedOffset = (d: PlacedDimension): PlacedDimension => {
+    if (d.offset === undefined || !('part' in d.a) || !('part' in d.b)) return d;
+    const [oa, ob] = [carry(d.a.part, d.offset), carry(d.b.part, d.offset)];
+    if (!oa || !ob || oa.some((c, i) => c !== ob[i]) || oa.every((c, i) => c === d.offset![i])) return d;
+    changed = true;
+    return { ...d, offset: oa };
+  };
   let changed = false;
-  const dimensions = after.dimensions.map((d) => {
+  const dimensions = after.dimensions.map((d0) => {
+    if (!onParts.includes(d0)) return d0;
+    const d = turnedOffset(d0);
     // An aligned dimension and an angle have no axis to turn (fu 617, 1204).
-    if (!onParts.includes(d) || d.axis === 'aligned' || d.axis === 'angle' || !('part' in d.a) || !('part' in d.b)) return d;
+    if (d.axis === 'aligned' || d.axis === 'angle' || !('part' in d.a) || !('part' in d.b)) return d;
     const ta = remap(d.a.part, d.axis);
     const tb = d.b.part === d.a.part ? ta : remap(d.b.part, d.axis);
     if (ta === null || ta !== tb || ta === d.axis) return d;
@@ -219,9 +259,24 @@ export function printView(d: PlacedDimension, views: readonly DimView[]): DimVie
   return d.view !== undefined && views.includes(d.view) ? d.view : views[0] ?? null;
 }
 
+/** Which way a length runs on the paper of `view`: 0 along it, 1 up it, null for a slanted aligned one, which is drawn beside its points. */
+const paperAxis = (axis: DimAxis, view: View, a: P2, b: P2): 0 | 1 | null => {
+  const level = (k: 0 | 1) => Math.abs(b[k] - a[k]) <= TRUE_EPS;
+  return axis !== 'aligned' ? (Math.abs(view.right[AXES.indexOf(axis)]!) === 1 ? 0 : 1) : level(1) ? 0 : level(0) ? 1 : null;
+};
+
+/** Whether it takes a row on the sheet (fu 616): it prints in a view, and not as an angle or a slanted length. */
+export function takesRow(parts: readonly Board[], d: PlacedDimension): boolean {
+  const name = printView(d, dimensionViews(parts, d));
+  if (name === null || d.axis === 'angle') return false;
+  const { right, up } = VIEWS[name];
+  const [a, b] = [d.a, d.b].map((x) => resolveAnchor(parts, x)!).map((p): P2 => [dot(p, right), dot(p, up)]) as [P2, P2];
+  return paperAxis(d.axis, VIEWS[name], a, b) !== null;
+}
+
 /** One placed dimension on the Plans sheet (spec §6.2), in its view's drawing coordinates (inches): `from < to` along the
- *  view direction, `a` and `b` the anchors projected into the view, the label built here (inv 19). */
-export interface PlacedLine { id: string; from: number; to: number; a: P2; b: P2; label: string; axis: DimAxis }
+ *  view direction, `a` and `b` the anchors projected into the view, the label built here (inv 19); `row` the row it asks for (fu 616). */
+export interface PlacedLine { id: string; from: number; to: number; a: P2; b: P2; label: string; axis: DimAxis; row?: number }
 /** One angle on the sheet (fu 1204), its three points in its view's drawing coordinates. `ring`: how many of the view's angles at the same
  *  corner come before it, each drawn wider than the last. */
 export interface PlacedAngle { id: string; apex: P2; a: P2; b: P2; label: string; ring: number }
@@ -262,11 +317,10 @@ export function placedDimLines(parts: readonly Board[], dims: readonly PlacedDim
     const view = VIEWS[name];
     const a: P2 = [dot(pa, view.right), dot(pa, view.up)];
     const b: P2 = [dot(pb, view.right), dot(pb, view.up)];
-    const level = (k: 0 | 1) => Math.abs(b[k] - a[k]) <= TRUE_EPS;
-    const k: 0 | 1 | null = d.axis !== 'aligned' ? (Math.abs(view.right[AXES.indexOf(d.axis)]!) === 1 ? 0 : 1) : level(1) ? 0 : level(0) ? 1 : null;
+    const k = paperAxis(d.axis, view, a, b);
     const from = k === null ? 0 : Math.min(a[k], b[k]);
     const to = k === null ? dimensionValue(parts, d)! : Math.max(a[k], b[k]);
-    out[name][k === null ? 'slanted' : k === 0 ? 'h' : 'v'].push({ id: d.id, from, to, a, b, label: formatLengthBare(to - from, units), axis: d.axis });
+    out[name][k === null ? 'slanted' : k === 0 ? 'h' : 'v'].push({ id: d.id, from, to, a, b, label: formatLengthBare(to - from, units), axis: d.axis, ...(d.row !== undefined ? { row: d.row } : {}) });
   }
   return out;
 }
