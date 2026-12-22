@@ -33,8 +33,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 ## Status
 
 - **Production: `cd32d2f2` (master: merge of `round-stock-477`: fu 477, round (turned) stock and round rungs), bundle `index-B-v2JWp3.js`, CSS `index-D6NoN8X2.css`, SCHEMA 87** (2026-12-22; `docs/rounds.md`).
-- **Rollback:** to `7484e53f` free; past it any build REFUSES every project saved at 87 (nearest `a0cc4086`, `index-iKiGrljw.js`, schema 86): export first. Each older schema boundary strands more: `docs/rounds.md`'s rollback table.
-- **NEXT:** the autonomous backlog run (the user, 2026-12-21: work through the backlog, merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1176). Every closure, with its residue and review numbers: `docs/rounds.md`.
+- **Rollback:** to `7484e53f` free; past it any build REFUSES every project saved at 87 (nearest `a0cc4086`, `index-iKiGrljw.js`, schema 86): export first. Older boundaries: `docs/rounds.md`.
+- **NEXT:** the autonomous backlog run (the user, 2026-12-21; merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1176). Every closure, with its residue and review numbers: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -212,7 +212,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 65. **A placed dimension stores WHAT it measures**: two anchors and an axis (`placedDims.ts`).
    - **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
 66. **An apron is an ordinary part; `aprons.ts` plans it**; `dowelJoints.ts` recognises dowel joints, `cutEntry` entering bores.
-67. **Rect tenons and mortises are stored features (`rectTenons.ts`, `mortises.ts`); `seatedInMortise` recognises.** A drawbore pin is each half's own bore, judged by its own decider, never a tenon or mortise fault; `drawbore` recognises.
+67. **Rect tenons and mortises are stored features (`rectTenons.ts`, `mortises.ts`); `seatSide` recognises (a through one's exit too, fu 1131), `mortiseJointsOf` claims.** A drawbore pin is each half's own bore, judged by its own decider, never a tenon or mortise fault; `drawbore` recognises.
    - **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.**
    - **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
    - **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
