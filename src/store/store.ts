@@ -1151,13 +1151,13 @@ interface StoreState {
    * (inv 24). On success the counts the plan used (each `null` where Auto differed between corners; `depth` is the depth in one
    * part); null and nothing done while exploded (inv 47: a silent no-op) or gesturing, and for a stale id.
    */
-  dowelMiters: (ids: string[], f: DowelFields) => { corners: number; perCorner: number | null; d: number | null; depth: number | null } | string | null;
+  dowelMiters: (ids: string[], f: DowelFields) => { corners: number; perCorner: number | null; d: number | null; depth: number | null; span: [number, number] | null } | string | null;
   /**
    * Dowel again (fu 818): `dowelMiters`' gates and return, decided by `dowelAgainPlan` (the selection's dowelled corners re-planned,
    * their old rows replaced, Auto keeping each corner's values) before `edit()`; ONE `edit` writes it (`applyDowels`), ONE undo
    * entry; held points re-judged (inv 24). Null and nothing done while exploded or gesturing, and for a stale id.
    */
-  dowelMitersAgain: (ids: string[], f: DowelFields) => { corners: number; perCorner: number | null; d: number | null; depth: number | null } | string | null;
+  dowelMitersAgain: (ids: string[], f: DowelFields) => { corners: number; perCorner: number | null; d: number | null; depth: number | null; span: [number, number] | null } | string | null;
   /** Remove dowels (fu 818): as `removeSplines`, decided by `removeDowelsPlan`; `slots` counts every bore taken. */
   removeDowels: (ids: string[]) => { slots: number } | string | null;
   /**
@@ -4858,7 +4858,7 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => applyDowels(doc, plan));
       // Inv 24: bores were drilled in the corners (their rims are snap points); judged on the written document.
       judgeHeld();
-      return { corners: plan.corners, perCorner: plan.perCorner, d: plan.d, depth: plan.depth };
+      return { corners: plan.corners, perCorner: plan.perCorner, d: plan.d, depth: plan.depth, span: plan.span };
     },
 
     dowelMitersAgain: (ids, f) => {
@@ -4870,7 +4870,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (typeof plan === 'string') return plan;
       edit((doc) => applyDowels(doc, plan));
       judgeHeld(); // Inv 24: bores were re-drilled in the corners; judged on the written document.
-      return { corners: plan.corners, perCorner: plan.perCorner, d: plan.d, depth: plan.depth };
+      return { corners: plan.corners, perCorner: plan.perCorner, d: plan.d, depth: plan.depth, span: plan.span };
     },
 
     removeDowels: (ids) => {

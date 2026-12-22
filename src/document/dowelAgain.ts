@@ -36,7 +36,7 @@ const snapToGrid = (x: number, per: number) => { const g = Math.round(x * per) /
  * corners (`dowelCorners`: a finder refusal refuses as Dowel the miters does); the DOWELLED ones, where either end holds dowel rows,
  * else `DOWEL_AGAIN_NOTHING` (no corner at all: `DOWEL_AGAIN_NO_CORNER`, or `DOWEL_AGAIN_APRON` when an apron is selected); C9 over every part of those corners; the trial without those ends' dowel rows; `dowelPlan` on it
  * restricted to them. Each corner keeps, from the first side that holds rows and where the field is Auto: the diameter, the depth in
- * the wood and the count (the latter only within 2..8, else Auto). Any planner refusal refuses the WHOLE action; a headed bore
+ * the wood (or each dowel's own, fu 819) and the count (the latter only within 2..8, else Auto). Any planner refusal refuses the WHOLE action; a headed bore
  * stays and is refused by the `holeFaults` decider (it meets the new rows); `dowelAlready` fires only on a leftover entering bore that
  * is not a dowel row (a cam row).
  */
@@ -54,14 +54,22 @@ export function dowelAgainPlan(doc: SloydDocument, ids: readonly string[], f: Do
   const kept = new Map<string, DowelKept>();
   const drop = new Map<string, Set<string>>();
   const written: string[] = [];
+  const per = dowelDepthGrid(doc.units);
   for (const c of all) {
     const sides = [{ b: byId.get(c.a)!, end: c.endA }, { b: byId.get(c.b)!, end: c.endB }].map((s) => ({ ...s, rows: dowelEndRows(s.b, s.end) }));
     if (sides.every((s) => s.rows.length === 0)) continue;
     const first = sides.find((s) => s.rows.length > 0)!;
     const rows = first.rows;
+    // Fu 819: a corner whose dowels differ in depth stays so unless told otherwise, its deepest the most any may have; made one
+    // depth, it takes the least (the one that fits every dowel). One depth made `each` is fitted afresh.
+    const depths = rows.map((r) => snapToGrid(entryWoodDepth(first.b, r)!, per));
+    const differ = Math.max(...depths) - Math.min(...depths) > EPS;
+    const each = f.each ?? differ;
+    const depth = !each ? Math.min(...depths) : differ ? Math.max(...depths) : null;
     kept.set(jointKey([c.a, c.b]), {
+      each,
       ...(f.diameter === null ? { diameter: rows[0]!.diameter } : {}),
-      ...(f.depth === null ? { depth: snapToGrid(entryWoodDepth(first.b, rows[0]!)!, dowelDepthGrid(doc.units)) } : {}),
+      ...(f.depth === null && depth !== null ? { depth } : {}),
       ...(f.count === null && rows.length >= DOWEL_COUNT_MIN && rows.length <= DOWEL_COUNT_MAX ? { count: rows.length } : {}),
     });
     for (const s of sides) for (const r of s.rows) drop.set(s.b.id, (drop.get(s.b.id) ?? new Set()).add(r.id));

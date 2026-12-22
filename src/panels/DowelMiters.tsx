@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { flatDocument, worldParts } from '../document/tree';
 import { dowelEndRows, removableDowelCount } from '../document/dowelAgain';
 import { DOWEL_COUNT_MAX, DOWEL_COUNT_MIN, dowelCorners } from '../document/dowelledMiters';
 import {
-  DOWEL_AGAIN_BUTTON, DOWEL_BUTTON, DOWEL_REMOVE_BUTTON, dowelHolesCount, dowelsRemovedNote, DOWEL_COUNT, DOWEL_FIELD_COUNT, DOWEL_FIELD_DEPTH, DOWEL_FIELD_DIAMETER, DOWEL_HEADING, DOWEL_SIZE_POSITIVE,
+  DOWEL_AGAIN_BUTTON, DOWEL_BUTTON, DOWEL_REMOVE_BUTTON, dowelHolesCount, dowelsRemovedNote, DOWEL_COUNT, DOWEL_FIELD_COUNT, DOWEL_DEPTHS_LABEL, DOWEL_FIELD_DEPTH, DOWEL_FIELD_DEPTHS, DOWEL_FIELD_DIAMETER, DOWEL_HEADING, DOWEL_SIZE_POSITIVE,
   dowelCornersLine, dowelDone,
 } from '../document/dowelText';
 import { holeLengthText } from '../document/holeText';
@@ -32,6 +32,8 @@ export function DowelMiters({ ids }: { ids: string[] }) {
   const [count, setCount] = useState<number | null>(null);
   const [diameter, setDiameter] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
+  const [each, setEach] = useState<boolean | null>(null);
+  const depthsId = useId();
   const [bad, setBad] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [error, setError] = useRefusal(doc);
   const [note, setNote] = useState<string | null>(null);
@@ -45,14 +47,14 @@ export function DowelMiters({ ids }: { ids: string[] }) {
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= DOWEL_COUNT_MIN && Number(t) <= DOWEL_COUNT_MAX ? Number(t) : null);
   const run = () => {
-    const r = dowelMiters(ids, { count, diameter, depth });
+    const r = dowelMiters(ids, { count, diameter, depth, each });
     setError(typeof r === 'string' ? r : null);
-    setNote(r !== null && typeof r === 'object' ? dowelDone(r.corners, r.perCorner, r.d, r.depth === null ? null : 2 * r.depth, units) : null);
+    setNote(r !== null && typeof r === 'object' ? dowelDone(r.corners, r.perCorner, r.d, r.depth === null ? null : 2 * r.depth, units, r.span && [2 * r.span[0], 2 * r.span[1]]) : null);
   };
   const again = () => {
-    const r = dowelMitersAgain(ids, { count, diameter, depth });
+    const r = dowelMitersAgain(ids, { count, diameter, depth, each });
     setError(typeof r === 'string' ? r : null);
-    setNote(r !== null && typeof r === 'object' ? dowelDone(r.corners, r.perCorner, r.d, r.depth === null ? null : 2 * r.depth, units) : null);
+    setNote(r !== null && typeof r === 'object' ? dowelDone(r.corners, r.perCorner, r.d, r.depth === null ? null : 2 * r.depth, units, r.span && [2 * r.span[0], 2 * r.span[1]]) : null);
   };
   const remove = () => {
     const r = removeDowels(ids);
@@ -86,6 +88,13 @@ export function DowelMiters({ ids }: { ids: string[] }) {
       <div className="field-grid field-grid-2">
         <AutoField label={DOWEL_FIELD_DEPTH} value={depth} show={(v) => formatLength(v, units)} parse={parseLen} error={DOWEL_SIZE_POSITIVE}
           onCommit={(n) => { setDepth(n); clear(); }} onErrorChange={flag(2)} />
+        <div className="field">
+          <label htmlFor={depthsId}>{DOWEL_FIELD_DEPTHS}</label>
+          <select id={depthsId} className="input" value={each === null ? 'auto' : each ? 'each' : 'one'}
+            onChange={(e) => { setEach(e.target.value === 'auto' ? null : e.target.value === 'each'); clear(); }}>
+            {(['auto', 'one', 'each'] as const).map((k) => <option key={k} value={k}>{DOWEL_DEPTHS_LABEL[k]}</option>)}
+          </select>
+        </div>
       </div>
       <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{DOWEL_BUTTON}</button>
       {row}
