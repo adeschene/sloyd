@@ -1451,6 +1451,7 @@ select.input { cursor: pointer; }
 .plan-seam { stroke-width: 0.75; opacity: 0.55; } /* glue seams (fu 562): solid, thinner and lighter than an edge */
 .plan-construction { stroke-width: 1; stroke-dasharray: 12 3 2 3; opacity: 0.7; }
 .plan-dim line, .plan-ext { stroke-width: 0.75; }
+.plan-dim-datum { fill: var(--surface); stroke: currentColor; stroke-width: 1; }
 /* A dimension label wears a halo of the sheet's own ground (code review R9, the user's ruling 2026-11-24): a placed
    dimension's extension line drawn before it (PlanFigure's Elevation draws the outer rows first) is masked where it would
    strike through the text. The halo reaches 1.5 (stroke-width 3, painted under the fill), inside EXT_GAP (4), so it never
@@ -1715,6 +1716,7 @@ select.input { cursor: pointer; }
   .plans-balloon-ring, .plans-key-box, .plans-key-tag, .plans-figure .plans-leader { stroke: #000; }
   .plans-key-tag { fill: #fff; }
   .plan-dim-label { stroke: #fff; }
+  .plan-dim-datum { fill: #fff; }
   .plans-figure .plans-cap-ground { fill: #fff; }
   .plans-figure .plans-plug-ground { fill: #fff; stroke: #fff; }
   .plans-leader-dot { fill: #000; }
