@@ -5415,8 +5415,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       lie on the end face only to rounding). **An EASED corner (fu 804, eased keys spec):** the key is glued in and eased with the corner, so
       a curve or a profile may take the corner's edge and any wood above the kerf's BOTTOM; it is judged on `bottomBoxes` (Q to S over
       the run in 16 boxes, closed), never on the prism's box, through `slotMeets`' `bottom`, which ONLY `miterKeyFaults` passes: a slot
-      never waives an easing at its mouth (inv 68, 70). An Angles chamfer is an angle cut, still refused (and one on the end leaves no
-      usable miter for any miter joint, fu 1207). CONSERVATIVE: may over-report, never under-report. The decider lives apart from `miterKeys.ts` (it reads mortises, holes and the
+      never waives an easing at its mouth (inv 68, 70). An ANGLE CUT there (a corner chamfered through
+      Angles, fu 1207 (a)) is held to the same bottom, exactly: its plane keeps the bottom's four corners (`endMiterOf` still finds the miter). CONSERVATIVE: may over-report, never under-report. The decider lives apart from `miterKeys.ts` (it reads mortises, holes and the
       joint zones, which reach `frames.ts`, which imports `miterKeys.ts`: SM-R1's reason). `miterKeyInStock` decides how a kerf is drawn.
     - **Authoring refuses ANY fault; a fault a later edit causes is KEPT and noted:** the checks' `key-fault` (one per kerf and fault kind,
       after the slot faults; `key kerf k of n` on a many-kerf end), the bench line (`miterKeyLine`) and the cut list's kerf line, each

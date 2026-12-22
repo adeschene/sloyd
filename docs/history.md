@@ -10557,3 +10557,8 @@ cut has no usable miter for any miter joint, so it came out again and is fu 1207
 The nineteenth round. The cut on a raked leg's face was already worked out, inside Add apron; a hand-placed tenon could not ask for it. The best test was free: square off
 an apron's ends, ask for the cut, and get the same apron back. The advisor's warning shaped the refusals: a shoulder that moves back into the part is outside the promise the
 grow helper was built on, so what it would run over is judged first. Passing over parts far from the tenon made Mortise to fit about four times cheaper as well.
+
+## Chamfered miters (fu 1207 (a)) — 2026-12-22
+
+The twentieth round, and small: one question ("what is this end's one cut?") was being asked for two purposes. A tenon needs the whole end; a slot or kerf needs only the
+miter. Splitting them gave all four joints the chamfered corner at once, and the key rule from fu 804 came back in, now that it can be reached.
