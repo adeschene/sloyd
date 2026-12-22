@@ -58,6 +58,19 @@ describe('Frame and panel', () => {
     rerender(<PanelFrame ids={IDS} />);
     expect((button() as HTMLButtonElement).disabled).toBe(false);
   });
+  it('the note is for the parts framed: another selection has its own form, or nothing', () => {
+    const second = parts().map((b) => ({ ...b, id: `${b.id}2`, name: `${b.name} 2`, position: [b.position[0] + 30, b.position[1], 0] as [number, number, number] }));
+    useStore.setState({ doc: { ...createDocument('Doors'), boards: [...parts(), ...second] } });
+    const { rerender } = render(<PanelFrame ids={IDS} />);
+    fireEvent.click(button()!);
+    expect(screen.getByText(/^Framed 1 panel/)).toBeTruthy();
+    rerender(<PanelFrame ids={second.map((b) => b.id)} />);
+    expect([button() !== null, screen.queryByText(/^Framed 1 panel/)]).toEqual([true, null]);
+    rerender(<PanelFrame ids={['l', 'r', 't', 'b2']} />);
+    expect([button(), screen.queryByText(/^Framed 1 panel/)]).toEqual([null, null]);
+    rerender(<PanelFrame ids={[...IDS].reverse()} />);
+    expect(screen.getByText(/^Framed 1 panel/)).toBeTruthy();
+  });
   it('three rails: two panels, said so', () => {
     useStore.setState({ doc: { ...createDocument('Door'), boards: [...parts(), createBoard({ id: 'm', name: 'Middle rail', ...S, length: 12, posture: 'on-edge', position: [2.5, 11, 0] })] } });
     render(<PanelFrame ids={[...IDS, 'm']} />);

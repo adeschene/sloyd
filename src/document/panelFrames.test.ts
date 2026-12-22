@@ -23,7 +23,9 @@ import { explodeOffsets } from './explode';
 import { chamferFields } from './angleCuts';
 import { buildCutList } from './cutlist';
 import { BOX, boxParts, FRAME, frameParts, stile as mStile, rail as mRail } from './splineFixtures';
-import { applySplines, splinePlan } from './splines';
+import { applySplines, findCorners, splinePlan } from './splines';
+import { applyBiscuits, biscuitPlan } from './biscuits';
+import { applyDowels, dowelPlan } from './dowelledMiters';
 import { applyKeys, keyPlan } from './keyedMiters';
 import { miterCut } from './angleCuts';
 import { applyBoxJoints, boxJointPlan } from './boxJoints';
@@ -1024,6 +1026,47 @@ describe('mitered frames (fu 1226 (d); docs/superpowers/specs/2026-12-22-sloyd-m
   const RABBETS = panelFrameDefaults(createDocument('d').units, 'rabbets');
   const KINDS: [string, Partial<PanelFrameFields>][] = [['grooves', {}], ['a raised panel', { shape: 'raised' }], ['glass and mitered stops', RABBETS], ['glass and square stops', { ...RABBETS, stops: 'square' }]];
 
+  /** A cabinet's case: top and bottom flat, taller sides upright, mitered through their thickness. */
+  const carcass = () => {
+    const part = (id: string, axis: 0 | 1, far: boolean) => {
+      const b = createBoard({ id, name: id, width: 10, thickness: 0.75, length: axis === 0 ? 20 : 30, posture: axis === 0 ? 'flat' : 'upright', rotation: axis === 0 ? 0 : 90,
+        position: axis === 0 ? [0, far ? 29.25 : 0, 0] : [far ? 19.25 : 0, 0, 0] });
+      return { ...b, angleCuts: ([-1, 1] as const).map((e, i) => ({ id: `m${i}`, ...miterCut({ end: endFacing(b, axis, e), across: 'thickness', longSide: endFacing(b, axis === 0 ? 1 : 0, far ? 1 : -1), ratio: 1 }, b) })) };
+    };
+    return docOf(part('T', 0, true), part('B', 0, false), part('L', 1, false), part('R', 1, true));
+  };
+  /** An upright 18 x 24 frame of parts `w` wide. */
+  const sized = (w: number) => {
+    const part = (id: string, axis: 0 | 1, far: boolean) => {
+      const b = createBoard({ id, name: id, width: w, thickness: 0.75, length: axis === 1 ? 24 : 18, posture: axis === 1 ? 'upright' : 'on-edge', position: axis === 1 ? [far ? 18 - w : 0, 0, 0] : [0, far ? 24 - w : 0, 0] });
+      return { ...b, angleCuts: ([-1, 1] as const).map((e, i) => ({ id: `m${i}`, ...miterCut({ end: endFacing(b, axis, e), across: 'width', longSide: endFacing(b, axis === 1 ? 0 : 1, far ? 1 : -1), ratio: 1 }, b) })) };
+    };
+    return docOf(part('L', 1, false), part('R', 1, true), part('T', 0, true), part('B', 0, false));
+  };
+  it('the carcass is mitered at all four corners', () => {
+    const c = findCorners(flatDocument(carcass()), FRAME);
+    expect(typeof c === 'string' ? c : c.length).toBe(4);
+  });
+  it.each(KINDS)('%s in wide parts, then biscuits or dowels; biscuits first where they are clear', (_n, o) => {
+    const biscuits = (d: SloydDocument) => applyBiscuits(d, ok(biscuitPlan(d, FRAME, { size: null, count: null })));
+    const dowels = (d: SloydDocument) => applyDowels(d, ok(dowelPlan(d, FRAME, { count: null, diameter: null, depth: null })));
+    const p = made(sized(3), FRAME, o).doc;
+    // A bore's wall is a mesh of its own, so a dowelled part's bodies are open at the mouth, framed or not: findings only.
+    expect(findings(dowels(p))).toEqual([]);
+    for (const d of [biscuits(p), made(biscuits(sized(3)), FRAME, o).doc]) { expect(findings(d)).toEqual([]); clean(d); }
+    expect(run(dowels(sized(3)), FRAME, o)).toMatch(/^The (groove|rabbet) would run into another feature on L — move or remove that feature first\.$/);
+  });
+  it('a narrow frame has no room for dowels beside its groove: they refuse, in their own words', () => {
+    expect(dowelPlan(made(sized(1.5), FRAME).doc, FRAME, { count: null, diameter: null, depth: null })).toMatch(/would run into another cut on the part/);
+  });
+  it('a square frame lying flat: the same stiles whatever was picked first', () => {
+    const flat = docOf(...(['L', 'R', 'T', 'B'] as const).map((id) => {
+      const axis = id === 'L' || id === 'R' ? 0 : 2; const far = id === 'R' || id === 'B';
+      const b = createBoard({ id, name: id, posture: 'flat', rotation: axis === 0 ? 0 : 90, length: 12, width: 1.5, thickness: 0.75, position: axis === 0 ? [0, 0, far ? 10.5 : 0] : [far ? 10.5 : 0, 0, 0] });
+      return { ...b, angleCuts: ([-1, 1] as const).map((e, i) => ({ id: `m${i}`, ...miterCut({ end: endFacing(b, axis, e), across: 'width', longSide: endFacing(b, axis === 0 ? 2 : 0, far ? 1 : -1), ratio: 1 }, b) })) };
+    }));
+    for (const ids of [FRAME, ['T', 'B', 'L', 'R'], ['B', 'R', 'T', 'L']]) expect(panelFrameOf(flat, ids)).toMatchObject({ stiles: ['T', 'B'], up: 2 });
+  });
   it('found standing, keyed or splined or not; the stiles the upright pair', () => {
     const want = { stiles: ['L', 'R'], rails: ['B', 'T'], rows: [[]], openings: 1, up: 1, run: 0, through: 2, mitered: true };
     for (const d of [mitered(), splined(mitered(), false), keyed(mitered())]) expect(panelFrameOf(d, ['T', 'R', 'B', 'L'])).toEqual(want);
@@ -1034,6 +1077,8 @@ describe('mitered frames (fu 1226 (d); docs/superpowers/specs/2026-12-22-sloyd-m
     ['a fifth part standing across', () => docOf(...frameParts(), createBoard({ id: 'x', posture: 'flat', rotation: 90, position: [40, 0, 0] })), [...FRAME, 'x']],
     ['a narrower rail', () => mitered({ railWidth: 1 }), FRAME],
     ['a box\'s miters', () => docOf(...boxParts(0.75)), BOX],
+    ['a carcass, its top picked first', carcass, ['T', 'B', 'L', 'R']],
+    ['a carcass, a side picked first', carcass, ['L', 'R', 'T', 'B']],
     ['a part standing off', () => docOf(mStile('L', 'Left', 0, -1), mStile('R', 'Right', 10.75, 1), mRail('T', 'Top', true), mRail('B', 'Bottom', false)), FRAME],
   ])('not %s', (_n, d, ids) => { expect(panelFrameOf(d(), ids)).toBeNull(); expect(run(d(), ids)).toBeNull(); });
 
@@ -1047,8 +1092,8 @@ describe('mitered frames (fu 1226 (d); docs/superpowers/specs/2026-12-22-sloyd-m
     }
     clean(p.doc);
     expect(findings(p.doc)).toEqual([]);
-    for (const d of [splined(p.doc, false), splined(p.doc, true), keyed(p.doc)]) expect(findings(d)).toEqual([]);
-    for (const d of [splined(mitered(), true), keyed(mitered())]) expect(findings(made(d, FRAME, o).doc)).toEqual([]);
+    for (const d of [splined(p.doc, false), splined(p.doc, true), keyed(p.doc)]) { expect(findings(d)).toEqual([]); clean(d); }
+    for (const d of [splined(mitered(), true), keyed(mitered())]) { const q = made(d, FRAME, o).doc; expect(findings(q)).toEqual([]); clean(q); }
   });
   it('the panel, its bevels and its stops are where a butted frame has them', () => {
     expect(box(made(mitered(), FRAME).doc, 'Panel')).toEqual([1.1875, 1.1875, 0.25, 10.8125, 10.8125, 0.5]);
@@ -1097,7 +1142,7 @@ describe('mitered frames (fu 1226 (d); docs/superpowers/specs/2026-12-22-sloyd-m
     clean(made(thin, FRAME, o).doc);
     expect(run(thin, FRAME)).toMatch(/^Left would keep less than 1\/8" of wood beside its groove/);
   });
-  it('a hole or a chamfer in the groove\'s way still refuses', () => {
+  it('a chamfer in the groove\'s way still refuses', () => {
     const d = mitered();
     const chamfer = { id: 'k', kind: 'chamfer' as const, face: 'width' as const, from: 'max' as const, along: 'thickness' as const, alongFrom: 'max' as const, points: [[0, 0.4], [0.4, 0]] as [[number, number], [number, number]] };
     const cut = { ...d, boards: d.boards.map((b) => (b.id === 'L' ? { ...b, angleCuts: [...(b as Board).angleCuts, chamfer] } : b)) } as SloydDocument;
@@ -1122,7 +1167,11 @@ describe('mitered frames (fu 1226 (d); docs/superpowers/specs/2026-12-22-sloyd-m
     for (const held of ['grooves', 'rabbets'] as const) { const p = made(metric, FRAME, panelFrameDefaults(metric.units, held)); clean(p.doc); expect(findings(p.doc)).toEqual([]); }
     const twice: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: frameParts(), instances: [], hardware: [] }],
       instances: [0, 1].map((i) => ({ id: `i${i}`, name: `Frame ${i}`, definition: 'D', position: [30 * i, 0, 0], rotation: i * 90 })) as SloydDocument['instances'] };
-    const p = made(twice, FRAME.map((id) => `i0/${id}`));
-    expect([p.doc.definitions[0]!.boards.length, findings(p.doc)]).toEqual([5, []]);
+    expect(panelFrameOf(twice, FRAME.map((id) => `i1/${id}`))).toMatchObject({ up: 1, run: 2, through: 0, mitered: true });
+    for (const i of ['i0', 'i1']) for (const [, o] of KINDS) {
+      const p = made(twice, FRAME.map((id) => `${i}/${id}`), o);
+      expect([p.doc.definitions[0]!.boards.length, findings(p.doc)]).toEqual([5 + p.stops, []]);
+      clean(p.doc);
+    }
   });
 });

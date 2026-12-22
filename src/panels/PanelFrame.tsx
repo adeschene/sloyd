@@ -14,7 +14,7 @@ import { DimensionField } from './DimensionField';
 /**
  * The Frame and panel section (fu 1223), in the multi-selection panel (the caller wraps it in `EditLock`, inv 47): shown when the selected parts are two
  * stiles, the rails butted between them and any muntins between two rails (fu 1226 (a)), and nothing else. Every refusal is the store's, verbatim. Once framed, the note
- * stands in the section's place until the document next changes; butted parts are then no frame any more, and mitered ones (fu 1226 (d)) refuse a second panel.
+ * stands in the section's place until the document next changes, for those parts alone; butted parts are then no frame any more, and mitered ones (fu 1226 (d)) refuse a second panel.
  */
 export function PanelFrame({ ids }: { ids: string[] }) {
   const doc = useStore((s) => s.doc);
@@ -30,10 +30,11 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const [typed, setTyped] = useState<Partial<PanelFrameFields>>({});
   const [bad, setBad] = useState<Record<string, boolean>>({});
   const [error, setError] = useDocBound<string | null>(null);
-  const [note, setNote] = useDocBound<string | null>(null);
+  const [note, setNote] = useDocBound<{ text: string; of: string } | null>(null);
+  const of = [...ids].sort().join('\n');
   // The fields go with the section, and their refusals with them (as Sliding dovetails').
   if (frame === null && Object.keys(bad).length > 0) setBad({});
-  if (note) return <p className="link-note">{note}</p>; // a mitered frame is still one when made
+  if (note?.of === of) return <p className="link-note">{note.text}</p>; // a mitered frame is still one when made; another selection has its own form
   if (frame === null) return null;
   const f: PanelFrameFields = { ...panelFrameDefaults(units, held), ...typed };
   const catalog = catalogOf(doc);
@@ -53,7 +54,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
     const r = framePanel(ids, f);
     if (r === null) return;
     if (typeof r === 'string') setError(r);
-    else setNote(pfMade(r.panels, r.tenons, r.length, r.muntins, held, f.groove, r.stops, held === 'grooves' && f.joints === 'stub', r.raised, units));
+    else setNote({ of, text: pfMade(r.panels, r.tenons, r.length, r.muntins, held, f.groove, r.stops, held === 'grooves' && f.joints === 'stub', r.raised, units) });
   };
   return (
     <>

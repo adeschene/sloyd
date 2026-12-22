@@ -104,19 +104,19 @@ export function panelFrameOf(doc: SloydDocument, ids: readonly string[]): PanelF
 /** Four parts mitered end to end in one plane, every miter's two faces the same length across the frame (MF1): as wide as each other, and flush. The stiles
  *  are the upright ones, or in a frame lying flat the longer. */
 function miteredFrameOf(doc: SloydDocument, ids: readonly string[]): PanelFrame | null {
-  const flat = flatDocument(doc);
-  const corners = findCorners(flat, ids);
+  if (ids.length !== 4) return null;
+  const corners = findCorners(flatDocument(doc), ids);
   if (typeof corners === 'string' || corners.length !== 4) return null;
   if (!corners.every((c) => c.sides.every((s) => Math.abs(s.r[0]) <= TOUCH && Math.abs(s.r[1] - s.f.U) <= TOUCH))) return null;
   const world = new Map(worldParts(doc).map((b) => [b.id, b]));
   const axisOf = (id: string, d: 'length' | 'thickness') => axisDimensions(world.get(id)!).indexOf(d);
   const through = axisOf(ids[0]!, 'thickness');
-  const longest = ids.reduce((x, y) => (world.get(y)!.length > world.get(x)!.length + TOUCH ? y : x));
-  const up = through === 1 ? axisOf(longest, 'length') : 1;
+  if (!ids.every((id) => axisOf(id, 'thickness') === through)) return null; // a box's or a carcass's miters
+  const long = (k: number) => Math.max(0, ...ids.filter((id) => axisOf(id, 'length') === k).map((id) => world.get(id)!.length));
+  const up = through !== 1 ? 1 : long(0) > long(2) + TOUCH ? 0 : 2; // a square one's stiles run front to back, whatever was picked first
   const run = 3 - up - through;
   const by = (k: number, along: number) => ids.filter((id) => axisOf(id, 'length') === k).sort((x, y) => world.get(x)!.position[along]! - world.get(y)!.position[along]!);
   const [stiles, rails] = [by(up, run), by(run, up)];
-  if (stiles.length !== 2 || rails.length !== 2 || ids.length !== 4) return null; // a box's sides run neither way; a fifth part
   return { stiles: stiles as [string, string], rails, rows: [[]], openings: 1, up, run, through, mitered: true };
 }
 
