@@ -49,6 +49,11 @@ describe('the A key', () => {
     press(X); expect(shownTapeNotice(st())).toBeNull();
     for (const p of [guide(9, 0, 0), guide(-2, 0, 0)]) { press(p); refused('Those points are in one line, so there is no angle.'); expect(shownTapeSide(st())).toEqual([5, 0, 0]); }
   });
+  it('the store itself keeps none with its points in one line', () => {
+    hold(C, X); keepTapeAngle();
+    const past = st().past.length;
+    expect([st().keepAngle(guide(9, 0, 0)), st().past.length]).toEqual([false, past]);
+  });
   it('is not taken by another tool, or with no anchor or no hover', () => {
     expect(keepTapeAngle()).toBe(false);
     hold(C, X); st().setTapeHover(null); expect(keepTapeAngle()).toBe(false);

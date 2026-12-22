@@ -35,7 +35,7 @@ describe('the value', () => {
     const d = angle(corner('p', 0, 0), corner('p', 1, 0), corner('p', 1, 1));
     expect(deg([b(10, 10)], d)).toBeCloseTo(45, 9);
     expect(deg([b(20, 10)], d)).toBeCloseTo(26.5651, 4);
-    for (const bad of [angle(at(0, 0, 0), at(1, 0, 0), at(3, 0, 0)), angle(at(0, 0, 0), at(1, 0, 0), at(-3, 0, 0)), angle(at(0, 0, 0), at(0, 0, 0), at(3, 0, 0)), angle(at(0, 0, 0), at(3, 0, 0), at(0, 0, 0))])
+    for (const bad of [angle(at(0, 0, 0), at(1, 0, 0), at(3, 0, 0)), angle(at(0, 0, 0), at(1, 0, 0), at(-3, 0, 0)), angle(at(0, 0, 0), at(0, 0, 0), at(3, 0, 0)), angle(at(0, 0, 0), at(3, 0, 0), at(0, 0, 0)), angle(at(0, 0, 0), at(3, 0, 0), at(0, 1e-12, 0))])
       expect(angleOf([], bad)).toBe('flat');
     for (const k of ['apex', 'a', 'b'] as const) expect(angleOf([b(10, 10)], { ...d, [k]: corner('gone', 0, 0) })).toBe('detached');
   });

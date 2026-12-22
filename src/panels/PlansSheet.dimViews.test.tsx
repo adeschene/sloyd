@@ -194,6 +194,13 @@ describe('angles on the sheet (fu 1204)', () => {
     const turned = drawn([ang('g', [0, 0, 0], [15, 20, 0], [20, 0, 0])]).marks[0]!;
     expect([turned.sweep, turned.tx, turned.ty]).toEqual([1, expect.closeTo(m!.tx, 6), expect.closeTo(m!.ty, 6)]);
   });
+  it('one that opens to the left, where the direction wraps, goes the short way too', () => {
+    const { marks: [m] } = drawn([ang('g', [25, 10, 0], [10, 16, 0], [10, 6, 0])]);
+    expect(m!.text).toBe('36.7°');
+    expect(m!.tx).toBeLessThan(m!.apex[0] - m!.r);
+    expect(Math.abs(m!.ty - m!.apex[1])).toBeLessThan(m!.r / 2);
+    expect(m!.sweep).toBe(0);
+  });
   it('two at one corner are drawn one outside the other', () => {
     const { marks } = drawn([ang('g', [0, 0, 0], [20, 0, 0], [0, 20, 0]), ang('h', [0, 0, 0], [20, 0, 0], [20, 20, 0])]);
     expect(marks[1]!.r).toBeGreaterThan(marks[0]!.r + 20);
