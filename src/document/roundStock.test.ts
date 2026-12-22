@@ -4,13 +4,14 @@ import { buildCutList } from './cutlist';
 import { buildDiagrams } from './diagram';
 import { checkDesign } from './designCheck';
 import { createBoard, createDocument, defaultHole, flatDocument, worldParts } from './document';
+import { mortiseFaults } from './mortises';
 import { drawView, FRONT, TOP } from './drawing';
 import { partFeatures } from './featureKeys';
 import { profileFromFields, type ProfileFields } from './profiles';
 import { resizedSection, roundRefusal, roundStock, squaredAgain, turnedRound } from './roundStock';
 import { toWorld } from './snapPoints';
 import { squareStoolDocument } from './stoolFixture';
-import { refitPlan, stretcherOf, stretcherPlan } from './stretchers';
+import { bodySpans, refitPlan, stretcherOf, stretcherPlan } from './stretchers';
 import { mapWorld } from './treeEdit';
 import { IMPERIAL } from '../units/length';
 import type { Board, ProfileCut, SloydDocument } from './types';
@@ -36,6 +37,7 @@ describe('round stock (fu 477): the recogniser', () => {
     ['a cove', swap({ ...first, kind: 'cove' })],
     ['a stopped one', swap({ ...first, run: { start: { side: { across: 'width', from: 'min' }, through: 'min' }, end: { side: { across: 'width', from: 'min' }, from: 'min', at: 9 } } })],
     ['a wider part', { ...r, width: 1.25 }],
+    ['a thicker part', { ...r, thickness: 1.25 }],
   ])('%s is not round', (_n, b) => expect(roundStock(b as Board)).toBeNull());
   it('replaces the long edges own profiles, keeps an end edge one, and squares again', () => {
     const b = bar({ profiles: [prof('a', {}), prof('e', { through: 'width', uFrom: 'max', size: 0.1 })] });
@@ -49,6 +51,9 @@ describe('round stock (fu 477): the recogniser', () => {
     expect(roundRefusal(bar(), turnedRound(bar()))).toBeNull();
     const near = bar({ holes: [{ id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min', station: 7, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.2 }] });
     expect(roundRefusal(near, turnedRound(near))).toBe('hole');
+    const mortised = (inset: number) => bar({ mortises: [{ id: 'm', face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station: 7, acrossFrom: 'min', inset, long: 2, short: 0.25, depth: 0.5 }] });
+    expect(mortiseFaults(mortised(0.2), mortised(0.2).mortises![0]!)).toEqual([]);
+    expect(roundRefusal(mortised(0.2), turnedRound(mortised(0.2)))).toBe('mortise');
   });
 });
 
@@ -138,6 +143,37 @@ describe('a round rung (R5)', () => {
     for (const r of [round, add(pair(46.25, 22.25), 'A', 'D', { ...O1, round: true, fitted: true })])
       expect(checkDesign(flatDocument(r.doc), { width: null, depth: null, height: null, maxParts: 9 }).filter((v) => v.kind === 'overlap')).toEqual([]);
   });
+  it('takes a rung whose square corners would hang off a leaning leg, where its circle does not', () => {
+    const lean = { x: 0, z: 0.2, face: 'width' as const, square: true as const };
+    const doc: SloydDocument = { ...createDocument(), boards: [{ ...leg('A', 0, 0), lean }, { ...leg('D', 30, 0), lean }] };
+    const o: O = { height: 8, size: 1.5, diameter: 0.75 };
+    expect(typeof stretcherPlan(doc, ['A', 'D'], o)).toBe('string');
+    expect(stretcherOf(worldParts(add(doc, 'A', 'D', { ...o, round: true }).doc), add(doc, 'A', 'D', { ...o, round: true }).rung)).not.toBeNull();
+  });
+  it('across a compound stool, past the legs edges', () => {
+    const lean = { x: 0.15, z: 0.1, face: 'width' as const, square: true as const };
+    const doc: SloydDocument = { ...createDocument(), boards: [{ ...leg('A', 0, 0), lean }, { ...leg('D', 46.25, 22.25), lean }] };
+    const [a, b] = ['A', 'D'];
+    const o: O = { height: 8, size: 1.25, diameter: 0.5 };
+    const r = add(doc, a!, b!, { ...o, round: true });
+    // Measured on the leg's own wood: from each point of the shoulder's circle, the way on to the leg (its side, past the face's edge).
+    const rung = worldParts(r.doc).find((p) => p.id === r.rung.id)!;
+    const legs = stretcherOf(worldParts(r.doc), rung)!.legs;
+    const off = rung.tenons!.map((t, i) => Array.from({ length: 720 }, (_, n) => {
+      const [w, th] = [0.625 + 0.625 * Math.cos(n * Math.PI / 360), 0.625 + 0.625 * Math.sin(n * Math.PI / 360)];
+      const at = (x: number) => toWorld(rung, { length: x, width: w, thickness: th });
+      const l = t.end === 'max' ? rung.length - t.length : t.length;
+      const p = at(l), q = at(l + (t.end === 'max' ? 1 : -1));
+      return bodySpans(legs[i]!, p, [q[0] - p[0], q[1] - p[1], q[2] - p[2]])[0]?.[0] ?? null;
+    }));
+    for (const end of off) {
+      const d = end.filter((v) => v !== null);
+      expect(Math.min(...d)).toBeGreaterThanOrEqual(0);   // never into the leg
+      expect(Math.min(...d)).toBeLessThanOrEqual(SLACK);  // and no further off than the length's grid
+    }
+    expect(Math.max(...off.flat().map((v) => v ?? 0))).toBeCloseTo(r.gap, 2);
+    expect(r.gap).toBeLessThan(add(doc, a!, b!, o).gap);
+  });
   it('on a compound stool: less than the square, seated, refits to itself, and cuts to the legs', () => {
     const doc = squareStoolDocument();
     const [a, b] = ['Front left', 'Front right'].map((n) => worldParts(doc).find((x) => x.name === n)!.id) as [string, string];
@@ -152,7 +188,9 @@ describe('a round rung (R5)', () => {
     expect(cut.gap).toBe(0);
     for (const x of [rd, cut]) {
       const rung = worldParts(x.doc).find((p) => p.id === x.rung.id)!;
-      expect(stretcherOf(worldParts(x.doc), rung)).toMatchObject({ seated: true });
+      const found = stretcherOf(worldParts(x.doc), rung)!;
+      expect(found).toMatchObject({ seated: true });
+      expect(found.gap).toBeCloseTo(x.gap, 9); // read off the rung as it was planned
       const p = refitPlan(x.doc, rung.id);
       if (typeof p === 'string') throw new Error(p);
       for (const r of p.rungs) { const m = { ...rung, ...r.patch }; expect(m.length).toBeCloseTo(rung.length, 9); expect(roundStock(m)).toBe(0.875); }

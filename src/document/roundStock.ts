@@ -20,7 +20,7 @@ type View = ReturnType<typeof geometryBoard>;
 export function roundOf(view: View): { diameter: number; curves: CurveCut[] } | null {
   const d = view.width;
   if (Math.abs(d - view.thickness) > EPS) return null;
-  // Every profile along the length must be one of the four: a fifth, or a swept one following the length, is not a plain round.
+  // Every straight profile along the length must be one of the four: a fifth is not a plain round.
   const along = view.curves.filter((c) => c.through === 'length' && profileFields(c) !== null);
   if (along.length !== 4) return null;
   const ok = along.every((c) => {

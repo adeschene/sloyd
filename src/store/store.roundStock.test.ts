@@ -83,13 +83,14 @@ describe('setRound (fu 477)', () => {
     expect(joints()).toBe(4);
     const d = legs()[0]!.width;
     expect(s().setRound(legs()[0]!.id, d)).toBeNull();
-    const was = legs().map((b) => ({ top: axis(b).slice(3), dir: along(b) }));
+    const was = legs().map((b) => ({ top: axis(b).slice(3), dir: along(b), length: b.length }));
     const shape = legs()[0]!.shape;
     expect(legs().filter((b) => b.shape === shape)).toHaveLength(2); // the other two are its mirror images
     expect(s().setRound(legs()[0]!.id, d + 0.25)).toBeNull();
     // The follow lets a leg grow at its FOOT (its shoulder moves with its thickness); its top and its line stay.
     legs().forEach((b, i) => {
       expect(roundStock(b)).toBe(b.shape === shape ? d + 0.25 : null);
+      if (b.shape === shape) expect(b.length).toBeGreaterThan(was[i]!.length); else expect(b.length).toBe(was[i]!.length);
       near(axis(b).slice(3), was[i]!.top); near(along(b), was[i]!.dir);
     });
     expect(joints()).toBe(4);
