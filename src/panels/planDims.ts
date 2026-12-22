@@ -112,10 +112,11 @@ function withRunning(singles: readonly Unit[], scale: number): Unit[] {
  */
 function intoAskedRows(units: readonly Unit[], hi: number, maxRows: number): { packed: PackedLine[]; dropped: PlacedLine[]; overhang: number } | null {
   const rows: Unit[][] = [];
+  // By what is asked, never by how many lines there are: two that ask for far rows keep their order when the empty ones close up.
+  const most = Math.min(maxRows, units.length + Math.max(...units.map((u) => u.ask ?? 0)));
   const clears = (row: number, u: Unit) => (rows[row] ?? []).every((o) => o.end + DIM_LABEL_PAD <= u.start || u.end + DIM_LABEL_PAD <= o.start);
   const inOrder = [...units].sort((p, q) => p.start - q.start || p.from - q.from || p.to - q.to || p.i - q.i);
   const put = (u: Unit, first: number): boolean => {
-    const most = Math.min(maxRows, units.length);
     const at = Math.min(first, most - 1);
     for (const row of [...Array.from({ length: most - at }, (_, k) => at + k), ...Array.from({ length: at }, (_, k) => at - 1 - k)]) {
       if (!clears(row, u)) continue;

@@ -412,7 +412,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     world points. A `part` is a hint resolved at read time, never repaired on load (inv 33); Group/Ungroup re-key it in the same
     edit. A detached anchor never re-attaches to another part; a detached dimension is drawn nowhere, and the list and the sheet
     SAY so. `dimensionViews` decides which Plans views one can print in (fu 615); a stored `view` it cannot print in is ignored; an
-    aligned one prints only at its true length, else a note says so. An angle is read only by `angleOf` (its points in one line is `flat`, never detached), its anchors
+    aligned one prints only at its true length, else a note says so. Where a length's line is drawn (fu 616): `offset`, read only through `offsetOf`, dragged by `GuidePicker` on the one ALREADY selected; its sheet `row` is a preference `packPlaced` gives up rather than leave a line out; an angle has neither. An angle is read only by `angleOf` (its points in one line is `flat`, never detached), its anchors
     only through `anchorsOf`; the Tape's marked side is view state read only by `shownTapeSide`. Dimension-free sheets and drawings are byte for byte as before. **PROHIBITION: never store a dimension's value, and
     never resolve an anchor anywhere but `resolveAnchor`.**
 

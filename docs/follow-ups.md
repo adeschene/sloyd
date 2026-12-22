@@ -9490,6 +9490,7 @@ exploded figure and the section figure, are not built. Placed-dimensions spec §
 **616. Placed dimensions: dragging a dimension's row or offset.** The sheet packs rows itself (`packPlaced`) and the viewport draws the segment from A
 along the axis; neither can be dragged. Spec §1 non-goals.
 **Status:** open (feature; ask first).
+**Status:** NARROWED, BUILT 2026-12-22 on branch `dimension-placing-616` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-dimension-placing-design.md`; SCHEMA 91): in the viewport the selected length's line drags off its points; in Dimensions it asks for its row on the sheet, a preference. Still open: dragging on the sheet itself (it takes no edits, and undo does not run while it is open), and pulling out an angle's arc. Review fu 1221.
 
 **617. Placed dimensions: aligned, angle, radius and diameter dimensions.** Every placed dimension measures along world X, Y or Z. Spec §1 non-goals.
 **Status:** DEPLOYED 2026-12-22 in `fa005049`, built on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`; aligned only: angle, radius and diameter are fu 1204; review fu 1203).
@@ -14996,3 +14997,7 @@ cut). Dev project `Dowel depths (819)`. **Status:** owed to the user.
 **1220. Three biscuit rows: copy and look review (for the user) (fu 864, 2026-12-22).** Rows `3` in Biscuit the miters and Biscuit the joints; `Biscuited 4 corners, 3 rows of 1 #20 biscuit each`, `Biscuited 4 joints, 2 in 2 rows
 and 1 in 3 rows.`, `the joint is too thin for 3 rows of #20 biscuits (needs 1")`, the Plans key and hardware line's `3 rows of 2`, the middle row's `1 #20 biscuit slot, centred across, in the miter at the length min end`. To judge at the bench: whether Auto should take three on very thick stock
 (today it stops at two), and whether staggered rows are ever wanted. Dev project `Three biscuit rows (864)`. **Status:** owed to the user.
+
+**1221. A dimension's placing: copy and look review (for the user) (fu 616, 2026-12-22).** Dragging the selected dimension's line off the part; `1 dimension selected — drag it to move its line. Delete removes it.`; the selected row's `Row: Auto`, `Row 1` … `Row 6` and
+`Put back`, on a line of their own under its text. To judge by hand: whether the line goes the way you pull it in a slanted view (it follows one direction at a time, the one your pointer leaves along), and whether
+the dashed legs read well. Dev project `Dimension placing (616)`. **Status:** owed to the user.

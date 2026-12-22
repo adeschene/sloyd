@@ -228,12 +228,29 @@ describe('a line that asks for a row (fu 616)', () => {
     expect(rows([A, B, { ...C, row: 2 }])).toEqual({ B: 0, A: 1, C: 2 });
     // Two asking for one row: the first along keeps it, the next goes one further out; at the last row, inward.
     expect(rows([{ ...A, row: 0 }, { ...B, row: 0 }, C])).toEqual({ B: 0, A: 1, C: 2 });
-    expect(rows([{ ...A, row: 2 }, { ...B, row: 2 }, C])).toEqual({ C: 0, A: 1, B: 2 });
+    expect(rows([{ ...A, row: 2 }, { ...B, row: 2 }, C])).toEqual({ C: 0, B: 1, A: 2 });
+    expect(rows([{ ...A, row: 2 }, { ...B, row: 2 }, C], 3)).toEqual({ C: 0, A: 1, B: 2 });
   });
   it('shares it with one it clears, and a row nobody took closes up', () => {
     expect(rows([line('A', 0, 10, 1), line('B', 12, 20, 1), line('C', 0, 20)])).toEqual({ C: 0, A: 1, B: 1 });
     expect(rows([line('A', 0, 10, 5)])).toEqual({ A: 0 });
     expect(rows([line('A', 0, 10, 4), line('B', 12, 20)])).toEqual({ A: 1, B: 0 });
+    // Rows 6 and 4 asked for, by two lines alone: the one that asked to be farther out is, whichever comes first along.
+    for (const m of [undefined, 6]) {
+      expect(rows([line('A', 0, 20, 5), line('B', 1, 20, 3)], m)).toEqual({ B: 0, A: 1 });
+      expect(rows([line('A', 0, 20, 3), line('B', 1, 20, 5)], m)).toEqual({ A: 0, B: 1 });
+    }
+  });
+  it('keeps the label room on both sides of one already placed', () => {
+    // B asks for the row and stands at 10.5 to 20; A ends 5 units before it, inside DIM_LABEL_PAD, so it goes out one.
+    expect(rows([line('A', 0, 10), line('B', 10.5, 20, 0)])).toEqual({ B: 0, A: 1 });
+    expect(rows([line('A', 0, 9.6), line('B', 10.5, 20, 0)])).toEqual({ B: 0, A: 0 });
+  });
+  it('says how far a label past its end overhangs, for the layout to reserve', () => {
+    const [short, room] = [line('A', 20, 20.25, 1), { lo: 190, hi: 205 }];
+    const r = packPlaced([short, line('B', 0, 20)], SCALE, room);
+    expect(r.packed.find((p) => p.line.id === 'A')).toMatchObject({ label: 'past', row: 1 });
+    expect(r.overhang).toBeCloseTo(202.5 + EXT_GAP + labelWidth('a') - 205, 9);
   });
   it('is given up when a line would be left out for it: exactly the packing without it', () => {
     // Two rows hold these four only as A|B over C|D; A asked into C's row and D out of it leaves one without.

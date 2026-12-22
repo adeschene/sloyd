@@ -35,6 +35,7 @@ describe('the offset, drawn', () => {
   it('a straight one: only what is square to it counts, whichever way an edit turns it', () => {
     s().replaceDocument(docWith([{ ...along, axis: 'aligned', b: at('q', 1), offset: [0, 0, 6] }]));
     expect(drawn().line).toEqual([[1, 2, 9], [21, 12, 9]]);
+    expect(drawn().legs).toEqual([[[1, 2, 3], [1, 2, 9]], [[21, 12, 3], [21, 12, 9]]]);
     s().setDimensionOffset('d', [0, 5, 0]);   // the run is (20, 10): 5 up leaves (−2, 4)
     dim().offset!.forEach((c, i) => expect(c).toBeCloseTo([-2, 4, 0][i]!, 12));
     expect(offsetOf({ ...dim(), offset: [2, 1, 0] }, [0, 0, 0], [20, 10, 0])).toBeNull();
