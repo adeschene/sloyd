@@ -169,6 +169,38 @@ describe('the frame made', () => {
   });
 });
 
+describe('mortises already there', () => {
+  /** `d` framed, then `plain` put back as they were and the panels taken out: the rest keeps its grooves and mortises. */
+  const undone = (d: SloydDocument, ids: string[], plain: string[]) => {
+    const p = made(d, ids).doc;
+    return { ...d, boards: d.boards.map((b) => (plain.includes(b.id) ? b : p.boards.find((x) => x.id === b.id)!)) } as SloydDocument;
+  };
+  it('the stiles\' own are used again, none cut twice', () => {
+    const d = undone(door(), DOOR, ['t', 'b']);
+    const p = made(d, DOOR);
+    sound(d, p);
+    expect(['l', 'r'].map((id) => mortisesOf(by(p.doc, id)))).toEqual(['l', 'r'].map((id) => mortisesOf(by(d, id))));
+  });
+  it('one stile\'s own and the other\'s cut now', () => {
+    const d = undone(door(), DOOR, ['t', 'b', 'r']);
+    const p = made(d, DOOR);
+    sound(d, p);
+    expect(['l', 'r'].map((id) => mortisesOf(by(p.doc, id)).length)).toEqual([2, 2]);
+  });
+  it('a middle rail\'s own for the muntins', () => {
+    const up = (id: string, y: number, length: number) => createBoard({ id, name: id, width: 2, thickness: 0.75, length, posture: 'upright', position: [7.5, y, 0] });
+    const plain = docOf(...door().boards as Board[], rail('m', 10, { width: 3 }), up('d', 2.5, 7.5), up('u', 13, 8.5));
+    const ids = [...DOOR, 'm', 'd', 'u'];
+    const p = made(plain, ids).doc;
+    // The middle rail grooved and mortised, its own tenons taken off again.
+    const m = p.boards.find((b) => b.id === 'm') as Board;
+    const d = { ...plain, boards: plain.boards.map((b) => (b.id === 'm' ? { ...b, cuts: m.cuts, mortises: m.mortises!.map((x) => ({ ...x, station: x.station - 1.5 })) } : b)) } as SloydDocument;
+    const q = made(d, ids);
+    sound(d, q);
+    expect(mortisesOf(by(q.doc, 'm'))).toHaveLength(2);
+  });
+});
+
 describe('refusals', () => {
   const refused = (d: SloydDocument, ids: string[], o: Partial<PanelFrameFields> = {}) => { const p = run(d, ids, o); expect(typeof p).toBe('string'); return p as string; };
   it('fields', () => {

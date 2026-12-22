@@ -234,18 +234,22 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     if (fault) return rectTenonFaultText(fault);
   }
 
-  /** The mortise's part each of `rail`'s tenons is seated in, by tenon id. */
+  /** The part each of `rail`'s tenons is seated in and the mortise there, by tenon id. */
   const seats = (rail: string) => {
     const boards = worldParts(out);
-    return new Map(mortiseJointsOf(boards, out.bandTypes).filter((j) => boards[j.tenonPart]!.id === rail).map((j) => [j.tenon, boards[j.mortisePart]!.id]));
+    return new Map(mortiseJointsOf(boards, out.bandTypes).filter((j) => boards[j.tenonPart]!.id === rail).map((j) => [j.tenon, { into: boards[j.mortisePart]!.id, mortise: j.mortise }]));
   };
-  /** The mortises part `id` holds past its own and those of the first `n` joints: a linked part's. */
-  const strayMortises = (id: string, n: number) => mortisesOf(part(id)).length - mortisesOf(b0(id)).length - tenons.slice(0, n).filter((x) => x.into === id).length;
-  for (const [n, { part: rail, into: stile, t }] of tenons.entries()) {
+  /** The joints so far that part `id` had no mortise of its own for. */
+  const cutInto = new Map<string, number>();
+  /** The mortises part `id` holds past its own and those of the joints so far: a linked part's. */
+  const strayMortises = (id: string) => mortisesOf(part(id)).length - mortisesOf(b0(id)).length - (cutInto.get(id) ?? 0);
+  for (const { part: rail, into: stile, t } of tenons) {
     const id = rectTenonAt(part(rail), t.end)!.id;
-    if (seats(rail).get(id) === stile) continue; // through a linked part
+    const seat = seats(rail).get(id);
+    const own = seat?.into === stile && mortisesOf(b0(stile)).some((m) => m.id === seat.mortise);
+    if (seat?.into === stile) { if (!own) cutInto.set(stile, (cutInto.get(stile) ?? 0) + 1); continue; } // through a linked part, or a mortise already there
     const plan = mortiseToFitPlan(out, rail, id);
-    if (typeof plan === 'string') return plan !== mortiseFaultText('meets') ? plan : strayMortises(stile, n) > 0 ? linkedTo(stile) : pfMortiseMeets(nameOf(stile));
+    if (typeof plan === 'string') return plan !== mortiseFaultText('meets') ? plan : strayMortises(stile) > 0 ? linkedTo(stile) : pfMortiseMeets(nameOf(stile));
     const added = { id: mint(), ...plan.mortise };
     const b = part(stile);
     const zone = mortiseZoneHit(b, [added]);
@@ -256,11 +260,12 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
       if (hit) return rectTenonFaultText(faultOfKey(hit));
     }
     out = mapWorld(out, (w) => w.map((x) => (x.id === stile ? next : x)));
+    cutInto.set(stile, (cutInto.get(stile) ?? 0) + 1);
   }
   // N10: a linked rail given another one's mortises.
-  const stray = members.find((id) => strayMortises(id, tenons.length) !== 0);
+  const stray = members.find((id) => strayMortises(id) !== 0);
   if (stray !== undefined) return linkedTo(stray);
-  const loose = tenons.find(({ part: p, into, t }) => seats(p).get(rectTenonAt(part(p), t.end)!.id) !== into);
+  const loose = tenons.find(({ part: p, into, t }) => seats(p).get(rectTenonAt(part(p), t.end)!.id)?.into !== into);
   if (loose !== undefined) return pfNotSeated(nameOf(loose.part), nameOf(loose.into));
 
   // F10: nothing outside the frame changed but another placement of its own parts.
