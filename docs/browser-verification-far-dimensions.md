@@ -10,5 +10,6 @@ width out to the left, a 12" width on the cabinet and a 12" depth out to the fro
 | 2 | The three views | in line; chains and overall dimensions by the piece | PASS |
 | 3 | The widths and the depth | one row below the piece, not down at the floor | PASS (first build put them at the floor; changed) |
 | 4 | No value crossed by a line | none | PASS |
+| 5 | Three holes in the left side; Section on, Front at 6" | the tag by its hole, the cutting line across the plan, Section A–A as wide as the front view | PASS |
 
-By the user's eye: look and copy review 1195. Not run: a printed page.
+The project was left with row 5's holes. By the user's eye: look and copy review 1195. Not run: a printed page.

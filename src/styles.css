@@ -1473,6 +1473,8 @@ select.input { cursor: pointer; }
 /* Section views (fu 256): the cutting line, the caps' paper ground and hatch, the section outline. */
 .plans-figure .plans-cut-line { stroke-width: 2.5; stroke-dasharray: 24 5 5 5; }
 .plans-figure .plans-cut-arrow { stroke-width: 1.5; }
+/* Without a fill the letters were black on the dark sheet (fu 1196); the halo is a value's, which they may cross. */
+.plans-cut-mark text { fill: currentColor; stroke: var(--surface); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; font-family: var(--font-num); }
 .plans-figure .plans-cap-ground { fill: var(--surface); stroke: none; }
 .plans-figure .plans-cap { stroke: none; }
 .plans-figure .plans-plug-ground { fill: var(--surface); stroke: var(--surface); stroke-width: 0.5; } /* fu 1100 (j): paper under a plug's own hatch; the stroke closes the seams between its pieces */
@@ -1716,6 +1718,7 @@ select.input { cursor: pointer; }
   .plans-balloon-ring, .plans-key-box, .plans-key-tag, .plans-figure .plans-leader { stroke: #000; }
   .plans-key-tag { fill: #fff; }
   .plan-dim-label { stroke: #fff; }
+  .plans-cut-mark text { stroke: #fff; }
   .plan-dim-datum { fill: #fff; }
   .plans-figure .plans-cap-ground { fill: #fff; }
   .plans-figure .plans-plug-ground { fill: #fff; stroke: #fff; }

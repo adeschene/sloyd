@@ -69,6 +69,11 @@ describe('PlansSheet', () => {
     expect(css).not.toMatch(/@page \{[^}]*Dimensions in mm/);
   });
 
+  it('the cutting line\'s letters take the sheet\'s text colour, not SVG\'s black (fu 1196)', () => {
+    const css = readFileSync('src/styles.css', 'utf8').replace(/\s+/g, ' ');
+    expect(css).toMatch(/\.plans-cut-mark text \{ fill: currentColor;/);
+  });
+
   it('draws the exploded view, the piece, then each assembly with its count', () => {
     act(() => useStore.getState().replaceDocument(cabinetsDoc()));
     render(<PlansSheet onClose={() => {}} />);

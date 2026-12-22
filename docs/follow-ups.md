@@ -14868,3 +14868,6 @@ there is. (b) The reach (twice the piece's largest size) is fixed. (c) A feature
 
 **1195. Placed dimensions off the piece: look and copy review (for the user).** The Plans sheet of the dev project `Far dimensions check (fu 624)`, and the note
 `it reaches too far from the piece`. **Status:** open (user; not blocking).
+
+**1196. The cutting line's letters were black on the dark Plans sheet (found 2026-12-22, fu 624's browser check).** `.plans-cut-mark text` had no fill, so each A by the
+arrows was all but invisible on screen; print was right. **Status:** FIXED 2026-12-22 on `far-dims-624`: the text colour, with a value's halo.
