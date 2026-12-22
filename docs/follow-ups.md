@@ -11722,7 +11722,7 @@ in the one `Biscuit joints` line; nothing says `2 rows of N`. A cut-list line (o
 **864. Three rows and staggered rows (doubled biscuits spec §2, §10; non-goals).** Rows is `Auto`, `1` or `2`, symmetric, on one run. A third
 row on very thick stock, or rows offset along the run, are not built.
 **Status:** open (feature-sized; ask first).
-**Status:** NARROWED, BUILT 2026-12-22 on branch `biscuit-rows-864` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-three-biscuit-rows-design.md`; no schema change): Rows `3` in Biscuit the miters and Biscuit the joints, typed only. Still open: staggered rows (a second set of marks; no shop reference asks for it). Review fu 1220.
+**Status:** NARROWED, BUILT 2026-12-22 on branch `biscuit-rows-864` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-three-biscuit-rows-design.md`; no schema change): Rows `3` in Biscuit the miters and Biscuit the joints, typed only. Still open: staggered rows (Claude's call, not researched: they need a second set of marks). Review fu 1220.
 
 **865. Plans callouts naming doubled biscuits (doubled biscuits spec §10; joined to fu 837 and 853).** The joint callouts' tags name no
 biscuit joint, single or doubled; when 837/853 land, a doubled joint should say so.
@@ -14993,5 +14993,5 @@ the note `Dowelled 4 corners, 2 dowels each, 1/4" × 1-1/2" to 2".` To judge at 
 cut). Dev project `Dowel depths (819)`. **Status:** owed to the user.
 
 **1220. Three biscuit rows: copy and look review (for the user) (fu 864, 2026-12-22).** Rows `3` in Biscuit the miters and Biscuit the joints; `Biscuited 4 corners, 3 rows of 1 #20 biscuit each`, `Biscuited 4 joints, 2 in 2 rows
-and 1 in 3 rows.`, `the joint is too thin for 3 rows of #20 biscuits (needs 1")`, the Plans key and hardware line's `3 rows of 2`. To judge at the bench: whether Auto should take three on very thick stock
+and 1 in 3 rows.`, `the joint is too thin for 3 rows of #20 biscuits (needs 1")`, the Plans key and hardware line's `3 rows of 2`, the middle row's `1 #20 biscuit slot, centred across, in the miter at the length min end`. To judge at the bench: whether Auto should take three on very thick stock
 (today it stops at two), and whether staggered rows are ever wanted. Dev project `Three biscuit rows (864)`. **Status:** owed to the user.

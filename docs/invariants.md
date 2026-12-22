@@ -5398,7 +5398,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       old planner; a doubled miter does not slide, `c` moving inward is its only adjustment). When two rows do not fit a corner, Rows 2
       refuses the whole action naming the corner; never a silent fall back to one row. **THREE rows (fu 864, biscuits only, NO schema change;
       spec `2026-12-22-sloyd-three-biscuit-rows-design.md`) are typed, never Auto's:** the doubled rows, `c` nearest `w/4`, and a third down the
-      EXACT middle (as a single row is), a web on each side of it; every other rule is the doubled rows', here and in inv 70. A reader that prints
+      EXACT middle (as a single row is), a web on each side of it; every other rule is the doubled rows', here and in inv 70. Its lines say `centred across` (`amid`), a single row's still nothing. A reader that prints
       or keeps three asks for it (`printedRows`, `rowsKept`, `rowsNote` with `most` 3); splines, loose tenons and Dominos do not. The helpers are `biscuitRows.ts` (`rowDistance`,
       `webBound`, `rowsNeed`, `rowsKept`) and, in the miter planner, `acrossBand`, `acrossY0` and `stockAcross`. The recogniser is unchanged
       (each row pairs with its own partner row); `finishSlotPlan` now asserts that every planned slot is paired with ITS planned

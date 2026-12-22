@@ -15,8 +15,10 @@ fu 1220.
 - **T4. No room:** the miters refuse and a butt joint is skipped, as for two rows: `too thin for 3 rows of #20 biscuits (needs 1")`.
 - **T5. Biscuit again** on Auto keeps three. The note, the Plans key and the hardware line say `3 rows of 4`; `Biscuited 4 joints, 2 in
   2 rows and 1 in 3 rows.` when an again mixes them.
+- **T7. The middle row's lines say `centred across`** (cut list, Properties, the part diagram's note): between two printed settings, silence reads as an
+  omission (`amid` on `biscuitPlace` and `faceSlotPlace`). A single row still prints nothing, the user's copy ruling of fu 831.
 - **T6. Nothing new is stored** (ordinary slots at three places): no schema change, rollback free. An older build reads such a joint
   right, prints its count without the rows, and its Biscuit again makes it two rows.
 
 **Not built, stays open in fu 864:** staggered rows. One set of marks and one fence setting cuts every row; offset rows need a second
-set of marks, and no shop reference asks for it. Three rows of splines, loose tenons and Dominos: not asked for by the entry.
+set of marks. Claude's call, not researched; fu 1220 asks the user. Three rows of splines, loose tenons and Dominos: not asked for by the entry.

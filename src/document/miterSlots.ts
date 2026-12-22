@@ -363,8 +363,9 @@ export function miterFacePoint(b: Part, end: CutFrom, u: number, v: number): { f
  *  (`'long'`) or from a named stock side. */
 export interface BiscuitSetting { from: 'long' | { dim: 'width' | 'thickness'; side: CutFrom }; d: number }
 /** Where a biscuit slot sits on its miter face (copy review fu 831 A, B): `along` the slot's run (u), `across` it (v); `across` is
- *  null for a slot centred across its face (a woodworker centres the fence unless told otherwise). */
-export interface BiscuitPlace { along: BiscuitSetting; across: BiscuitSetting | null }
+ *  null for a slot centred across its face (a woodworker centres the fence unless told otherwise). `amid`: it is centred BETWEEN rows whose
+ *  settings are printed (fu 864: the third row), so the words say so; absent otherwise. */
+export interface BiscuitPlace { along: BiscuitSetting; across: BiscuitSetting | null; amid?: true }
 
 /**
  * A biscuit slot's place on its miter face as the plate joiner is set (copy review fu 831, items A and B; the user's approval
@@ -378,7 +379,7 @@ export interface BiscuitPlace { along: BiscuitSetting; across: BiscuitSetting | 
  * `across` is null when the slot is centred across (its two wall distances equal to 1e-9: the planner centres unrounded). Null for
  * a slot that is not a biscuit slot or whose end has no usable miter. Numbers only; the words are `biscuitText.ts`'.
  */
-export function biscuitPlace(b: Part, s: MiterSlot): BiscuitPlace | null {
+export function biscuitPlace(b: Part & Pick<Board, 'miterSlots'>, s: MiterSlot): BiscuitPlace | null {
   if (!isBiscuitSlot(s) || isThroughSlot(s)) return null;
   const f = slotFace(b, s.end);
   if (!f) return null;
@@ -388,13 +389,15 @@ export function biscuitPlace(b: Part, s: MiterSlot): BiscuitPlace | null {
   const dMax = f.V - s.short - dMin;
   const p = miterFacePoint(b, s.end, a0 + run.long / 2, dMin + s.short / 2)!;
   const centred = Math.abs(dMin - dMax) <= 1e-9;
+  const amid = centred && miterSlotsOf(b).some((o) => isBiscuitSlot(o) && !isThroughSlot(o) && o.end === s.end && stoppedRun(o).stationFrom === run.stationFrom
+    && Math.abs(stoppedRun(o).station - run.station) <= 1e-9 && Math.abs(2 * o.inset + o.short - f.V) > 1e-9) ? { amid: true as const } : {};
   const long = (d: number): BiscuitSetting => ({ from: 'long', d });
   if (p.across === 'thickness') {
     const across: BiscuitSetting | null = centred ? null
       : dMin < dMax ? { from: { dim: 'thickness', side: 'min' }, d: dMin + s.short / 2 } : { from: { dim: 'thickness', side: 'max' }, d: dMax + s.short / 2 };
-    return { along: long(p.fromLong), across };
+    return { along: long(p.fromLong), across, ...amid };
   }
-  return { along: { from: { dim: 'width', side: run.stationFrom }, d: run.station + run.long / 2 }, across: centred ? null : long(p.fromLong) };
+  return { along: { from: { dim: 'width', side: run.stationFrom }, d: run.station + run.long / 2 }, across: centred ? null : long(p.fromLong), ...amid };
 }
 
 /** A lens's hull for the separating-axis test: every near and far vertex, and as edges the sweep (`far[0] − near[0]`) and each

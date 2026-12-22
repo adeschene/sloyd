@@ -9,4 +9,6 @@
    each of 4 joints`. PASS
 4. Console: no errors. PASS
 
-Undo and Biscuit again are covered by the store's tests, not repeated by hand.
+5. The frame: a top section at 1" shows three slots at each corner. Biscuit again on Auto keeps three rows (`Biscuited 4 corners, 3 rows of 1 #20 biscuit each`); undo restores the
+   document exactly. A dark mark at the opening's corner in the side view is the opening's shaded inside, not a slot breaking out (front and iso views). PASS
+6. The middle row's line says where it is: `1 #20 biscuit slot, centred across, in the miter at the length min end` (added after a review found it printed no place). See the store test.

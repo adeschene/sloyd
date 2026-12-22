@@ -236,15 +236,15 @@ function stockAcross(s: Side): number {
 /** A corner is THICK (spec §4, C1) when the stock across is at least `thick` (1 1/2", 38 mm) on both sides. */
 const thickCorner = (doc: SloydDocument, c: FoundCorner) => c.sides.every((s) => stockAcross(s) >= rowConsts(doc.units).thick - EPS);
 
-/** One corner's layout for one size: each row's insets (`y0[row][side]`, one or two rows), the two stops (index as `run`) and the
- *  available run; or why not (`noRows`: two rows have no place across, doubled biscuits spec §3; `keyed`: the kerfs on that side leave no run, `pastKeys`).
+/** One corner's layout for one size: each row's insets (`y0[row][side]`, one to three rows), the two stops (index as `run`) and the
+ *  available run; or why not (`noRows`: that many rows have no place across, doubled biscuits spec §3; `keyed`: the kerfs on that side leave no run, `pastKeys`).
  *  `past` (fu 802): how far from the long point the kerfs in line with it, on side `s`, want the first slot; `stops` do not hold it. */
 type Layout = { y0: [number, number][]; stops: [number, number]; avail: number; past?: { s: Side; from: number } } | { small: true } | { noRows: 2 | 3 } | { blocked: string } | { keyed: Side };
 
-/** The corner's numbers for `size` with `rows` (spec §8.2; doubled biscuits spec §3): across (one row `across`, two `acrossRows`),
+/** The corner's numbers for `size` with `rows` (spec §8.2; doubled biscuits spec §3): across (one row `across`, two or three `acrossRows`),
  *  then the Auto stops (`cutStops` and `autoStopNeed` over the JUDGED lens's vertices, plus the allowance, rounded UP; per row, the
- *  LARGER at each end, so both rows share one run), then the run left; `small` when one row has no place or `long` does not fit
- *  once, `noRows` when two rows have no place across. */
+ *  LARGER at each end, so every row shares one run), then the run left; `small` when one row has no place or `long` does not fit
+ *  once, `noRows` when two rows, or three, have no place across. */
 function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: RowCount): Layout {
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const ceilTo = (x: number) => Math.ceil(x * rules.per - 1e-9) / rules.per;
@@ -286,7 +286,7 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: R
  * 3. an end already biscuited, splined or dowelled (an entering bore); a keyed one is planned round its kerfs (fu 802, `pastKeys`);
  * 4. the ONE size: typed, or Auto the largest of #20, #10, #0 that fits EVERY corner (across, and `long` within the run left by the
  *    stops); none refuses `biscuitTooSmall` for the first corner the smallest tried fails (a rectangular cut no stop clears:
- *    `biscuitCutInTheWay`); Rows (doubled biscuits spec §4) per corner at that size: typed 1 or 2 alone (a typed 2 with no room
+ *    `biscuitCutInTheWay`); Rows (doubled biscuits spec §4) per corner at that size: typed 1, 2 or 3 alone (a typed 2 or 3 with no room
  *    across, `acrossRows`, goes to the next size on Size Auto, C10, else refuses `biscuitNoRoomRows`), or Auto two rows when the
  *    corner is THICK (`thickCorner`) and they fit, a typed Count included (their stops leaving room for it), else one row at the
  *    same size (C4; DB-R9: the butt planner's rule); then per corner the Count (typed, refused when it does not fit; or Auto, `autoBiscuitCount`), per row, biscuit
@@ -322,7 +322,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   }
 
   // Step 4: the one size (largest first), every corner laid out with it and its rows (doubled biscuits spec §4): typed Rows tried
-  // alone (a typed 2 that has no place goes to the next size on Size Auto, C10); Auto two rows when the corner is THICK and they
+  // alone (a typed 2 or 3 that has no place goes to the next size on Size Auto, C10); Auto two rows when the corner is THICK and they
   // fit with room for a typed Count, else one row at the SAME size (C4: never a smaller size to double).
   const rowsOfCorner = (c: FoundCorner): RowCount | null => scope?.rowsFor?.(sidesOf(c)) ?? f.rows ?? null;
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
@@ -602,7 +602,7 @@ export function faceBlocked(s: FaceSide, wall: number, bandTypes: SloydDocument[
   return null;
 }
 
-/** One joint's layout for one size: per row (one or two), each side's inset (`y0[row][side]`), the two stops, the run left; or why
+/** One joint's layout for one size: per row (one to three), each side's inset (`y0[row][side]`), the two stops, the run left; or why
  *  not (a skip reason). */
 type ButtLayout = { y0: [number, number][]; stops: [number, number]; avail: number } | { why: string; narrow?: true };
 
@@ -610,7 +610,7 @@ type ButtLayout = { y0: [number, number][]; stops: [number, number]; avail: numb
  * The joint's numbers for `size` (spec §8.2), closed form: each part's extent along its own normal at least the depth and a wall
  * (else `buttPartTooThin`, naming the FIRST failing side's part, its need `depth + wall` rounded UP to the grid); the across at least
  * `short` and a wall each side (else `buttTooThin`, BB-R26, its need `short + 2 × wall` rounded UP), the slot centred EXACTLY on it
- * (C4: no slide, no rounding); with `rows` 2 (doubled biscuits spec §3) instead two rows at `c` from each across edge of the
+ * (C4: no slide, no rounding); with `rows` 2 or 3 (doubled biscuits spec §3; fu 864) instead two rows, or the outer two, at `c` from each across edge of the
  * shared span (`rowDistance`: on the grid, a wall to each edge, `web` between the kerfs; else `buttTooThinRows`, its need
  * `rowsNeed` rounded UP); the Auto stops at each run end (`cutStops` over the stock's rectangular cuts and the BAND strips,
  * C9, then `autoStopNeed` over the JUDGED lens, plus the allowance, rounded UP; per row, the LARGER at each end); a region no stop clears is `buttInTheWay`; the
@@ -714,7 +714,7 @@ function agreeFace(x: readonly BiscuitSlot[], y: readonly BiscuitSlot[]): boolea
  * 2. the joints (`buttJoints`: a leaning part refuses), none at all (`BUTT_NO_JOINT`);
  * 3. per joint, SKIPPED and named (the user's ruling 2026-11-06, C11), never refused: either face blocked at the contact
  *    (`faceBlocked`), or no size fits: typed, or Auto the largest of #20, #10, #0 that fits THIS joint (C3) with the typed Count
- *    if one is given (the reason the smallest tried gives); Rows (doubled biscuits spec §4) typed 1 or 2 per size, or Auto two
+ *    if one is given (the reason the smallest tried gives); Rows (doubled biscuits spec §4) typed 1, 2 or 3 per size, or Auto two
  *    rows first when the contact's short side is at least `thick` (1 1/2", 38 mm), then one row at the SAME size (C4); the Count typed (skipped when it does not fit, `buttTooShortFor`)
  *    or Auto (`autoButtCount`); biscuit i of N centred at `stop0 + run·(2i+1)/(2N)`, its station rounded to the NEAREST grid
  *    step in part `a`'s STORED frame, part `b`'s slot from the same distance along the run (the same world mouth), every row at
@@ -798,7 +798,7 @@ function buttPlanOf(doc: SloydDocument, ids: readonly string[], f: BiscuitFields
     let why = '';
     let narrow = false;
     const typed = scope?.sizeFor?.([j.a, j.b]) ?? f.size;
-    // Rows (doubled biscuits spec §4): typed 1 or 2 is tried alone (a typed 2 that misses goes to the next size on Size Auto, C10);
+    // Rows (doubled biscuits spec §4): typed 1, 2 or 3 is tried alone (a typed 2 or 3 that misses goes to the next size on Size Auto, C10);
     // Auto tries two rows first only when the joint is THICK (the contact's short side at least `thick`), then one row at the SAME
     // size, so Auto never takes a smaller size to double (C4).
     const rowsWanted = scope?.rowsFor?.([j.a, j.b]) ?? f.rows ?? null;

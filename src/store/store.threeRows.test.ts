@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { applyBiscuits, applyButtBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, type BiscuitFields } from '../document/biscuits';
 import { printedRows, rowsKept, rowsNeed, rowsNote, webBound } from '../document/biscuitRows';
+import { faceSlotPlace } from '../document/biscuitSlots';
 import { biscuitSlotFaults } from '../document/biscuitSlotFaults';
-import { biscuitJointKeyText, biscuitedNote, buttBiscuitedNote } from '../document/biscuitText';
-import { createBoard, createDocument } from '../document/document';
+import { biscuitJointKeyText, biscuitSlotRow, biscuitedNote, buttBiscuitedNote, faceBiscuitNote } from '../document/biscuitText';
+import { buildCutList, createBoard, createDocument } from '../document/document';
 import { hardwareTotals } from '../document/hardware';
 import { miterSlotFaults } from '../document/miterSlotFaults';
-import { slotFace } from '../document/miterSlots';
+import { biscuitPlace, slotFace } from '../document/miterSlots';
 import { biscuitJoints } from '../document/splines';
 import { BOX, boxParts, rail, stile } from '../document/splineFixtures';
 import { flatDocument, worldParts } from '../document/tree';
@@ -137,6 +138,54 @@ describe('three rows in Biscuit the miters (fu 864)', () => {
     const p = biscuitPlan(doc, ids, THREE);
     expect(p).not.toBeTypeOf('string');
     expect(biscuitJoints(flatDocument(applyBiscuits(doc, ok(p))))).toHaveLength(8);
+  });
+});
+
+describe('three rows: cut list, metric, the next size down (review)', () => {
+  it('the cut list groups the parts as two rows do, each with one more slot line an end (the middle row is off the grid)', () => {
+    for (const [doc, ids] of [[docOf(boxParts(1.5, 4)), BOX], [frame(2.5), FR]] as const) {
+      const lists = ([2, 3] as const).map((rows) => buildCutList(flatDocument(applyBiscuits(doc, ok(biscuitPlan(doc, ids, { ...THREE, rows }))))));
+      const [two, three] = lists.map((l) => l.groups.flatMap((g) => g.rows.map((r) => [r.qty, r.boardIds])));
+      expect(two!.length).toBeGreaterThan(0);
+      expect(three).toEqual(two);
+      const lines = lists.map((l) => (JSON.stringify(l).match(/biscuit slot/g) ?? []).length);
+      expect(lines[0]).toBeGreaterThan(0);
+      expect(lines[1]! * 2).toBe(lines[0]! * 3);
+    }
+  });
+  it('the middle row says it is centred, between two rows that print a setting; a single row and two rows are as before', () => {
+    const setup = (d: SloydDocument) => buildCutList(flatDocument(d)).groups[0]!.rows[0]!.setup.filter((l) => l.includes('biscuit slot'));
+    const f = frame(2.5);
+    const miter = (rows: 1 | 2 | 3) => applyBiscuits(f, ok(biscuitPlan(f, FR, { ...THREE, rows })));
+    expect(setup(miter(3)).slice(0, 3)).toEqual([
+      '1 #20 biscuit slot, centre 5/8" from the thickness min side, in the miter at the length min end',
+      '1 #20 biscuit slot, centred across, in the miter at the length min end',
+      '1 #20 biscuit slot, centre 5/8" from the thickness max side, in the miter at the length min end']);
+    const g = glueUp(2.5);
+    const butt = (rows: 1 | 2 | 3) => applyButtBiscuits(g, ok(buttBiscuitPlan(g, IDS, { ...THREE, rows })));
+    expect(setup(butt(3)).filter((l) => l.includes('centred across'))).toHaveLength(1);
+    for (const d of [miter(1), miter(2), butt(1), butt(2)]) expect(setup(d).join()).not.toContain('centred');
+    // The slot's own row and drawing note, on both kinds.
+    const L = worldParts(miter(3)).find((b) => b.id === 'L')!;
+    expect(L.miterSlots!.map((s) => biscuitSlotRow({ ...s, biscuit: s.biscuit! }, f.units, biscuitPlace(L, s))).filter((t) => t.includes(' and centred across, in the miter'))).toHaveLength(2);
+    const one = worldParts(butt(3))[0]!;
+    const notes = one.biscuitSlots!.map((s) => faceBiscuitNote(s, faceSlotPlace(one, s), [], g.units));
+    expect(notes.filter((t) => t.endsWith(' and centred across'))).toHaveLength(notes.length / 3);
+  });
+  it('METRIC: 22 mm is the least that takes three: 4, 11 and 18 mm', () => {
+    const doc = { ...glueUp(22 / 25.4), units: { display: 'metric-mm' as const, precision: 16 } };
+    const p = ok(buttBiscuitPlan(doc, IDS, THREE));
+    expect(p.skipped).toEqual([]);
+    near(buttCentres(applyButtBiscuits(doc, p), '1').map((x) => x * 25.4), [4, 11, 18]);
+  });
+  it('Size Auto: a 1 1/4" case has no room for three #20, and takes three #10', () => {
+    // w = 1.76777; the web allows up to 0.88388 − 0.28248 = 0.60140. #20 starts at 0.65138; #10 at 0.39370 + 0.08839 + 0.07874 = 0.56083: 9/16".
+    const doc = docOf(boxParts(1.25, 4));
+    expect(biscuitPlan(doc, BOX, THREE)).toBeTypeOf('string');
+    const p = ok(biscuitPlan(doc, BOX, { ...THREE, size: null }));
+    expect([p.size, p.rows]).toEqual(['10', 3]);
+    const w = 1.25 * Math.SQRT2;
+    near(miterCentres(worldParts(applyBiscuits(doc, p))[0]!, 'min'), [9 / 16, w / 2, w - 9 / 16]);
   });
 });
 
