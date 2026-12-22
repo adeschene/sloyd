@@ -8408,7 +8408,8 @@ paring allowance.
 **500. A typed pin width, variable spacing, jig spacing, sliding dovetails, a dovetail at an angle (spec §2, §11).** The pin is fixed at
 1/4" (6 mm) by the user's ruling; spacing is the hand-cut rule only. Each of these is a new layout input (and, for a jig, a fixed pitch the
 part's height must suit) or a new joint (a sliding dovetail's housing; a splayed box's compound corner).
-**Status:** open (feature-sized).
+**Status:** open (feature-sized). The typed pin width and jig spacing need the user's word first: the dovetails spec records both as the user's rulings ("fixed, never
+typed"; "Not jig spacing"), found again 2026-12-22.
 
 **501. Add joinery, Generate or Refine choosing a dovetail (spec §2, §7, §11; fu 488's twin).** Joinery only LEAVES a dovetailed part
 alone and Generate never authors one: the design schema and `toWireDesign` are byte for byte the same. A joint kind that picks dovetails
