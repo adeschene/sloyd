@@ -10,9 +10,14 @@ export const PF_FIELD_ROOM = 'Room for the panel';
 export const PF_PARSE_LENGTH = 'Type a length, or leave it blank for Auto.';
 
 const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-export const pfCount = (rails: number) => `2 stiles, ${some(rails, 'rail')}, ${some(rails - 1, 'opening')}`;
-export const pfMade = (panels: number, tenons: number, tenon: number, groove: number, units: Units) =>
-  `Framed ${some(panels, 'panel')}: ${tenons} tenons ${formatLength(tenon, units)} long, grooves ${formatLength(groove, units)} deep.`;
+export const pfCount = (rails: number, muntins: number, openings: number) =>
+  `2 stiles, ${some(rails, 'rail')}, ${muntins === 0 ? '' : `${some(muntins, 'muntin')}, `}${some(openings, 'opening')}`;
+/** `muntins` the muntins' own tenons (muntins spec N9), null without any; the same length is said once. */
+export function pfMade(panels: number, tenons: number, tenon: number, muntins: { tenons: number; length: number } | null, groove: number, units: Units): string {
+  const own = muntins !== null && formatLength(muntins.length, units) !== formatLength(tenon, units);
+  return `Framed ${some(panels, 'panel')}: ${tenons + (own || muntins === null ? 0 : muntins.tenons)} tenons ${formatLength(tenon, units)} long${
+    own ? ` and ${muntins.tenons} in the muntins ${formatLength(muntins.length, units)} long` : ''}, grooves ${formatLength(groove, units)} deep.`;
+}
 
 export const PF_SIZES = 'Panel thickness, groove depth and tenon length must be more than zero.';
 export const PF_ROOM = 'The room for the panel must be zero or more, and less than the grooves are deep.';
@@ -28,7 +33,9 @@ export const pfMeets = (part: string) => `The groove would run into another feat
 export const pfOverlaps = (a: string, b: string) => `${a} would run into ${b} — move or delete ${b} first.`;
 /** Two of the frame's own parts, or its other placement's (an assembly placed twice). */
 export const pfOverlapsOwn = (a: string, b: string) => `${a} would run into ${b} once the frame is made — move them apart first.`;
-export const pfNotSeated = (rail: string) => `${rail}'s tenons would not seat in the stiles — check that the parts are square to each other.`;
+export const pfNotSeated = (part: string, into: string) => `${part}'s tenon would not seat in ${into} — check that the parts are square to each other.`;
+/** Muntins spec N7: the rail has no room for a tenon that holds. */
+export const pfMuntinRoom = (rail: string) => `${rail} is too narrow for the muntins' tenons — try shallower grooves, or a wider rail.`;
 export const pfMortiseMeets = (stile: string) => `A mortise would run into another mortise or a hole in ${stile} — try shorter tenons, or move it.`;
 /** F10: linked parts the frame needs cut differently, or a linked part outside it. */
 export const pfLinked = (parts: readonly string[]) => `${parts.join(' and ')} are linked, but the frame cuts them differently — unlink them first.`;
