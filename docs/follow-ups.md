@@ -9475,6 +9475,8 @@ along the axis; neither can be dragged. Spec §1 non-goals.
 **618. Placed dimensions: selecting a dimension in the viewport.** The list is how you manage them (hover highlight, ✕). No click-select, no
 Properties panel. Spec §1 non-goals.
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 on `select-dimension-618` (spec `2026-12-22-sloyd-select-dimension-design.md`): a click or its list row selects one, Delete removes it.
+Residue 1192; look and copy review 1193.
 
 **619. Refine carrying dimensions by flat name.** Refine re-mints its parts, so a result starts with no dimensions (spec §8, call 8); it carries
 `guides` but not `views` or `dimensions`. Carrying them by flat name, as the feature carry does (inv 56), would keep a project's dimensions across a Refine.
@@ -14851,3 +14853,9 @@ open (record-only; ask first). **Status:** (e) BUILT 2026-12-16 on branch `reame
 **1189. Running dimension lines: residue (fu 623, 2026-12-22).** (a) They appear only when a band is full; there is no way to ask for them. (b) A band that filled up at a larger scale keeps the room of the rows it first asked for. (c) A height too close above the one before it still takes a line of its own. **Status:** open (record-only).
 
 **1190. Running dimension lines: look and copy review (for the user).** Plans on the dev project `Running dims check (fu 623)`: the circle, the values against their ticks, and the note `Front: dimensions sharing one line are each measured from its circle`. The question to judge: could a value between two ticks be read as the gap between them, as on the spacing chain at the left? **Status:** open (user; not blocking).
+
+**1191. The first placed dimension showed no value after a page load (found 2026-12-22, fu 618's browser check).** drei's `Html` first puts a label in the canvas's parent, then, when R3F connects its events, tears down its React root and makes another in the events' element; the first label came out empty until something remounted it. The same with the code before fu 618 and with StrictMode off, so production had it. **Status:** FIXED 2026-12-22 on `select-dimension-618`: `labelPortal.ts` gives placed dimensions and live sizes one parent from the start.
+
+**1192. Selecting a placed dimension: residue (fu 618, 2026-12-22).** (a) One at a time; no Shift. (b) A selected one can only be deleted: moving an end means deleting and measuring again. (c) A dimension's line lying on a guide line gives way to the guide; its value still selects it. (d) H does nothing to one. **Status:** open (record-only).
+
+**1193. Selecting a placed dimension: look and copy review (for the user).** The highlight, and the line `1 dimension selected — Delete removes it.`, on the dev project `Select dimension check (fu 618)`. **Status:** open (user; not blocking).

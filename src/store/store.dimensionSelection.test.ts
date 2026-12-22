@@ -1,5 +1,6 @@
 import { useStore } from './store';
 import { createBoard, createDocument, snapPointsFor, worldParts } from '../document/document';
+import { assemblyDoc } from '../document/treeFixtures';
 import type { PlacedDimension } from '../document/types';
 
 const s = () => useStore.getState();
@@ -82,6 +83,12 @@ describe('selectDimension (fu 618)', () => {
     s().selectDimension('d1');
     s().replaceDocument(createDocument('U'));
     expect(s().selectedDimension).toBeNull();
+  });
+  it('opening an assembly starts with nothing selected', () => {
+    s().replaceDocument({ ...assemblyDoc(), dimensions: [free] });
+    s().selectDimension('d2');
+    s().openAssembly('i1');
+    expect([s().openPath, s().selectedDimension]).toEqual(['i1', null]);
   });
   it('undo and redo drop one the other document lacks', () => {
     const pts = snapPointsFor(worldParts(s().doc)[0]!);

@@ -29,7 +29,7 @@ const labelUnder = (x: number, y: number): string | null => {
   let best: string | null = null;
   let bestAt = Infinity;
   for (const label of document.querySelectorAll<HTMLElement>('[data-placed-dimension]')) {
-    const r = label.getBoundingClientRect();
+    const r = (label.closest('.dim-label') ?? label).getBoundingClientRect();
     if (r.width === 0 || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
     const at = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2);
     if (at < bestAt) { best = label.dataset.placedDimension ?? null; bestAt = at; }

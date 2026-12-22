@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { DimLine } from './DimLine';
+import { useLabelPortal } from './labelPortal';
 import { useStore } from '../store/store';
 import { formatLength } from '../units/length';
 import { LABEL_Z, tokenColor } from './dimDraw';
@@ -25,6 +26,7 @@ export function LiveDims() {
   const doc = useStore((s) => s.doc);
   const selectedIds = useStore((s) => s.selectedIds);
   const color = useMemo(liveColor, []);
+  const portal = useLabelPortal();
   const box = useMemo(() => liveBox(doc, selectedIds), [doc, selectedIds]);
   // The whole piece, for the outward push in a square-on view (`sideFor`). Every part, hidden ones too, as `liveBox` counts.
   const piece = useMemo(() => partsBounds(worldParts(doc)), [doc]);
@@ -50,7 +52,7 @@ export function LiveDims() {
         <group key={l.axis}>
           <DimLine points={l.line} lineWidth={1.2} color={color} />
           {l.ext.map((e, k) => <DimLine key={k} points={e} lineWidth={1} color={color} />)}
-          <Html position={l.mid} center zIndexRange={LABEL_Z} className="dim-label dim-label-live" style={{ pointerEvents: 'none' }}>
+          <Html portal={portal} position={l.mid} center zIndexRange={LABEL_Z} className="dim-label dim-label-live" style={{ pointerEvents: 'none' }}>
             {formatLength(l.value, doc.units)}
           </Html>
         </group>
