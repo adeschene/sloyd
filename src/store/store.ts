@@ -1197,7 +1197,7 @@ interface StoreState {
    * (`panelFramePlan` decides everything before `edit()`, ALL OR NOTHING; then the slot refusals). ONE `edit`, ONE undo entry; the selection is
    * kept. The refusal, or null and nothing done while exploded or gesturing and for parts that make no frame.
    */
-  framePanel: (ids: string[], f: PanelFrameFields) => { panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null } | string | null;
+  framePanel: (ids: string[], f: PanelFrameFields) => { panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null; stops: number } | string | null;
   /**
    * Sliding dovetail the joints (fu 500, sliding dovetails spec S5) among world parts `ids`: `slidingDovetailPlan` decides everything before
    * `edit()` (its sentence returned; ALL OR NOTHING), then any miter slot, key kerf or face slot the plan would newly fault refuses
@@ -4942,7 +4942,7 @@ export const useStore = create<StoreState>((set, get) => {
       }
       edit(() => p.doc);
       judgeHeld(); // Inv 24: grooves and mortises were cut and the rails grew; judged on the written document.
-      return { panels: p.panels, tenons: p.tenons, length: p.length, muntins: p.muntins };
+      return { panels: p.panels, tenons: p.tenons, length: p.length, muntins: p.muntins, stops: p.stops };
     },
     slidingDovetailButts: (ids, f) => slide(ids, (doc) => slidingDovetailPlan(doc, ids, f, nextId)),
     removeSlidingDovetails: (ids) => slide(ids, (doc) => removeSlidingPlan(doc, ids)),

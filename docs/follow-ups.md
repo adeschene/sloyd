@@ -15053,6 +15053,7 @@ tenons (always Auto today). **Status:** open ((b) first by shop worth).
 feet): a pane takes the first rail's wood today. (c) A rabbet run the stile's whole length with a long-and-short shouldered rail. (d) A panel in a groove in one row and a rabbet in another (a door glazed above, solid below): two rows framed two ways.
 **Status:** open ((a) and (b) first by shop worth).
 **Status:** (b) BUILT 2026-12-22 on branch `glass-1232` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-glass-design.md`, every decision Claude's call); SCHEMA 93; CLOSED, DEPLOYED 2026-12-22 in `66cd4a0d`; browser check `docs/browser-verification-glass.md`; residues fu 1234, review fu 1235. (a), (c) and (d) open, (a) next.
+**Status:** (a) BUILT 2026-12-22 on branch `glass-stops-1232` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-glazing-stops-design.md`, every decision Claude's call); no schema change; browser check `docs/browser-verification-glazing-stops.md`; residues fu 1236, review fu 1237. (c) and (d) open.
 
 **1233. Rabbeted frames: copy and look review (for the user) (fu 1226 (c), 2026-12-22).** `Panel held in` with `Grooves` and `Rabbets`; `Rabbet depth`, `Lip`, `Rabbet the other face`; the defaults (1/8" / 4 mm pane, 3/8" rabbet, 1/4" lip); the back being the face away from
 the Front or Side view, the top on a frame lying flat; the panels still named `Panel`; tenons 1/8" past the rabbet; `Stile is too thin for the panel to lie behind that lip — try a thinner lip or panel, or line the parts up.` and `The lip must be at least 1/8" thick.` Dev projects `Glazed door (1226 c)` and `Glazed corner (1226 c)`.
@@ -15065,4 +15066,11 @@ bought: only by joining a pane by hand. (f) The panels Frame and panel makes are
 **Status:** open ((a) first by shop worth).
 
 **1235. Glass: copy and look review (for the user) (fu 1232 (b), 2026-12-22).** `Glass`: its tint (`#b7d1c9`), how see-through it is (0.35), no shadow; `Panel material` (the first rail's in grooves, Glass in rabbets); `2 pieces cut to size, 3.40 sq ft`; `Price per sq ft ($)`. Dev project `Glass (1232 b)`.
+**Status:** owed to the user.
+
+**1236. Glazing stop residues (fu 1232 (a), 2026-12-22).** (a) Stops added to a frame already made, or taken out and made again after a change: delete them, undo, or lay them by hand. (b) A profile on a stop (an ovolo or a bevel toward the pane), and stops standing proud of the frame.
+(c) Stops of another wood than the first rail's: picked on the stops afterwards. (d) Opposite mitered stops are two rows in the cut list, mirrored as they lie, though one is the other turned round. (e) The brads that hold them, as hardware. (f) The stops follow no later change to the frame or the pane. (g) `Claude` ▸ joinery is offered the butts of SQUARE stops (8 sites on a door: strip to frame, strip to strip) and none of mitered ones; nothing stored marks a stop, so none are left out.
+**Status:** open ((b) and (d) first by shop worth).
+
+**1237. Glazing stops: copy and look review (for the user) (fu 1232 (a), 2026-12-22).** `Stops` with `Mitered` (the default), `Square` and `None`; the parts named `Stop`; `…, rabbets 3/8" deep, 4 stops.`; `Stile leaves less than 1/8" behind the panel for its stops — try a thinner lip or panel, or no stops.` Dev project `Glazing stops (1232 a)`.
 **Status:** owed to the user.

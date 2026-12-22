@@ -10,6 +10,10 @@ export type PanelHeld = 'grooves' | 'rabbets';
 const one = (held: PanelHeld) => (held === 'grooves' ? 'groove' : 'rabbet');
 export const PF_FIELD_HELD = 'Panel held in';
 export const PF_HELD: Record<PanelHeld, string> = { grooves: 'Grooves', rabbets: 'Rabbets' };
+/** The strips behind each panel in rabbets (glazing stops spec, fu 1232 (a)). */
+export type PanelStops = 'mitered' | 'square' | 'none';
+export const PF_FIELD_STOPS = 'Stops';
+export const PF_STOPS: Record<PanelStops, string> = { mitered: 'Mitered', square: 'Square', none: 'None' };
 export const PF_FIELD_RABBET = 'Rabbet depth';
 export const PF_FIELD_LIP = 'Lip';
 export const PF_FIELD_OTHER = 'Rabbet the other face';
@@ -22,16 +26,17 @@ const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one
 export const pfCount = (rails: number, muntins: number, openings: number) =>
   `2 stiles, ${some(rails, 'rail')}, ${muntins === 0 ? '' : `${some(muntins, 'muntin')}, `}${some(openings, 'opening')}`;
 /** `muntins` the muntins' own tenons (muntins spec N9), null without any; the same length is said once. */
-export function pfMade(panels: number, tenons: number, tenon: number, muntins: { tenons: number; length: number } | null, held: PanelHeld, groove: number, units: Units): string {
+export function pfMade(panels: number, tenons: number, tenon: number, muntins: { tenons: number; length: number } | null, held: PanelHeld, groove: number, stops: number, units: Units): string {
   const own = muntins !== null && formatLength(muntins.length, units) !== formatLength(tenon, units);
   return `Framed ${some(panels, 'panel')}: ${tenons + (own || muntins === null ? 0 : muntins.tenons)} tenons ${formatLength(tenon, units)} long${
-    own ? ` and ${muntins.tenons} in the muntins ${formatLength(muntins.length, units)} long` : ''}, ${held} ${formatLength(groove, units)} deep.`;
+    own ? ` and ${muntins.tenons} in the muntins ${formatLength(muntins.length, units)} long` : ''}, ${held} ${formatLength(groove, units)} deep${stops === 0 ? '' : `, ${some(stops, 'stop')}`}.`;
 }
 
 export const pfSizes = (held: PanelHeld) => `Panel thickness, ${one(held)} depth and tenon length must be more than zero.`;
 export const pfRoom = (held: PanelHeld) => `The room for the panel must be zero or more, and less than the ${held} are deep.`;
 export const pfLip = (need: number, units: Units) => `The lip must be at least ${formatLength(need, units)} thick.`;
 export const pfBehindLip = (part: string) => `${part} is too thin for the panel to lie behind that lip — try a thinner lip or panel, or line the parts up.`;
+export const pfStopRoom = (part: string, need: number, units: Units) => `${part} leaves less than ${formatLength(need, units)} behind the panel for its stops — try a thinner lip or panel, or no stops.`;
 export const PF_CONTAINERS = 'These parts are in different assemblies, so the panel would belong to none of them — put them in one assembly first.';
 export const pfMirrored = (part: string) => `A panel can't be added inside a mirrored copy yet: ${part}.`;
 export const pfThin = (part: string, need: number, held: PanelHeld, units: Units) =>
