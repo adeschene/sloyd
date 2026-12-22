@@ -14980,5 +14980,6 @@ small arc from far off. Dev project `Angle dimensions (1204)`. **Status:** owed 
 **1218. Sliding dovetails: copy and look review (for the user) (fu 500, 2026-12-22).** The section `Sliding dovetails` (`4 ends meet a face`; Angle, Depth, Socket `Right through` / `Stopped at
 the front` / `Stopped at the back`, `Stopped short by`; `Sliding dovetail the joints`, `Remove sliding dovetails`, `4 sliding dovetails cut.`), its refusals, the two halves' read-only line
 `This is half of a sliding dovetail. To change it, remove the joint and cut it again.`; the cut list's `1/2" sliding dovetail socket, 1/4" deep, sides undercut 14°` and `Sliding dovetail tail 1/2" thick
-at the shoulder and 5/8" at the tip …`. Defaults to judge at the bench: 14°, a third of the socketed part deep, a 1/16" shoulder each side of the tail, 1/2" short when stopped. Dev project
+at the shoulder and 5/8" at the tip …`. A row's `Remove takes the whole joint: Shelf changes too.` To judge at the bench: whether a shelf flush with the end of a side should be refused (only 1/16" of wood is left
+beyond the socket's floor there, and it is allowed); and the defaults: 14°, a third of the socketed part deep, a 1/16" shoulder each side of the tail, 1/2" short when stopped. Dev project
 `Sliding dovetails (500)`. **Status:** owed to the user.

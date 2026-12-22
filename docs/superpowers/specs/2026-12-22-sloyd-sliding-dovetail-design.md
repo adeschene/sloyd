@@ -50,14 +50,16 @@ On two or more parts selected: every END on a broad FACE `buttJoints` finds. The
 - **Socket:** right through the face along the run, or **stopped** at one end: the tail is cut back there by the typed amount, the socket ending with it.
 - Refused with its sentence: a joint already made; a neck under 1/8" (3 mm); a tail or socket fault; a linked copy left with a tail in no socket, or a new socket with no
   tail (select its neighbours too, or unlink it). ALL OR NOTHING, one undo entry; the output is ASSERTED against `slidingJoints`.
-- **Remove** takes tail and socket together, and the part shrinks back.
+- Past the tail a right-through socket may run out into a rabbet or an edging band, never through a hole, mortise, curve or another joint (refused).
+- **Remove** takes tail and socket together, and the part shrinks back; a linked copy's joints go with it, followed to a fixed point (fu 504's rule).
 
 Modules: the recogniser `slidingJoints.ts`, the planner `slidingDovetails.ts` (apart, so the checks can read the first), the words `slidingDovetailText.ts`.
 
 ## S6 What prints
 
 Cut list: `1/2" sliding dovetail socket, 1/4" deep, sides undercut 14° — …`, and for the tail its neck, tip, length and angle. Properties (amended while building):
-BOTH halves are read-only, each row its one line, `SLIDING_HALF_LOCKED` and Remove; the store's `updateCut` and `updateRectTenon` refuse them. The part diagram opens the
+BOTH halves are read-only, each row its one line, `SLIDING_HALF_LOCKED`, which other parts its Remove changes, and Remove, which takes the WHOLE joint (`removeSlidingHalf`;
+as a dovetail's, fu 504), or that half alone when nothing is in it; the store's `updateCut` and `updateRectTenon` refuse them. The part diagram opens the
 edge view for a tail and draws its slope.
 
 ## S7 Who leaves it alone

@@ -637,7 +637,7 @@ src/
 │   │                     (each seated tail once), socketFaults (size, closed, meets), slidingHalfOf (either half, seated or not), slideWays (out of the open ends);
 │   │                     tests slidingDovetails.test.ts, store/store.slidingDovetails.test.ts, generate/slidingRefine.test.ts
 │   ├── slidingDovetails.ts Sliding dovetail the joints and Remove (fu 500; apart from the recogniser, since it reads the checks): slidingButts, slidingDovetailPlan,
-│   │                     slidingAmong, removeSlidingPlan, SLIDING_ANGLES
+│   │                     slidingAmong, removeSlidingPlan, removeSlidingHalfPlan (a row's Remove: the whole joint), SLIDING_ANGLES
 │   ├── slidingDovetailText.ts THE sliding-dovetail words (→ units)
 │   ├── tenonGrow.ts      growForTenon (hand-placed tenons spec §3.1): Add tenon's and a tenon edit's grow — resizeEnd at the tenoned end
 │   │                     (a shrink refuses through storableRow, storableMortise and, fu 857, storableBiscuitSlot: rectTenonShrinkCuts)

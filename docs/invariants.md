@@ -5066,8 +5066,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **SLIDING DOVETAILS (fu 500, schema 90).** A joint of two stored slopes on two features that were there already: the SOCKET is a rectangular
     cut with `Cut.undercut` (inches of undercut per inch of depth, on both walls beside its position axis; `width` is the MOUTH), the TAIL a rect tenon with
     `RectTenon.flare` (the same slope on both thickness faces; `thickness` is the TIP, `neckOf` the neck at the shoulder). `slidingJoints.ts` is the ONE recogniser
-    (`slidingJointsOf`, `socketFaults`), `slidingDovetails.ts` the ONE planner (Sliding dovetail the joints, Remove: all or nothing, both halves together, a linked
-    copy never left with half a joint), `slidingDovetailText.ts` the words. Rules: whatever judges what a cut RUNS INTO reads `reachedRegion` (the floor-wide box),
+    (`slidingJointsOf`, `socketFaults`), `slidingDovetails.ts` the ONE planner (Sliding dovetail the joints, Remove: all or nothing, both halves together; Remove,
+    from the section or either half's row (`removeSlidingHalf`), follows linked copies to a fixed point as fu 504's does, a plan refuses to leave one with half a joint), `slidingDovetailText.ts` the words. Rules: whatever judges what a cut RUNS INTO reads `reachedRegion` (the floor-wide box),
     whatever SHOWS or measures one reads `clippedRegion` (the mouth); the wedges become geometry only through `undercutPieces` (bodies stay convex, inv 48); a tail's WIDTH
     insets may be 0 and nothing else of the tenon rules is relaxed; a tail carries no wedges, haunch, round ends, pin or mitered end (`flare`), and never seats in a
     mortise; an undercut cut is never a finger notch, a tenon's shoulder or re-faced, and a Stretch across its width or depth is refused; both halves are read-only in

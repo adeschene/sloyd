@@ -12,6 +12,8 @@ them, four joints stopped 1/2" short of the front.
    `Width face` view, the slope drawn), checked again. PASS
 6. Properties: socket and tail rows read-only with their words. PASS
 7. Remove takes all four (shelves back to 20", no cuts), undo brings them back. PASS
-8. A reload keeps the joints. Console: no errors. PASS
+8. Each row's own Remove (the socket's ✕, the tail's button) takes the whole joint, the row naming the other part first (`Remove takes the whole joint: Shelf changes
+   too.`); undo brings it back. (Before the pre-merge review each took its own half and left the other.) PASS
+9. A reload keeps the joints. Console: no errors. PASS
 
 The socket choice and Remove were clicked by script, the cut button by a real mouse click.
