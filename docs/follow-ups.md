@@ -6273,6 +6273,7 @@ solid, a custom sheet and a custom solid band type (8 `edging` keys), 2,822 char
 un-skipped (`document.v28.test.ts`' sha256 now `de90c315…`). The probes exercised the grammar only, not the model's curve output.
 **Status:** design-form point COMPILED (2026-12-14, branch `design-point-1078`, fu 1078): the `holes` item gains one required field, `point` (boolean), no new shape or `$def`. Probes in the user's Chrome, `max_tokens` 16, `claude-opus-5-5`: (a) Refine's form with a custom solid, a custom sheet and a custom band type (8 `edging` keys), 2,853 chars — HTTP 200, `req_011Ci2JXbk9RwDcSD1xq6M6g`; (b) the upper bound, 6 custom materials and 4 custom band types (14 keys), 3,004 chars — HTTP 200, `req_011Ci2JXzbKaqb1Pr4JoATF7`. Generate's built-in form 2,794 chars (2,759 before). `design-schema-builtin.json` re-captured (verified: only `point` added) and both sha256 pins moved.
 **Status:** design-form bottom COMPILED (2026-12-14, branch `brad-point-1081`, fu 1081): the `holes` item's boolean `point` becomes `bottom`, a string enum (`flat`, `twist`, `brad`), still required; no new shape or `$def`. Probes in the user's Chrome on the dev server (`max_tokens` 16, the stored model): Refine's form (a custom solid, a custom sheet, a custom band type; 2,885 chars) HTTP 200, `req_011Ci2Q9y4soMXiMj8FFBS2p`; the upper bound (6 custom materials, 4 band types; 3,036 chars) HTTP 200, `req_011Ci2QAT6rLueEoX7Xe2Ruw`. Generate's built-in form 2,826 chars. Fixture re-captured, both sha256 pins moved (`9c2234e8…`).
+**Status:** glass COMPILED (2026-12-22, branch `glass-1232`, fu 1232 (b)): Refine's `material` enum gains `glass` for a project with a glass part; the upper bound (6 custom solids, 4 band types) with it, 3,136 chars, HTTP 200, `req_011CiHF4mTVxZojCFPEr6kJD`. Generate's form is unchanged, byte for byte.
 
 **323. AI angles chunk 2 minors (record-only; final review M2–M6).** (M2) The `angle-joint` design fault's advice is generic
 ("move it off that end or face, or remove it") — the spec wanted the tenon-clearance rule's numbers carried back; it
@@ -15050,7 +15051,16 @@ tenons (always Auto today). **Status:** open ((b) first by shop worth).
 **1232. Rabbeted frame residues (fu 1226 (c), 2026-12-22).** (a) The stops or beads that hold a loose panel in its rabbet: four strips an opening, their size and mitered or butted corners. (b) Glass as a material (its weight, its colour, no grain, not in the board
 feet): a pane takes the first rail's wood today. (c) A rabbet run the stile's whole length with a long-and-short shouldered rail. (d) A panel in a groove in one row and a rabbet in another (a door glazed above, solid below): two rows framed two ways.
 **Status:** open ((a) and (b) first by shop worth).
+**Status:** (b) BUILT 2026-12-22 on branch `glass-1232` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-glass-design.md`, every decision Claude's call); SCHEMA 93; browser check `docs/browser-verification-glass.md`; residues fu 1234, review fu 1235. (a), (c) and (d) open, (a) next.
 
 **1233. Rabbeted frames: copy and look review (for the user) (fu 1226 (c), 2026-12-22).** `Panel held in` with `Grooves` and `Rabbets`; `Rabbet depth`, `Lip`, `Rabbet the other face`; the defaults (1/8" / 4 mm pane, 3/8" rabbet, 1/4" lip); the back being the face away from
 the Front or Side view, the top on a frame lying flat; the panels still named `Panel`; tenons 1/8" past the rabbet; `Stile is too thin for the panel to lie behind that lip — try a thinner lip or panel, or line the parts up.` and `The lip must be at least 1/8" thick.` Dev projects `Glazed door (1226 c)` and `Glazed corner (1226 c)`.
+**Status:** owed to the user.
+
+**1234. Glass residues (fu 1232 (b), 2026-12-22).** (a) A see-through CUSTOM material (acrylic, mirror, frosted, smoked): one tint and one opacity today. (b) What stands behind a pane is hidden on Plans, as behind any part. (c) Edging, joints and `Grain runs` are still offered on a selected pane.
+(d) A library material the user called Glass is no longer listed in the material picker, as any library entry named like a built-in (one a project already carries keeps working). (e) A spline, key or wedge with no picked wood takes its part's own, so one in a glass part would be glass and is not
+bought: only by joining a pane by hand. (f) The panels Frame and panel makes are named `Panel`, glass or not.
+**Status:** open ((a) first by shop worth).
+
+**1235. Glass: copy and look review (for the user) (fu 1232 (b), 2026-12-22).** `Glass`: its tint (`#b7d1c9`), how see-through it is (0.35), no shadow; `Panel material` (the first rail's in grooves, Glass in rabbets); `2 pieces cut to size, 3.40 sq ft`; `Price per sq ft ($)`. Dev project `Glass (1232 b)`.
 **Status:** owed to the user.

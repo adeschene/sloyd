@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **92**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **93**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -181,7 +181,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 46. **The tree has ONE composition, ONE walk (`worldParts`); every edit goes back through `treeEdit.ts`.**
 47. **Exploded is read-only** (`edit()`, `undo`, `redo` are the gate); drawings come from `drawView`; directions along joints only from `jointDirections` (`housings.ts` read by the explode only, fu 1142).
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles and tenons become geometry; bodies stay CONVEX.**
-49. **A custom material's KIND is in its id**; a document carries exactly the materials it uses (`pruneMaterials`), and their project prices (fu 265, `projectPrices.ts`; per board size by `sameSize`, never a stock id, fu 1136 (a)).
+49. **A custom material's KIND is in its id**; a document carries exactly the materials it uses (`pruneMaterials`), and their project prices (fu 265, `projectPrices.ts`; per board size by `sameSize`, never a stock id, fu 1136 (a)); glass only through `isGlass` (fu 1232 (b)): no sheet, bought by the square foot, never joined.
 50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only (`pinHoles`). Each later hole feature's ONE home, in full in `docs/invariants-condensed.md`: a pointed end (`holePieces`, `pointReach`, `pointHonoured`), a far-side counterbore (`pieceRole`, `'exit'`), an open row (`openNotch`, `notchClipped`), a reamed row (`radiusAlong`/`widest`/`coneSilhouettes`/`coneGenerator`), plugged ends (`pluggedEnds`), heads that meet (`headsMeet`), a pin's crossing (`withCrossings`; Plans and the part diagram only through `cavitySpan`, `boreSpan`, `crossingLoops`).
 51. **The section cut is view state with ONE writer (`setSection`)**; caps only from `sectionCaps`; a plug in another wood is its `plugs`, every plug's glue line its `plugLines`, every plug's piece its `plugPieces` (neither in `outline`) (fu 1100 (a), (j)); a joint's insert only from `insertCaps.ts` (fu 796).
 52. **Length ↔ text only through `units/length.ts`, with the document's `Units`**; stored values are inches.
