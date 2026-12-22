@@ -13,6 +13,8 @@ import { DIMENSION_ORDER } from './geometry';
 import { frameParts } from './splineFixtures';
 import { dot, sub } from './vec';
 import { cutoutCurve } from './curves';
+import { biscuitSpec } from './biscuitModel';
+import { dovetailMoveClear } from './dovetailText';
 import { CUT_END_CORNER, CUT_END_TWO, cutEndCrosses, cutEndInTheWay, cutToFitContainers } from './rectTenonText';
 import { useStore } from '../store/store';
 
@@ -174,6 +176,15 @@ describe('cutEndToFitPlan (fu 1209 (b))', () => {
     const cutEnd: CutFrom = endCutOf(mate(p.doc), 'max') ? 'max' : 'min', kept: CutFrom = cutEnd === 'max' ? 'min' : 'max';
     corners(mate(p.doc), kept).forEach((q, i) => q.forEach((v, k) => expect(v).toBeCloseTo(corners(mate(doc), kept)[i]![k]!, 9)));
 
+    // At an angle in plan, the mate's end is its other one: each holds its own.
+    const turned = { ...doc, boards: doc.boards.map((b) => (b.id === 'r' ? { ...b, swing: 0.3 } : { ...b, thickness: 60, position: [20, 0, -30] })),
+      definitions: [{ ...doc.definitions[0]!, boards: [{ ...doc.definitions[0]!.boards[0]!, swing: 0.4 }] }] } as SloydDocument;
+    const w = plan(turned);
+    lands(turned, w, 'max');
+    const end2: CutFrom = endCutOf(mate(w.doc), 'max') ? 'max' : 'min', kept2: CutFrom = end2 === 'max' ? 'min' : 'max';
+    expect(end2).toBe('min');
+    corners(mate(w.doc), kept2).forEach((q, i) => q.forEach((v, k) => expect(v).toBeCloseTo(corners(mate(turned), kept2)[i]![k]!, 9)));
+
     const brace = (id: string, name: string, x: number, slope: number) => createBoard({ id, name, posture: 'upright', length: 20, width: 2, thickness: 1.5, position: [x, 0, 0], lean: { x: slope, z: 0, face: chooseFace(createBoard({ posture: 'upright' }), slope, 0) } });
     const top = createBoard({ id: 'top', name: 'Top', posture: 'flat', length: 60, width: 30, thickness: 1, position: [-30, 24, -15] });
     setup(docOf(brace('a', 'One', 0, 0.6), brace('b', 'Two', 12, -0.3), top));
@@ -199,6 +210,38 @@ describe('cutEndToFitPlan (fu 1209 (b))', () => {
     expect(near(null)).toMatchObject({ targetId: 'leg' });
     expect(near('max')).toMatchObject({ targetId: 'leg' });
     expect(near('min')).toBe(cutEndCrosses('Rail', 'Leg'));
+  });
+});
+
+describe('what the new end would reach at the other end', () => {
+  /** A short wide rail whose max end is cut to a steep leg: the new end slopes back to about `dx - 3.5`" from the min end. */
+  const short = (over: Partial<Board>) => rail({ length: 7, position: [12, 12, -0.375], width: 6, ...over });
+  const at = (dx: number, over: Partial<Board>) => docOf(raked(0.9, 0, { position: [dx, 0, -1.5] }), short(over));
+  it('a tenon there, rectangular or round, keeps its shoulder clear', () => {
+    const rect = { id: 't', end: 'min' as const, width: 2, widthFrom: 'min' as const, widthInset: 2, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+    expect(ask(at(5, { rectTenons: [{ ...rect, length: 1 }] }))).toMatchObject({ targetId: 'leg' });
+    expect(ask(at(5, { rectTenons: [{ ...rect, length: 2 }] }))).toBe(cutEndCrosses('Rail', 'Leg'));
+    const round = { id: 't', end: 'min' as const, diameter: 0.5 };
+    expect(ask(at(5, { tenons: [{ ...round, length: 1 }] }))).toMatchObject({ targetId: 'leg' });
+    expect(ask(at(5, { tenons: [{ ...round, length: 2 }] }))).toBe(cutEndCrosses('Rail', 'Leg'));
+  });
+  it('a dovetail or a spline slot there is judged by the store', () => {
+    const judged = (dx: number, over: Partial<Board>) => { setup(at(dx, over)); return s().cutEndToFitCheck('r', 'max'); };
+    const tails = (depth: number) => ({ dovetails: [{ id: 'd1', dim: 'length' as const, end: 'min' as const, role: 'tails' as const, count: 3, slope: 8, pin: 0.25, depth }] });
+    expect(judged(5, tails(0.75))).toMatchObject({ targetId: 'leg' });
+    expect(judged(4.2, tails(0.75))).toBe(dovetailMoveClear('Rail'));
+    const slot = (depth: number) => ({
+      angleCuts: [{ id: 'm', ...miterCut({ end: 'min', across: 'width', longSide: 'max', ratio: 0.8 }, short({})) }],
+      miterSlots: [{ id: 'x', end: 'min' as const, stationFrom: 'min' as const, station: 2.5, long: 2, insetFrom: 'min' as const, inset: 0.3, short: 0.125, depth }],
+    });
+    expect(judged(4, slot(0.25))).toMatchObject({ targetId: 'leg' });
+    expect(judged(4, slot(0.75))).toMatch(/slot/);
+  });
+  it('a biscuit slot in the end is in the way', () => {
+    const sp = biscuitSpec('0');
+    const slot = { id: 's', face: 'length' as const, from: 'max' as const, along: 'width' as const, alongFrom: 'min' as const, station: 0.3, long: sp.long, acrossFrom: 'min' as const, inset: 0.3, short: sp.short, depth: sp.depth, biscuit: '0' as const };
+    expect(ask(docOf(leg(), rail({ biscuitSlots: [slot] })))).toBe(cutEndInTheWay('Rail', 'max', 'slot'));
+    expect(ask(docOf(leg(), rail({ biscuitSlots: [{ ...slot, from: 'min' }] })))).toMatchObject({ targetId: 'leg' });
   });
 });
 

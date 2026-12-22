@@ -4,7 +4,6 @@ import { DIMENSION_ORDER } from './geometry';
 import { facesOnShoulder, mayReach, onKeptFace, stockFace, worldTenonOf, type PartFace } from './mortiseFit';
 import { addedRectTenonFaults, builtRectTenons, clearZone, rectTenonAt, rectTenonClearHits, rectTenonCorners, rectTenonFaults } from './rectTenons';
 import { addedTenonFaults, endCutOf, featuresMeeting, tenonAt } from './roundTenons';
-import { tenonFaultText } from './tenonText';
 import { pocketCells, stockProbe, storedAsShape } from './cuts';
 import { dovetailsOf } from './dovetailModel';
 import { fingerJointZones } from './boxJoints';
@@ -163,16 +162,6 @@ function holders(all: readonly Board[], part: Board, c: V3, into: V3): Board[] {
   });
 }
 
-/** Whether the end lies on `b`'s own mitered end: the two are a miter joint. */
-function onMiterOf(b: Board, c: V3, n: V3): boolean {
-  return (['min', 'max'] as const).some((end) => {
-    const cut = endCutOf(b, end);
-    if (cut === null || cut === 'other') return false;
-    const { w, shoulderN } = worldTenonOf(b, bareEnd(b, end), 0);
-    return Math.hypot(...n.map((v, i) => v + shoulderN[i]!)) <= EPS && Math.abs(dot(n, sub(c, w.centre))) <= TOUCH;
-  });
-}
-
 /**
  * What stands in `zone` at `end` that a new end there would spoil, as `CLEAR_NOUN` keys. What runs along the part and OUT through the end
  * is not in the way, longer or shorter: a groove or rabbet, a taper, a bevel, a long edge's chamfer, profile or band.
@@ -209,9 +198,9 @@ export function cutEndToFitPlan(doc: SloydDocument, boardId: string, end: CutFro
   if (facesOnShoulder(all, part, t).length > 0) return null;
   const target = targetOf(all, part, t);
   if (!target) return null;
-  const { w, shoulderN } = worldTenonOf(part, t, 0);
+  const { w } = worldTenonOf(part, t, 0);
   const met = 'two' in target ? target.two : [target.b];
-  if (holders(all, part, w.centre, w.into).some((b) => onMiterOf(b, w.centre, shoulderN) || !met.some((x) => x.id === b.id))) return null;
+  if (holders(all, part, w.centre, w.into).some((b) => !met.some((x) => x.id === b.id))) return null;   // housed, or a miter joint: the mate's face behind the plane is cut away
   const names = displayNames(doc);
   const nameOf = (b: Board) => names.get(b.id) ?? b.name;
   if ('two' in target) return target.two[0].id === target.two[1].id ? CUT_END_CORNER(nameOf(target.two[0])) : CUT_END_TWO(nameOf(target.two[0]), nameOf(target.two[1]));
@@ -250,11 +239,8 @@ export function cutEndToFitPlan(doc: SloydDocument, boardId: string, end: CutFro
   const grown = growForTenon(doc, boardId, end, amount, (g) => [...(g.rectTenons ?? [])], cut, true);
   if (typeof grown === 'string') return grown;
   const after = worldParts(grown).find((p) => p.id === boardId)!;
-  // The other end's tenon: this end can now reach into its shoulder.
-  const added = addedRectTenonFaults(part, after, far)[0];
-  if (added) return rectTenonKeyText(added);
-  const round = addedTenonFaults(part, after, far)[0];
-  if (round) return tenonFaultText(round);
+  // The other end's tenon, rect or round: this end can now reach into its shoulder.
+  if (addedRectTenonFaults(part, after, far).length > 0 || addedTenonFaults(part, after, far).length > 0) return cutEndCrosses(nameOf(part), nameOf(to));
   return { targetId: to.id, after, cut, amount, doc: grown, ...sharing(doc, all, part) };
 }
 
