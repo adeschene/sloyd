@@ -786,6 +786,12 @@ const dot3 = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1
 /** The checks' body crossing (the lean included) lives in `leanContacts.ts`, beside the level faces it feeds. */
 export { worldBodyFaces };
 
+/** Whether two parts' real bodies share wood past `TOUCH` on every axis: the overlap check's own test (fu 302), less its joints' tenons. Read by `housings.ts` (fu 1240). */
+export const bodiesCollide = (a: Board, b: Board): boolean => {
+  const qs = worldBodyFaces(b);
+  return worldBodyFaces(a).some((p) => qs.some((q) => bodyOverlap(p, q)?.every((v) => v > TOUCH) ?? false));
+};
+
 /** The world extents of two convex bodies' intersection, or null when they do not meet in a solid (fu 302). */
 function bodyOverlap(p: BodyFace[], q: BodyFace[]): number[] | null {
   let faces = p;

@@ -1,12 +1,13 @@
 import type { Board } from './types';
-import { worldSolids } from './designCheck';
+import { bodiesCollide, contactSolids, realBodied, worldSolids } from './designCheck';
 import { TOUCH } from './checkTolerances';
 import { leans } from './lean';
 
 /**
  * HOUSINGS (explode every joint spec X5, fu 1142): two parts joined by plain rectangular cuts alone — a dado, groove, rabbet,
  * lap, a cut mortise and tenon, a finger corner — told from the WOOD each part has left (`worldSolids`), never from a cut's words:
- * a tenon's shoulder cuts face across the way it comes out. Read by the exploded view only; it decides no check and no support.
+ * a tenon's shoulder cuts face across the way it comes out. A beveled part's box runs through wood that is not in its way, so a pair whose
+ * boxes are in one place is read again on the flat wood of each (`contactSolids`; a raised panel in its grooves, fu 1240). Read by the exploded view only; it decides no check and no support.
  * Leaning parts are never housed (their solids are pre-lean boxes, inv 57).
  */
 
@@ -74,12 +75,21 @@ function waysOut(ps: readonly Box[], qs: readonly Box[], P: Box, Q: Box): WayOut
 export function housings(boards: readonly Board[], claimed: (a: number, b: number) => boolean): Housing[] {
   const solids: (Box[] | null)[] = boards.map((b) => { const s = leans(b) ? [] : worldSolids(b); return s.length > 0 ? s : null; });
   const hulls = solids.map((s) => s && hull(s));
+  const flats = new Map<number, Box[]>();
+  const flatOf = (i: number) => { const f = flats.get(i) ?? contactSolids(boards[i]!); flats.set(i, f); return f; };
+  /** The ways out read on the parts' flat wood alone: never more wood than is there, so parts whose real bodies collide are ruled out first (a fault, not a joint). */
+  const flatWays = (a: number, b: number) => {
+    const [ps, qs] = [flatOf(a), flatOf(b)];
+    if (ps.length === 0 || qs.length === 0) return null;
+    const [P, Q] = [hull(ps), hull(qs)];
+    return AXES.every((k) => shared(P, Q, k) > TOUCH) && !bodiesCollide(boards[a]!, boards[b]!) ? waysOut(ps, qs, P, Q) : null;
+  };
   const out: Housing[] = [];
   for (let a = 0; a < boards.length; a += 1) {
     for (let b = a + 1; b < boards.length; b += 1) {
       const [P, Q] = [hulls[a], hulls[b]];
       if (!P || !Q || !AXES.every((k) => shared(P, Q, k) > TOUCH) || claimed(a, b)) continue;
-      const ways = waysOut(solids[a]!, solids[b]!, P, Q);
+      const ways = waysOut(solids[a]!, solids[b]!, P, Q) ?? (realBodied(boards[a]!) || realBodied(boards[b]!) ? flatWays(a, b) : null);
       if (ways && ways.length > 0) out.push({ a, b, ways });
     }
   }

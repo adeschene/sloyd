@@ -15086,3 +15086,16 @@ bought: only by joining a pane by hand. (f) The panels Frame and panel makes are
 **1239. Stub tenons: copy and look review (for the user) (fu 1226 (b), 2026-12-22).** `Joints` with `Mortise and tenon` (the default) and `Stub tenons in the grooves`; `Framed 4 panels: 10 stub tenons 3/8" long, grooves 3/8" deep.`; `Stub tenon …, in a groove` on the Plans; `Stile is too narrow: its groove would leave less than 1/4" of wood behind it.`;
 the size sentence's `(only a plain one may be flush with its edges)`. Dev project `Stub door (1226 b)`.
 **Status:** owed to the user.
+
+**1240. Raised panels in Frame and panel (2026-12-22).** The classic door took arithmetic by hand: Frame and panel (fu 1223, spec §5 "Raised panel does it after") made the panel as thin as its grooves, and the `Raised panel` preset leaves an edge too thick for a groove of its own width (the bevel goes on rising inside it: four overlaps found).
+Pulled apart along the joints, a panel raised by hand went out through the front (`housings.ts` read its box).
+**Status:** BUILT 2026-12-22 on branch `raised-panels-1240` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-raised-panels-design.md`, every decision Claude's call); no schema change; browser check `docs/browser-verification-raised-panels.md`; residues fu 1241, review fu 1242.
+
+**1241. Raised panel residues (fu 1240, 2026-12-22).** (a) Both faces raised: each cheek then touches along a line, and the check says the panel is held by nothing; needs inv 39 taught that a panel closed in on every side is held. (b) A flat tongue with the bevel starting at the groove's mouth, and the fillet at the field's edge (a
+panel-raising bit's or a cove's): a hollow is not one part's half-spaces (fu 896's kind). (c) An arched top to the panel and its rail. (d) The `Raised panel` preset on a loose part still leaves 1/4" at the edge, whatever groove it goes into. (e) A finished frame's flat panels raised afterwards: undo and frame again, or by hand.
+(f) Plans and the cut list say `Chamfer` four times, not `Raised panel`.
+**Status:** open ((a) and (c) first by shop worth, (c) feature-sized; the rest record-only until wanted).
+
+**1242. Raised panels: copy and look review (for the user) (fu 1240, 2026-12-22).** `Panels` with `Flat` and `Raised`; `Groove width` in place of `Panel thickness` when raised; `Bevel width`; `Raise the other face`; the defaults (flush with the front, 1-1/2" / 38 mm or a quarter of the narrowest panel, one bevel for the whole frame);
+`…, bevels 1-3/8" wide leaving 3/16" at the edge.`; the refusals (`Glass can't be raised — pick a wood for the panels, or make them flat.`, `The bevels must be at least 15/16" wide, or the panel's edge would be under 1/8" thick.`). Dev project `Raised door (1240)`.
+**Status:** owed to the user.

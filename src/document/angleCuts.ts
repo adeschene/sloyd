@@ -509,6 +509,11 @@ export function defaultRaisedPanel(board: Pick<Board, Dimension>): Omit<AngleCut
   if (board.thickness < 0.5) return null;
   const legFace = Math.min(1.5, Math.min(board.length, board.width) / 4);
   const legAlong = board.thickness - 0.25;
+  return raisedEdges(board, 'max', legFace, legAlong);
+}
+
+/** The four edges of thickness face `front` beveled alike: `legFace` into the face, `legAlong` into the thickness (the preset; Frame and panel's raised panels, fu 1240). */
+export function raisedEdges(board: Pick<Board, Dimension>, front: CutFrom, legFace: number, legAlong: number): Omit<AngleCut, 'id'>[] {
   const edges: [Dimension, CutFrom][] = [['width', 'min'], ['width', 'max'], ['length', 'min'], ['length', 'max']];
-  return edges.map(([face, from]) => chamferCut({ face, from, along: 'thickness', alongFrom: 'max', legFace, legAlong }, board));
+  return edges.map(([face, from]) => chamferCut({ face, from, along: 'thickness', alongFrom: front, legFace, legAlong }, board));
 }
