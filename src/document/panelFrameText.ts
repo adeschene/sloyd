@@ -16,6 +16,13 @@ export type PanelStops = 'mitered' | 'square' | 'none';
 export type PanelJoints = 'mortise' | 'stub';
 export const PF_FIELD_JOINTS = 'Joints';
 export const PF_JOINTS: Record<PanelJoints, string> = { mortise: 'Mortise and tenon', stub: 'Stub tenons in the grooves' };
+/** What the panels are like (raised panels spec RP3, fu 1240). */
+export type PanelShape = 'flat' | 'raised';
+export const PF_FIELD_SHAPE = 'Panels';
+export const PF_SHAPES: Record<PanelShape, string> = { flat: 'Flat', raised: 'Raised' };
+export const PF_FIELD_WIDTH = 'Groove width';
+export const PF_FIELD_BEVEL = 'Bevel width';
+export const PF_FIELD_RAISE_OTHER = 'Raise the other face';
 export const PF_FIELD_STOPS = 'Stops';
 export const PF_STOPS: Record<PanelStops, string> = { mitered: 'Mitered', square: 'Square', none: 'None' };
 export const PF_FIELD_RABBET = 'Rabbet depth';
@@ -30,10 +37,11 @@ const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one
 export const pfCount = (rails: number, muntins: number, openings: number) =>
   `2 stiles, ${some(rails, 'rail')}, ${muntins === 0 ? '' : `${some(muntins, 'muntin')}, `}${some(openings, 'opening')}`;
 /** `muntins` the muntins' own tenons (muntins spec N9), null without any; the same length is said once. */
-export function pfMade(panels: number, tenons: number, tenon: number, muntins: { tenons: number; length: number } | null, held: PanelHeld, groove: number, stops: number, stub: boolean, units: Units): string {
+export function pfMade(panels: number, tenons: number, tenon: number, muntins: { tenons: number; length: number } | null, held: PanelHeld, groove: number, stops: number, stub: boolean, raised: { bevel: number; edge: number } | null, units: Units): string {
   const own = muntins !== null && formatLength(muntins.length, units) !== formatLength(tenon, units);
   return `Framed ${some(panels, 'panel')}: ${tenons + (own || muntins === null ? 0 : muntins.tenons)} ${stub ? 'stub ' : ''}tenons ${formatLength(tenon, units)} long${
-    own ? ` and ${muntins.tenons} in the muntins ${formatLength(muntins.length, units)} long` : ''}, ${held} ${formatLength(groove, units)} deep${stops === 0 ? '' : `, ${some(stops, 'stop')}`}.`;
+    own ? ` and ${muntins.tenons} in the muntins ${formatLength(muntins.length, units)} long` : ''}, ${held} ${formatLength(groove, units)} deep${stops === 0 ? '' : `, ${some(stops, 'stop')}`}${
+    raised === null ? '' : `, bevels ${formatLength(raised.bevel, units)} wide leaving ${formatLength(raised.edge, units)} at the edge`}.`;
 }
 
 export const pfSizes = (held: PanelHeld) => `Panel thickness, ${one(held)} depth and tenon length must be more than zero.`;
@@ -43,8 +51,13 @@ export const pfBehindLip = (part: string) => `${part} is too thin for the panel 
 export const pfStopRoom = (part: string, need: number, units: Units) => `${part} leaves less than ${formatLength(need, units)} behind the panel for its stops — try a thinner lip or panel, or no stops.`;
 export const PF_CONTAINERS = 'These parts are in different assemblies, so the panel would belong to none of them — put them in one assembly first.';
 export const pfMirrored = (part: string) => `A panel can't be added inside a mirrored copy yet: ${part}.`;
-export const pfThin = (part: string, need: number, held: PanelHeld, units: Units) =>
-  `${part} would keep less than ${formatLength(need, units)} of wood beside its ${held === 'grooves' ? 'groove — try a thinner panel, or line' : 'joints — use thicker parts, or line'} the parts up.`;
+export const pfThin = (part: string, need: number, held: PanelHeld, raised: boolean, units: Units) =>
+  `${part} would keep less than ${formatLength(need, units)} of wood beside its ${held === 'grooves' ? `groove — try ${raised ? 'narrower grooves' : 'a thinner panel'}, or line` : 'joints — use thicker parts, or line'} the parts up.`;
+/** Raised panels spec RP3, RP4. */
+export const PF_RAISED_GLASS = 'Glass can\'t be raised — pick a wood for the panels, or make them flat.';
+export const PF_RAISED_THIN = 'A raised panel must be thicker than its grooves are wide.';
+export const pfBevelSteep = (least: number, edge: number, units: Units) => `The bevels must be at least ${formatLength(least, units)} wide, or the panel's edge would be under ${formatLength(edge, units)} thick.`;
+export const pfBevelRoom = (need: number, units: Units) => `The bevels would leave less than ${formatLength(need, units)} of flat panel between them — try a narrower bevel, a thinner panel or shallower grooves.`;
 export const pfTenonShort = 'The tenons must be longer than the grooves are deep.';
 export const pfStile = (part: string, held: PanelHeld) =>
   (held === 'grooves' ? `${part} is too narrow for a tenon longer than the groove is deep — try shallower grooves.` : `${part} is too narrow for a tenon that holds — type a shorter one, or make it wider.`);

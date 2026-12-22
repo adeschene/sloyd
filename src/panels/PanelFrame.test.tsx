@@ -93,6 +93,35 @@ describe('Frame and panel', () => {
     const panel = worldParts(s().doc).find((b) => b.name === 'Panel')!;
     expect([panel.position[2], panel.thickness, panel.width]).toEqual([0.1875, 0.125, 12.875]);
   });
+  it('raised panels: with grooves only, their own fields, and said', () => {
+    render(<PanelFrame ids={IDS} />);
+    const sel = (label: string) => screen.getByLabelText(label) as HTMLSelectElement;
+    expect(sel('Panels').value).toBe('flat');
+    expect([screen.queryByLabelText('Bevel width'), screen.queryByLabelText('Groove width'), screen.queryByLabelText('Raise the other face')]).toEqual([null, null, null]);
+    fireEvent.change(sel('Panels'), { target: { value: 'raised' } });
+    expect((screen.getByLabelText('Groove width') as HTMLInputElement).value).toBe('1/4"');
+    type('Bevel width', 'abc');
+    expect((button() as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(sel('Panels'), { target: { value: 'flat' } }); // the refused field goes, and its refusal with it
+    expect((button() as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(sel('Panels'), { target: { value: 'raised' } });
+    type('Panel thickness', '5/8');
+    type('Bevel width', '2');
+    fireEvent.click(screen.getByLabelText('Raise the other face'));
+    fireEvent.change(sel('Panel held in'), { target: { value: 'rabbets' } });
+    expect(screen.queryByLabelText('Panels')).toBeNull();
+    fireEvent.change(sel('Panel held in'), { target: { value: 'grooves' } });
+    expect(sel('Panels').value).toBe('flat'); // the defaults go with the choice
+    fireEvent.change(sel('Panels'), { target: { value: 'raised' } });
+    type('Panel thickness', '5/8');
+    type('Bevel width', '2');
+    fireEvent.click(screen.getByLabelText('Raise the other face'));
+    fireEvent.click(button()!);
+    expect(screen.getByText('Framed 1 panel: 4 tenons 1-1/2" long, grooves 3/8" deep, bevels 2" wide leaving 3/16" at the edge.')).toBeTruthy();
+    const p = worldParts(s().doc).find((b) => b.name === 'Panel')!;
+    expect([p.thickness, p.position[2], p.angleCuts.length]).toEqual([0.625, -0.125, 4]);
+    expect(s().past).toHaveLength(1);
+  });
   it('stub tenons: with grooves only, no Tenon length to type, and said', () => {
     render(<PanelFrame ids={IDS} />);
     const sel = () => screen.getByLabelText('Joints') as HTMLSelectElement;

@@ -10,7 +10,9 @@ import { buttJoints } from './biscuits';
 import { growForTenon } from './tenonGrow';
 import { floorToGrid } from './stretchers';
 import { cutLabel, reachedRegion } from './cuts';
-import { miterCut } from './angleCuts';
+import { miterCut, raisedEdges } from './angleCuts';
+import { ceilToGrid } from './splines';
+import { isGlass } from './types';
 import { builtTenons, featuresMeeting } from './roundTenons';
 import { dovetailCutRefusal } from './dovetails';
 import { fingerCutInZone } from './boxJoints';
@@ -25,7 +27,7 @@ import { stubTenonsOf } from './stubTenons';
 import { mortiseFaultText, rectTenonFaultText } from './rectTenonText';
 import { slidingEndTaken } from './slidingDovetailText';
 import {
-  PF_CONTAINERS, pfBehindLip, pfLinked, pfLip, pfLinkedOutside, pfMeets, pfMirrored, pfMortiseMeets, pfMuntinRoom, pfNotSeated, pfOverlaps, pfOverlapsOwn, pfRail, pfRoom, pfSizes, pfBack, pfStile, pfStopRoom, pfTenonShort, pfThin, type PanelHeld, type PanelJoints, type PanelStops,
+  PF_CONTAINERS, PF_RAISED_GLASS, PF_RAISED_THIN, pfBehindLip, pfBevelRoom, pfBevelSteep, pfLinked, pfLip, pfLinkedOutside, pfMeets, pfMirrored, pfMortiseMeets, pfMuntinRoom, pfNotSeated, pfOverlaps, pfOverlapsOwn, pfRail, pfRoom, pfSizes, pfBack, pfStile, pfStopRoom, pfTenonShort, pfThin, type PanelHeld, type PanelJoints, type PanelShape, type PanelStops,
 } from './panelFrameText';
 import { uniqueName } from './names';
 import { TOUCH } from './checkTolerances';
@@ -39,18 +41,22 @@ import { EPS } from './tolerance';
  */
 
 /** The section's fields: `held` in grooves or in rabbets (rabbeted frames spec, fu 1226 (c)); `panel` the panels' thickness (the grooves' width and those tenons'
- *  thickness too); `groove` how deep either is cut; `tenon` null for Auto. Rabbets only: `lip` the wood the panel lies against, `other` the face they are not usually on (R3). `material` the panels', null for the first rail's (glass spec G5). `stops` the strips behind each, with rabbets only (glazing stops spec T1). `joints` with grooves only: tenons in mortises, or stubs the grooves alone hold (stub frames spec ST1). */
-export interface PanelFrameFields { held: PanelHeld; panel: number; groove: number; tenon: number | null; room: number; lip: number; other: boolean; material: string | null; stops: PanelStops; joints: PanelJoints }
+ *  thickness too); `groove` how deep either is cut; `tenon` null for Auto. Rabbets only: `lip` the wood the panel lies against, `other` the face they are not usually on (R3). `material` the panels', null for the first rail's (glass spec G5). `stops` the strips behind each, with rabbets only (glazing stops spec T1). `joints` with grooves only: tenons in mortises, or stubs the grooves alone hold (stub frames spec ST1). `shape` with grooves only: raised panels are
+ *  `stock` thick, not `panel`, their bevels `bevel` wide, both null for Auto, on the front, or on the `other` face (raised panels spec RP3). */
+export interface PanelFrameFields { held: PanelHeld; panel: number; groove: number; tenon: number | null; room: number; lip: number; other: boolean; material: string | null; stops: PanelStops; joints: PanelJoints; shape: PanelShape; stock: number | null; bevel: number | null }
 
 const pick = (units: Units, mm: number, inches: number) => (isMetric(units) ? mm / 25.4 : inches);
 export const panelFrameDefaults = (units: Units, held: PanelHeld = 'grooves'): PanelFrameFields => ({
-  held, panel: held === 'grooves' ? pick(units, 6, 0.25) : pick(units, 4, 1 / 8), groove: pick(units, 10, 0.375), tenon: null, room: pick(units, 1.5, 1 / 16), lip: pick(units, 6, 1 / 4), other: false, material: held === 'grooves' ? null : 'glass', stops: held === 'grooves' ? 'none' : 'mitered', joints: 'mortise',
+  held, panel: held === 'grooves' ? pick(units, 6, 0.25) : pick(units, 4, 1 / 8), groove: pick(units, 10, 0.375), tenon: null, room: pick(units, 1.5, 1 / 16), lip: pick(units, 6, 1 / 4), other: false, material: held === 'grooves' ? null : 'glass', stops: held === 'grooves' ? 'none' : 'mitered', joints: 'mortise', shape: 'flat', stock: null, bevel: null,
 });
 /** The wood kept each side of a groove, in a rabbet's lip, and between a rabbet and a tenon; past Auto's mortise, and Auto's least tenon past the groove; the least tenon width; Auto's longest tenon. */
 const besideGroove = (u: Units) => pick(u, 3, 1 / 8);
 const pastMortise = (u: Units) => pick(u, 6, 1 / 4);
 const leastTenon = (u: Units) => pick(u, 12, 1 / 2);
 const longestAuto = (u: Units) => pick(u, 38, 1.5);
+/** Auto's widest bevel, and the least flat left between two (raised panels spec RP3). */
+const widestBevel = (u: Units) => pick(u, 38, 1.5);
+const leastField = (u: Units) => pick(u, 12, 1 / 2);
 /** The thinnest stop (glazing stops spec T4). */
 const leastStop = (u: Units) => pick(u, 4, 1 / 8);
 
@@ -105,8 +111,8 @@ function laid(dims: { length: number; width: number; thickness: number }, axes: 
   return { posture, rotation };
 }
 
-/** `tenons` and `length` the rails'; `muntins` the muntins' own, null without any (N9). */
-interface PanelFramePlan { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null; stops: number }
+/** `tenons` and `length` the rails'; `muntins` the muntins' own, null without any (N9); `raised` the bevels' width and the edge they leave, null for flat panels (RP5). */
+interface PanelFramePlan { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null; stops: number; raised: { bevel: number; edge: number } | null }
 
 export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: PanelFrameFields, mint: () => string): PanelFramePlan | string | null {
   const frame = panelFrameOf(doc, ids);
@@ -115,7 +121,8 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const { up, run, through } = frame;
   const rabbets = f.held === 'rabbets';
   const stub = !rabbets && f.joints === 'stub';
-  if (![f.panel, f.groove, f.tenon ?? 1].every((v) => Number.isFinite(v) && v > 0)) return pfSizes(f.held);
+  const raised = !rabbets && f.shape === 'raised';
+  if (![f.panel, f.groove, f.tenon ?? 1, ...(raised ? [f.stock ?? 1, f.bevel ?? 1] : [])].every((v) => Number.isFinite(v) && v > 0)) return pfSizes(f.held);
   if (!(f.room >= 0 && f.room < f.groove - EPS)) return pfRoom(f.held);
   if (rabbets && !(Number.isFinite(f.lip) && f.lip >= besideGroove(units) - EPS)) return pfLip(besideGroove(units), units);
   const names = displayNames(doc);
@@ -137,10 +144,12 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   // R3, R5: the rabbets on the low side, a flat frame's on top, and where their lip starts; the panels lie against it.
   const low = (through !== 1) !== f.other;
   const lipAt = low ? shared[1] - f.lip : shared[0] + f.lip;
-  const panelLine: [number, number] = !rabbets ? line : low ? [lipAt - f.panel, lipAt] : [lipAt, lipAt + f.panel];
+  // RP1, RP3: a raised panel's back lies on its groove's back wall, its front past the front one.
+  const stock = raised ? f.stock ?? floorToGrid((shared[1] - shared[0] + f.panel) / 2, units) : f.panel;
+  const panelLine: [number, number] = raised ? (f.other ? [line[1] - stock, line[1]] : [line[0], line[0] + stock]) : !rabbets ? line : low ? [lipAt - f.panel, lipAt] : [lipAt, lipAt + f.panel];
   for (const id of members) {
     const [lo, hi] = span(b0(id), through);
-    if (Math.min(line[0] - lo, hi - line[1]) < besideGroove(units) - EPS) return pfThin(nameOf(id), besideGroove(units), f.held, units);
+    if (Math.min(line[0] - lo, hi - line[1]) < besideGroove(units) - EPS) return pfThin(nameOf(id), besideGroove(units), f.held, raised, units);
     if (rabbets && (low ? lipAt - lo : hi - lipAt) < f.panel - EPS) return pfBehindLip(nameOf(id));
   }
 
@@ -219,8 +228,25 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const { id, box } = behind([o.left, o.right, o.lower, o.upper]);
     if (box[1] - box[0] < leastStop(units) - EPS) return pfStopRoom(nameOf(id), leastStop(units), units);
   }
+  const reach = f.groove - f.room;
   const across0 = (o: (typeof openings)[number], by: number) => [span(b0(o.left), run)[1] - by, span(b0(o.right), run)[0] + by] as [number, number];
   const rise0 = (o: (typeof openings)[number], by: number) => [span(b0(o.lower), up)[1] - by, span(b0(o.upper), up)[0] + by] as [number, number];
+  const picked = f.material !== null && catalogOf(doc).get(f.material) ? f.material : b0(frame.rails[0]!).material;
+  /** RP1, RP2: the one bevel, `leg` deep at the panel's edge; the panel is as thick as the groove where it comes out of it. */
+  const bevelOf = (): { bevel: number; leg: number } | string => {
+    if (isGlass(picked)) return PF_RAISED_GLASS;
+    if (stock <= f.panel + EPS) return PF_RAISED_THIN;
+    const rise = stock - f.panel;
+    const edge = Math.min(besideGroove(units), f.panel / 2);
+    const least = ceilToGrid(reach + (rise * reach) / (f.panel - edge), units);
+    const narrowest = Math.min(...openings.flatMap((o) => [across0(o, reach), rise0(o, reach)].map(([lo, hi]) => hi - lo)));
+    const bevel = f.bevel ?? Math.max(least, floorToGrid(Math.min(widestBevel(units), narrowest / 4), units));
+    if (bevel < least - EPS) return pfBevelSteep(least, edge, units);
+    if (narrowest - 2 * bevel < leastField(units) - EPS) return pfBevelRoom(leastField(units), units);
+    return { bevel, leg: (rise * bevel) / (bevel - reach) };
+  };
+  const slope = raised ? bevelOf() : null;
+  if (typeof slope === 'string') return slope;
   /** How far stile `s` runs on past the frame's outer rail on world side `side`, 0 when flush (F6). */
   const past = (s: string, side: -1 | 1) => {
     const rail = span(b0(frame.rails[side === -1 ? 0 : last]!), up);
@@ -354,12 +380,12 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     // fu 931: `insertItems` reads a position as LOCAL; the part is set at its WORLD place through `mapWorld`.
     out = mapWorld(insertItems(out, container, { boards: [added] }), (w) => w.map((x) => (x.id === at ? { ...added, id: at } : x)));
   };
-  const reach = f.groove - f.room;
   const long = run === 1 ? run : up;
   const wood = b0(frame.rails[0]!).material;
   for (const o of openings) {
     const [side, rise] = [across0(o, reach), rise0(o, reach)];
-    fill('Panel', [0, 1, 2].map((k) => (k === up ? rise : k === run ? side : panelLine)), long, long === up ? run : up, f.material !== null && catalogOf(doc).get(f.material) ? f.material : wood);
+    fill('Panel', [0, 1, 2].map((k) => (k === up ? rise : k === run ? side : panelLine)), long, long === up ? run : up, picked,
+      (b) => (slope ? { ...b, angleCuts: raisedEdges(b, endFacing(b, through, f.other ? -1 : 1), slope.bevel, slope.leg).map((c) => ({ id: mint(), ...c })) } : b));
   }
   // Glazing stops spec T2, T3: four strips an opening, in its rabbets behind the panel; the long side of a miter outward.
   if (stops) for (const o of openings) {
@@ -390,5 +416,5 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const [a, b] = [...hit].sort((x, y) => rank(x) - rank(y)) as [string, string];
     return (rank(b) === 2 ? pfOverlaps : pfOverlapsOwn)(a, b);
   }
-  return { doc: out, panels: frame.openings, tenons: railTenons.length, length, muntins: muntins.length === 0 ? null : { tenons: tenons.length - railTenons.length, length: short }, stops: stops ? 4 * openings.length : 0 };
+  return { doc: out, panels: frame.openings, tenons: railTenons.length, length, muntins: muntins.length === 0 ? null : { tenons: tenons.length - railTenons.length, length: short }, stops: stops ? 4 * openings.length : 0, raised: slope && { bevel: slope.bevel, edge: stock - slope.leg } };
 }

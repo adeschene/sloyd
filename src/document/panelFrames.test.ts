@@ -18,13 +18,15 @@ import { findSites } from '../generate/joints/sites';
 import { cutLabel, cutRegion } from './cuts';
 import { partBounds } from './worldBounds';
 import { linkByRole } from './roleLinks';
-import { PF_CONTAINERS } from './panelFrameText';
+import { PF_CONTAINERS, PF_RAISED_GLASS, PF_RAISED_THIN } from './panelFrameText';
+import { explodeOffsets } from './explode';
+import { chamferFields } from './angleCuts';
 import { applyBoxJoints, boxJointPlan } from './boxJoints';
 import { applyDovetails, dovetailPlan } from './dovetails';
 import { slidingEndTaken } from './slidingDovetailText';
 
 /** Frame and panel in one action (fu 1223): docs/superpowers/specs/2026-12-22-sloyd-frame-and-panel-design.md. */
-type Plan = { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null; stops: number };
+type Plan = { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null; stops: number; raised: { bevel: number; edge: number } | null };
 const docOf = (...boards: Board[]): SloydDocument => ({ ...createDocument('d'), boards });
 const S = { width: 2.5, thickness: 0.75 };
 const stile = (id: string, x: number, o: Partial<Board> = {}) => createBoard({ id, name: `Stile ${id}`, ...S, length: 24, posture: 'upright', position: [x, 0, 0], ...o });
@@ -831,5 +833,138 @@ describe('stub tenons (fu 1226 (b); docs/superpowers/specs/2026-12-22-sloyd-stub
   it('Mortise to fit on a finished stub says the tenon is too short', () => {
     const p = framed(door(), DOOR);
     expect(mortiseToFitPlan(p.doc, 'b', rectTenonsOf(by(p.doc, 'b'))[0]!.id)).toMatch(/no longer than Stile [lr]'s groove is deep/);
+  });
+});
+
+describe('raised panels (fu 1240; docs/superpowers/specs/2026-12-22-sloyd-raised-panels-design.md)', () => {
+  const RAISED = { shape: 'raised' as const };
+  const mm = (v: number) => v / 25.4;
+  const metricUnits = { display: 'metric-mm', precision: 1 } as unknown as SloydDocument['units'];
+  const up = (id: string, x: number, y: number, length: number, width = 2) => createBoard({ id, name: `Muntin ${id}`, width, thickness: 0.75, length, posture: 'upright', position: [x, y, 0] });
+  const panelsOf = (d: SloydDocument) => worldParts(d).filter((b) => /^Panel/.test(b.name));
+  const offsets = (d: SloydDocument) => [...explodeOffsets(d, 1, 'joints').values()].map((v) => v.map((x) => Math.round(x * 1e6) / 1e6 + 0));
+  /** How thick panel `b` is, read from its drawn body, `s` in from each of its four edges halfway along it; and its raised thickness face. */
+  const thickAt = (b: Board, s: number) => {
+    const bodies = partGeometry(b).bodies;
+    expect(bodies).toHaveLength(1);
+    const tris = bodyMesh(b, bodies[0]!, [], bodies).positions;
+    const pts = Array.from({ length: tris.length / 3 }, (_, i) => [tris[3 * i]!, tris[3 * i + 1]!, tris[3 * i + 2]!]);
+    // The mesh is about the part's middle, length, thickness and width along its own axes: found by size, so no turn is assumed.
+    const size = [0, 1, 2].map((k) => [Math.min(...pts.map((p) => p[k]!)), Math.max(...pts.map((p) => p[k]!))] as const);
+    const t = [0, 1, 2].find((k) => Math.abs(size[k]![1] - size[k]![0] - b.thickness) < 1e-5)!;
+    const others = [0, 1, 2].filter((k) => k !== t);
+    const hits = (at: number[]) => {
+      const zs: number[] = [];
+      for (let i = 0; i < pts.length; i += 3) {
+        const [p, q, r] = [pts[i]!, pts[i + 1]!, pts[i + 2]!];
+        const [u, v] = others as [number, number];
+        const den = (q[v]! - r[v]!) * (p[u]! - r[u]!) + (r[u]! - q[u]!) * (p[v]! - r[v]!);
+        if (Math.abs(den) < 1e-12) continue;
+        const l0 = ((q[v]! - r[v]!) * (at[u]! - r[u]!) + (r[u]! - q[u]!) * (at[v]! - r[v]!)) / den;
+        const l1 = ((r[v]! - p[v]!) * (at[u]! - r[u]!) + (p[u]! - r[u]!) * (at[v]! - r[v]!)) / den;
+        if (l0 < -1e-9 || l1 < -1e-9 || l0 + l1 > 1 + 1e-9) continue;
+        zs.push(l0 * p[t]! + l1 * q[t]! + (1 - l0 - l1) * r[t]!);
+      }
+      return Math.max(...zs) - Math.min(...zs);
+    };
+    return others.flatMap((k) => ([0, 1] as const).map((end) => {
+      const at = [0, 1, 2].map((j) => (size[j]![0] + size[j]![1]) / 2 + (j === k ? 0 : 0.0123));
+      at[k] = end === 0 ? size[k]![0] + s : size[k]![1] - s;
+      return hits(at);
+    }));
+  };
+  /** Framed raised: fits at the mouth, finds and comes apart as the flat-paneled frame does, everything but the panels the same. */
+  const fits = (d: SloydDocument, ids: string[], o: Partial<PanelFrameFields> = {}): Plan => {
+    const f = fields(d, o);
+    const flat = made(d, ids, o);
+    const p = made(d, ids, { ...o, ...RAISED });
+    const reach = f.groove - f.room;
+    expect(panelsOf(p.doc)).toHaveLength(panelsOf(flat.doc).length);
+    for (const b of panelsOf(p.doc)) {
+      for (const t of thickAt(b, reach)) expect(t).toBeCloseTo(f.panel, 5);
+      for (const t of thickAt(b, 1e-6)) expect(t).toBeCloseTo(p.raised!.edge, 5);
+      for (const t of thickAt(b, p.raised!.bevel + 0.01)) expect(t).toBeCloseTo(b.thickness, 5);
+      expect(b.angleCuts.map((c) => chamferFields(c, b)!.legFace)).toEqual(Array(4).fill(p.raised!.bevel));
+      expect(new Set(b.angleCuts.map((c) => c.id)).size).toBe(4);
+    }
+    expect(findings(p.doc)).toEqual(findings(flat.doc));
+    const rest = (x: SloydDocument) => JSON.stringify(worldParts(x).filter((b) => !/^Panel/.test(b.name))).replace(/new-\d+/g, '#');
+    expect(rest(p.doc)).toBe(rest(flat.doc));
+    return p;
+  };
+  const apart = (d: SloydDocument, ids: string[], o: Partial<PanelFrameFields> = {}) => expect(offsets(made(d, ids, { ...o, ...RAISED }).doc)).toEqual(offsets(made(d, ids, o).doc));
+  const lying = () => docOf(stile('l', 0, { posture: 'flat', rotation: 90 }), stile('r', 14.5, { posture: 'flat', rotation: 90 }),
+    rail('t', 0, { posture: 'flat', position: [2.5, 0, 21.5] }), rail('b', 0, { posture: 'flat', position: [2.5, 0, 0] }));
+
+  it('a door: the panel flush with the front, 1/2" thick, its bevels 1-1/2" wide, as thick as the groove where it comes out of it', () => {
+    const p = fits(door(), DOOR);
+    expect(p.raised!.bevel).toBe(1.5);
+    expect(p.raised!.edge).toBeCloseTo(0.5 - (0.25 / 1.1875) * 1.5, 12);
+    expect(box(p.doc, 'Panel').filter((_, i) => i % 3 === 2)).toEqual([0.25, 0.75]);
+    apart(door(), DOOR);
+    expect(made(door(), DOOR).raised).toBeNull();
+  });
+  it('the other face: flush with the back', () => {
+    const p = fits(door(), DOOR, { other: true });
+    expect(box(p.doc, 'Panel').filter((_, i) => i % 3 === 2)).toEqual([0, 0.5]);
+    const front = (q: Plan) => { const b = panelsOf(q.doc)[0]!; return b.angleCuts.map((c) => chamferFields(c, b)!.alongFrom === endFacing(b, 2, 1)); };
+    expect([front(p), front(fits(door(), DOOR))]).toEqual([Array(4).fill(false), Array(4).fill(true)]);
+    apart(door(), DOOR, { other: true });
+  });
+  it('panels of different widths take one bevel, the narrowest one\'s quarter', () => {
+    const d = docOf(...door().boards as Board[], rail('m', 10, { width: 3 }), up('d', 6.5, 2.5, 7.5), up('u', 7.5, 13, 8.5));
+    const ids = [...DOOR, 'm', 'd', 'u'];
+    const p = fits(d, ids);
+    expect(p.panels).toBe(4);
+    expect(p.raised!.bevel).toBe(1.125); // the 4" opening and its reach, 4-5/8", over four, down to the grid
+    apart(d, ids);
+  });
+  it('a narrow opening: Auto is the least bevel that leaves the edge 1/8"; a hair narrower refuses', () => {
+    const d = docOf(stile('l', 0), stile('r', 5.5), rail('t', 21.5, { length: 3 }), rail('b', 0, { length: 3 }));
+    const p = fits(d, DOOR);
+    expect(p.raised!.bevel).toBe(0.9375);
+    expect(p.raised!.edge).toBeCloseTo(0.125, 12);
+    expect(run(d, DOOR, { ...RAISED, bevel: 0.875 })).toBe('The bevels must be at least 15/16" wide, or the panel\'s edge would be under 1/8" thick.');
+    expect(run(docOf(stile('l', 0), stile('r', 4), rail('t', 21.5, { length: 1.5 }), rail('b', 0, { length: 1.5 })), DOOR, RAISED))
+      .toBe('The bevels would leave less than 1/2" of flat panel between them — try a narrower bevel, a thinner panel or shallower grooves.');
+  });
+  it('a thicker panel stands proud, and Auto widens the bevel for it; as thin as the groove, or glass, refuses', () => {
+    const p = fits(door(), DOOR, { stock: 0.75 });
+    expect(box(p.doc, 'Panel').filter((_, i) => i % 3 === 2)).toEqual([0.25, 1]);
+    expect(p.raised!.bevel).toBe(1.5625);
+    expect(run(door(), DOOR, { ...RAISED, stock: 0.25 })).toBe(PF_RAISED_THIN);
+    expect(run(door(), DOOR, { ...RAISED, material: 'glass' })).toBe(PF_RAISED_GLASS);
+    expect(run(door(), DOOR, { ...RAISED, stock: 0 })).toBe('Panel thickness, groove depth and tenon length must be more than zero.');
+  });
+  it('no room left in the groove, stubs, thick legs, lying flat both ways up, turned half round, metric', () => {
+    fits(door(), DOOR, { room: 0 });
+    fits(door(), DOOR, { joints: 'stub' });
+    apart(door(), DOOR, { joints: 'stub' });
+    const leg = { width: 1.5, thickness: 1.5 };
+    const c = (id: string, x: number) => stile(id, 0, { ...leg, position: [x, 0, 0] });
+    const legs = docOf(c('l', 0), c('r', 13.5), rail('t', 21.5, { position: [1.5, 21.5, 0.375] }), rail('b', 5, { position: [1.5, 5, 0.375] }));
+    expect(box(fits(legs, DOOR).doc, 'Panel').filter((_, i) => i % 3 === 2)).toEqual([0.625, 1.125]);
+    apart(legs, DOOR);
+    for (const other of [false, true]) { fits(lying(), DOOR, { other }); apart(lying(), DOOR, { other }); }
+    expect(box(fits(lying(), DOOR).doc, 'Panel').filter((_, i) => i % 3 === 1)).toEqual([0.25, 0.75]);
+    fits(door({ rotation: 180 }), DOOR);
+    const s = { width: mm(63), thickness: mm(19) };
+    const metric = { ...docOf(stile('l', 0, { ...s, length: mm(600) }), stile('r', mm(337), { ...s, length: mm(600) }), rail('t', mm(537), { ...s, length: mm(274), position: [mm(63), mm(537), 0] }),
+      rail('b', 0, { ...s, length: mm(274), position: [mm(63), 0, 0] })), units: metricUnits };
+    const p = fits(metric, DOOR);
+    expect(p.raised!.bevel * 25.4).toBeCloseTo(38, 9);
+    expect(panelsOf(p.doc)[0]!.thickness * 25.4).toBeCloseTo(12, 9);
+  });
+  it('in an assembly placed twice, the second turned: stored once, fitting in both', () => {
+    const d: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: door().boards, instances: [], hardware: [] }],
+      instances: [0, 1].map((k) => ({ id: `i${k}`, name: `Door ${k}`, definition: 'D', position: [30 * k, 2, 0], rotation: k * 90 })) as SloydDocument['instances'] };
+    const p = fits(d, DOOR.map((id) => `i0/${id}`));
+    expect(panelsOf(p.doc)).toHaveLength(2);
+    expect(p.doc.definitions[0]!.boards).toHaveLength(5);
+  });
+  it('saved and opened again: the same panels, still fitting', () => {
+    const p = made(door(), DOOR, RAISED);
+    const again = migrateDocument(JSON.parse(JSON.stringify(p.doc)));
+    expect(worldParts(again)).toEqual(worldParts(p.doc));
   });
 });

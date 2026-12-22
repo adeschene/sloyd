@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { panelFrameDefaults, panelFrameOf, type PanelFrameFields } from '../document/panelFrames';
 import {
-  PF_FIELD_GROOVE, PF_FIELD_HELD, PF_FIELD_JOINTS, PF_FIELD_LIP, PF_FIELD_MATERIAL, PF_FIELD_OTHER, PF_FIELD_PANEL, PF_FIELD_RABBET, PF_FIELD_ROOM, PF_FIELD_STOPS, PF_FIELD_TENON, PF_HEADING, PF_HELD, PF_JOINTS, PF_PARSE_LENGTH, PF_STOPS, pfButton, pfCount, pfMade, type PanelHeld, type PanelJoints, type PanelStops,
+  PF_FIELD_BEVEL, PF_FIELD_GROOVE, PF_FIELD_HELD, PF_FIELD_JOINTS, PF_FIELD_LIP, PF_FIELD_MATERIAL, PF_FIELD_OTHER, PF_FIELD_PANEL, PF_FIELD_RABBET, PF_FIELD_RAISE_OTHER, PF_FIELD_ROOM, PF_FIELD_SHAPE, PF_FIELD_STOPS, PF_FIELD_TENON, PF_FIELD_WIDTH, PF_HEADING, PF_HELD, PF_JOINTS, PF_PARSE_LENGTH, PF_SHAPES, PF_STOPS, pfButton, pfCount, pfMade, type PanelHeld, type PanelJoints, type PanelShape, type PanelStops,
 } from '../document/panelFrameText';
 import { catalogOf } from '../document/materials';
 import { worldParts } from '../document/tree';
@@ -25,6 +25,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const materialId = useId();
   const stopsId = useId();
   const jointsId = useId();
+  const shapeId = useId();
   const [held, setHeld] = useState<PanelHeld>('grooves');
   const [typed, setTyped] = useState<Partial<PanelFrameFields>>({});
   const [bad, setBad] = useState<Record<string, boolean>>({});
@@ -41,11 +42,16 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const flag = (k: string) => (r: boolean) => setBad((b) => (b[k] === r ? b : { ...b, [k]: r }));
   // The defaults go with the choice (R2): nothing typed for the one is carried to the other.
   const choose = (h: PanelHeld) => { setHeld(h); setTyped({}); setBad({}); setError(null); };
+  const raised = held === 'grooves' && f.shape === 'raised';
+  const length = (label: string, key: 'tenon' | 'stock' | 'bevel') => (
+    <AutoField label={label} value={f[key]} show={(v) => formatLength(v, units)} parse={(t) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; }}
+      error={PF_PARSE_LENGTH} onCommit={(v) => change({ [key]: v })} onErrorChange={flag(key)} />
+  );
   const make = () => {
     const r = framePanel(ids, f);
     if (r === null) return;
     if (typeof r === 'string') setError(r);
-    else setNote(pfMade(r.panels, r.tenons, r.length, r.muntins, held, f.groove, r.stops, held === 'grooves' && f.joints === 'stub', units));
+    else setNote(pfMade(r.panels, r.tenons, r.length, r.muntins, held, f.groove, r.stops, held === 'grooves' && f.joints === 'stub', r.raised, units));
   };
   return (
     <>
@@ -65,18 +71,27 @@ export function PanelFrame({ ids }: { ids: string[] }) {
           </select>
         </div>
       )}
+      {held === 'grooves' && (
+        <div className="field">
+          <label htmlFor={shapeId}>{PF_FIELD_SHAPE}</label>
+          <select id={shapeId} className="input" value={f.shape} onChange={(e) => { change({ shape: e.target.value as PanelShape, stock: null, bevel: null, other: false }); setBad(({ stock: _s, bevel: _b, ...b }) => b); }}>
+            {(Object.keys(PF_SHAPES) as PanelShape[]).map((k) => <option key={k} value={k}>{PF_SHAPES[k]}</option>)}
+          </select>
+        </div>
+      )}
       <div className="field-grid field-grid-2" key={held}>
-        <DimensionField label={PF_FIELD_PANEL} value={f.panel} units={units} commitUnchanged onCommit={(panel) => change({ panel })} onErrorChange={flag('panel')} />
+        <DimensionField label={raised ? PF_FIELD_WIDTH : PF_FIELD_PANEL} value={f.panel} units={units} commitUnchanged onCommit={(panel) => change({ panel })} onErrorChange={flag('panel')} />
         <DimensionField label={held === 'grooves' ? PF_FIELD_GROOVE : PF_FIELD_RABBET} value={f.groove} units={units} commitUnchanged onCommit={(groove) => change({ groove })} onErrorChange={flag('groove')} />
-        {!(held === 'grooves' && f.joints === 'stub') && <AutoField label={PF_FIELD_TENON} value={f.tenon} show={(v) => formatLength(v, units)} parse={(t) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; }}
-          error={PF_PARSE_LENGTH} onCommit={(tenon) => change({ tenon })} onErrorChange={flag('tenon')} />}
+        {!(held === 'grooves' && f.joints === 'stub') && length(PF_FIELD_TENON, 'tenon')}
         <DimensionField label={PF_FIELD_ROOM} value={f.room} units={units} commitUnchanged min={0} onCommit={(room) => change({ room })} onErrorChange={flag('room')} />
+        {raised && length(PF_FIELD_PANEL, 'stock')}
+        {raised && length(PF_FIELD_BEVEL, 'bevel')}
         {held === 'rabbets' && <DimensionField label={PF_FIELD_LIP} value={f.lip} units={units} commitUnchanged onCommit={(lip) => change({ lip })} onErrorChange={flag('lip')} />}
       </div>
-      {held === 'rabbets' && (
+      {(held === 'rabbets' || raised) && (
         <label className="checkbox">
           <input type="checkbox" checked={f.other} onChange={(e) => change({ other: e.target.checked })} />
-          <span>{PF_FIELD_OTHER}</span>
+          <span>{raised ? PF_FIELD_RAISE_OTHER : PF_FIELD_OTHER}</span>
         </label>
       )}
       <div className="field">
