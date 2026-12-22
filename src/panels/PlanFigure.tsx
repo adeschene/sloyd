@@ -20,7 +20,7 @@ import { anchorsFor, balloonNotes, keyAnchorsFor, layoutBalloons, type PlacedBal
 import { hardwareKeys, hardwarePlacements } from '../document/hardware';
 import { leanNotes, partFeatures } from '../document/featureKeys';
 import { planKeys, type KeyTag } from './planKeys';
-import { LABEL_ASCENT, LABEL_DESCENT, LABEL_SIZE } from './diagramLabels';
+import { LABEL_ASCENT, LABEL_DESCENT, LABEL_SIZE, labelWidth } from './diagramLabels';
 
 const TICK = 6;
 
@@ -109,7 +109,7 @@ interface Fitted { overall: DimLine | null; chain: DimLine[] }
 /** Placed dimensions packed into rows (`packPlaced`). */
 type Packed = readonly PackedLine[];
 type PlacedLines = ReturnType<typeof placedDimLines>;
-/** `past`: SVG units of paper beyond each view's own edge, on the sides its rows are (fu 624); all 0 when every anchor is on the piece. */
+/** `past`: SVG units of paper between each view's own edge and its bands of rows (`pastEdges`, fu 624); all 0 when every anchor is on the piece. */
 interface PlacedFit { lay: TrioLayout; frontH: Packed; frontV: Packed; sideH: Packed; notes: string[]; past: { frontBelow: number; frontRight: number; sideBelow: number } }
 const NO_PAST = { frontBelow: 0, frontRight: 0, sideBelow: 0 };
 const rowsOf = (p: Packed) => p.reduce((n, x) => Math.max(n, x.row + 1), 0);
@@ -152,6 +152,24 @@ function paperFor([f, s, t]: readonly [Drawing, Drawing, Drawing], front: readon
     { min: [pf.min[0], t.bounds.min[1]], max: [pf.max[0], t.bounds.max[1]] },
   ];
 }
+/**
+ * How far past its view's edge each band of rows begins (fu 624), SVG units. A band clears its OWN lines' ends and no more, so a width on
+ * the piece stays by the piece though a height beside it runs to the floor. Front's two bands meet at its lower right corner, and there one
+ * gives way, onto paper always reserved for it: the column goes past any end off the right; the rows go below every end when a height runs
+ * below the view and they would reach its column, or a height's extension line would run through them.
+ */
+function pastEdges(f: Drawing, s: Drawing, fh: readonly PlacedLine[], fv: readonly PlacedLine[], sh: readonly PlacedLine[], packed: Packed, sc: number): PlacedFit['past'] {
+  const below = (d: Drawing, ls: readonly PlacedLine[]) => ls.flatMap((l) => [l.a, l.b]).map((p) => (d.bounds.min[1] - p[1]) * sc);
+  const beyond = (ls: readonly PlacedLine[]) => Math.max(0, ...ls.flatMap((l) => [l.a, l.b]).map((p) => (p[0] - f.bounds.max[0]) * sc));
+  const own = Math.max(0, ...below(f, fh));
+  const levels = below(f, fv);
+  const frontRight = beyond([...fh, ...fv]);
+  const top = own + DIM_BAND;
+  const reach = Math.max(-Infinity, ...packed.map((p) => p.line.to * sc + (p.label === 'past' ? EXT_GAP + labelWidth(p.line.label) : 0)));
+  const column = f.bounds.max[0] * sc + frontRight + DIM_BAND;
+  const clash = levels.some((y) => y > top && reach > column - DIM_LABEL_PAD) || levels.some((y) => y > top - EXT_GAP && y < top + rowsOf(packed) * DIM_ROW);
+  return { frontBelow: clash ? Math.max(own, ...levels) : own, frontRight, sideBelow: Math.max(0, ...below(s, sh)) };
+}
 /** Where a drawing's own corner goes on paper laid out for `paper`. */
 const within = (at: Placement, d: Drawing, paper: Rect2, scale: number): Placement => (paper === d.bounds ? at
   : { x: at.x + (d.bounds.min[0] - paper.min[0]) * scale, y: at.y + (paper.max[1] - d.bounds.max[1]) * scale });
@@ -193,7 +211,6 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
     const paper = layoutTrio(pf, ps, pt, held);
     const sc = paper.scale;
     const lay: TrioLayout = { ...paper, front: within(paper.front, f, pf, sc), side: within(paper.side, s, ps, sc), top: within(paper.top, t, pt, sc) };
-    const past = { frontBelow: (f.bounds.min[1] - pf.min[1]) * sc, frontRight: (pf.max[0] - f.bounds.max[0]) * sc, sideBelow: (s.bounds.min[1] - ps.min[1]) * sc };
     const pack = (ls: readonly PlacedLine[], lo: number, hi: number) => packPlaced(ls, sc, { lo, hi, maxRows: PLACED_ROWS_MAX });
     const below = Math.max(held.frontBelow, held.sideBelow) * DIM_ROW;
     // In each band's own scaled coordinates: SVG distances off the view's edge, the paper's edge at `bounds·scale`.
@@ -202,6 +219,7 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
     const fv = pack(fvAll, pf.min[1] * sc - DIM_BAND - below,
       pf.max[1] * sc + DIM_BAND + VIEW_GAP + DIM_BAND + held.overTop);
     const sh = pack(shAll, ps.min[0] * sc - DIM_BAND, ps.max[0] * sc + DIM_BAND + held.overRight);
+    const past = pastEdges(f, s, fhAll, fvAll, shAll, fh.packed, sc);
     const next: Held = {
       frontBelow: Math.max(held.frontBelow, rowsOf(fh.packed)),
       frontRight: Math.max(held.frontRight, rowsOf(fv.packed)),

@@ -533,6 +533,39 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
     }
   });
 
+  const floor: PlacedDimension = { id: 'y', axis: 'y', a: { at: [0, 0, 11.25] }, b: { at: [0, 54, 11.25] } };
+  it('a width on the piece stays by the piece beside a height that runs to the floor (fu 624)', () => {
+    const { svg, front } = farSheet([floor, { id: 'x', axis: 'x', a: { at: [0, 54, 11.25] }, b: { at: [12, 54, 11.25] } }, { id: 'z', axis: 'z', a: { at: [30, 54, 0] }, b: { at: [30, 54, 11.25] } }]);
+    for (const l of [...svg.querySelectorAll('.plan-dim-placed .plan-dim > line:first-child')]) {
+      const [y1, y2] = [Number(l.getAttribute('y1')), Number(l.getAttribute('y2'))];
+      if (y1 === y2) expect(y1 - front.y1).toBeCloseTo(DIM_BAND + DIM_ROW - 8, 1); // its first row, as if the height were not there
+    }
+    expect(svg.querySelectorAll('.plan-dim-placed')).toHaveLength(3);
+    inside(svg);
+  });
+
+  it('where the two bands would meet, the widths go below the height (fu 624)', () => {
+    // A height's end a little below the view would run its extension line through the first row of widths.
+    const x: PlacedDimension = { id: 'x', axis: 'x', a: { at: [0, 54, 11.25] }, b: { at: [12, 54, 11.25] } };
+    const low = farSheet([{ ...floor, id: 'low', a: { at: [0, 49, 11.25] } }, x]);
+    const rowOf = (svg: Element) => [...svg.querySelectorAll('.plan-dim-placed .plan-dim > line:first-child')].map((l) => [Number(l.getAttribute('y1')), Number(l.getAttribute('y2'))]).find(([a, b]) => a === b)![0]!;
+    const drop = 5 * low.scale;
+    expect(drop).toBeGreaterThan(DIM_BAND);
+    expect(drop).toBeLessThan(DIM_BAND + DIM_ROW);
+    expect(rowOf(low.svg) - low.front.y1).toBeCloseTo(drop + DIM_BAND + DIM_ROW - 8, 1);
+    inside(low.svg);
+    low.unmount();
+    // A short width at the right edge: its label runs past the edge, into the height's column.
+    const edge: PlacedDimension = { id: 'e', axis: 'x', a: { at: [29.75, 54, 11.25] }, b: { at: [30, 54, 11.25] } };
+    const past = farSheet([floor, edge]);
+    expect(rowOf(past.svg) - past.front.y1).toBeCloseTo(54 * past.scale + DIM_BAND + DIM_ROW - 8, 1);
+    inside(past.svg);
+    past.unmount();
+    // The same width with no height beside it keeps its place.
+    const alone = farSheet([edge]);
+    expect(rowOf(alone.svg) - alone.front.y1).toBeCloseTo(DIM_BAND + DIM_ROW - 8, 1);
+  });
+
   it('what hugs the piece stays by it when the paper grows, and a dimension on the piece grows none (fu 624)', () => {
     const on: PlacedDimension = { id: 'on', axis: 'x', a: { at: [0, 54, 11.25] }, b: { at: [12, 54, 11.25] } };
     const near = farSheet([on]);
