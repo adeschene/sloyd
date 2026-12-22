@@ -53,7 +53,7 @@ import { keyPieceName, keyRowLine, miterKeyCutLines } from './keyText';
 import { dominoOf, hasLooseCandidates, looseTenonJoints, looseTenonOf, type LooseJoint, type LooseTenon } from './looseTenons';
 import { looseTenonPieceName, looseTenonRowLine } from './looseTenonText';
 import { hasWedges, wedgesOf } from './wedges';
-import { wedgePieceName, wedgeRowLine } from './wedgeText';
+import { wedgeCut, wedgePieceName, wedgeRowLine } from './wedgeText';
 import { hasPins, pegsOf } from './pegs';
 import { hasPlugs, plugsOf, type Plug } from './plugs';
 import { plugRowLine } from './plugText';
@@ -1084,14 +1084,15 @@ export const isWedgePiece = (id: string) => id.startsWith(WEDGE_TAG);
 
 /** Every wedge of `doc` (`wedgesOf`: BUILT wedged rect tenons, and round ones (fu 1099 (b)); hidden parts and every Definition copy count, inv 43),
  *  collapsed EXACTLY by (material, length, width, thickness) (inv 18), rows numbered from `last + 1`, sorted by material label,
- *  then size descending (as keys); null when there is none. A piece's length, width and thickness are rounded UP to the display
- *  tick (`ceilToTick`, as `wedgeRowLine` prints them) so Buying never reads a blank short; the row keeps the EXACT sizes. */
+ *  then size descending (as keys); null when there is none. A piece's length, width and thickness are as cut
+ *  (`wedgeCut`, as `wedgeRowLine` prints them); the row keeps the EXACT sizes. */
 function wedgeBlockOf(doc: FlatDocument, last: number): CutListWedges | null {
   return thinBlock(doc, last, wedgesOf(doc), {
     tag: WEDGE_TAG,
-    key: (w) => [w.material, String(w.length), String(w.width), String(w.thickness)].join('|'),
+    // A fox wedge never shares a through one's row (flared mortises spec M13): their notes differ.
+    key: (w) => [w.material, String(w.length), String(w.width), String(w.thickness), ...(w.fox ? ['fox'] : [])].join('|'),
     sizes: (w) => [w.length, w.width, w.thickness],
-    piece: (w) => ({ length: ceilToTick(w.length, doc.units), width: ceilToTick(w.width, doc.units), thickness: ceilToTick(w.thickness, doc.units), grain: 'length' }),
+    piece: (w) => ({ ...wedgeCut(w, doc.units), grain: 'length' }),
     pieceName: wedgePieceName,
     line: wedgeRowLine,
     fields: (w) => ({ length: w.length, width: w.width, thickness: w.thickness }),

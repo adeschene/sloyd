@@ -15,7 +15,7 @@ import { floorToGrid } from '../document/stretchers';
 import { axisFrame, snapStep, snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
 import {
-  ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, CUT_TO_FIT, cutToFitText, MORTISE_REFIT, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseRefitText, mortiseKept, mortiseLine,
+  ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, FLARE_ERROR, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, CUT_TO_FIT, cutToFitText, MORTISE_REFIT, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseRefitText, mortiseKept, mortiseLine,
   rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, haunchOption, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
   wedgesAcrossGrainNote, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, DRAWBORE_TEXT as DT, pegSheetNote, drawboreText, drawborePinOption, mortisePinFaultText, pinCoverNote, pinKept, tenonPinFaultText,
 } from '../document/rectTenonText';
@@ -23,6 +23,7 @@ import { formatLength, isMetric, parseLength, type Units } from '../units/length
 import { AutoField } from './SplineMiters';
 import { SlidingHalfNotes } from './SlidingDovetails';
 import { DimensionField } from './DimensionField';
+import { mayFlare } from '../document/mortiseFit';
 import { cap } from '../document/textCase';
 import { EPS } from '../document/tolerance';
 import { defaultPairOffset, defaultPinOffset, defaultPinSpacing } from '../document/drawbore';
@@ -402,6 +403,14 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   );
 }
 
+/** `Flare each end` (flared mortises spec M9, M15): blank is None. */
+function FlareField({ value, units, onCommit, onErrorChange }: { value: number | null; units: Units; onCommit: (n: number | null) => void; onErrorChange?: (bad: boolean) => void }) {
+  return (
+    <AutoField label={MF.flare} value={value} show={(v) => formatLength(v, units)} parse={(t) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; }}
+      error={FLARE_ERROR} blank={WEDGES_NONE} onCommit={onCommit} onErrorChange={onErrorChange ?? (() => {})} />
+  );
+}
+
 /** One stored tenon (every hook above every branch: AngleCuts' crash class). Edits are the store's `updateRectTenon` (the
  *  part grows or shrinks by a Length change; refused only when the edit ADDS a fault), returned to the field as its error. */
 function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
@@ -419,6 +428,13 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
   const refitMortise = useStore((s) => s.refitMortise);
   const cutToFitCheck = useStore((s) => s.cutToFitCheck);
   const cutToFit = useStore((s) => s.cutToFit);
+  // The flare Mortise to fit and Fit again cut (flared mortises spec M9): offered while a tenon that may have one is wedged and unseated.
+  const [flare, setFlare] = useState<number | null>(null);
+  const [flareBad, setFlareBad] = useState(false);
+  const flareOffered = seat === null && mayFlare(tenon);
+  const flared = flareOffered ? flare ?? undefined : undefined;
+  // Hidden (the tenon seated, or no longer wedged), a typed flare or its refusal is forgotten: Fit again then keeps the mortise's own.
+  useEffect(() => { if (!flareOffered) { setFlare(null); setFlareBad(false); } }, [flareOffered]);
   const draft = draftOf(board, tenon);
   const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, withHaunchDefaults(withWedgeDefaults({ ...draft, ...patch }, units), units)) ?? undefined;
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
@@ -434,7 +450,7 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
     // reads) is quiet. Anything else is a real error and is rethrown.
     let check: ReturnType<typeof mortiseToFitCheck>;
     let again: ReturnType<typeof mortiseRefitCheck>;
-    try { check = mortiseToFitCheck(board.id, tenon.id); again = mortiseRefitCheck(board.id, tenon.id); } catch (e) {
+    try { check = mortiseToFitCheck(board.id, tenon.id, flared); again = mortiseRefitCheck(board.id, tenon.id, flared); } catch (e) {
       const live = worldParts(doc).find((b) => b.id === board.id);
       if (!live || !rectTenonsOf(live).some((t) => t.id === tenon.id)) return null;
       throw e;
@@ -446,7 +462,7 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
     const refit = again !== null && typeof again !== 'string' ? said(again, mortiseRefitText) : null;
     if (typeof check !== 'string') return { ready: true, text: said(check, mortiseFitText), refit };
     return { ready: false, text: refit === null ? (typeof again === 'string' ? again : check) : null, refit };
-  }, [doc, board.id, tenon.id, mortiseToFitCheck, mortiseRefitCheck]);
+  }, [doc, board.id, tenon.id, flared, mortiseToFitCheck, mortiseRefitCheck]);
   // Cut to fit (fu 739): offered only while the shoulder lies on no face; its readout and the click are the one decision.
   const cutTo = useMemo(() => {
     const plan = cutToFitCheck(board.id, tenon.id);
@@ -465,12 +481,17 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}
       {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults, tenon.pinSpacing !== undefined)}</p>}
       {seat && <DrawborePin seat={seat} units={units} onRefused={onRefused} />}
+      {flareOffered && (
+        <div className="field-grid field-grid-2">
+          <FlareField value={flare} units={units} onCommit={setFlare} onErrorChange={setFlareBad} />
+        </div>
+      )}
       {fit?.text && <p className="field-note">{fit.text}</p>}
       {fit?.refit && <p className="field-note">{fit.refit}</p>}
       {cutTo && <p className="field-note">{typeof cutTo === 'string' ? cutTo : cutTo.text}</p>}
       <div className="row">
-        <button disabled={!fit?.ready} onClick={() => onRefused(mortiseToFit(board.id, tenon.id))}>{MORTISE_TO_FIT}</button>
-        {fit?.refit && <button onClick={() => onRefused(refitMortise(board.id, tenon.id))}>{MORTISE_REFIT}</button>}
+        <button disabled={!fit?.ready || (flareOffered && flareBad)} onClick={() => onRefused(mortiseToFit(board.id, tenon.id, flared))}>{MORTISE_TO_FIT}</button>
+        {fit?.refit && <button disabled={flareOffered && flareBad} onClick={() => onRefused(refitMortise(board.id, tenon.id, flared))}>{MORTISE_REFIT}</button>}
         {cutTo && typeof cutTo !== 'string' && <button onClick={() => onRefused(cutToFit(board.id, tenon.id))}>{CUT_TO_FIT}</button>}
         <button onClick={() => onRefused(removeRectTenon(board.id, tenon.id))}>Remove</button>
       </div>
@@ -612,6 +633,10 @@ function StoredMortise({ board, mortise, index, partner, cover, onRefused }: { b
             <option value="round">{LOOSE_ENDS_ROUND}</option>
           </select>
         </div>
+        {(mortise.flare !== undefined || !(hasStep(mortise) || mortise.ends === 'round')) && (
+          <FlareField value={mortise.flare ?? null} units={units}
+            onCommit={(n) => onRefused(updateMortise(board.id, mortise.id, { station, inset, long, short, ...(through ? { through: true as const } : { depth: depth ?? blindDepth }), flare: n }) ?? null)} />
+        )}
       </div>
       <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
     </div>

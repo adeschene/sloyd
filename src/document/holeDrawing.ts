@@ -798,6 +798,19 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       flush();
       continue;
     }
+    // A FLARED through mortise looked straight into from its wide side (flared mortises spec M5): the exit's outline, and inside it the entry's
+    // two short edges, seen through the opening and so drawn on the exit's plane; every other line runs under the outline's long sides.
+    if (m.flared && m.through) {
+      const sum = (q: readonly V3[], k: number) => q.reduce((s, p) => s + P(p)[k]!, 0);
+      const axis = [0, 1, 2].map((k) => (sum(m.bottom, k) - sum(m.mouth, k)) / 4) as Vec3;
+      if (dot(axis, toward) >= (1 - 1e-9) * Math.hypot(...axis) * Math.hypot(...toward)) {
+        const lift = (p: V3): Vec3 => P(p).map((x, k) => x + axis[k]!) as Vec3;
+        out.push(...outline(m.bottom.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+        for (const [i, j] of [[1, 2], [3, 0]] as const) out.push({ A: lift(m.mouth[i]), E: lift(m.mouth[j]), id: m.id });
+        flush();
+        continue;
+      }
+    }
     // A stepped mortise's mouth is its whole opening (`mouthRing`: main and step as one outline, the shared edge not drawn).
     out.push(...mouthLines(m, mouthRing(m)).map(([A, E]) => ({ A, E, id: m.id })));
     // A clean THROUGH mortise's exit is a drawn mouth too (through-tenons spec §7.2): seen from the far face it is visible.

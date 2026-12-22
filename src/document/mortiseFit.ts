@@ -14,7 +14,7 @@ import { TOUCH } from './checkTolerances';
 import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import {
-  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_ENDS_CHANGED, MORTISE_FIT_GROOVE_SHORT, MORTISE_FIT_ROUND_TILTED, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_ENDS_CHANGED, MORTISE_FIT_FLARE_ACROSS, MORTISE_FIT_GROOVE_SHORT, MORTISE_FIT_ROUND_TILTED, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
   mortiseFitHaunchAcross, mortiseFitMirrored, mortiseFitTooSteep, rectTenonFaultWords,
 } from './rectTenonText';
 import { cross, dot, sub } from './vec';
@@ -155,10 +155,14 @@ function blindTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
  * 6. any `mortiseFaults` of it on the receiver with it added (THE decider, the document's band types): its words;
  * 7. it not seating the tenon there (`seatedInMortise`, THE recogniser; support is never granted by proximity):
  *    `MORTISE_FIT_INTERNAL`.
+ * `flare` (flared mortises spec M9; read for a WEDGED tenon only): the mortise's flare; it lets a wedged tenon that does not run through take a
+ * BLIND one (fox wedging), which without it refuses.
  * Throws for a stale part or tenon id (the store checks them first).
  */
-export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: string): FitPlan | string {
-  const aim = aimMortise(doc, boardId, tenonId);
+export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: string, flare?: number): FitPlan | string {
+  const straight = aimMortise(doc, boardId, tenonId);
+  if (typeof straight === 'string') return straight;
+  const aim = withFlare(straight, flare);
   if (typeof aim === 'string') return aim;
   const { part, t, receiver, m, nameOf } = aim;
   // The tenon's own mortise, too shallow (a Length edit after the fit): every stored key the planned one's but a smaller depth.
@@ -225,7 +229,26 @@ export function facesOnShoulder(all: readonly Board[], part: Board, t: RectTenon
   return hits;
 }
 
-interface Aim { all: readonly Board[]; part: Board; t: RectTenon; receiver: Board; m: Omit<Mortise, 'id'>; nameOf: (b: Board) => string }
+interface Aim { all: readonly Board[]; part: Board; t: RectTenon; receiver: Board; m: Omit<Mortise, 'id'>; nameOf: (b: Board) => string;
+  /** A wedged tenon that does not run through (else null): why a straight mortise won't do, and, null for none, why a flared blind one won't. */
+  blind: { straight: string; flared: string | null } | null;
+  /** Why the mortise won't flare: the tenon's width lies ACROSS it, so its wedges would spread past the long sides (M9); null when it may. */
+  noFlare: string | null }
+
+/** Whether a mortise for `t` may flare (flared mortises spec M2, M9): a wedged tenon, square-edged, with no haunch. */
+export const mayFlare = (t: RectTenon) => t.wedges !== undefined && takesFlare(t);
+/** Whether a flared mortise can fit `t` at all (M2: never round-ended or stepped). */
+const takesFlare = (t: RectTenon) => t.ends !== 'round' && !hasHaunch(t);
+
+/** The aim with the mortise's `flare` (undefined: straight), or why a wedged tenon that does not run through has no mortise. A `kept` one (Fit again,
+ *  M10) is the mortise's own: it stays whatever the tenon's wedges do, unless the tenon can no longer take one. */
+function withFlare(aim: Aim, flare: number | undefined, kept = false): Aim | string {
+  const flared = flare !== undefined && (kept ? takesFlare(aim.t) : mayFlare(aim.t));
+  if (flared && !kept && aim.noFlare !== null) return aim.noFlare;
+  const refused = aim.blind && (flared ? aim.blind.flared : aim.blind.straight);
+  if (refused !== null) return refused;
+  return flared ? { ...aim, m: { ...aim.m, flare } } : aim;
+}
 
 /** Steps 1 to 5 of `mortiseToFitPlan`: the receiver and the mortise planned in it, before any of its own mortises is judged. */
 function aimMortise(doc: SloydDocument, boardId: string, tenonId: string): Aim | string {
@@ -293,8 +316,10 @@ function findAim(doc: SloydDocument, boardId: string, tenonId: string): Aim | st
   const isThru = L >= D - TOUCH;
   // A wedged tenon that does not plan through needs the far face, whatever the band (the between band's "shorten it" would
   // lead straight into this refusal).
-  if (!isThru && t.wedges !== undefined) return MORTISE_FIT_WEDGED_BLIND(nameOf(part), D - L, doc.units);
-  if (!isThru && !(L + c < D)) return MORTISE_FIT_BETWEEN(nameOf(part), nameOf(receiver), D - L, L + c - D + snapStep(doc.units), doc.units);
+  // Whether a flare lets it be blind is the caller's (`withFlare`), once it knows the flare.
+  const between = !isThru && !(L + c < D) ? MORTISE_FIT_BETWEEN(nameOf(part), nameOf(receiver), D - L, L + c - D + snapStep(doc.units), doc.units) : null;
+  const blind = !isThru && t.wedges !== undefined ? { straight: MORTISE_FIT_WEDGED_BLIND(nameOf(part), D - L, doc.units, mayFlare(t) && !useTurned && between === null), flared: between } : null;
+  if (blind === null && between !== null) return between;
   // Blind: planned again at the tenon's own depth `L + c` (`pairing.depth`), so the keys stay in `MORTISE_FIELDS` order.
   const cut: Omit<Mortise, 'id'> = isThru ? thru : mortiseFor(receiver, entry, pairing)!;
   // Round ends (fu 926, spec §6): the mortise takes the tenon's; a round mortise can never tilt (inv 67), so a round tenon whose
@@ -304,7 +329,7 @@ function findAim(doc: SloydDocument, boardId: string, tenonId: string): Aim | st
   // A haunch no longer than its groove is deep fills the groove (fu 759, G6): the step is the groove, and nothing more is cut for it.
   const groove = t.haunchLength === undefined || flat.haunchDepth === undefined ? null : mortiseGroove(receiver, { ...flat, id: TRIAL });
   const m = groove && t.haunchLength! <= groove.depth + EPS ? { ...flat, haunchDepth: groove.depth } : flat;
-  return { all, part, t, receiver, m, nameOf };
+  return { all, part, t, receiver, m, nameOf, blind, noFlare: useTurned ? MORTISE_FIT_FLARE_ACROSS(nameOf(part), nameOf(receiver)) : null };
 }
 
 /** Steps 6 and 7: `row` added to `on` (the receiver, without the mortise it replaces) faults, or does not seat the tenon; else null. */
@@ -377,12 +402,15 @@ function emptyMortise(doc: SloydDocument, { all, receiver }: Aim, m: Omit<Mortis
  * be cut. A through hole cut from the far face stays cut from it (`enteredFrom`, inv 67), and a pinned tenon's mortise keeps its
  * pin (`keepMortisePin`, D8). Throws for a stale part or tenon id, as `mortiseToFitPlan`.
  */
-export function mortiseRefitPlan(doc: SloydDocument, boardId: string, tenonId: string): MortiseRefit | string | null {
-  const aim = aimMortise(doc, boardId, tenonId);
-  if (typeof aim === 'string') return null;
-  const { receiver, t } = aim;
-  const old = emptyMortise(doc, aim, aim.m);
+export function mortiseRefitPlan(doc: SloydDocument, boardId: string, tenonId: string, flare?: number): MortiseRefit | string | null {
+  const straight = aimMortise(doc, boardId, tenonId);
+  if (typeof straight === 'string') return null;
+  const { receiver, t } = straight;
+  const old = emptyMortise(doc, straight, straight.m);
   if (!old) return null;
+  // The old one's flare is kept unless one is given (M10), on the plan before it is judged: unlike a pin, a flare can fault it.
+  const aim = flare !== undefined ? withFlare(straight, flare) : withFlare(straight, old.x.flare, true);
+  if (typeof aim === 'string') return null;
   const cut = enteredFrom(receiver, { ...aim.m, id: old.x.id }, old.x);
   const pinned = t.pinDiameter === undefined ? null : old.x.from === cut.from ? old.x : fromOtherFace(receiver, old.x);
   const row = keepMortisePin(cut, pinned);

@@ -3,7 +3,7 @@ import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
 import { builtRectTenons, hasHaunch, hasTenonPin, isTail, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane, tenonPinAxis, tenonPinFaults } from './rectTenons';
-import { fromOtherFace, hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortiseGroove, mortisePinAxis, mortisePinFaults, mortisesOf, roundEnded, stepCentre } from './mortises';
+import { fromOtherFace, hasMortisePin, hasStep, isFlared, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortiseGroove, mortisePinAxis, mortisePinFaults, mortisesOf, roundEnded, stepCentre } from './mortises';
 import { fromWorld, toWorld } from './snapPoints';
 import { DIMENSION_ORDER } from './geometry';
 import type { Hole } from './holes';
@@ -130,7 +130,7 @@ export function seatSide(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes
   const axis = worldDir(b, fr.centre, fr.axis);
   if (!parallel(out, axis)) return null;
   const side: SeatSide = dot(out, axis) > 0 ? 'mouth' : 'exit';
-  if (side === 'exit' && (!isThrough(m) || hasStep(m) || hasHaunch(t))) return null;
+  if (side === 'exit' && (!isThrough(m) || hasStep(m) || isFlared(m) || hasHaunch(t))) return null;
   if (side === 'mouth' && grooveSeatFault(a, t, b, m) !== null) return null;
 
   const tw = worldDir(a, c, [0, 1, 0]);
@@ -157,6 +157,14 @@ export function seatSide(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes
   const shoulder = planeNormal(a, s0, s1, s3);
   if (!parallel(face, shoulder)) return null;
   return Math.abs(dot(face, d)) <= TOUCH ? side : null;
+}
+
+/** Whether seated tenon `t` of `a` has its WIDTH along `m`'s long edge: a flare (flared mortises spec M8), which lies at the long ends, is then where the
+ *  tenon's wedges spread. With the width across, the flare opens nothing for them. */
+export function flareAtWidth(a: Board, t: RectTenon, b: Board, m: Mortise): boolean {
+  const sh = rectTenonCorners(a, t);
+  const fr = mortiseFrame(b, m);
+  return sh.length >= 4 && parallel(worldDir(a, sh[0]!, [0, 1, 0]), worldDir(b, fr.centre, fr.long));
 }
 
 /** Whether `t` of `a` is seated in `m` of `b` at all (`seatSide`). Geometry only: which tenon HOLDS a hole two tenons enter from its
@@ -525,7 +533,7 @@ export function kerfOffSquare(boards: readonly Board[], part: Board, t: RoundTen
   return { receiver: f.receiver, off: Math.min(r, 180 - r) };
 }
 
-/** Every WEDGED tenon of `boards` seated (`mortiseJointsOf`, THE recogniser; never by proximity) in a THROUGH mortise whose
+/** Every WEDGED tenon of `boards` seated (`mortiseJointsOf`, THE recogniser; never by proximity) in a THROUGH mortise, or a flared blind one (fox wedging, fu 753), whose
  *  wedges spread across the receiver's grain (`wedgesAcrossGrain`): the receiver's board index, keyed `relationKey(board.id,
  *  tenon id)`. A readout note only (fu 752), never a check kind or a refusal. */
 export function wedgeGrainRisks(boards: readonly Board[], bandTypes?: readonly BandType[]): Map<string, number> {
@@ -536,7 +544,7 @@ export function wedgeGrainRisks(boards: readonly Board[], bandTypes?: readonly B
     const t = a.rectTenons?.find((x) => x.id === j.tenon);
     const b = boards[j.mortisePart]!;
     const m = mortisesOf(b).find((x) => x.id === j.mortise);
-    if (!t || !m || t.wedges === undefined || !isThrough(m)) continue;
+    if (!t || !m || t.wedges === undefined || !(isThrough(m) || isFlared(m))) continue;
     if (wedgesAcrossGrain(a, b)) out.set(relationKey(a.id, t.id), j.mortisePart);
   }
   return out;

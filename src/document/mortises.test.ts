@@ -21,7 +21,7 @@ const m2: Mortise = { ...m1, id: 'm2', tiltAlong: 0.25, tiltAcross: -0.5, twist:
 
 describe('mortises: the stored form (apron tenons spec §3.3)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'through', 'haunchSide', 'haunchLong', 'haunchDepth', 'tiltAcross', 'tiltAlong', 'twist', 'domino', 'ends', 'material', 'pinDiameter', 'pinAt', 'pinFrom', 'pinOffset', 'pinDepth', 'pinSpacing', 'pinStagger', 'pegMaterial'].sort());
+    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'through', 'haunchSide', 'haunchLong', 'haunchDepth', 'tiltAcross', 'tiltAlong', 'twist', 'domino', 'ends', 'material', 'flare', 'pinDiameter', 'pinAt', 'pinFrom', 'pinOffset', 'pinDepth', 'pinSpacing', 'pinStagger', 'pegMaterial'].sort());
   });
   it('a Domino-free mortise keeps its comparable string; the domino tells apart', () => {
     expect(mortiseValues(m1)).toBe('width|min|length|max|3|min|0.5|2|0.25|1|undefined|undefined|undefined');

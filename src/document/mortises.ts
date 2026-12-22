@@ -19,12 +19,12 @@ import { endCutOf, tenonsOf, tenonZone } from './roundTenons';
  */
 export const MORTISE_FIELDS = {
   face: true, from: true, along: true, alongFrom: true, station: true, acrossFrom: true, inset: true,
-  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, ends: true, material: true, pinDiameter: true, pinAt: true, pinFrom: true, pinOffset: true, pinDepth: true, pinSpacing: true, pinStagger: true, pegMaterial: true,
+  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, ends: true, material: true, flare: true, pinDiameter: true, pinAt: true, pinFrom: true, pinOffset: true, pinDepth: true, pinSpacing: true, pinStagger: true, pegMaterial: true,
 } as const satisfies Record<Exclude<keyof Mortise, 'id'>, true>;
 
 const KEYS = Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[];
 /** Schema 37's positional form; `through`, the haunch group and `domino` (schema 45) are appended BY NAME only when present (inv 40, the head precedent). */
-const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'ends', 'material', 'pinDiameter', 'pinAt', 'pinFrom', 'pinOffset', 'pinDepth', 'pinSpacing', 'pinStagger', 'pegMaterial'] as const;
+const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'ends', 'material', 'flare', 'pinDiameter', 'pinAt', 'pinFrom', 'pinOffset', 'pinDepth', 'pinSpacing', 'pinStagger', 'pegMaterial'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One mortise's comparable values as a string, exact: `String()` round-trips a double, `-0` is told apart from 0, and an
@@ -50,6 +50,11 @@ export function roundEnded(m: Pick<Mortise, 'ends' | 'domino' | 'tiltAlong' | 't
 /** Whether the mortise is stepped (schema 38; the group is all-or-none, so one key tells). */
 export function hasStep(m: Pick<Mortise, 'haunchSide'>): boolean {
   return m.haunchSide !== undefined;
+}
+
+/** Whether the mortise is FLARED (flared mortises spec M1): longer at its far end than at its mouth. */
+export function isFlared(m: Pick<Mortise, 'flare'>): boolean {
+  return m.flare !== undefined;
 }
 
 /** A copy that is not the same object, so no two parts ever hold one mortise. */
@@ -167,7 +172,8 @@ export interface MortiseFrame {
   long: V3;
   short: V3;
   /** The mouth (on the face plane) and the bottom (`depth` along the axis from each mouth corner; for a THROUGH mortise the
-   *  exit, on the opposite face's plane), corners in the order −long−short, +long−short, +long+short, −long+short. */
+   *  exit, on the opposite face's plane), corners in the order −long−short, +long−short, +long+short, −long+short. A FLARED one's
+   *  lie `flare` further out along ±long (flared mortises spec M4): the one place that knows it. */
   mouth: [V3, V3, V3, V3];
   bottom: [V3, V3, V3, V3];
 }
@@ -208,7 +214,10 @@ export function mortiseFrame(b: Pick<Board, Dimension>, m: Mortise): MortiseFram
   // A through mortise's bottom is its EXIT: each mouth corner slid along the axis onto the opposite face's plane, the face
   // coordinate assigned exactly (the entry's rule); a blind one's is `depth` along the axis.
   const exitAt = m.from === 'min' ? b[m.face] : 0;
-  const bottom = mouth.map((p) => {
+  // Flared (M4): the widened corners slid onto the ENTRY face first (with a tilt `long` does not lie in it), so the bottom is parallel to it.
+  const spread = m.flare === undefined ? mouth
+    : SIGNS.map(([sl, ss]) => ontoFace(at(at(centre, sl * (m.long / 2 + m.flare!), long), (ss * m.short) / 2, short), centre, axis, f));
+  const bottom = spread.map((p) => {
     if (!isThrough(m)) return at(p, mortiseDepth(b, m), axis);
     const e = at(p, (exitAt - p[f]!) / axis[f]!, axis);
     e[f] = exitAt;
@@ -382,7 +391,9 @@ export function insideMortise(b: Pick<Board, Dimension>, m: Mortise, p: V3): boo
   const t = sgn(m.from) * q[f];
   const a = dot(q, fr.long);
   const across = Math.abs(dot(q, fr.short)) < m.short / 2 - EPS;
-  if (Math.abs(a) < m.long / 2 - EPS && across && t > EPS && t < mortiseDepth(b, m) * Math.abs(fr.axis[f]) - EPS) return true;
+  const deep = mortiseDepth(b, m) * Math.abs(fr.axis[f]);
+  // A flared one is longer the deeper the point lies (M5).
+  if (Math.abs(a) < m.long / 2 + (m.flare ?? 0) * (t / deep) - EPS && across && t > EPS && t < deep - EPS) return true;
   if (!stepUsable(b, m)) return false;
   const k = m.haunchSide === 'max' ? 1 : -1;
   const s = k * a;
@@ -483,10 +494,14 @@ function ontoFloor(p: V3, m: Mortise, g: MortiseGroove): V3 {
  * ---- Faults (apron tenons spec §3.4) ----
  */
 
-export type MortiseFault = 'round-shape' | 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets';
+export type MortiseFault = 'round-shape' | 'flare-shape' | 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets';
 
-function mortiseHull(fr: MortiseFrame): Hull {
-  return hullOf(fr.mouth, fr.bottom, fr.axis);
+function mortiseHull(fr: MortiseFrame, m: Mortise): Hull {
+  const h = hullOf(fr.mouth, fr.bottom, fr.axis);
+  if (!isFlared(m)) return h;
+  // Flared (M5): the two end walls' sloping edges.
+  const slant = (i: 0 | 1): V3 => [0, 1, 2].map((k) => fr.bottom[i][k]! - fr.mouth[i][k]!) as V3;
+  return { ...h, edges: [...h.edges, slant(0), slant(1)] };
 }
 
 /**
@@ -513,11 +528,11 @@ function boxMeets(box: Region, r: Region, face: Dimension): boolean {
   });
 }
 
-const finite = (m: Mortise) => [m.station, m.inset, m.long, m.short, ...(isThrough(m) ? [] : [m.depth ?? NaN]), ...(hasStep(m) ? [m.haunchLong ?? NaN, m.haunchDepth ?? NaN] : []), m.tiltAlong ?? 0, m.tiltAcross ?? 0, m.twist ?? 0].every(Number.isFinite);
+const finite = (m: Mortise) => [m.station, m.inset, m.long, m.short, ...(isThrough(m) ? [] : [m.depth ?? NaN]), ...(hasStep(m) ? [m.haunchLong ?? NaN, m.haunchDepth ?? NaN] : []), m.tiltAlong ?? 0, m.tiltAcross ?? 0, m.twist ?? 0, m.flare ?? 0].every(Number.isFinite);
 
 /** A hull of each of the mortise's pieces: the main prism, then a stepped one's step piece (spec §4.3: judged per piece). */
 function piecesHulls(b: Pick<Board, Dimension>, m: Mortise, fr: MortiseFrame = mortiseFrame(b, m)): Hull[] {
-  const main = mortiseHull(fr);
+  const main = mortiseHull(fr, m);
   if (!stepUsable(b, m)) return [main];
   const st = stepPiece(fr, m);
   return [main, hullOf(st.mouth, st.bottom, fr.axis)];
@@ -576,11 +591,13 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   // Round ends (round-edged cut tenons spec §5, fu 926): never on a stepped, tilted or twisted mortise (the loader would drop it,
   // schema 48's gate), decided FIRST so its words win; a mortise without `ends` is judged byte for byte as before.
   if (m.ends === 'round' && (hasStep(m) || (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0)) out.push('round-shape');
+  // A flare (flared mortises spec M2) never on a stepped, round-ended or Domino mortise (the loader's rule).
+  if (isFlared(m) && (hasStep(m) || m.ends === 'round' || m.domino !== undefined)) out.push('flare-shape');
   const positive = (x: number) => Number.isFinite(x) && x > 0;
   // A non-finite placement (station, inset, twist or a slope) has no prism to judge: `size`, never a silent `[]` (a NaN slope
   // also fails the tilt bound).
   const stepSize = !hasStep(m) || stepUsable(b, m);
-  if (!positive(m.long) || !positive(m.short) || !(isThrough(m) ? m.depth === undefined : positive(m.depth as number)) || !finite(m) || !stepSize) out.push('size');
+  if (!positive(m.long) || !positive(m.short) || !(isThrough(m) ? m.depth === undefined : positive(m.depth as number)) || !finite(m) || !stepSize || (isFlared(m) && !positive(m.flare!))) out.push('size');
   if (!withinTiltBound(m.tiltAlong ?? 0, m.tiltAcross ?? 0)) out.push('tilt');
   if (!finite(m)) return out;
 
@@ -845,6 +862,8 @@ export interface MortiseShape {
    * `drawnBottom`, `mortisePrism`); every judged reader keeps `mouth` and `bottom`, the rectangle (inv 67).
    */
   round?: { mouth: V3[]; bottom: V3[] };
+  /** A FLARED mortise (flared mortises spec M4; absent, no key, on a straight one): `bottom` reaches further along `long` than `mouth`. */
+  flared?: true;
   /** A pinned mortise's windows (fu 1122, `withCrossings`; set in `partGeometry` only): every loop where one of its pins meets
    *  a long wall (the same arrays as the pin's `crossing`). Absent (no key) on every other shape. */
   windows?: readonly (readonly V3[])[];
@@ -890,6 +909,7 @@ export function mortiseShapes(b: Board): MortiseShape[] {
       const walls = DIMENSION_ORDER.flatMap((d) => (d === m.face ? [] : g.region[d].filter((w) => w > EPS && w < b[d] - EPS).map((w) => [ix(d), w] as const)));
       shape.groove = { floor: [ix(m.face), mouth[0][ix(m.face)]!], walls };
     }
+    if (isFlared(m)) shape.flared = true;
     if (roundEnded(m) && !hasStep(m)) shape.round = stadiumRings(mouth, bottom, HOLE_SEGMENTS / 2);
     // A step no deeper than its groove is the groove itself: nothing more is cut (G13).
     if (stepUsable(b, m) && !(g && (m.haunchDepth as number) <= g.depth + EPS)) {
@@ -1159,9 +1179,9 @@ export function mortisesAgree(a: Omit<Mortise, 'id'>, b: Omit<Mortise, 'id'>): b
 
 /** Mortise `m` of part `b` as stored from its OTHER face (fu 1131): the same hole, only `from` turned, a pin's `pinAt` counted from the
  *  new mouth and its stagger's sign turned (both run along the axis from the mouth). Its own inverse. Null when the hole is not the
- *  same from both faces, or not exactly written so: blind, stepped, tilted or twisted. */
+ *  same from both faces, or not exactly written so: blind, stepped, flared, tilted or twisted. */
 export function fromOtherFace(b: Pick<Board, Dimension>, m: Mortise): Mortise | null {
-  if (!isThrough(m) || hasStep(m) || [m.tiltAlong, m.tiltAcross, m.twist].some((x) => (x ?? 0) !== 0)) return null;
+  if (!isThrough(m) || hasStep(m) || isFlared(m) || [m.tiltAlong, m.tiltAcross, m.twist].some((x) => (x ?? 0) !== 0)) return null;
   return { ...m, from: m.from === 'min' ? 'max' : 'min', ...(m.pinAt !== undefined ? { pinAt: mortiseDepth(b, m) - m.pinAt } : {}),
     ...(m.pinStagger !== undefined ? { pinStagger: -m.pinStagger } : {}) };
 }

@@ -231,6 +231,7 @@ export function apronMortiseWords(f: MortiseFault, hole = false): string {
     case 'breaks-out': return 'break out of the leg';
     case 'meets': return hole ? 'meet a hole' : 'meet another mortise';
     case 'round-shape': return 'be round-ended and stepped or tilted';
+    case 'flare-shape': return 'be flared and stepped or round-ended';
   }
 }
 

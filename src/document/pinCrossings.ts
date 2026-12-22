@@ -277,7 +277,10 @@ const area2 = (p: readonly number[], q: readonly number[], r: readonly number[])
  */
 function mortiseWalls(m: MortiseShape) {
   const walls = [0, 2].map((i) => {
-    const o = m.mouth[i]!; const e1 = sub(m.mouth[i + 1]!, o); const e2 = sub(m.bottom[i]!, o);
+    const o = m.mouth[i]!; const e1 = sub(m.mouth[i + 1]!, o);
+    // A flared mortise's wall is a trapezoid (flared mortises spec M5): the rectangle under its mouth, straight down, is what holds a loop.
+    const down = sub(m.bottom[i]!, o);
+    const e2 = m.flared ? along(down, e1, -dot(down, e1) / dot(e1, e1)) : down;
     const n = unit([e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]);
     return { o, e1, e2, n, l1: Math.hypot(...e1), l2: Math.hypot(...e2) };
   });

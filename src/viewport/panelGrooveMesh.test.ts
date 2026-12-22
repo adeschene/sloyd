@@ -81,6 +81,8 @@ describe('a mortise in a groove leaves the mesh closed', () => {
     ['as wide as the groove', stile([groove()], [mortise()])],
     ['the groove stopping at the mouth', stile([groove({ stopMax: 0.5 })], [mortise()])],
     ['through', stile([groove()], [mortise({ depth: undefined, through: true })])],
+    ['flared, blind (fu 753)', stile([groove()], [mortise({ flare: 0.125 })])],
+    ['flared, through (fu 750)', stile([groove()], [mortise({ depth: undefined, through: true, flare: 0.125 })])],
     ['a haunch the groove takes', stile([groove()], [mortise({ ...step, haunchDepth: 0.375 })])],
     ['a deeper slot, flush out through the end', stile([groove()], [mortise(step)])],
     ['a deeper slot, past the end', stile([groove()], [mortise({ ...step, haunchLong: 0.8 })])],

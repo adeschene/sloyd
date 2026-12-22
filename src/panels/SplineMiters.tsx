@@ -25,9 +25,11 @@ export const KEEP_VALUE = '__keep';
  * (`onErrorChange` disables the section's button). Inv 5's draft rules: commit on blur or Enter only when typed in; an
  * untouched blur resyncs from `value`; Escape reverts. As Dovetails' `LengthField`, over an injected parse.
  */
-export function AutoField({ label, value, show, parse, error: errorText, onCommit, onErrorChange }: {
+export function AutoField({ label, value, show, parse, error: errorText, onCommit, onErrorChange, blank = SPLINE_PLACEHOLDER }: {
   label: string; value: number | null; show: (v: number) => string; parse: (text: string) => number | null; error: string;
   onCommit: (n: number | null) => void; onErrorChange: (bad: boolean) => void;
+  /** What a blank field means, as its placeholder (`Auto` but where a caller says otherwise). */
+  blank?: string;
 }) {
   const id = useId();
   const shown = (v: number | null) => (v === null ? '' : show(v));
@@ -54,7 +56,7 @@ export function AutoField({ label, value, show, parse, error: errorText, onCommi
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} className={error ? 'input invalid' : 'input'} value={text} placeholder={SPLINE_PLACEHOLDER}
+      <input id={id} className={error ? 'input invalid' : 'input'} value={text} placeholder={blank}
         aria-invalid={error ? 'true' : 'false'}
         onFocus={() => { editing.current = true; }}
         onChange={(e) => { dirty.current = true; setText(e.target.value); }}
