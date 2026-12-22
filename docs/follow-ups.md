@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 1232 (a) (stops that hold a panel in its rabbet; the autonomous backlog run):** DEPLOYED 2026-12-22 in `e5caddf1` (`index-CKL4jt5_.js`), no schema change; browser check `docs/browser-verification-glazing-stops.md`; copy and look review fu 1237.
 - **fu 1232 (b) (glass as a material; the autonomous backlog run):** DEPLOYED 2026-12-22 in `66cd4a0d` (`index-Bj2R0BBt.js`), SCHEMA 93; browser check `docs/browser-verification-glass.md`; copy and look review fu 1235.
 - **fu 1226 (c) (rabbets in Frame and panel; the autonomous backlog run):** DEPLOYED 2026-12-22 in `656e29dd` (`index-q7urZrKI.js`), no schema change; browser check `docs/browser-verification-rabbeted-frames.md`; copy and look review fu 1233.
 - **fu 1226 (a) (muntins in Frame and panel; the autonomous backlog run):** DEPLOYED 2026-12-22 in `d1c49afc` (`index-DTPfyQxV.js`), no schema change; browser check `docs/browser-verification-muntins.md`; copy and look review fu 1231.
@@ -15053,7 +15054,7 @@ tenons (always Auto today). **Status:** open ((b) first by shop worth).
 feet): a pane takes the first rail's wood today. (c) A rabbet run the stile's whole length with a long-and-short shouldered rail. (d) A panel in a groove in one row and a rabbet in another (a door glazed above, solid below): two rows framed two ways.
 **Status:** open ((a) and (b) first by shop worth).
 **Status:** (b) BUILT 2026-12-22 on branch `glass-1232` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-glass-design.md`, every decision Claude's call); SCHEMA 93; CLOSED, DEPLOYED 2026-12-22 in `66cd4a0d`; browser check `docs/browser-verification-glass.md`; residues fu 1234, review fu 1235. (a), (c) and (d) open, (a) next.
-**Status:** (a) BUILT 2026-12-22 on branch `glass-stops-1232` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-glazing-stops-design.md`, every decision Claude's call); no schema change; browser check `docs/browser-verification-glazing-stops.md`; residues fu 1236, review fu 1237. (c) and (d) open.
+**Status:** (a) BUILT 2026-12-22 on branch `glass-stops-1232` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-glazing-stops-design.md`, every decision Claude's call), no schema change; CLOSED, DEPLOYED 2026-12-22 in `e5caddf1`; browser check `docs/browser-verification-glazing-stops.md`; residues fu 1236, review fu 1237. (c) and (d) open.
 
 **1233. Rabbeted frames: copy and look review (for the user) (fu 1226 (c), 2026-12-22).** `Panel held in` with `Grooves` and `Rabbets`; `Rabbet depth`, `Lip`, `Rabbet the other face`; the defaults (1/8" / 4 mm pane, 3/8" rabbet, 1/4" lip); the back being the face away from
 the Front or Side view, the top on a frame lying flat; the panels still named `Panel`; tenons 1/8" past the rabbet; `Stile is too thin for the panel to lie behind that lip — try a thinner lip or panel, or line the parts up.` and `The lip must be at least 1/8" thick.` Dev projects `Glazed door (1226 c)` and `Glazed corner (1226 c)`.
