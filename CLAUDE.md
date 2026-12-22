@@ -243,6 +243,11 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 `npm test` does **not** typecheck; run `npm run build` before claiming anything compiles.
 
+**PROHIBITION: never run `tsc`, `npm run build`, a Docker build or a second vitest run while the full suite is running, in this
+checkout or any worktree, by you or a subagent.** Wait for the suite to end (a backgrounded or timed-out command is still running:
+check `pgrep -af 'vitest|tsc'`). `tsc` alone takes about 2GB; on 2026-12-22 it overlapped the suite and froze the whole server.
+Keep `maxWorkers: 2` in `vite.config.ts`; never raise it on the command line.
+
 ## Open follow-ups
 
 **`docs/follow-ups.md` is authoritative** (1–1244; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
