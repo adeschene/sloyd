@@ -29,3 +29,40 @@ export function pendingPoseReady(
 ): boolean {
   return pending !== null && pending.ortho === isOrtho && controlsOnCamera;
 }
+
+/** How long the camera takes to reach a saved view (fu 542), milliseconds. */
+export const VIEW_MOVE_MS = 350;
+
+/** Whether two poses are close enough that moving between them would show nothing. */
+export function samePose(a: SavedViewCamera, b: SavedViewCamera): boolean {
+  const near = (p: readonly number[], q: readonly number[]) => p.every((x, i) => Math.abs(x - q[i]!) < 1e-6);
+  return a.ortho === b.ortho && near(a.position, b.position) && near(a.target, b.target) && Math.abs((a.height ?? 0) - (b.height ?? 0)) < 1e-6;
+}
+
+/**
+ * The pose a fraction `k` (0..1, eased here) of the way from `a` to `b`, two poses in one projection (fu 542). The camera ORBITS: its
+ * target slides, and its place about the target goes by turn, height angle and distance, the shorter way round, so it neither cuts
+ * through the model nor rolls (OrbitControls keep world up). The distance and an orthographic height change by ratio, which looks even.
+ */
+export function poseBetween(a: SavedViewCamera, b: SavedViewCamera, k: number): SavedViewCamera {
+  const t = k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
+  const mix = (x: number, y: number) => x + (y - x) * t;
+  const ratio = (x: number, y: number) => (x > 0 && y > 0 ? x * (y / x) ** t : mix(x, y));
+  const about = (c: SavedViewCamera) => {
+    const [x, y, z] = [0, 1, 2].map((i) => c.position[i]! - c.target[i]!) as [number, number, number];
+    const r = Math.hypot(x, y, z);
+    return { r, turn: Math.atan2(x, z), down: r > 0 ? Math.acos(Math.max(-1, Math.min(1, y / r))) : 0 };
+  };
+  const p = about(a), q = about(b);
+  let swing = q.turn - p.turn;
+  if (swing > Math.PI) swing -= 2 * Math.PI;
+  if (swing < -Math.PI) swing += 2 * Math.PI;
+  const turn = p.turn + swing * t, down = mix(p.down, q.down), r = ratio(p.r, q.r);
+  const target: [number, number, number] = [mix(a.target[0], b.target[0]), mix(a.target[1], b.target[1]), mix(a.target[2], b.target[2])];
+  return {
+    ortho: b.ortho,
+    position: [target[0] + r * Math.sin(down) * Math.sin(turn), target[1] + r * Math.cos(down), target[2] + r * Math.sin(down) * Math.cos(turn)],
+    target,
+    ...(b.height !== undefined ? { height: ratio(a.height ?? b.height, b.height) } : {}),
+  };
+}

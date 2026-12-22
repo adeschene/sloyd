@@ -38,7 +38,7 @@ import type { StandardView } from './framing';
 import type { Vec3 } from '../document/frames';
 import { keepsKey } from '../textEntry';
 import type { SavedViewCamera } from '../document/types';
-import { orthoHeight, orthoZoomFor, pendingPoseReady } from './viewCamera';
+import { VIEW_MOVE_MS, orthoHeight, orthoZoomFor, pendingPoseReady, poseBetween, samePose } from './viewCamera';
 
 /** The bench top the model sits on. Light, so wood tones and shadows read. */
 const GROUND = '#ebe3d4';
@@ -94,6 +94,10 @@ interface CameraAccess {
   get(): SavedViewCamera | null;
   /** Apply `pendingPose` now if the live camera is ready for it; otherwise the swap effect applies it later. */
   apply(): void;
+  /** Move to pose `c` over `VIEW_MOVE_MS` (fu 542); false when it must jump (another projection, reduced motion, nothing to show). */
+  move(c: SavedViewCamera): boolean;
+  /** Stop a move where it is. */
+  stop(): void;
 }
 
 function CameraKeys({ suspended, viewRef, pendingPose, cameraRef }: {
@@ -108,6 +112,9 @@ function CameraKeys({ suspended, viewRef, pendingPose, cameraRef }: {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as OrbitLike | null;
   const size = useThree((s) => s.size);
+  const canvas = useThree((s) => s.gl.domElement);
+  // The move to a saved view under way (fu 542), or null. Whatever else moves the camera ends it first.
+  const moving = useRef<{ from: SavedViewCamera; to: SavedViewCamera; start: number } | null>(null);
 
   const frame = useCallback(
     (subset: readonly Board[], toward?: Vec3) => {
@@ -117,6 +124,7 @@ function CameraKeys({ suspended, viewRef, pendingPose, cameraRef }: {
       const offsets = s.explode > 0 ? explodeOffsets(s.doc, s.explode * EXPLODE_SPREAD, s.explodeMode) : null;
       const bounds = subsetBounds(subset, offsets);
       if (!bounds) return;
+      moving.current = null;
       const center = new THREE.Vector3(...bounds.center);
       const { radius } = bounds;
 
@@ -194,22 +202,26 @@ function CameraKeys({ suspended, viewRef, pendingPose, cameraRef }: {
   // controls exist — and marks the camera framed, instead of framing; until then it does nothing. An
   // ordinary toggle has no pending pose and re-frames exactly as before.
   const framedCamera = useRef<THREE.Camera | null>(null);
+  const pose = useCallback((c: SavedViewCamera) => {
+    if (!controls) return;
+    camera.position.set(...c.position);
+    // The camera's `up` is never written (spec §2).
+    if (camera instanceof THREE.OrthographicCamera && c.height !== undefined) {
+      camera.zoom = orthoZoomFor(camera.top, camera.bottom, c.height);
+    }
+    camera.updateProjectionMatrix();
+    controls.target.set(...c.target);
+    controls.update();
+  }, [camera, controls]);
   const applyPending = useCallback(() => {
     const pending = pendingPose.current;
     const isOrtho = camera instanceof THREE.OrthographicCamera;
     if (!pendingPoseReady(pending, isOrtho, controls !== null && controls.object === camera)) return;
     if (!pending || !controls) return;
-    camera.position.set(...pending.position);
-    // The camera's `up` is never written (spec §2).
-    if (camera instanceof THREE.OrthographicCamera && pending.height !== undefined) {
-      camera.zoom = orthoZoomFor(camera.top, camera.bottom, pending.height);
-    }
-    camera.updateProjectionMatrix();
-    controls.target.set(...pending.target);
-    controls.update();
+    pose(pending);
     pendingPose.current = null;
     framedCamera.current = camera;
-  }, [camera, controls, pendingPose]);
+  }, [camera, controls, pendingPose, pose]);
 
   useEffect(() => {
     if (pendingPose.current) {
@@ -231,11 +243,31 @@ function CameraKeys({ suspended, viewRef, pendingPose, cameraRef }: {
     frame(visibleBoards(worldParts(s.doc), s.hiddenIds));
   }, [camera, controls, frame, applyPending, pendingPose]);
 
+  // Fu 542: one step of a move per frame, by the clock (a throttled window arrives on time), ending on the saved pose itself, so a
+  // view reached by moving is the view reached by jumping.
+  useFrame(() => {
+    const m = moving.current;
+    if (!m) return;
+    const k = (performance.now() - m.start) / VIEW_MOVE_MS;
+    if (k >= 1) moving.current = null;
+    pose(k >= 1 ? m.to : poseBetween(m.from, m.to, k));
+  });
+  // A hand on the canvas takes the camera over; so does a new camera (a projection swap).
+  useEffect(() => {
+    const stop = () => { moving.current = null; };
+    canvas.addEventListener('pointerdown', stop, { capture: true });
+    canvas.addEventListener('wheel', stop, { capture: true, passive: true });
+    return () => {
+      stop();
+      canvas.removeEventListener('pointerdown', stop, { capture: true });
+      canvas.removeEventListener('wheel', stop, { capture: true });
+    };
+  }, [canvas, camera]);
+
   // Saved views (spec §5): read the live pose; apply a pending one now when the camera is already right (same
   // projection), else the swap effect above applies it once the new camera's controls exist.
   useEffect(() => {
-    cameraRef.current = {
-      get: () => {
+    const live = (): SavedViewCamera | null => {
         if (!controls || controls.object !== camera) return null;
         const p = camera.position;
         const t = controls.target;
@@ -248,8 +280,18 @@ function CameraKeys({ suspended, viewRef, pendingPose, cameraRef }: {
           };
         }
         return { ortho: false, position: [p.x, p.y, p.z], target: [t.x, t.y, t.z] };
-      },
+    };
+    cameraRef.current = {
+      // Mid-move the pose asked for is where the move ends: Save view pressed at once saves the view gone to.
+      get: () => moving.current?.to ?? live(),
       apply: applyPending,
+      move: (c) => {
+        const from = live();
+        if (!from || from.ortho !== c.ortho || samePose(from, c) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+        moving.current = { from, to: c, start: performance.now() };
+        return true;
+      },
+      stop: () => { moving.current = null; },
     };
     return () => { cameraRef.current = null; };
   }, [camera, controls, applyPending, cameraRef]);
@@ -522,6 +564,8 @@ export interface ViewportHandle {
    * pose then waits for the new camera and its controls and replaces that swap's re-frame.
    */
   setCamera(c: SavedViewCamera): void;
+  /** `setCamera`, moving there when it can (fu 542). For the user's own Go to; the capture loop jumps. */
+  goToCamera(c: SavedViewCamera): void;
   /**
    * Views out (fu 541, spec C1): resolves true once a pose handed to `setCamera` has been applied and two more frames have
    * drawn (the store-driven scene committed), false when it is still pending after 120 frames. Frames, not time: Chrome
@@ -593,13 +637,19 @@ export function Viewport({
   const cameraRef = useRef<CameraAccess | null>(null);
   useEffect(() => {
     if (!handleRef) return;
+    const jump = (c: SavedViewCamera) => {
+      cameraRef.current?.stop();
+      pendingPose.current = c;
+      cameraRef.current?.apply();
+    };
     handleRef.current = {
       showView: (v) => viewRef.current?.(v),
       capture: () => captureRef.current?.() ?? Promise.resolve(null),
       getCamera: () => cameraRef.current?.get() ?? null,
-      setCamera: (c) => {
-        pendingPose.current = c;
-        cameraRef.current?.apply();
+      setCamera: jump,
+      goToCamera: (c) => {
+        if (cameraRef.current?.move(c)) pendingPose.current = null;
+        else jump(c);
       },
       settled: () => new Promise<boolean>((resolve) => {
         let waited = 0;
