@@ -10,3 +10,7 @@
 5. The Lean section said the brace's "ends were levelled for a different lean": wrong for an end cut to another part. Fixed (`miteredEndsOnFaces`); see row 6.
 6. Reloaded: the brace has no stale-level note. PASS
 7. Console: no errors. PASS
+8. Second project, `Cut an end to a splayed leg (1209 b)` (left in place): legs leaning 0.2 both ways, turned to the lean (so turned 45° about their
+   length). A 12" rail cut at both ends seats flat on each leg's face: a 45° miter across the thickness, 3-7/16" longer each time. Two undos and two
+   redos give 12" and 18-15/16" back. PASS
+9. A rail whose centre line passes behind the legs is offered nothing (as designed). PASS. Console: no errors.
