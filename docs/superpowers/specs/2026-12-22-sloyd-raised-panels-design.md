@@ -22,7 +22,7 @@ preset leaves a 1/4" edge that is too thick where the panel enters a 1/4" groove
 ## 3. Pulled apart along the joints
 
 - **RP6. `housings.ts` reads a beveled panel's flat wood.** It told what blocks what by the boxes of `worldSolids`, and a beveled panel's box runs through the groove's front wall, so the pair was no housing: the panel went out through the front and the rails stayed. When the boxes say two parts are in the same place and either is
-  `realBodied`, the pair is read again on `contactSolids` (the flat wood, never more than there is). It only ever adds a housing where there was none, and never one between bodies that collide (`bodiesCollide`: a fault, not a joint). A panel raised by hand gains by it too.
+  `realBodied`, the pair is read again on `contactSolids` (the flat wood, never more than there is). It only ever adds a housing where there was none, and never one between bodies that collide (`bodiesCollide`: a fault, not a joint). Measured over every document the tests check: the only pairs it adds are raised panels in their grooves and a block standing up under an arched apron, which does lift off. A panel raised by hand gains by it too.
 
 ## Not here
 
