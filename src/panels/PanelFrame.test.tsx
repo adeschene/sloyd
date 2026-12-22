@@ -5,6 +5,7 @@ import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import { worldParts } from '../document/tree';
 import { mortiseJointsOf } from '../document/mortiseJoints';
+import { panelFrameDefaults } from '../document/panelFrames';
 import type { Board } from '../document/types';
 
 /** The Frame and panel section and the store's action (fu 1223). */
@@ -75,11 +76,28 @@ describe('Frame and panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Frame the panels' }));
     expect(screen.getByText('Framed 4 panels: 10 tenons 1-1/2" long, grooves 3/8" deep.')).toBeTruthy();
   });
+  it('rabbets: their own fields and defaults, nothing carried over from grooves, the other face, and the note', () => {
+    render(<PanelFrame ids={IDS} />);
+    expect(screen.queryByLabelText('Lip')).toBeNull();
+    type('Panel thickness', '3/8');
+    type('Tenon length', 'abc');
+    fireEvent.change(screen.getByLabelText('Panel held in'), { target: { value: 'rabbets' } });
+    expect((screen.getByLabelText('Panel thickness') as HTMLInputElement).value).toBe('1/8"');
+    expect((button() as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByLabelText('Groove depth')).toBeNull();
+    type('Rabbet depth', '1/2');
+    type('Lip', '3/16');
+    fireEvent.click(screen.getByLabelText('Rabbet the other face'));
+    fireEvent.click(button()!);
+    expect(screen.getByText('Framed 1 panel: 4 tenons 1-1/2" long, rabbets 1/2" deep.')).toBeTruthy();
+    const panel = worldParts(s().doc).find((b) => b.name === 'Panel')!;
+    expect([panel.position[2], panel.thickness, panel.width]).toEqual([0.1875, 0.125, 12.875]);
+  });
   it('nothing for three of them, and nothing done while exploded', () => {
     const { container } = render(<PanelFrame ids={IDS.slice(1)} />);
     expect(container.innerHTML).toBe('');
     useStore.setState({ explode: 0.5 });
-    expect(s().framePanel(IDS, { panel: 0.25, groove: 0.375, tenon: null, room: 0 })).toBeNull();
+    expect(s().framePanel(IDS, panelFrameDefaults(s().doc.units))).toBeNull();
     expect(s().past).toHaveLength(0);
   });
 });

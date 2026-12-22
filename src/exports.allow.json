@@ -101,7 +101,6 @@
  "document/cutlist.ts:mortiseSignature",
  "document/cutlist.ts:rectTenonSignature",
  "document/cuts.ts:CUT_GEOMETRY_FIELDS",
- "document/cuts.ts:cutLabel",
  "document/cuts.ts:openSides",
  "document/designCheck.ts:FaceContact",
  "document/designCheck.ts:HELD_COVERAGE",

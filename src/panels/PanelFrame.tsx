@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { panelFrameDefaults, panelFrameOf, type PanelFrameFields } from '../document/panelFrames';
-import { PF_FIELD_GROOVE, PF_FIELD_PANEL, PF_FIELD_ROOM, PF_FIELD_TENON, PF_HEADING, PF_PARSE_LENGTH, pfButton, pfCount, pfMade } from '../document/panelFrameText';
+import {
+  PF_FIELD_GROOVE, PF_FIELD_HELD, PF_FIELD_LIP, PF_FIELD_OTHER, PF_FIELD_PANEL, PF_FIELD_RABBET, PF_FIELD_ROOM, PF_FIELD_TENON, PF_HEADING, PF_HELD, PF_PARSE_LENGTH, pfButton, pfCount, pfMade, type PanelHeld,
+} from '../document/panelFrameText';
 import { formatLength, parseLength } from '../units/length';
 import { useDocBound } from './docBound';
 import { AutoField } from './SplineMiters';
@@ -17,6 +19,8 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const { units } = doc;
   const framePanel = useStore((s) => s.framePanel);
   const frame = useMemo(() => panelFrameOf(doc, ids), [doc, ids]);
+  const heldId = useId();
+  const [held, setHeld] = useState<PanelHeld>('grooves');
   const [typed, setTyped] = useState<Partial<PanelFrameFields>>({});
   const [bad, setBad] = useState<Record<string, boolean>>({});
   const [error, setError] = useDocBound<string | null>(null);
@@ -24,26 +28,41 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   // The fields go with the section, and their refusals with them (as Sliding dovetails').
   if (frame === null && Object.keys(bad).length > 0) setBad({});
   if (frame === null) return note ? <p className="link-note">{note}</p> : null;
-  const f: PanelFrameFields = { ...panelFrameDefaults(units), ...typed };
+  const f: PanelFrameFields = { ...panelFrameDefaults(units, held), ...typed };
   const change = (p: Partial<PanelFrameFields>) => { setTyped((t) => ({ ...t, ...p })); setError(null); };
   const flag = (k: string) => (r: boolean) => setBad((b) => (b[k] === r ? b : { ...b, [k]: r }));
+  // The defaults go with the choice (R2): nothing typed for the one is carried to the other.
+  const choose = (h: PanelHeld) => { setHeld(h); setTyped({}); setBad({}); setError(null); };
   const make = () => {
     const r = framePanel(ids, f);
     if (r === null) return;
     if (typeof r === 'string') setError(r);
-    else setNote(pfMade(r.panels, r.tenons, r.length, r.muntins, f.groove, units));
+    else setNote(pfMade(r.panels, r.tenons, r.length, r.muntins, held, f.groove, units));
   };
   return (
     <>
       <h3>{PF_HEADING}</h3>
       <p className="field-note">{pfCount(frame.rails.length, frame.openings - frame.rows.length, frame.openings)}</p>
-      <div className="field-grid field-grid-2">
+      <div className="field">
+        <label htmlFor={heldId}>{PF_FIELD_HELD}</label>
+        <select id={heldId} className="input" value={held} onChange={(e) => choose(e.target.value as PanelHeld)}>
+          {(Object.keys(PF_HELD) as PanelHeld[]).map((h) => <option key={h} value={h}>{PF_HELD[h]}</option>)}
+        </select>
+      </div>
+      <div className="field-grid field-grid-2" key={held}>
         <DimensionField label={PF_FIELD_PANEL} value={f.panel} units={units} commitUnchanged onCommit={(panel) => change({ panel })} onErrorChange={flag('panel')} />
-        <DimensionField label={PF_FIELD_GROOVE} value={f.groove} units={units} commitUnchanged onCommit={(groove) => change({ groove })} onErrorChange={flag('groove')} />
+        <DimensionField label={held === 'grooves' ? PF_FIELD_GROOVE : PF_FIELD_RABBET} value={f.groove} units={units} commitUnchanged onCommit={(groove) => change({ groove })} onErrorChange={flag('groove')} />
         <AutoField label={PF_FIELD_TENON} value={f.tenon} show={(v) => formatLength(v, units)} parse={(t) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; }}
           error={PF_PARSE_LENGTH} onCommit={(tenon) => change({ tenon })} onErrorChange={flag('tenon')} />
         <DimensionField label={PF_FIELD_ROOM} value={f.room} units={units} commitUnchanged min={0} onCommit={(room) => change({ room })} onErrorChange={flag('room')} />
+        {held === 'rabbets' && <DimensionField label={PF_FIELD_LIP} value={f.lip} units={units} commitUnchanged onCommit={(lip) => change({ lip })} onErrorChange={flag('lip')} />}
       </div>
+      {held === 'rabbets' && (
+        <label className="checkbox">
+          <input type="checkbox" checked={f.other} onChange={(e) => change({ other: e.target.checked })} />
+          <span>{PF_FIELD_OTHER}</span>
+        </label>
+      )}
       <button className="add-cut" disabled={Object.values(bad).some(Boolean)} onClick={make}>{pfButton(frame.openings)}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
