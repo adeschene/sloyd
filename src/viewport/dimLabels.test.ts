@@ -189,6 +189,9 @@ describe('an angle in the viewport (fu 1204)', () => {
     for (const p of d!.line) expect(p[1]).toBeGreaterThanOrEqual(1 - 1e-9);
     expect(d!.line.at(-1)![0]).toBeCloseTo(1 - 1.8, 9);
   });
+  it('every angle has as many points, so an edit rewrites the drawn arc in place', () => {
+    expect(drawn([11, 1, 1], [11, 2, 1])[0]!.line).toHaveLength(drawn([11, 1, 1], [-9, 2, 1])[0]!.line.length);
+  });
   it('one with its points in one line is not drawn', () => expect(drawn([2, 1, 1], [5, 1, 1])).toEqual([]));
   it('is picked along its arc and its sides, not across it', () => {
     const flat: Projector = (at) => ({ x: at[0] * 10, y: -at[1] * 10, depth: 0 });

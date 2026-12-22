@@ -4251,7 +4251,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       bring them there and undo takes them back, so it is NEVER said to have lost its part), or the degrees and the three points. `anchorsOf`
       (`dimAnchors.ts`) is the ONE list of a dimension's anchors, the corner included: the re-key, Ungroup's taken paths and the shown test read
       it. No axis to turn (`turnDimensions` skips it). Prints in the one view BOTH its sides lie parallel to, in its own list of `ViewLines`
-      (never packed in rows), else a note names it; a further one at the same corner is drawn wider (`ring`); its label is held on the page.
+      (never packed in rows), else a note names it; a further one at the same corner is drawn wider (`ring`); its label is held on the page. In the viewport every arc has the SAME number of
+      chords (`ARC_CHORDS`): `DimLine` rewrites points in place, and a drawn line cannot take another count.
       Kept with A in the Tape tool, the anchor its corner: `keepTapeAngle` is the ONE action behind both A handlers. The marked side is VIEW
       state, not a held point (inv 24): `tapeSide` keeps an ANCHOR and the `tapeAnchor` object it was marked against, read only through
       `shownTapeSide`; `setTapeAnchor` clears it, for a snap candidate is one cached object and the same corner picked again after Escape would

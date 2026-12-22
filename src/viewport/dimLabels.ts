@@ -76,8 +76,9 @@ function alignedDim(id: string, a: P, b: P, text: string): DrawnDim {
 /** An angle's arc: this much of its shorter side, and never more than so many inches (fu 1204). */
 const ARC_OF_SIDE = 0.6;
 const ARC_MAX = 3;
-/** Degrees of arc per chord. */
-const ARC_STEP = 5;
+/** Chords in every arc, whatever its angle: `DimLine` rewrites a line's points in place only while their count holds, and a drawn line given
+ *  another count draws the old number of segments. */
+const ARC_CHORDS = 36;
 
 /** An angle (fu 1204): the arc at its corner, a dashed line along each side, ticks across the arc's ends, the label at its middle. */
 function angleDim(id: string, r: Exclude<AngleReading, string>): DrawnDim {
@@ -89,11 +90,10 @@ function angleDim(id: string, r: Exclude<AngleReading, string>): DrawnDim {
   const w = scale(w0, 1 / len(w0));
   const turn = (r.deg * Math.PI) / 180;
   const at = (t: number, off: number): P => add(r.apex, add(scale(u, Math.cos(t) * off), scale(w, Math.sin(t) * off)));
-  const n = Math.max(2, Math.ceil(r.deg / ARC_STEP));
   const tick = (t: number): [P, P] => [at(t, radius - TICK / 2), at(t, radius + TICK / 2)];
   return {
     id, text: angleText(r.deg),
-    line: Array.from({ length: n + 1 }, (_, k) => at((turn * k) / n, radius)),
+    line: Array.from({ length: ARC_CHORDS + 1 }, (_, k) => at((turn * k) / ARC_CHORDS, radius)),
     legs: [[r.apex, r.a], [r.apex, r.b]], ticks: [tick(0), tick(turn)], mid: at(turn / 2, radius),
   };
 }

@@ -8,6 +8,8 @@ splayed leg.
 2. The list: `Angle 92.9° Leg` and five more; the miter reads 60.3° and 119.7°. PASS
 3. Viewport: arcs, dashed sides, labels; from far off a label covers its arc, closer it does not. A click on a label selects its angle. PASS
 4. Plans: the leg's angle in Front, the rail's four in the plan, two at one corner one outside the other; the splayed leg's 90° is named in the notes, not drawn. PASS
-5. Console: no errors. PASS
+5. A shown angle edited: the rail's length takes 60.3° to 81.9°, 119.7° and 23.6°, then undo: the whole arc each time, side to side. (The review before the merge asked for
+   this: arcs first had a chord count that followed the angle, which a drawn line cannot take; every arc now has 36.) PASS
+6. Console: no errors. PASS
 
 The angles after the first were kept through the store, not by hand.
