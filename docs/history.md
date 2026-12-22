@@ -10575,3 +10575,11 @@ The twenty-second round. The tenoned end's planner served a bare one by calling 
 a tenon refuses a groove or a rounded edge, and nearly every rail has one. A search for a crossing pair of ends turned up a false refusal (the other end's miter judged by its
 box). Leaning parts were to stay out; a diagonal brace is the best use of this, and holding the far end still came to one subtraction. The browser found what no test had: the
 menu line ran off the panel, and the Lean section told the brace its ends were level for another lean.
+
+## Joints end to end (fu 849) — 2026-12-22
+
+The twenty-third round, and a small one: one more class in the finder that biscuits and loose tenons share. What took thought was not the class but the rounding. A splice is the
+one butt joint whose two halves can be the same part, one turned about, and biscuits rounded from one edge made the two halves differ by 1/32"; loose tenons had met this and
+rounded from the nearer edge, so biscuits here do too. The review before the merge found what the
+tests had not: links refuse a whole action, so a carcase that had always biscuited was refused once two linked boards lay end to end beside it. A new class in a shared finder
+has to be tried in a selection that already worked. Lamination, the other half of the entry, stays open.

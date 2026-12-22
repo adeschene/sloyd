@@ -34,7 +34,7 @@ export const looseTenonStockLabel = (material: string, thickness: number, units:
  */
 
 /** No offered joint among the selected parts (spec §7.1). */
-export const LOOSE_NO_JOINT = 'Select two or more parts that meet square: an end or an edge against a face or an edge.';
+export const LOOSE_NO_JOINT = 'Select two or more parts that meet square: an end or an edge against a face, an edge or an end.';
 /** A typed Count that is not a whole number in 1..24 (spec §7.2). */
 export const LOOSE_COUNT = 'Count is a whole number from 1 to 24.';
 
@@ -185,6 +185,9 @@ export const looseLinkedDisagree = (names: readonly string[]) =>
  *  Make unique remedy (a unique copy no longer shares the skipped twin's mortises). */
 export const looseCopySkip = (joint: string) =>
   `the matching joint on another copy, ${joint}, was skipped, and a part's copies share their mortises (make this copy unique to join it)`;
+/** Fu 849: an end-to-end joint skipped because `open`, linked to `part`, would show its mortise in an end nothing meets. */
+export const looseOpenLinkedEnd = (part: string, open: string) =>
+  `${part} and ${open} are linked, so ${open} would get an open mortise in an end nothing meets — unlink them first`;
 export const looseLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same mortises — select every one's joints or unlink first.`;
 

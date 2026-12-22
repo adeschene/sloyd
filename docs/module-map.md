@@ -881,7 +881,7 @@ src/
 │   │                     written to every user, Again's too since fu 941; fu 942 I2: step 7's setBy / blamed, and looseTenonPlan keeps the better of
 │   │                     planRetried(…, false) and (…, true) when a Shape user is selected and anything skipped), numbers
 │   │                     only (its sentences looseTenonText.ts'): LooseFields (null = Auto), LOOSE_COUNT_MAX (24, read by the panel), looseTenonPlan (THE
-│   │                     planner, pure: LOOSE_COUNT / LOOSE_NO_JOINT; biscuits.ts buttJoints unchanged, its lean refusal re-said as looseLeaning and any
+│   │                     planner, pure: LOOSE_COUNT / LOOSE_NO_JOINT; openLinkedEnd (fu 849: no open mortise in a linked part's end); biscuits.ts buttJoints and besideSplices (fu 849) shared, its lean refusal re-said as looseLeaning and any
 │   │                     other refusal THROWN (fu 908); per joint already loose-tenoned (before faceBlocked, imported from biscuits.ts), faceBlocked, too
 │   │                     thin (Auto T the largest of the list ≤ across/3, else the smallest whose walls fit), too shallow (h per side), the stops (cutStops,
 │   │                     autoStopNeed over the mortise prism, band strips, the margin; looseInTheWay), too short (N, W); stations symmetricRound'd in
@@ -992,7 +992,7 @@ src/
 │   │                     off the drag path), sharedOutsideSelection (C9); store biscuitMitersAgain / biscuitButtsAgain / removeBiscuits; the panels' buttons
 │   │                     read a selected part's slots (BiscuitMiters.tsx, BiscuitJoints.tsx; the count only while one is held); tests biscuits.again / biscuits.remove / store.biscuitAgain / panels/BiscuitAgain / panels/BiscuitRemoveCount
 │   │                     BISCUIT THE JOINTS (butt biscuits §8, inv 70): ButtKind, FaceSide (Side & { plain, face, from, along }, R-P2), ButtJoint, ButtPlan;
-│   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH; THIN_PANEL on EITHER part of an edge ↔ face, BB-R25; a leaning
+│   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH, end to end by either part's, fu 849, biscuits.endToEnd.test.ts; THIN_PANEL on EITHER part of an edge ↔ face, BB-R25; a leaning
 │   │                     part refuses), worldFaceSlot0 (worldSlot0's face analogue: flag flips, station rounded in a's stored frame), buttBiscuitPlan (THE
 │   │                     planner, pure: skips named in order (already biscuited, shaped, joined, an edging on the face; too thin, too narrow, in the way, too
 │   │                     short; a planned decider fault, BB-R17, re-judged in a loop; too narrow and too thin pass their numbers, fu 847 C: the run floored to
