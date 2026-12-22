@@ -895,8 +895,7 @@ interface StoreState {
    *  through `mapWorld`; a pinned tenon's joint keeps its pin (`carryDrawbore`). One undo entry. Refused as `mortiseRefitCheck`
    *  says; null and nothing done when nothing is offered, while exploded or gesturing, and for a stale id. */
   refitMortise: (boardId: string, tenonId: string) => string | null;
-  /** Fit again's ONE decision, for the readout and the click: the plan, then Mortise to fit's gates with the old mortise gone (a
-   *  zone it already lay in is not refused, as `updateMortise`). Null: nothing to offer. Throws for a stale id, as the plan. */
+  /** Fit again's ONE decision, for the readout and the click: the plan, then Mortise to fit's gates with the old mortise gone. Null: nothing to offer. Throws for a stale id, as the plan. */
   mortiseRefitCheck: (boardId: string, tenonId: string) => MortiseRefit | string | null;
   /**
    * Drawbore pin (drawbore pins spec D6, fu 711) on rect tenon `tenonId` of the WORLD part `tenonPartId` and the mortise it is
@@ -3996,12 +3995,10 @@ export const useStore = create<StoreState>((set, get) => {
       const plan = mortiseRefitPlan(doc0, boardId, tenonId);
       if (plan === null || typeof plan === 'string') return plan;
       const receiver = worldParts(doc0).find((b) => b.id === plan.receiverId)!;
-      const old = mortisesOf(receiver).find((m) => m.id === plan.replaces)!;
-      const next: Mortise = { ...plan.mortise, id: old.id };
-      const trial = withMortises(receiver, mortisesOf(receiver).map((m) => (m.id === old.id ? next : m)));
+      const next: Mortise = { ...plan.mortise, id: plan.replaces };
+      const trial = withMortises(receiver, mortisesOf(receiver).map((m) => (m.id === next.id ? next : m)));
       return rectTenonHit(receiver, trial, MORTISE_MEETS_RECT)
-        ?? (mortiseZoneHit(receiver, [old]) === mortiseZoneHit(receiver, [next]) ? null : holesZoneRefusal(doc0, receiver, [], [next]))
-        ?? slotRefusal(doc0, receiver, trial) ?? plan;
+        ?? holesZoneRefusal(doc0, receiver, [], [next]) ?? slotRefusal(doc0, receiver, trial) ?? plan;
     },
     refitMortise: (boardId, tenonId) => {
       if (readOnly() || get().gesturing) return null;

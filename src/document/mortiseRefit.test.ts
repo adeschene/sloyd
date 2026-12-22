@@ -10,7 +10,9 @@ import { drawbore, seatedInMortise } from './mortiseJoints';
 import { squareStoolDocument } from './stoolFixture';
 import { addTenonApron } from './apronTenonsFixture';
 import { mortiseRefitPlan, mortiseToFitPlan, type MortiseRefit } from './mortiseFit';
-import { mortiseFaultText, mortiseRefitText } from './rectTenonText';
+import { MORTISE_MEETS_RECT, mortiseFaultText, mortiseRefitText } from './rectTenonText';
+import { withDovetails } from './dovetailModel';
+import { dovetailMoveClear } from './dovetailText';
 import { useStore } from '../store/store';
 
 /** Fit again for a hand-fitted mortise (fu 738): the door of `mortiseFit.test.ts`, its rail fitted, then changed. */
@@ -185,6 +187,36 @@ describe('which mortise it may take', () => {
 /** A mortise's middle, up the plumb stile. */
 const worldY = (b: Board, m: Mortise) => (m.alongFrom === 'min' ? m.station : b.length - m.station) + b.position[1];
 
+describe('what is in the new mortise\'s way', () => {
+  it('an empty mortise on another face is not taken, though the new one runs into it', () => {
+    door();
+    const m = mortisesOf(part('R'))[0]!;
+    const back = { ...m, from: m.from === 'min' ? 'max' as const : 'min' as const, depth: 2.5 };
+    const side: Mortise = { id: m.id, face: 'thickness', from: 'min', along: 'length', alongFrom: m.alongFrom, station: m.station, acrossFrom: m.from, inset: 0.5, long: 1, short: 0.5, depth: 0.5 };
+    for (const x of [back, side]) {
+      poke('R', (b) => withMortises(b, [x]));
+      expect(mortiseToFitPlan(s().doc, 'r', ten().id)).toBe(mortiseFaultText('meets', part('R'), x));
+      expect(mortiseRefitPlan(s().doc, 'r', ten().id)).toBeNull();
+    }
+  });
+  it('the stile\'s own tenon, or its dovetails: refused, nothing written', () => {
+    const own: RectTenon = { id: 'st', end: 'max', length: 1, width: 1, widthFrom: 'min', widthInset: 1, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
+    door();
+    raise(17);
+    const plain = s().doc;
+    poke('R', (b) => ({ ...b, rectTenons: [own] }));
+    expect(s().refitMortise('r', ten().id)).toBe(MORTISE_MEETS_RECT);
+    // Inside the dovetails the mortise faults; just touching them only the store's gate says so (closed, as a hole).
+    for (const [down, said] of [[0, mortiseFaultText('off-flat', part('R'), mortisesOf(part('R'))[0]!)], [-0.25, dovetailMoveClear('Right stile')]] as const) {
+      setup(plain);
+      raise(down);
+      poke('R', (b) => withDovetails(b, [{ id: 'd1', dim: 'length', end: 'max', role: 'tails', count: 3, slope: 8, pin: 0.25, depth: 0.75 }]));
+      expect(s().refitMortise('r', ten().id)).toBe(said);
+      expect(s().past).toHaveLength(0);
+    }
+  });
+});
+
 describe('what it keeps', () => {
   const PIN = { diameter: 0.25, at: 0.5, offset: 0, draw: 1 / 16, from: 'min' as const };
   it('a drawbored joint is drawbored again, by the same pin', () => {
@@ -204,6 +236,18 @@ describe('what it keeps', () => {
     poke('r', (b) => ({ ...b, rectTenons: rectTenonsOf(b).map(({ pinDiameter: _d, pinAt: _a, ...t }) => t) }));
     expect(s().refitMortise('r', ten().id)).toBeNull();
     expect(mortisesOf(part('R'))[0]!.pinDiameter).toBeUndefined();
+  });
+  it('a linked rail\'s tenon, pinned with its mate: a mortise that lost its pin takes the mate\'s', () => {
+    const d = linkByRole(migrateDocument({ ...createDocument('Door'), boards: [stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail(),
+      stile('Q', 'Other stile', 17, { position: [17, 0, 10] }), rail('o', 10, { position: [3, 10, 10] })] }), new Map([['r', 'rail'], ['o', 'rail']]));
+    setup(d);
+    expect(s().addRectTenon('r', 'max', F)).toBeNull();
+    for (const id of ['r', 'o']) expect(s().mortiseToFit(id, ten(id).id)).toBeNull();
+    expect(s().setDrawbore('o', ten('o').id, PIN)).toBeNull();
+    poke('R', (b) => withMortises(b, mortisesOf(b).map(({ pinDiameter: _d, pinAt: _a, pinFrom: _f, ...m }) => m)));
+    raise(1);
+    refits();
+    expect(drawbore(part('r'), ten(), part('R'), mortisesOf(part('R'))[0]!)?.state).toBe('drawbored');
   });
   it('a through hole cut from the far face stays cut from it, its pin counted from that face', () => {
     door();
