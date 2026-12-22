@@ -11180,7 +11180,8 @@ residue 1205, copy and look review 1206.
 **804. A kerf through a chamfered, profiled, banded or rounded corner edge (spec §2).** Each is refused (`breaks-out` or `meets`): a
 chamfer or roundover puts the edge vertex on a removed side (CONSERVATIVE, C11). A keyed frame with an eased outside edge is a real
 case; the kerf's wood would be the prism minus the removed region.
-**Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 on `eased-keys-804` (spec `2026-12-22-sloyd-eased-keys-design.md`; Claude's calls): a profile or a curve may take the corner above the kerf's
+bottom; the key, its lines, snaps and weight follow it. No schema change. Residue 1207, look review 1208.
 
 **805. The key as a fill in section caps and on the Plans sheet (spec §2, §5; fu 796's sibling).** A section through a key shows the
 kerf's void; the Plans sheet draws the kerf's lines with no fill.
@@ -14915,3 +14916,9 @@ biscuit to leave room for a key cut later. **Status:** open (record-only).
 Count, or move the slots first.`, `… or use smaller biscuits first.`, `The through spline in … runs where the key kerfs would go — change the Count so they clear it.` and
 `The key kerfs in … leave no room for the spline — remove the keys, spline the miter, then key it again.` (`the biscuits`, `biscuit the miter`); and the 1/4" (6 mm) floor
 on Auto. Dev project `Keys and splines check (fu 802)`. **Status:** open (user; not blocking).
+**1207. Keys through an eased corner: residue (fu 804, 2026-12-22).** (a) An ANGLES chamfer along a mitered corner: an end with a second cut on it has no usable miter
+(`slotMiter` through `endCutOf`), so Key, Spline, Biscuit and Dowel the miters all skip it, and adding one under keys is refused ("without its end miter"). The Profiles panel
+sends a whole-length chamfer to Angles, so this is the natural way to ask for a chamfered box corner; a chamfer looped round the face, or stopped short of the ends, works. (b) A
+long-edge easing that crosses the run near a face and reaches the kerf's bottom (three keys on an eased frame). (c) A band on the mitered side. **Status:** open (feature-sized; (a) first).
+**1208. Keys through an eased corner: look review (for the user).** Walnut keys wrapping a 1/4" roundover and a 3/8" cove, in the model, sectioned, exploded and in Plans. Dev project
+`Eased keys check (fu 804)`. **Status:** open (user; not blocking).

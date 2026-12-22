@@ -223,7 +223,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
    - **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.**
    - **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
    - **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
-69. **A miter key kerf is a stored end feature (`miterKeys.ts`)**; `keyJoints` recognises, `keyPlan` plans; room beside a spline or biscuits only from `keySlots.ts` (fu 802).
+69. **A miter key kerf is a stored end feature (`miterKeys.ts`)**; `keyJoints` recognises, `keyPlan` plans; room beside a spline or biscuits only from `keySlots.ts` (fu 802); an eased corner's kerf and key only from `keySolids.ts` (fu 804).
 70. **A face biscuit slot is a stored face feature (`biscuitSlots.ts`)**; `buttBiscuitPlan` plans.
    - **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.**
    - **PROHIBITION: never pair a face slot with a miter slot or with a slot of another size, and never widen a fault rule to let a face slot pass.**
