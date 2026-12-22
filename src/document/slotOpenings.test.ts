@@ -68,6 +68,16 @@ describe('slot openings on a rectangular cut (fu 791)', () => {
     for (const w of [0.6, 0.85]) expect(o.filter(({ seg }) => seg.every((x) => Math.abs(x[1] - w) < 1e-6))).toHaveLength(3);
   });
 
+  it('two cuts side by side, one deeper: each line looks into the cut whose face it is on', () => {
+    const shallow = cut({ id: 'a', offset: 0.35, width: 0.25, depth: 0.36 }), deep = cut({ id: 'b', offset: 0.6, width: 0.25, depth: 0.5 });
+    for (const cuts of [[shallow, deep], [deep, shallow]]) {
+      const [b, s] = slotAt({ ...L(), cuts }, 'min');
+      const o = openingsOf(b, s).filter(({ seg }) => seg.every((x) => Math.abs(x[1] - 0.6) < 1e-6));
+      expect(o.length).toBeGreaterThan(0);
+      expect(o.every(({ n }) => n[1] === 1)).toBe(true);   // the step between them, seen from the deeper one
+    }
+  });
+
   it('a cut flush with a wall of the kerf draws no line twice; one that stops at the kerf, or beside it, none', () => {
     const open = (depth: number) => { const [b, s] = slotAt({ ...L(), cuts: [cut({ depth })] }, 'min'); return openingsOf(b, s).length; };
     expect(open(0.4375)).toBe(2);   // the rabbet's bottom is the kerf's far wall: that edge is a line already

@@ -53,7 +53,7 @@ export function slotDrawing(b: Board, s: MiterSlot, clean: boolean, regions: rea
     const l = miterSlotLines(b, s, clean, regions);
     // ON one width face: both endpoints on the SAME plane (a floor's long edge runs from one width face to the other).
     const onWidth = ([A, E]: [V3, V3]) => [0, b.width].some((w) => Math.abs(A[1]! - w) <= HOLE_EPS && Math.abs(E[1]! - w) <= HOLE_EPS);
-    return { ...l, exits: isThroughSlot(s) ? [...l.walls, ...l.floor].filter(onWidth) : [], openings: clean ? openings(b, s, regions, l) : [] };
+    return { ...l, exits: isThroughSlot(s) ? [...l.walls, ...l.floor].filter(onWidth) : [], openings: clean ? openings(b, s, regions) : [] };
   }
   const { mouth, floor, walls, near, far } = bodyOutlines(b, s);
   return { mouth, walls, floor, exits: [...walls, ...floor.filter((g) => !near(g) && !far(g))], openings: [] };
@@ -78,35 +78,25 @@ function bodyOutlines(b: Board, s: MiterSlot) {
 
 /**
  * The outline a CLEAN through slot leaves on the faces of the rectangular cuts it opens into (fu 791): of its floor's and walls' outlines inside
- * the bodies, what lies on a cut's face INTERIOR to the stock (a face on the stock's own has air on both sides: `grownRegion`) and is
- * not drawn already (`lines`), nor in the cut's own corner, on two of its faces: that is the part's edge, or no edge where a wall is flush with the cut's bottom. Where the kerf meets the miter face is that face's edge, not listed.
+ * the bodies, the lines lying on ONE of a cut's faces. A line in a cut's corner, on two of them, is the part's edge or, where a wall is
+ * flush with the cut's bottom, no edge at all; where the kerf meets the miter face is that face's edge: neither is listed.
  */
-function openings(b: Board, s: MiterSlot, regions: readonly Region[], lines: SlotLines): SlotDrawing['openings'] {
-  if (!isThroughSlot(s) || regions.length === 0) return [];
-  const p = slotPrism(b, s);
+function openings(b: Board, s: MiterSlot, regions: readonly Region[]): SlotDrawing['openings'] {
+  const p = isThroughSlot(s) && regions.length > 0 ? slotPrism(b, s) : null;
   if (!p) return [];
   const verts = [...p.mouth, ...p.floor];
-  const crossed = regions.map((r) => grownRegion(b, r)).filter((r) =>
+  const crossed = regions.filter((r) =>
     DIMENSION_ORDER.every((d, i) => Math.max(...verts.map((q) => q[i]!)) > r[d][0] + HOLE_EPS && Math.min(...verts.map((q) => q[i]!)) < r[d][1] - HOLE_EPS));
   if (crossed.length === 0) return [];
-  const drawn = [...lines.mouth, ...lines.walls, ...lines.floor];
   const o = bodyOutlines(b, s);
   return [...o.walls, ...o.floor].flatMap((seg) => {
-    if (drawn.some((g) => seg.every((x) => onSegment(g, x)))) return [];
-    const faces = crossed.flatMap((r) => (seg.every((x) => inRegionClosed(r, x)) ? DIMENSION_ORDER.flatMap((d, i) =>
-      ([0, 1] as const).filter((w) => Number.isFinite(r[d][w]) && seg.every((x) => Math.abs(x[i]! - r[d][w]) <= ON)).map((w) => {
+    const faces = crossed.filter((r) => seg.every((x) => inRegionClosed(r, x))).flatMap((r) => DIMENSION_ORDER.flatMap((d, i) =>
+      ([0, 1] as const).filter((w) => seg.every((x) => Math.abs(x[i]! - r[d][w]) <= ON)).map((w) => {
         const n: V3 = [0, 0, 0]; n[i] = w === 0 ? 1 : -1; return n;
-      })) : []));
+      })));
     const n = faces[0];
     return n && faces.every((m) => dot(m, n) !== 0) ? [{ seg, n }] : [];
   });
-}
-
-/** Whether `x` lies on segment `g`, to `ON`. */
-function onSegment([a, z]: readonly [V3, V3], x: V3): boolean {
-  const d = sub(z, a), e = sub(x, a);
-  const t = Math.max(0, Math.min(1, dot(e, d) / dot(d, d)));
-  return [0, 1, 2].every((i) => Math.abs(e[i]! - t * d[i]!) <= ON);
 }
 
 /** Where the slot's two long walls stand along the face's v. */
