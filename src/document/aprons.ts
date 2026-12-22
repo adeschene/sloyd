@@ -27,7 +27,7 @@ import { withinTiltBound } from './holeTilt';
 import { fromOtherFace, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesAgree, mortisesOf, sameMortiseBox, withMortises } from './mortises';
 import { claimedMortises, dominoOf, looseOldMortises, looseTenonJoints, looseTenonOf } from './looseTenons';
 import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sameRectTenon, sectionOf, withRectTenons } from './rectTenons';
-import { mortiseJointsOf, seatedInMortise, seatSide } from './mortiseJoints';
+import { mortiseJointsOf, seatedInMortise, seatSide, type SeatSide } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
 import { containerAt, displayNames, flatDocument, joinPath, lastSegment, parentPath, resolvedPartAt, worldParts } from './tree';
 import { plainOf } from './shapes';
@@ -1658,7 +1658,7 @@ function usedMortise(world: readonly Board[], apron: Board, t: RectTenon, leg: B
 }
 
 /** Mortise `m`'s mouth centre on `leg`, in the world; a through one's exit centre with `side` `'exit'` (fu 1131). */
-function mortiseMouth(leg: Board, m: Mortise, side: 'mouth' | 'exit' = 'mouth'): V3 {
+function mortiseMouth(leg: Board, m: Mortise, side: SeatSide = 'mouth'): V3 {
   const fr = mortiseFrame(leg, m);
   const c = side === 'mouth' ? fr.centre : [0, 1, 2].map((i) => fr.bottom.reduce((s, p) => s + p[i]!, 0) / 4);
   return toWorld(leg, { length: c[0]!, width: c[1]!, thickness: c[2]! });
@@ -1674,7 +1674,7 @@ function facing(leg: Board, m: Mortise, u: V3): boolean {
 
 /** The face of `m` a tenon running along `u` comes to, by `facing`'s 45° rule: its mouth, or, with `exits`, the exit of a through,
  *  step-free one (fu 1131: one hole serves the legs at both ends of an apron when they share it). Null: neither. */
-function sideFacing(leg: Board, m: Mortise, u: V3, exits: boolean): 'mouth' | 'exit' | null {
+function sideFacing(leg: Board, m: Mortise, u: V3, exits: boolean): SeatSide | null {
   const fr = mortiseFrame(leg, m);
   const a = toWorld(leg, { length: fr.centre[0], width: fr.centre[1], thickness: fr.centre[2] });
   const b = toWorld(leg, { length: fr.centre[0] + fr.axis[0], width: fr.centre[1] + fr.axis[1], thickness: fr.centre[2] + fr.axis[2] });
@@ -2539,7 +2539,8 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
         for (const leg of after) {
           const m = mortisesOf(leg).find((x) => seatSide(a, t, leg, x, bt) === 'exit');
           const holder = m && joints.find((j) => after[j.mortisePart]!.id === leg.id && j.mortise === m.id);
-          if (holder) return apronTaken(nameOf(after[holder.tenonPart]!));
+          // Named: the OTHER apron, whichever of the two is being fitted.
+          if (holder) return apronTaken(nameOf(after[holder.tenonPart]!.id === apronId ? a : after[holder.tenonPart]!));
         }
       }
     }

@@ -894,7 +894,7 @@ interface StoreState {
   /**
    * Drawbore pin (drawbore pins spec D6, fu 711) on rect tenon `tenonId` of the WORLD part `tenonPartId` and the mortise it is
    * seated in (`mortiseJoints`): `spec` writes the tenon's `pinDiameter = diameter`, `pinAt = at − draw` (the draw is derived,
-   * never stored, D2) and the mortise's `pinDiameter`, `pinAt = at`, `pinFrom = from` (a side of the mortised part's across
+   * never stored, D2) and the mortise's `pinDiameter`, `pinAt = at` (from its mouth: the depth less it for a tenon entering at the exit, `pinAtShoulder`), `pinFrom = from` (a side of the mortised part's across
    * dimension, as the TARGET joint's world part sees it) and, for a STOPPED pin, `pinDepth = depth` (stopped pin spec S7, fu 1058;
    * absent, right through) and, for a PAIR, `pinSpacing = spacing` on BOTH halves (two pins spec T6, fu 1063; absent, one pin: a
    * re-pin never keeps a stale spacing) and, for a STAGGERED pair, the target mortise's `pinStagger = stagger`, every other half's

@@ -161,6 +161,11 @@ describe('Add apron, Through (fu 755)', () => {
     expect(planOf(d, 'Front left', 'Front right', { ...O, offset: 0, tenonLength: 1 })).toBe(apronMortiseFaulted('Front left', 'meet another mortise'));
   });
 
+  it('D9: linked legs at two heights, their two holes overlapping without lining up, refuse in the other words', () => {
+    const d = mapWorld(linkedTableDocument(true), (w) => w.map((b) => (b.name === 'Front right' ? { ...b, position: [b.position[0], 0.5, b.position[2]] as V3 } : b)));
+    expect(planOf(d, 'Front left', 'Front right', { ...O, offset: 0, through: true })).toBe(apronThroughShared('Front left', false));
+  });
+
   it('D9 is not a hole: a through mortise meeting a dowel hole keeps the existing words', () => {
     const d = added(table(), 'Front left', 'Front right', { top: 27, width: 4, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 1.25, apronDepth: 1 } as never).doc;
     expect(planOf(d, 'Front left', 'Back left', { ...O, through: true })).toBe(apronMortiseFaulted('Front left', 'meet a hole'));

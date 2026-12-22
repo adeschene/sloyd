@@ -139,6 +139,7 @@ describe('one joint per hole (E3, E7)', () => {
     const r = store().mortiseToFit(right.id, rectTenonsOf(right).find((t) => t.end === 'min')!.id);
     expect(r).toContain('another mortise');
     expect(store().fitApron(right.id)).toBe(apronTaken('Apron'));
+    expect(store().fitApron(left.id)).toBe(apronTaken('Apron R'));
     expect(store().doc).toBe(doc);
   });
 

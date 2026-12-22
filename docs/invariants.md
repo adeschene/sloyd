@@ -4904,7 +4904,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **Drawbore pins (fu 711, schema 57, spec `2026-12-13-sloyd-drawbore-pins-design.md`):** a pin is each half's OWN bore:
       `RectTenon.pinDiameter`/`pinAt` (from the shoulder; centred on the width; cheek to cheek) and `Mortise.pinDiameter`/`pinAt`/
       `pinFrom` (from the mouth; centred on the long span; along the across dimension, right through the part); all keys or none.
-      The draw is DERIVED (`mortise.pinAt − tenon.pinAt`), never stored. A pin's faults are its own deciders, `tenonPinFaults` and
+      The draw is DERIVED (the mortise's `pinAt` read from the tenon's shoulder, `pinAtShoulder`, less `tenon.pinAt`), never stored. A pin's faults are its own deciders, `tenonPinFaults` and
       `mortisePinFaults`, NEVER kinds of `rectTenonFaults` or `mortiseFaults`: a pin gone wrong neither unbuilds the tenon nor
       unseats the joint, and no other decider reads a pin (a later hole or mortise reaching one faults the pin, noted). A faulted
       pin draws no bore. `drawbore(a, t, b, m)` (`mortiseJoints.ts`) recognises a seated pair: drawbored when both are pinned and

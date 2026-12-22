@@ -35,7 +35,7 @@ leg, and it takes a tenon from either side. `seatedInMortise` seats a tenon only
 - **E7, a seat is not a joint.** `seatedInMortise` is geometry; the claim is `mortiseJointsOf`'s. At the mouth two tenons in one mortise
   are two parts in one place; from two faces they are two ordinary aprons on a middle leg. So Mortise to fit answers "already fits" to an
   exit seat only when that tenon holds the joint (else its ordinary refusal), and Fit again refuses (`apronTaken`) when a re-fitted
-  apron's tenon seats at an exit in a WORLD mortise another tenon holds. One stored mortise used in two linked legs is two world ones.
+  apron's tenon seats at an exit in a WORLD mortise another tenon holds, from EITHER apron, naming the other one. One stored mortise used in two linked legs is two world ones.
 - **No bump.** An older build of 87 reads the exit end as unseated and reports it; it drops nothing.
 
 ## Not done (residue)
