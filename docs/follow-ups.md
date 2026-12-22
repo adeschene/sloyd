@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 1240 (raised panels in Frame and panel; the autonomous backlog run):** DEPLOYED 2026-12-22 in `0b93aad1` (`index-7JqJLIms.js`), no schema change; browser check `docs/browser-verification-raised-panels.md`; copy and look review fu 1242.
 - **fu 1226 (b) (stub tenons in Frame and panel, with fu 1224 (f); the autonomous backlog run):** DEPLOYED 2026-12-22 in `321cb417` (`index-CqH1oruR.js`), no schema change; browser check `docs/browser-verification-stub-frames.md`; copy and look review fu 1239.
 - **fu 1232 (a) (stops that hold a panel in its rabbet; the autonomous backlog run):** DEPLOYED 2026-12-22 in `e5caddf1` (`index-CKL4jt5_.js`), no schema change; browser check `docs/browser-verification-glazing-stops.md`; copy and look review fu 1237.
 - **fu 1232 (b) (glass as a material; the autonomous backlog run):** DEPLOYED 2026-12-22 in `66cd4a0d` (`index-Bj2R0BBt.js`), SCHEMA 93; browser check `docs/browser-verification-glass.md`; copy and look review fu 1235.
@@ -15089,7 +15090,7 @@ the size sentence's `(only a plain one may be flush with its edges)`. Dev projec
 
 **1240. Raised panels in Frame and panel (2026-12-22).** The classic door took arithmetic by hand: Frame and panel (fu 1223, spec §5 "Raised panel does it after") made the panel as thin as its grooves, and the `Raised panel` preset leaves an edge too thick for a groove of its own width (the bevel goes on rising inside it: four overlaps found).
 Pulled apart along the joints, a panel raised by hand went out through the front (`housings.ts` read its box).
-**Status:** BUILT 2026-12-22 on branch `raised-panels-1240` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-raised-panels-design.md`, every decision Claude's call); no schema change; browser check `docs/browser-verification-raised-panels.md`; residues fu 1241, review fu 1242.
+**Status:** CLOSED, DEPLOYED 2026-12-22 in `0b93aad1` (branch `raised-panels-1240`; the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-raised-panels-design.md`, every decision Claude's call); no schema change; browser check `docs/browser-verification-raised-panels.md`; residues fu 1241, review fu 1242.
 
 **1241. Raised panel residues (fu 1240, 2026-12-22).** (a) Both faces raised: each cheek then touches along a line, and the check says the panel is held by nothing; needs inv 39 taught that a panel closed in on every side is held. (b) A flat tongue with the bevel starting at the groove's mouth, and the fillet at the field's edge (a
 panel-raising bit's or a cove's): a hollow is not one part's half-spaces (fu 896's kind). (c) An arched top to the panel and its rail. (d) The `Raised panel` preset on a loose part still leaves 1/4" at the edge, whatever groove it goes into. (e) A finished frame's flat panels raised afterwards: undo and frame again, or by hand.
