@@ -9,6 +9,8 @@ import { designToDocument } from '../../document/generated';
 import { partBounds } from '../../document/worldBounds';
 import { checkDesign } from '../../document/designCheck';
 import type { SloydDocument } from '../../document/types';
+import { raisedEdges } from '../../document/angleCuts';
+import { endFacing } from '../../document/geometry';
 import { findSites } from './sites';
 import { applyJoints } from './recipes';
 import { defaultChoice } from './choose';
@@ -198,6 +200,12 @@ describe('what is NOT housed keeps its radial move', () => {
     const rail = createBoard({ id: 'r', name: 'Rail', length: 12, width: 3, thickness: 1, posture: 'on-edge', position: [2, 8, 0.25],
       rectTenons: [{ id: 't', end: 'min', length: 1, width: 2, widthFrom: 'min', widthInset: 0.5, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25 }] });
     expect(housings([post, rail], () => false)).toEqual([]);
+  });
+  it('a beveled panel too thick for its groove (a fault, not a joint), and the same one fitted (fu 1240)', () => {
+    const side = (p: number) => carve(design(['Side', [0, 0, 0], [0.75, 20, 3]], ['Panel', [0.4375, 2, 0.25], [10, 16, 0.5]]), 'Side', [0.375, 0, 0.25], [0.75, 20, 0.5]).boards.map((b) =>
+      (b.name === 'Panel' ? { ...b, angleCuts: raisedEdges(b, endFacing(b, 2, 1), 1.5, p).map((c, i) => ({ id: `a${i}`, ...c })) } : b));
+    expect(housings(side(0.25), () => false)).toEqual([]);
+    expect(housings(side((0.25 / 1.1875) * 1.5), () => false)).toEqual([{ a: 0, b: 1, ways: [{ k: 0, sign: -1 }] }]);
   });
   it('two parts whose wood overlaps (a fault, not a joint)', () => {
     const d = carve(design(['Side', [0, 0, 0], [0.75, 20, 12]], ['Shelf', [0.25, 8, 0], [10, 0.75, 12]]), 'Side', [0.5, 8, 0], [0.75, 8.75, 12]);

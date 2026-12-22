@@ -1704,7 +1704,7 @@ src/
 │   │                     isHeld: HELD WITHOUT ME (D6, R8a) in (a) and (c)'s side lap, N1-d's joint guard in (d) (R8b, T7g amended), `innerTop` (the cleat under a top); groundedSet takes a second skip; inv 39
 │   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND biscuitJoints AND keyJoints AND looseTenonJoints AND camJoint.ts' camJoints (inv 39 (d), the seventh kind `loose` gated on hasLooseCandidates, inv 71; the eighth, the cam joint, fu 605, world ids mapped to indices by id, gated on a stored cam pair; built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);
-│   │                     contactRegions / contactSolids / isAngled: the checks' flat-wood-only reader (invs 38, 48); leaning parts
+│   │                     contactRegions / contactSolids / isAngled: the checks' flat-wood-only reader (invs 38, 48), contactSolids and bodiesCollide read by housings.ts too (fu 1240); leaning parts
 │   │                     (inv 39, 57): LeanView (floor / rests / unlevelled / feet), the `Level the ends` hint; TOUCH and REST_AREA
 │   │                     re-exported from checkTolerances.ts; round tenons (§5.2): realBodied (isAngled or built tenons), the joint
 │   │                     (`tenonJoints`: pairBodies' waiver, `joint` in groundedSet, isHeld's clause (d) with its groundedWithout guard),
@@ -1757,7 +1757,7 @@ src/
 │   │                     edge on another stock-removing cut's clipped region (a through groove stays the groove's; a set's own `cutIds` excepted)
 │   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted; mode 'joints': a jointed part's own term along its joints, jointDirections, fu 257; every named joint and the housings, near-alike pulls counted once, pullOf, fu 1142), EXPLODE_SPREAD/INNER, ExplodeMode
 │   ├── housings.ts       fu 1142 (explode every joint spec X5, X6): housings (two parts joined by plain rectangular cuts alone, told from
-│   │                     worldSolids: the ways one slides clear of the other), housedDirections (which way out a part takes). Read by
+│   │                     worldSolids; a pair whose boxes meet though its bodies do not, a beveled panel in a groove, from contactSolids, fu 1240: the ways one slides clear of the other), housedDirections (which way out a part takes). Read by
 │   │                     explode.ts ONLY; no check, no support. Tests: generate/joints/explodeHoused.test.ts, explodeEveryJoint.test.ts
 │   ├── insertCaps.ts     what fills a joint's slot on a section (fu 796, 805, 838; inv 51): jointInserts (part-local halves per flat part id, once per
 │   │                     document), insertCaps (cut by the plane, world inches), insertDrawings (Plans: one entry per insert). Never in a part's cap

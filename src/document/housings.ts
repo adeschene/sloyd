@@ -1,5 +1,5 @@
 import type { Board } from './types';
-import { contactSolids, realBodied, worldSolids } from './designCheck';
+import { bodiesCollide, contactSolids, realBodied, worldSolids } from './designCheck';
 import { TOUCH } from './checkTolerances';
 import { leans } from './lean';
 
@@ -77,12 +77,12 @@ export function housings(boards: readonly Board[], claimed: (a: number, b: numbe
   const hulls = solids.map((s) => s && hull(s));
   const flats = new Map<number, Box[]>();
   const flatOf = (i: number) => { const f = flats.get(i) ?? contactSolids(boards[i]!); flats.set(i, f); return f; };
-  /** The ways out read on the parts' flat wood alone: never more wood than is there, so it can only miss a housing. */
+  /** The ways out read on the parts' flat wood alone: never more wood than is there, so parts whose real bodies collide are ruled out first (a fault, not a joint). */
   const flatWays = (a: number, b: number) => {
     const [ps, qs] = [flatOf(a), flatOf(b)];
     if (ps.length === 0 || qs.length === 0) return null;
     const [P, Q] = [hull(ps), hull(qs)];
-    return AXES.every((k) => shared(P, Q, k) > TOUCH) ? waysOut(ps, qs, P, Q) : null;
+    return AXES.every((k) => shared(P, Q, k) > TOUCH) && !bodiesCollide(boards[a]!, boards[b]!) ? waysOut(ps, qs, P, Q) : null;
   };
   const out: Housing[] = [];
   for (let a = 0; a < boards.length; a += 1) {

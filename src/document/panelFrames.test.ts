@@ -21,6 +21,7 @@ import { linkByRole } from './roleLinks';
 import { PF_CONTAINERS, PF_RAISED_GLASS, PF_RAISED_THIN } from './panelFrameText';
 import { explodeOffsets } from './explode';
 import { chamferFields } from './angleCuts';
+import { buildCutList } from './cutlist';
 import { applyBoxJoints, boxJointPlan } from './boxJoints';
 import { applyDovetails, dovetailPlan } from './dovetails';
 import { slidingEndTaken } from './slidingDovetailText';
@@ -910,6 +911,17 @@ describe('raised panels (fu 1240; docs/superpowers/specs/2026-12-22-sloyd-raised
     const front = (q: Plan) => { const b = panelsOf(q.doc)[0]!; return b.angleCuts.map((c) => chamferFields(c, b)!.alongFrom === endFacing(b, 2, 1)); };
     expect([front(p), front(fits(door(), DOOR))]).toEqual([Array(4).fill(false), Array(4).fill(true)]);
     apart(door(), DOOR, { other: true });
+  });
+  it('two equal panels are one row of the cut list, inches and millimetres', () => {
+    for (const u of [undefined, metricUnits]) {
+      const k = u ? 1 / 1.016 : 1; // 2-1/2" to 62.5 mm, and so on: nothing on the grid
+      const s = { width: 2.5 * k, thickness: 0.75 * k };
+      const d0 = docOf(stile('l', 0, { ...s, length: 24 * k }), stile('r', 20 * k, { ...s, length: 24 * k }), rail('t', 21.5 * k, { ...s, length: 17.5 * k, position: [2.5 * k, 21.5 * k, 0] }),
+        rail('b', 0, { ...s, length: 17.5 * k, position: [2.5 * k, 0, 0] }), createBoard({ id: 'd', name: 'Muntin d', width: 2.5 * k, thickness: 0.75 * k, length: 19 * k, posture: 'upright', position: [10 * k, 2.5 * k, 0] }));
+      const p = fits(u ? { ...d0, units: u } : d0, [...DOOR, 'd']);
+      const rows = buildCutList(flatDocument(p.doc)).groups.flatMap((g) => g.rows).filter((r) => /^Panel/.test(r.names[0]!));
+      expect(rows.map((r) => r.qty)).toEqual([2]);
+    }
   });
   it('panels of different widths take one bevel, the narrowest one\'s quarter', () => {
     const d = docOf(...door().boards as Board[], rail('m', 10, { width: 3 }), up('d', 6.5, 2.5, 7.5), up('u', 7.5, 13, 8.5));
