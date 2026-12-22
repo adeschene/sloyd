@@ -63,8 +63,10 @@ const ALONG = [-Infinity, Infinity] as const;
 const leastStop = (u: Units) => pick(u, 4, 1 / 8);
 
 /** A frame waiting to be joined: world ids, the stiles by their place along `run`, the rails along `up` (the stiles' length), `through` across the frame.
- *  `rows[i]` the muntins between rails `i` and `i + 1` by their place along `run` (muntins spec N1, fu 1226 (a)); `openings` one more a row (N4). `mitered`: four parts mitered at their corners, no tenons (mitered frames spec MF1). */
-interface PanelFrame { stiles: [string, string]; rails: string[]; rows: string[][]; openings: number; up: number; run: number; through: number; mitered?: true }
+ *  `bars` the muntins, the upright ones first, then the cross-pieces, each lot from the bottom up and along the rails, and what each end stands on (cross-pieces spec CP1, fu 1230 (b)); `openings` by their four neighbours, in that order too. `mitered`: four parts mitered at their corners, no tenons (mitered frames spec MF1). */
+interface Bar { id: string; upright: boolean; into: [string, string] }
+interface Opening { left: string; right: string; lower: string; upper: string }
+interface PanelFrame { stiles: [string, string]; rails: string[]; bars: Bar[]; openings: Opening[]; up: number; run: number; through: number; mitered?: true }
 
 /** The frame the selected parts `ids` make, all of them (F1, F2, N1 to N3); null for anything else, never a refusal. */
 export function panelFrameOf(doc: SloydDocument, ids: readonly string[]): PanelFrame | null {
@@ -82,13 +84,15 @@ export function panelFrameOf(doc: SloydDocument, ids: readonly string[]): PanelF
   if (stiles.length !== 2) return null;
   const joins = (id: string, x: string, y: string) => { const m = on(id); return m.length === 2 && m.includes(x) && m.includes(y); };
   const rails = ids.filter((id) => joins(id, stiles[0]!, stiles[1]!));
-  const muntins = ids.filter((id) => !stiles.includes(id) && !rails.includes(id));
+  const inner = ids.filter((id) => !stiles.includes(id) && !rails.includes(id));
   if (rails.length < 2) return null;
   const axisOf = (id: string, d: 'length' | 'width') => axisDimensions(world.get(id)!).indexOf(d);
   const up = axisOf(stiles[0]!, 'length');
   const run = axisOf(rails[0]!, 'length');
   if (axisOf(stiles[1]!, 'length') !== up || run === up) return null;
-  if (!rails.every((id) => axisOf(id, 'length') === run && axisOf(id, 'width') === up) || !muntins.every((id) => axisOf(id, 'length') === up && axisOf(id, 'width') === run)) return null;
+  const upright = (id: string) => axisOf(id, 'length') === up;
+  if (![...rails, ...inner].every((id) => (upright(id) ? axisOf(id, 'width') === run && !rails.includes(id) : axisOf(id, 'length') === run && axisOf(id, 'width') === up))) return null;
+  if (!inner.every((id) => { const m = on(id); return m.length === 2 && m[0] !== m[1] && m.every((x) => upright(x) !== upright(id)); })) return null;
   const span = (id: string, k: number) => { const b = world.get(id)!; return [b.position[k]!, b.position[k]! + boardExtents(b)[k]!] as const; };
   /** `list` put in order along world axis `k`; false when two of them leave nothing between them. */
   const inOrder = (list: string[], k: number) => {
@@ -96,9 +100,33 @@ export function panelFrameOf(doc: SloydDocument, ids: readonly string[]): PanelF
     return list.every((id, i) => i === 0 || span(id, k)[0] - span(list[i - 1]!, k)[1] > TOUCH);
   };
   if (!inOrder(stiles, run) || !inOrder(rails, up)) return null;
-  const rows = rails.slice(1).map((r, i) => muntins.filter((id) => joins(id, rails[i]!, r)));
-  if (rows.flat().length !== muntins.length || !rows.every((row) => inOrder(row, run) && inOrder([stiles[0]!, ...row, stiles[1]!], run))) return null;
-  return { stiles: stiles as [string, string], rails, rows, openings: rows.length + muntins.length, up, run, through: 3 - up - run };
+  // CP2: seen from the front no two parts cover one another, however they stand across the frame: a muntin past a rail, or two that cross.
+  const over = (a: string, b: string, k: number) => Math.min(span(a, k)[1], span(b, k)[1]) - Math.max(span(a, k)[0], span(b, k)[0]) > TOUCH;
+  if (ids.some((a, i) => ids.slice(i + 1).some((b) => over(a, b, run) && over(a, b, up)))) return null;
+  /** From the bottom up, and along the rails where they start level. */
+  const from = (a: string, b: string) => { const d = span(a, up)[0] - span(b, up)[0]; return Math.abs(d) > TOUCH ? d : span(a, run)[0] - span(b, run)[0]; };
+  const bars = [true, false].flatMap((u) => inner.filter((id) => upright(id) === u).sort(from).map((id): Bar => {
+    const k = u ? up : run;
+    return { id, upright: u, into: on(id).sort((x, y) => span(x, k)[0] - span(y, k)[0]) as [string, string] };
+  }));
+  // CP3: an opening is what lies right of an upright part, between two level ones that follow each other there; the next upright part closes it.
+  const ups = [...stiles, ...bars.filter((b) => b.upright).map((b) => b.id)];
+  const openings: Opening[] = [];
+  for (const left of ups) {
+    if (left === stiles[1]) continue;
+    const edge = span(left, run)[1];
+    const level = [...(bars.find((b) => b.id === left)?.into ?? []), ...ids.filter((id) => !upright(id) && on(id).includes(left) && span(id, run)[0] >= edge - TOUCH)];
+    if (!inOrder(level, up)) return null;
+    for (const [i, upper] of level.slice(1).entries()) {
+      const lower = level[i]!;
+      const mid = (span(lower, up)[1] + span(upper, up)[0]) / 2;
+      const right = ups.filter((id) => id !== left && span(id, run)[0] >= edge - TOUCH && span(id, up)[0] < mid && span(id, up)[1] > mid).sort((a, b) => span(a, run)[0] - span(b, run)[0])[0]!;
+      if (span(right, run)[0] - edge <= TOUCH) return null;
+      openings.push({ left, right, lower, upper });
+    }
+  }
+  openings.sort((a, b) => { const d = span(a.lower, up)[1] - span(b.lower, up)[1]; return Math.abs(d) > TOUCH ? d : span(a.left, run)[1] - span(b.left, run)[1]; });
+  return { stiles: stiles as [string, string], rails, bars, openings, up, run, through: 3 - up - run };
 }
 
 /** Four parts mitered end to end in one plane, every miter's two faces the same length across the frame (MF1): as wide as each other, and flush. The stiles
@@ -117,7 +145,7 @@ function miteredFrameOf(doc: SloydDocument, ids: readonly string[]): PanelFrame 
   const run = 3 - up - through;
   const by = (k: number, along: number) => ids.filter((id) => axisOf(id, 'length') === k).sort((x, y) => world.get(x)!.position[along]! - world.get(y)!.position[along]!);
   const [stiles, rails] = [by(up, run), by(run, up)];
-  return { stiles: stiles as [string, string], rails, rows: [[]], openings: 1, up, run, through, mitered: true };
+  return { stiles: stiles as [string, string], rails, bars: [], openings: [{ left: stiles[0]!, right: stiles[1]!, lower: rails[0]!, upper: rails[1]! }], up, run, through, mitered: true };
 }
 
 const near = (x: number, y: number) => Math.abs(x - y) <= 1e-6;
@@ -133,8 +161,9 @@ function laid(dims: { length: number; width: number; thickness: number }, axes: 
   return { posture, rotation };
 }
 
-/** `tenons` and `length` the rails'; `muntins` the muntins' own, null without any (N9); `raised` the bevels' width and the edge they leave, null for flat panels (RP5). */
-interface PanelFramePlan { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: { tenons: number; length: number } | null; stops: number; raised: { bevel: number; edge: number } | null }
+interface Tenons { tenons: number; length: number }
+/** `tenons` and `length` the rails'; `muntins` the upright muntins' own and `crosses` the cross-pieces', null without any (N9, CP5); `raised` the bevels' width and the edge they leave, null for flat panels (RP5). */
+interface PanelFramePlan { doc: SloydDocument; panels: number; tenons: number; length: number; muntins: Tenons | null; crosses: Tenons | null; stops: number; raised: { bevel: number; edge: number } | null }
 
 export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: PanelFrameFields, mint: () => string): PanelFramePlan | string | null {
   const frame = panelFrameOf(doc, ids);
@@ -152,7 +181,8 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const nameOf = (id: string) => names.get(id) ?? id;
   const world0 = new Map(worldParts(doc).map((b) => [b.id, b]));
   const b0 = (id: string) => world0.get(id)!;
-  const muntins = frame.rows.flat();
+  const { bars, openings } = frame;
+  const muntins = bars.map((b) => b.id);
   const members = [...frame.stiles, ...frame.rails, ...muntins];
   const container = parentPath(members[0]!);
   if (members.some((id) => parentPath(id) !== container)) return PF_CONTAINERS;
@@ -205,20 +235,25 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     if (!mitered && w < leastTenon(units) - EPS) return pfRail(nameOf(id), leastTenon(units), f.held, units);
   }
 
-  // N6, N7: the muntins' tenons, between their two grooves, and as long as the rail with the least room for them lets the row have.
+  // N6, N7: the muntins' tenons, between their two grooves, and as long as the part with the least room for them lets them be.
   for (const id of muntins) if (b0(id).width - 2 * inset < leastTenon(units) - EPS) return pfRail(nameOf(id), leastTenon(units), f.held, units);
-  const gap = (x: string, y: string) => Math.max(span(b0(x), run)[0] - span(b0(y), run)[1], span(b0(y), run)[0] - span(b0(x), run)[1]) + 2 * inset; // between two tenons
-  /** The longest tenon rail `i` has room for, from muntin `id` of row `row`. */
-  const roomIn = (i: number, row: number, id: string) => {
-    const w = b0(frame.rails[i]!).width;
-    const whole = w - (inner(i) ? f.groove : 0) - pastMortise(units);
-    const crowded = (frame.rows[row === i ? i - 1 : i] ?? []).some((x) => gap(id, x) < pastMortise(units) - EPS);
-    return Math.min(whole, crowded ? (w - pastMortise(units)) / 2 : Infinity) - mortiseClearance(units);
+  /** The longest tenon the part `into` has room for, from muntin `m` (CP4): short of its far groove, and of a tenon that comes the other way close by. */
+  const roomIn = (m: Bar, into: string) => {
+    const [ways, along] = m.upright ? [up, run] : [run, up]; // the tenon's own way, and the way `into` runs
+    const w = boardExtents(b0(into))[ways]!;
+    const outside = frame.stiles.includes(into) || into === frame.rails[0] || into === frame.rails[last];
+    const whole = w - (outside ? 0 : f.groove) - pastMortise(units);
+    const side = (x: Bar) => x.into.indexOf(into);
+    const gap = (x: Bar) => Math.max(span(b0(x.id), along)[0] - span(b0(m.id), along)[1], span(b0(m.id), along)[0] - span(b0(x.id), along)[1]) + 2 * inset; // between two tenons
+    const both = bars.some((x) => x.upright === m.upright && side(x) >= 0 && side(x) !== side(m) && gap(x) < pastMortise(units) - EPS);
+    const shared = both ? (w - pastMortise(units)) / 2 : Infinity;
+    return { into, both: shared < whole, room: floorToGrid(Math.min(whole, shared) - mortiseClearance(units), units), upright: m.upright };
   };
-  const rooms = stub ? [] : frame.rows.flatMap((row, k) => row.flatMap((id) => [k, k + 1].map((i) => ({ rail: frame.rails[i]!, room: floorToGrid(roomIn(i, k, id), units) }))));
+  const rooms = stub ? [] : bars.flatMap((m) => m.into.map((into) => roomIn(m, into)));
   const tight = rooms.find((r) => r.room < holds - EPS);
-  if (tight) return pfMuntinRoom(nameOf(tight.rail), f.held);
-  const short = Math.min(length, ...rooms.map((r) => r.room));
+  if (tight) return pfMuntinRoom(nameOf(tight.into), tight.both, f.held);
+  /** CP5: the upright muntins' one length, or the cross-pieces'. */
+  const short = (upright: boolean) => Math.min(length, ...rooms.filter((r) => r.upright === upright).map((r) => r.room));
 
   // The plan, in the document's own numbers, before anything is changed.
   const cutIn = (id: string, axis: number, side: -1 | 1, stops: [number, number], offset: number, width: number): { id: string; cut: Omit<Cut, 'id'> } => {
@@ -244,8 +279,6 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const flush = endFacing(b, through, low ? -1 : 1) === 'min';
     return cutIn(id, axis, side, [stop(over[0] - lo), stop(hi - over[1])], flush ? 0 : boardExtents(b)[through]! - width, width);
   };
-  /** Each opening by its four neighbours, from the bottom up and along the rails (N8). */
-  const openings = frame.rows.flatMap((row, i) => [...row, frame.stiles[1]].map((right, c) => ({ left: c === 0 ? frame.stiles[0] : row[c - 1]!, right, lower: frame.rails[i]!, upper: frame.rails[i + 1]! })));
   const stops = rabbets && f.stops !== 'none';
   if (stops) for (const o of openings) {
     const { id, box } = behind([o.left, o.right, o.lower, o.upper]);
@@ -285,7 +318,7 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   }) : [
     ...frame.stiles.map((s, i) => groove(s, run, i === 0 ? 1 : -1, [stop(s, -1), stop(s, 1)])),
     ...frame.rails.flatMap((r, i) => [...(i > 0 ? [groove(r, up, -1, [0, 0])] : []), ...(i < last ? [groove(r, up, 1, [0, 0])] : [])]),
-    ...muntins.flatMap((m) => [groove(m, run, -1, [0, 0]), groove(m, run, 1, [0, 0])]),
+    ...bars.flatMap((m) => ([-1, 1] as const).map((side) => groove(m.id, m.upright ? run : up, side, [0, 0]))),
   ];
   const across = (b: Board) => ({ thickness: thick, thicknessFrom: 'min' as const, thicknessInset: spanFromWorldOffset(b, through, [line[0] - b.position[through]!, line[1] - b.position[through]!])[0] });
   /** Every tenon: its part, the part it goes into and itself. */
@@ -302,11 +335,11 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     };
     return { part: r, into: s, t };
   }));
-  const tenons = [...railTenons, ...frame.rows.flatMap((row, k) => row.flatMap((m) => ([-1, 1] as const).map((side) => {
-    const b = b0(m);
-    const t: Omit<RectTenon, 'id'> = { end: endFacing(b, up, side), length: short, width: b.width - 2 * inset, widthFrom: 'min', widthInset: inset, ...across(b) };
-    return { part: m, into: frame.rails[side === -1 ? k : k + 1]!, t };
-  })))];
+  const tenons = [...railTenons, ...bars.flatMap((m) => ([-1, 1] as const).map((side) => {
+    const b = b0(m.id);
+    const t: Omit<RectTenon, 'id'> = { end: endFacing(b, m.upright ? up : run, side), length: short(m.upright), width: b.width - 2 * inset, widthFrom: 'min', widthInset: inset, ...across(b) };
+    return { part: m.id, into: m.into[side === -1 ? 0 : 1], t };
+  }))];
 
   let out = doc;
   const part = (id: string) => worldParts(out).find((b) => b.id === id)!;
@@ -440,5 +473,6 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const [a, b] = [...hit].sort((x, y) => rank(x) - rank(y)) as [string, string];
     return (rank(b) === 2 ? pfOverlaps : pfOverlapsOwn)(a, b);
   }
-  return { doc: out, panels: frame.openings, tenons: railTenons.length, length, muntins: muntins.length === 0 ? null : { tenons: tenons.length - railTenons.length, length: short }, stops: stops ? 4 * openings.length : 0, raised: slope && { bevel: slope.bevel, edge: stock - slope.leg } };
+  const theirs = (u: boolean): Tenons | null => { const n = bars.filter((b) => b.upright === u).length; return n === 0 ? null : { tenons: 2 * n, length: short(u) }; };
+  return { doc: out, panels: openings.length, tenons: railTenons.length, length, muntins: theirs(true), crosses: theirs(false), stops: stops ? 4 * openings.length : 0, raised: slope && { bevel: slope.bevel, edge: stock - slope.leg } };
 }

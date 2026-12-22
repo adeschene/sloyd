@@ -34,13 +34,15 @@ export const PF_FIELD_ROOM = 'Room for the panel';
 export const PF_PARSE_LENGTH = 'Type a length, or leave it blank for Auto.';
 
 const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-export const pfCount = (rails: number, muntins: number, openings: number, mitered: boolean) =>
-  mitered ? `Mitered frame, ${some(openings, 'opening')}` : `2 stiles, ${some(rails, 'rail')}, ${muntins === 0 ? '' : `${some(muntins, 'muntin')}, `}${some(openings, 'opening')}`;
-/** `muntins` the muntins' own tenons (muntins spec N9), null without any; the same length is said once. No tenons in a mitered frame. */
-export function pfMade(panels: number, tenons: number, tenon: number, muntins: { tenons: number; length: number } | null, held: PanelHeld, groove: number, stops: number, stub: boolean, raised: { bevel: number; edge: number } | null, units: Units): string {
-  const own = muntins !== null && formatLength(muntins.length, units) !== formatLength(tenon, units);
-  const made = tenons === 0 ? '' : `${tenons + (own || muntins === null ? 0 : muntins.tenons)} ${stub ? 'stub ' : ''}tenons ${formatLength(tenon, units)} long${
-    own ? ` and ${muntins.tenons} in the muntins ${formatLength(muntins.length, units)} long` : ''}, `;
+export const pfCount = (rails: number, muntins: number, crosses: number, openings: number, mitered: boolean) =>
+  mitered ? `Mitered frame, ${some(openings, 'opening')}` : `2 stiles, ${some(rails, 'rail')}, ${muntins === 0 ? '' : `${some(muntins, 'muntin')}, `}${crosses === 0 ? '' : `${some(crosses, 'cross-piece')}, `}${some(openings, 'opening')}`;
+interface Tenons { tenons: number; length: number }
+/** `muntins` and `crosses` those parts' own tenons (N9, CP5), null without any; a length that is the rails' too is said once. No tenons in a mitered frame. */
+export function pfMade(panels: number, tenons: number, tenon: number, muntins: Tenons | null, crosses: Tenons | null, held: PanelHeld, groove: number, stops: number, stub: boolean, raised: { bevel: number; edge: number } | null, units: Units): string {
+  const others = [{ of: muntins, name: 'muntins' }, { of: crosses, name: 'cross-pieces' }].flatMap(({ of, name }) => (of === null ? [] : [{ ...of, name, own: formatLength(of.length, units) !== formatLength(tenon, units) }]));
+  const said = [`${others.reduce((n, o) => n + (o.own ? 0 : o.tenons), tenons)} ${stub ? 'stub ' : ''}tenons ${formatLength(tenon, units)} long`,
+    ...others.filter((o) => o.own).map((o) => `${o.tenons} in the ${o.name} ${formatLength(o.length, units)} long`)];
+  const made = tenons === 0 ? '' : `${said.length === 1 ? said[0]! : `${said.slice(0, -1).join(', ')} and ${said.at(-1)!}`}, `;
   return `Framed ${some(panels, 'panel')}: ${made}${held} ${formatLength(groove, units)} deep${stops === 0 ? '' : `, ${some(stops, 'stop')}`}${
     raised === null ? '' : `, bevels ${formatLength(raised.bevel, units)} wide leaving ${formatLength(raised.edge, units)} at the edge`}.`;
 }
@@ -70,8 +72,9 @@ export const pfOverlaps = (a: string, b: string) => `${a} would run into ${b} �
 /** Two of the frame's own parts, or its other placement's (an assembly placed twice). */
 export const pfOverlapsOwn = (a: string, b: string) => `${a} would run into ${b} once the frame is made — move them apart first.`;
 export const pfNotSeated = (part: string, into: string) => `${part}'s tenon would not seat in ${into} — check that the parts are square to each other.`;
-/** Muntins spec N7: the rail has no room for a tenon that holds. */
-export const pfMuntinRoom = (rail: string, held: PanelHeld) => `${rail} is too narrow for the muntins' tenons — try shallower ${held}, or a wider rail.`;
+/** Cross-pieces spec CP4: `part` has no room for a muntin's tenon that holds, or for `both` that meet from its two sides. */
+export const pfMuntinRoom = (part: string, both: boolean, held: PanelHeld) =>
+  `${part} is too narrow for ${both ? 'tenons from both sides' : 'a muntin\'s tenon'} — ${both ? 'set them further apart along it, or ' : ''}try shallower ${held}${held === 'grooves' ? ' or stub tenons' : ''}, or make it wider.`;
 export const pfMortiseMeets = (stile: string) => `A mortise would run into another mortise or a hole in ${stile} — try shorter tenons, or move it.`;
 /** F10: linked parts the frame needs cut differently, or a linked part outside it. */
 export const pfLinked = (parts: readonly string[]) => `${parts.join(' and ')} are linked, but the frame cuts them differently — unlink them first.`;
