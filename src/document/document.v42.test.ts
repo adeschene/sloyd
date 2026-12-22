@@ -10,7 +10,7 @@ describe('schema 42: MiterSlot.biscuit and HardwareType.biscuit (biscuits spec Â
     migrateDocument({ ...createDocument('T'), version, ...extra, boards: [{ ...base, ...(miterSlots === undefined ? {} : { miterSlots }) }] });
   const slotsOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).miterSlots;
 
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(90));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(91));
 
   it('round-trips a biscuit slot byte for byte, the key after depth', () => {
     const out = slotsOf(at(42, [slot]))!;

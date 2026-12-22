@@ -34,7 +34,7 @@ export type PlacedLabel = 'centre' | 'past' | 'before' | 'atTo' | 'atFrom';
 export interface PackedLine { line: PlacedLine; row: number; label: PlacedLabel; span: readonly [number, number]; datum?: number }
 
 /** What takes a row's room: one line, or a running line of several. Scaled coordinates but for `from`, `to`. */
-interface Unit { start: number; end: number; from: number; to: number; i: number; past: boolean; members: Omit<PackedLine, 'row'>[] }
+interface Unit { start: number; end: number; from: number; to: number; i: number; past: boolean; ask?: number; members: Omit<PackedLine, 'row'>[] }
 
 /** Inches: two dimensions are measured from the same place. */
 const DATUM_EPS = 1e-6;
@@ -105,6 +105,31 @@ function withRunning(singles: readonly Unit[], scale: number): Unit[] {
   }
 }
 
+/**
+ * Units into rows when some ask for one (fu 616): those first, each into the row it asks for, else the nearest one further out it clears, else
+ * the nearest further in; then the rest as `intoRows` does, round them. A row nobody took closes up. Null when a line is left out: a
+ * preference never costs a drawn dimension, and the caller packs without them.
+ */
+function intoAskedRows(units: readonly Unit[], hi: number, maxRows: number): { packed: PackedLine[]; dropped: PlacedLine[]; overhang: number } | null {
+  const rows: Unit[][] = [];
+  const clears = (row: number, u: Unit) => (rows[row] ?? []).every((o) => o.end + DIM_LABEL_PAD <= u.start || u.end + DIM_LABEL_PAD <= o.start);
+  const inOrder = [...units].sort((p, q) => p.start - q.start || p.from - q.from || p.to - q.to || p.i - q.i);
+  const put = (u: Unit, first: number): boolean => {
+    const most = Math.min(maxRows, units.length);
+    const at = Math.min(first, most - 1);
+    for (const row of [...Array.from({ length: most - at }, (_, k) => at + k), ...Array.from({ length: at }, (_, k) => at - 1 - k)]) {
+      if (!clears(row, u)) continue;
+      (rows[row] ??= []).push(u);
+      return true;
+    }
+    return false;
+  };
+  const asked = inOrder.filter((u) => u.ask !== undefined);
+  if (!asked.every((u) => put(u, u.ask!)) || !inOrder.filter((u) => u.ask === undefined).every((u) => put(u, 0))) return null;
+  const packed = rows.filter((r) => r !== undefined).flatMap((r, row) => r.flatMap((u) => u.members.map((m) => ({ ...m, row }))));
+  return { packed, dropped: [], overhang: Math.max(0, ...units.filter((u) => u.past).map((u) => u.end - hi)) };
+}
+
 /** Units into rows: sorted by the occupied start, then `from`, `to`, input order; each into the first row it clears. */
 function intoRows(units: readonly Unit[], hi: number, maxRows: number): { packed: PackedLine[]; dropped: PlacedLine[]; overhang: number } {
   const ends: number[] = [];
@@ -133,7 +158,7 @@ function intoRows(units: readonly Unit[], hi: number, maxRows: number): { packed
  * it starts by `lo`; else past `to` all the same, and `overhang` says how far beyond `hi` the farthest such label reaches,
  * for the layout to reserve: a label is never clipped.
  * Each goes into the first row whose last occupied end + DIM_LABEL_PAD ≤ its start, else a new row, but never more than
- * `maxRows`. Only when that leaves a line out are the lines sharing a datum put on running lines (`withRunning`, fu 623) and
+ * `maxRows`. A line that asks for a row (fu 616) is placed first (`intoAskedRows`), given up when a line would be left out. Only when that leaves a line out are the lines sharing a datum put on running lines (`withRunning`, fu 623) and
  * packed again, kept only if fewer are left out (a long running line can take a row several short ones shared); what still has no row is `dropped`, for the figure's note to name (ruling 2). The strings arrive built
  * (inv 19). `packed` and `dropped` are in packing order.
  */
@@ -150,9 +175,11 @@ export function packPlaced(lines: readonly PlacedLine[], scale: number, room: { 
       : pastEnd <= hi || beforeStart < lo ? 'past' : 'before';
     return {
       start: label === 'before' ? beforeStart : line.from * scale, end: label === 'past' ? pastEnd : line.to * scale,
-      from: line.from, to: line.to, i, past: label === 'past', members: [{ line, label, span: [line.from, line.to] }],
+      from: line.from, to: line.to, i, past: label === 'past', ...(line.row !== undefined ? { ask: line.row } : {}), members: [{ line, label, span: [line.from, line.to] }],
     };
   });
+  const asked = singles.some((u) => u.ask !== undefined) ? intoAskedRows(singles, hi, maxRows) : null;
+  if (asked) return asked;
   const plain = intoRows(singles, hi, maxRows);
   if (plain.dropped.length === 0) return plain;
   const running = intoRows(withRunning(singles, scale), hi, maxRows);

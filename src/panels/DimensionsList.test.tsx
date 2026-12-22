@@ -93,6 +93,22 @@ describe('DimensionsList (placed-dimensions spec §5)', () => {
     expect(st().doc.dimensions).toHaveLength(1);
   });
 
+  it('the selected row offers the sheet row it asks for, and puts back a line dragged off its points (fu 616)', async () => {
+    render(<DimensionsList />);
+    act(() => st().selectDimension('d1'));
+    const pick = screen.getByRole('combobox', { name: 'Row on the sheet' });
+    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Row: Auto', 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6']);
+    expect(pick).toHaveValue('');
+    await userEvent.selectOptions(pick, 'Row 2');
+    expect(st().doc.dimensions[0]!.row).toBe(1);
+    await userEvent.selectOptions(pick, 'Row: Auto');
+    expect('row' in st().doc.dimensions[0]!).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Put back' })).toBeNull();
+    act(() => st().setDimensionOffset('d1', [3, 0, 0]));
+    await userEvent.click(screen.getByRole('button', { name: 'Put back' }));
+    expect(st().doc.dimensions[0]).toEqual(toTop);
+  });
+
   it('the selected row offers the views it can print in; a pick is one undo entry, the default no key (fu 615)', async () => {
     render(<DimensionsList />);
     expect(screen.queryByRole('combobox')).toBeNull();

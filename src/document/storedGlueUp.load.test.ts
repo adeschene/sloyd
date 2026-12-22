@@ -9,7 +9,7 @@ const part = (over: object) => ({ ...createBoard({ id: 'b1', name: 'Top', materi
 const loadPart = (over: object, version = CURRENT_VERSION) => migrateDocument(raw({ boards: [part(over)] }, version)).boards[0] as Board;
 
 describe('schema 61: a stored glue-up (fu 556)', () => {
-  it('CURRENT_VERSION is 61', () => expect(CURRENT_VERSION).toBe(90));
+  it('CURRENT_VERSION is 61', () => expect(CURRENT_VERSION).toBe(91));
   it('a version  72 file is refused', () => {
     expect(() => migrateDocument(raw({ boards: [part({})] }, 91))).toThrow(DocumentError);
   });

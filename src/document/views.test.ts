@@ -16,7 +16,7 @@ const load = (views: unknown) => migrateDocument({ ...createDocument('T'), views
 describe('schema 29: SavedView (saved views spec §2)', () => {
   it('createDocument has no views', () => {
     expect(createDocument().views).toEqual([]);
-    expect(CURRENT_VERSION).toBe(90);
+    expect(CURRENT_VERSION).toBe(91);
   });
 
   it('a 28 file loads with views []', () => {
@@ -135,7 +135,7 @@ describe('schema 50: a view\'s selection and X-ray (fu 540)', () => {
 
   it('the version gate: this build writes 60 and refuses 61', () => {
     expect(() => migrateDocument({ ...createDocument('T'), version: 91 })).toThrow(/newer version of Sloyd/);
-    expect(CURRENT_VERSION).toBe(90);
+    expect(CURRENT_VERSION).toBe(91);
   });
 });
 

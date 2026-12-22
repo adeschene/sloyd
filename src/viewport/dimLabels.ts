@@ -1,5 +1,5 @@
 import { worldParts } from '../document/document';
-import { DIM_EPS, angleOf, angleText, dimensionShown, dimensionValue, resolveAnchor, type AngleReading } from '../document/placedDims';
+import { DIM_EPS, angleOf, angleText, dimensionShown, dimensionValue, offsetOf, resolveAnchor, type AngleReading } from '../document/placedDims';
 import { add, dot, len, scale, sub } from '../document/vec';
 import type { SloydDocument } from '../document/types';
 import { formatLength } from '../units/length';
@@ -8,7 +8,8 @@ import type { Projector } from './snapPick';
 
 type P = [number, number, number];
 
-/** One placed dimension as drawn: its line (the segment A to A', or an angle's arc), the dashed legs (A' to B, or an angle's two sides), the
+/** One placed dimension as drawn: its line (the segment A to A', stood off by its `offset`, fu 616; or an angle's arc), the dashed legs (A' to B, a
+ *  stood-off line's from each point, or an angle's two sides), the
  *  end ticks, the label and where it sits. */
 export interface DrawnDim {
   id: string;
@@ -41,9 +42,11 @@ export function placedDimsDrawn(doc: SloydDocument, hiddenIds: readonly string[]
     const b = resolveAnchor(parts, d.b);
     if (value === null || !a || !b) continue;
     const text = formatLength(value, doc.units);
-    if (d.axis === 'aligned') { out.push(alignedDim(d.id, a, b, text)); continue; }
+    const off = offsetOf(d, a, b) ?? [0, 0, 0];
+    if (d.axis === 'aligned') { out.push(alignedDim(d.id, a, b, off, text)); continue; }
     const i = d.axis === 'x' ? 0 : d.axis === 'y' ? 1 : 2;
-    const a2: P = [a[0], a[1], a[2]];
+    const a1 = add(a, off);
+    const a2: P = [a1[0], a1[1], a1[2]];
     a2[i] = b[i];
     // A tick runs across the segment along a world axis other than its own.
     const j = i === 1 ? 0 : 1;
@@ -55,22 +58,27 @@ export function placedDimsDrawn(doc: SloydDocument, hiddenIds: readonly string[]
       return [lo, hi];
     };
     out.push({
-      id: d.id, line: [a, a2], text,
-      ticks: [tick(a), tick(a2)],
-      mid: [(a[0] + a2[0]) / 2, (a[1] + a2[1]) / 2, (a[2] + a2[2]) / 2],
-      legs: Math.hypot(a2[0] - b[0], a2[1] - b[1], a2[2] - b[2]) > DIM_EPS ? [[a2, b]] : [],
+      id: d.id, line: [a1, a2], text,
+      ticks: [tick(a1), tick(a2)],
+      mid: midOf(a1, a2),
+      legs: legsOf([a, a1], [a2, b]),
     });
   }
   return out;
 }
 
-/** An aligned dimension (fu 617): the segment from point to point, no leg, its ticks square to it (level, or along X on an upright one). */
-function alignedDim(id: string, a: P, b: P, text: string): DrawnDim {
+const midOf = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+/** The legs that have a length. */
+const legsOf = (...legs: [P, P][]) => legs.filter(([p, q]) => len(sub(q, p)) > DIM_EPS);
+
+/** An aligned dimension (fu 617): the segment from point to point, a leg from each when it stands off them (fu 616), its ticks square to it (level, or along X on an upright one). */
+function alignedDim(id: string, pa: P, pb: P, off: P, text: string): DrawnDim {
+  const [a, b] = [add(pa, off), add(pb, off)];
   const [dx, dz] = [b[0] - a[0], b[2] - a[2]];
   const flat = Math.hypot(dx, dz);
   const across: P = flat > DIM_EPS ? [dz / flat, 0, -dx / flat] : [1, 0, 0];
   const tick = (p: P): [P, P] => [-1, 1].map((k) => p.map((c, i) => c + (k * across[i]! * TICK) / 2) as P) as [P, P];
-  return { id, line: [a, b], legs: [], text, ticks: [tick(a), tick(b)], mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] };
+  return { id, line: [a, b], legs: legsOf([pa, a], [pb, b]), text, ticks: [tick(a), tick(b)], mid: midOf(a, b) };
 }
 
 /** An angle's arc: this much of its shorter side, and never more than so many inches (fu 1204). */

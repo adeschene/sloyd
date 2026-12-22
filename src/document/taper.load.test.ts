@@ -18,7 +18,7 @@ const rowsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board)
 const tenonsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board).tenons;
 
 describe('schema 70: the stored taper (spec §3, §9)', () => {
-  it('CURRENT_VERSION is 70', () => expect(CURRENT_VERSION).toBe(90));
+  it('CURRENT_VERSION is 70', () => expect(CURRENT_VERSION).toBe(91));
   it('a row taper is kept; a fixed point through a second load', () => {
     const d = migrateDocument(raw({ taper: 6 }));
     expect(rowsIn(d)[0]!.taper).toBe(6);

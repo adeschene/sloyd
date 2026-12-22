@@ -30,7 +30,7 @@ describe('schema 47: Mortise.material (fu 900)', () => {
     const over = { boards: [part({ mortises: [mort({ domino: '5x30' })] })] };
     const a = migrateDocument(raw(over, 46));
     expect(a.version).toBe(CURRENT_VERSION);
-    expect(CURRENT_VERSION).toBe(90);
+    expect(CURRENT_VERSION).toBe(91);
     expect(JSON.stringify(a)).toBe(JSON.stringify(migrateDocument(raw(over, 47))));
     expect('material' in mortisesOf(a)[0]!).toBe(false);
   });

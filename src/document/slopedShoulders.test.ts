@@ -101,7 +101,7 @@ describe('mirrors and storage (F1, F5)', () => {
     expect(new Set(key(m, -1))).toEqual(new Set(key(b, 1)));
   });
   it('loads a good one, drops the tenon for a bad one, and keeps no 0 (schema 87)', () => {
-    expect(CURRENT_VERSION).toBe(90);
+    expect(CURRENT_VERSION).toBe(91);
     const load = (o: object) => (migrateDocument(JSON.parse(JSON.stringify({ ...createDocument(), boards: [rung({ ...T, ...o } as RoundTenon)] }))).boards[0] as Board).tenons;
     expect(load({})).toEqual([T]);
     for (const bad of ['x', null, 1.6, -1.6]) expect(load({ slopeWidth: bad })).toBeUndefined();

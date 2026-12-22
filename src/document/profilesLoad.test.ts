@@ -14,7 +14,7 @@ const board0 = (doc: ReturnType<typeof migrateDocument>) => doc.boards[0] as Boa
 const p1 = (over: Partial<ProfileCut> = {}): ProfileCut => ({ id: 'p1', ...profileFromFields(ro), ...over });
 
 describe('loading schema 18 (profile runs spec §3.2, chunk a1)', () => {
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(90));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(91));
   it('a v17 profile curve moves into profiles, keeping its id; other curves stay', () => {
     const arch = { id: 'c2', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 24, rise: 1.25 }) };
     const b = board0(load(v17([part({ curves: [{ id: 'c1', ...profileCurve(ro) }, arch] })])));

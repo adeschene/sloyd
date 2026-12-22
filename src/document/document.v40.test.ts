@@ -11,7 +11,7 @@ describe('schema 40: MiterSlot.through and .material (through splines spec §3, 
     migrateDocument({ ...createDocument('T'), version, ...extra, boards: [{ ...base, ...(miterSlots === undefined ? {} : { miterSlots }) }] });
   const slotsOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).miterSlots;
 
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(90));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(91));
 
   it('round-trips a through slot, and a stopped slot with a material', () => {
     expect(slotsOf(at(40, [through]))).toEqual([through]);
@@ -50,7 +50,7 @@ describe('schema 40: MiterSlot.through and .material (through splines spec §3, 
 
   it('a schema-39 fixture loads to the same bytes (the slot list; version aside)', () => {
     const doc = at(39, [stopped]);
-    expect(doc.version).toBe(90);
+    expect(doc.version).toBe(91);
     expect(JSON.stringify(slotsOf(doc))).toBe(JSON.stringify([stopped]));
   });
 
