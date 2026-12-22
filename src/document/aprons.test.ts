@@ -280,9 +280,12 @@ describe('apronFrame on the square stool', () => {
     expect(apronFrame(fr, fl, { ...O, top: 12, thickness: 1.6 }, IN)).toBe(apronOutOfReach('Front right'));
   });
 
-  it('legs not square at that height: the apron\'s own sentence', () => {
+  it('legs not square at that height: at the angle between them (fu 679; it refused before)', () => {
     const nudged = { ...fl, position: [fl.position[0], fl.position[1], fl.position[2] + 0.01] as V3 };
-    expect(apronFrame(fr, nudged, O, IN)).toBe(APRON_NOT_SQUARE);
+    const f = frameOf(fr, nudged, O, IN);
+    expect(f.swing).toBeCloseTo(0.01 / Math.abs(partAxis(fr).p[0] - partAxis(nudged).p[0]), 3);
+    // Both legs on one plan point still have no run.
+    expect(apronFrame(fr, { ...fr, id: 'x' }, O, IN)).toBe(APRON_NOT_SQUARE);
   });
 
   it('a metric document: the same frame (units do not change it)', () => {
@@ -929,16 +932,16 @@ describe('apronRefitPlan: Fit the apron again (spec §6.3, §6.4)', () => {
     expect(typeof apronRefitPlan(stale, apronNamed(stale, 'Apron (2)').id)).toBe('object');
   });
 
-  it('after Front right\'s rake 8 → 10 then Level the ends: all four stale; the front and back no longer square (refused); the sides re-fit together, every id kept', () => {
-    // The brief expected the front and back to re-fit (8 joints, the check clean). It does not reproduce: Front right shares
-    // its Shape with Back left, not Front left, so at the apron's mid-height (14.5) the front legs' axis points now differ in
-    // Z by about 1.5·(tan 10° − tan 8°) ≈ 0.054", far past the run's 1e-6 (stretchers' M-5 re-fit the sides for this reason).
+  it('after Front right\'s rake 8 → 10 then Level the ends: all four stale; the front and back, now a hair off square, re-fit at that angle (fu 679), then the sides; every id kept', () => {
+    // Front right shares its Shape with Back left, not Front left, so at the apron's mid-height (14.5) the front legs' axis points now differ in
+    // Z by about 1.5·(tan 10° − tan 8°) ≈ 0.054", far past the run's 1e-6: a diagonal run.
     const d = releaned(fourAprons(), 'Front right', { z: slopeOf(10) });
     const [front, back, right, left] = apronsOf(d) as [Board, Board, Board, Board];
     expect([front.name, back.name, right.name, left.name]).toEqual(['Apron', 'Apron (1)', 'Apron (2)', 'Apron (3)']);
     for (const a of [front, back, right, left]) expect(found(d, a)!.seated).toBe(false);
-    expect(apronRefitPlan(d, front.id)).toBe(APRON_NOT_SQUARE);
-    expect(apronRefitPlan(d, back.id)).toBe(APRON_NOT_SQUARE);
+    const pf = refitOf(d, front.id);
+    expect(pf.aprons.map((e) => e.id)).toEqual([front.id, back.id]);
+    expect(refitOf(d, back.id).aprons.map((e) => e.id)).toEqual([back.id, front.id]);
     const p = refitOf(d, right.id);
     expect(p.aprons.map((e) => e.id)).toEqual([right.id, left.id]);
     expect(refitOf(d, left.id).aprons.map((e) => e.id)).toEqual([left.id, right.id]);
@@ -949,6 +952,12 @@ describe('apronRefitPlan: Fit the apron again (spec §6.3, §6.4)', () => {
     expect(dowelJoints(flatDocument(next))).toHaveLength(6);
     expect(allClear(next)).toBe(true);
     expect(violations(next).sort()).toEqual([`overlap:Apron,Front right`, `overlap:Apron (1),Back left`].sort());
+    const all = applyRefit(next, refitOf(next, front.id));
+    expect(idsOf(all)).toEqual(idsOf(d));
+    for (const a of [front, back, right, left]) expect(found(all, apronNamed(all, a.name))!.seated).toBe(true);
+    expect(Math.abs(apronNamed(all, front.name).swing!)).toBeGreaterThan(1e-3);
+    expect(dowelJoints(flatDocument(all))).toHaveLength(8);
+    expect(violations(all)).toEqual([]);
   });
 
   it('the rake 8 → 10 on BOTH front legs (so every leg, through the links): front and back re-fit together, then the sides; 8 joints, the check clean, every id kept', () => {

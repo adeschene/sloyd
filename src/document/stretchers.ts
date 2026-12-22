@@ -123,8 +123,8 @@ export function rungLine(a: Board, b: Board, h: number, names: readonly [string,
 }
 
 /** The axis between two legs that are NOT square to each other (diagonal stretchers spec D8), or null when their axes cross
- *  `y = h` at one plan point. Add stretcher's alone: an apron still refuses such a pair through `rungLine`. */
-function diagonalLine(a: Board, b: Board, h: number): RungLine | null {
+ *  `y = h` at one plan point. Add stretcher's and Add apron's (fu 679). */
+export function diagonalLine(a: Board, b: Board, h: number): RungLine | null {
   const p0 = axisAt(a, h);
   const p1 = axisAt(b, h);
   if (!p0 || !p1) return null;

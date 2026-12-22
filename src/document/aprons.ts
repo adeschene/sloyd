@@ -11,14 +11,14 @@ import { worldBodyFaces } from './leanContacts';
 import { nextId } from './ids';
 import { uniqueName } from './names';
 import { newDowelType } from './hardware';
-import { leanMap, leans } from './lean';
+import { degreesOf, leanMap, leans, swingOf, swings } from './lean';
 import { mm } from './holes';
 import { isTilted } from './holeTilt';
 import { entryWoodDepth, holeFaults } from './holeFaults';
 import { socketFaultWords } from './holeText';
 import { fromWorld, toWorld } from './snapPoints';
 import { boreAlongAxis, boreEnds, boreRow, dowelLegRow, faceCrossing, partAxis, rungEntryOf, type WorldAxis } from './legSockets';
-import { bodySpans, floorToGrid, holesKey, legRefusal, legsByTarget, rowsAgree, rungLine, type StretcherLeg } from './stretchers';
+import { bodySpans, diagonalLine, floorToGrid, holesKey, legRefusal, legsByTarget, rowsAgree, rungLine, type StretcherLeg } from './stretchers';
 import { dowelMouth, dowelRow, isDowelPair } from './dowelJoints';
 import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
@@ -41,7 +41,7 @@ import {
   apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronOverlapNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   APRON_SET_BACK_NO_MIDDLE, APRON_SET_BACK_OFF_LEGS, APRON_SET_BACK_RANGE, APRON_SHOULDER_RANGE, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
-  apronLinkedOutsides, apronThroughLeaning, apronThroughShared,
+  apronLinkedOutsides, apronThroughLeaning, apronThroughShared, apronAngleNote, apronAtCorner, apronThroughAngled, APRON_LOOSE_ANGLED,
   apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet, apronLooseInUse,
 } from './apronText';
 import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
@@ -78,8 +78,77 @@ export interface ApronFrame {
   ends: [V3, V3];
   /** Which of the two legs passed (0 the first, 1 the second) is at each end, the apron's `min` end first. */
   legOf: [0 | 1, 0 | 1];
+  /** A DIAGONAL's (fu 679): the run's unit direction, positive along `axis` (then the NEARER world axis), and the apron's
+   *  `swing`. Absent on a square run, whose numbers are the axis-aligned ones exactly. */
+  u?: V3;
+  swing?: number;
 }
 
+/** A level run as the planner measures along and across it (fu 679, diagonal aprons spec A1): a square one's coordinates are
+ *  the world's own (`axis` and the other horizontal axis), read and written as they are; a diagonal's are the dot products with
+ *  `u` and with the horizontal square to it, positive toward the positive cross axis. Every "along the run" and "across the
+ *  run" number goes through `runAt` / `crossAt` and back through `runPoint`. */
+interface Run { axis: 0 | 2; u?: V3 }
+const crossAxisOf = (r: Run): 0 | 2 => (r.axis === 0 ? 2 : 0);
+const runDir = (r: Run, s: 1 | -1): V3 => {
+  if (r.u) return [s * r.u[0], 0, s * r.u[2]];
+  const v: V3 = [0, 0, 0];
+  v[r.axis] = s;
+  return v;
+};
+const crossDir = (r: Run): V3 => {
+  if (r.u) return r.axis === 0 ? [0 - r.u[2], 0, r.u[0]] : [r.u[2], 0, 0 - r.u[0]];
+  const v: V3 = [0, 0, 0];
+  v[crossAxisOf(r)] = 1;
+  return v;
+};
+const runAt = (r: Run, p: V3): number => (r.u ? p[0] * r.u[0] + p[2] * r.u[2] : p[r.axis]);
+const crossAt = (r: Run, p: V3): number => {
+  if (!r.u) return p[crossAxisOf(r)];
+  const v = crossDir(r);
+  return p[0] * v[0] + p[2] * v[2];
+};
+const runPoint = (r: Run, along: number, y: number, cross: number): V3 => {
+  if (r.u) {
+    const v = crossDir(r);
+    return [along * r.u[0] + cross * v[0], y, along * r.u[2] + cross * v[2]];
+  }
+  const p: V3 = [0, y, 0];
+  p[r.axis] = along;
+  p[crossAxisOf(r)] = cross;
+  return p;
+};
+/** The run along the level direction `d` when it is off both world axes (its unit taken positive along the nearer), else the
+ *  square run along `axis`. */
+function runAlong(d: V3, axis: 0 | 2): Run {
+  const n = Math.hypot(d[0], d[2]);
+  if (Math.abs(d[0]) <= EPS * n || Math.abs(d[2]) <= EPS * n) return { axis };
+  const k = Math.abs(d[0]) >= Math.abs(d[2]) ? 0 : 2;
+  const s = (d[k] > 0 ? 1 : -1) / n;
+  return { axis: k, u: [s * d[0], 0, s * d[2]] };
+}
+/** The run an apron's own length lies along. */
+const ownRun = (apron: Board, axis: 0 | 2): Run => (swings(apron) ? runAlong(partAxis(apron).u, axis) : { axis });
+
+/** The swing (`lean.ts`: a slope from the turned frame) of a part running along `r`, turned 0 along X and 90 along Z. */
+const swingAlong = (r: Run): { swing?: number } =>
+  (r.u ? { swing: r.axis === 0 ? 0 - r.u[2] / r.u[0] : r.u[0] / r.u[2] } : {});
+
+/** The line between two upright legs at height `h` (diagonal aprons spec A1): `rungLine`, and only its not-square answer the
+ *  legs' own axis points (`diagonalLine`, the ONE diagonal line). */
+function apronLine(legA: Board, legB: Board, h: number, names: readonly [string, string]): { p0: V3; p1: V3; run: Run } | string {
+  const square = rungLine(legA, legB, h, names, APRON_NOT_SQUARE);
+  if (typeof square !== 'string') return { p0: square.p0, p1: square.p1, run: { axis: square.axis } };
+  const d = square === APRON_NOT_SQUARE ? diagonalLine(legA, legB, h) : null;
+  return d ? { p0: d.p0, p1: d.p1, run: runAlong(d.u!, d.axis) } : square;
+}
+
+/** `position` (inv 2, inv 57: the PRE-swing min corner) of an on-edge part running along the diagonal `r` whose box's centre,
+ *  the swing's pivot, is `c`. */
+function cornerAbout(r: Run, c: V3, length: number, width: number, thickness: number): Board['position'] {
+  const e: V3 = r.axis === 0 ? [length, width, thickness] : [thickness, width, length];
+  return [c[0] - e[0] / 2, c[1] - e[1] / 2, c[2] - e[2] / 2];
+}
 
 /** The world PRE-lean direction in which dimension `d`'s local coordinate grows (`axisFrame`, inv 44: a reversed axis runs
  *  along the world axis's negative). */
@@ -103,23 +172,33 @@ function facePlane(leg: Board, face: Dimension, from: CutFrom): { n: V3; c: numb
   return { n: [n[0], n[1], n[2]], c: dot(n, on) };
 }
 
-/** Where the line through `q` parallel to world axis `k` crosses the plane `n·x = c`: its coordinate on `k`, solved for
- *  that one coordinate (no running sum, so a plane square to the run gives `c` itself, exactly). */
-function crossingAt(pl: { n: V3; c: number }, q: V3, k: 0 | 2): number {
+/** Where the line through `q` along the run crosses the plane `n·x = c`: its coordinate along the run. On a square run (world
+ *  axis `k`) solved for that one coordinate (no running sum, so a plane square to the run gives `c` itself, exactly). */
+function crossingAt(pl: { n: V3; c: number }, q: V3, r: Run): number {
+  if (r.u) return runAt(r, q) + (pl.c - dot(pl.n, q)) / dot(pl.n, r.u);
+  const k = r.axis;
   const o = k === 0 ? 2 : 0;
   return (pl.c - pl.n[1] * q[1] - pl.n[o] * q[o]) / pl.n[k];
 }
 
 /** The section's four corner lines (spec §3.1): Y at the apron's bottom and top, the cross coordinate either side of the
- *  centre plane `cc`, each a point (its coordinate on the run axis `k` is ignored). */
-function corners(k: 0 | 2, top: number, width: number, cc: number, thickness: number): V3[] {
+ *  centre plane `cc`, each a point (its coordinate along the run is ignored). */
+function corners(r: Run, top: number, width: number, cc: number, thickness: number): V3[] {
   const out: V3[] = [];
-  for (const y of [top - width, top]) for (const z of [cc - thickness / 2, cc + thickness / 2]) {
-    const p: V3 = [0, y, 0];
-    p[k === 0 ? 2 : 0] = z;
-    out.push(p);
-  }
+  for (const y of [top - width, top]) for (const z of [cc - thickness / 2, cc + thickness / 2]) out.push(runPoint(r, 0, y, z));
   return out;
+}
+
+/** World point `p` of `leg`'s `face` plane (outward normal `n`) moved LEVEL in that plane to the nearer edge of the face when it is
+ *  past one: what a diagonal apron's corner that overhangs the leg's edge is judged as (diagonal aprons spec A3). Level, so a
+ *  corner flush with a raked leg's level top stays flush. */
+function ontoFace(leg: Board, p: V3, face: Dimension, n: V3): V3 {
+  const h: V3 = [n[2], 0, 0 - n[0]];
+  const across = (['width', 'thickness'] as const).find((d) => d !== face)!;
+  const at = fromWorld(leg, p)[across];
+  const rate = fromWorld(leg, [p[0] + h[0], p[1], p[2] + h[2]])[across] - at;
+  const t = (Math.min(Math.max(at, 0), leg[across]) - at) / rate;
+  return [p[0] + t * h[0], p[1], p[2] + t * h[2]];
 }
 
 /** Whether world point `p` lies on the kept side of every one of `leg`'s angle cuts (`keptHalfSpace`; its level end cuts
@@ -143,7 +222,10 @@ function keptByCuts(leg: Board, p: V3): boolean {
  *   along the width and, when the leg cants across the apron, an `across` slope (`levelPlan`'s form); a cut no corner is
  *   deeper than 1e-9 into is no cut (a square end);
  * - the stored `length` the long-point distance and the position the min side's long point, both EXACT.
- * Refusals, in order: out of reach (the axis, `rungLine`), not square (`APRON_NOT_SQUARE`), out of reach again (every
+ * - legs not square to each other (diagonal aprons spec, fu 679): the run is the line between their axis points, the part turned to
+ *   the nearer axis with a `swing`. Its end planes are the legs' faces all the same, so a corner may OVERHANG a leg's edge without
+ *   entering the leg: only the centre line must meet the entry face (`apronAtCorner`), and the joints' deciders judge the mouths.
+ * Refusals, in order: out of reach (the axis, `rungLine`), one plan point (`APRON_NOT_SQUARE`), out of reach again (every
  * corner of each end section must cross the leg's entry face inside its rectangle, `faceCrossing`, AND lie on the kept side
  * of every leg angle cut, `keptHalfSpace`), then an end whose `across` slope passes 1 (`apronEndTooSteep`). `names` name the
  * legs (default their own names). `_units` is the document's: the frame does not depend on it.
@@ -152,39 +234,55 @@ export function apronFrame(legA: Board, legB: Board, o: { top: number; width: nu
   _units: Units, names: readonly [string, string] = [legA.name, legB.name]): ApronFrame | string {
   const legs = [legA, legB] as const;
   const ym = o.top - o.width / 2;
-  const line = rungLine(legA, legB, ym, names, APRON_NOT_SQUARE);
+  const line = apronLine(legA, legB, ym, names);
   if (typeof line === 'string') return line;
-  const k = line.axis;
-  const c = k === 0 ? 2 : 0;
-  const cc = line.p0[c] + o.offset;
-  const sec = corners(k, o.top, o.width, cc, o.thickness);
-  const centre: V3 = [0, ym, 0];
-  centre[c] = cc;
+  const run = line.run;
+  const k = run.axis;
+  const c = crossAxisOf(run);
+  const cc = crossAt(run, line.p0) + o.offset;
+  const sec = corners(run, o.top, o.width, cc, o.thickness);
+  const centre = runPoint(run, 0, ym, cc);
 
   // Leg i's end: the plane, the corners' crossings (run coordinates) and the centre line's.
   const ends = legs.map((leg, i) => {
-    const toward: V3 = [0, 0, 0];
-    toward[k] = (i === 0 ? line.p1[k] - line.p0[k] : line.p0[k] - line.p1[k]) > 0 ? 1 : -1;
+    const ahead = runAt(run, line.p1) - runAt(run, line.p0);
+    const s = (i === 0 ? ahead : 0 - ahead) > 0 ? 1 : -1;
+    const toward = runDir(run, s);
     const entry = rungEntryOf(leg, toward);
     const pl = facePlane(leg, entry.face, entry.from);
     const into: V3 = [0 - toward[0], 0 - toward[1], 0 - toward[2]];
-    const at = (q: V3): V3 => { const p: V3 = [q[0], q[1], q[2]]; p[k] = crossingAt(pl, q, k); return p; };
-    const reach = sec.every((q) => faceCrossing(leg, q, into, entry.face, entry.from) !== null && keptByCuts(leg, at(q)));
-    return { leg, i, entry, toward, reach, corners: reach ? sec.map(at) : [], centre: reach ? at(centre) : centre };
+    const at = (q: V3): V3 => {
+      if (run.u) return runPoint(run, crossingAt(pl, q, run), q[1], crossAt(run, q));
+      const p: V3 = [q[0], q[1], q[2]];
+      p[k] = crossingAt(pl, q, run);
+      return p;
+    };
+    const onFace = (q: V3) => faceCrossing(leg, q, into, entry.face, entry.from) !== null;
+    const reach = sec.every((q) => {
+      if (!run.u) return onFace(q) && keptByCuts(leg, at(q));
+      const p = ontoFace(leg, at(q), entry.face, pl.n);
+      const l = fromWorld(leg, p).length;
+      return l >= -EPS && l <= leg.length + EPS && keptByCuts(leg, p);
+    });
+    const corner = run.u !== undefined && !onFace(centre);
+    return { leg, i, entry, s, reach, corner, corners: reach ? sec.map(at) : [], centre: reach ? at(centre) : centre };
   });
+  for (const e of ends) if (e.corner) return apronAtCorner(names[e.i]!);
   for (const e of ends) if (!e.reach) return apronOutOfReach(names[e.i]!);
 
   // The world-min end's long point is its smallest run coordinate, the world-max end's its largest.
-  const lowFirst = ends[0]!.toward[k] > 0;
+  const lowFirst = ends[0]!.s > 0;
   const [lo, hi] = lowFirst ? [ends[0]!, ends[1]!] : [ends[1]!, ends[0]!];
-  const rLo = Math.min(...lo.corners.map((p) => p[k]));
-  const rHi = Math.max(...hi.corners.map((p) => p[k]));
+  const rLo = Math.min(...lo.corners.map((p) => runAt(run, p)));
+  const rHi = Math.max(...hi.corners.map((p) => runAt(run, p)));
   const length = rHi - rLo;
-  const position: Board['position'] = [0, o.top - o.width, 0];
+  let position: Board['position'] = [0, o.top - o.width, 0];
   position[k] = rLo;
   position[c] = cc - o.thickness / 2;
+  if (run.u) position = cornerAbout(run, runPoint(run, (rLo + rHi) / 2, ym, cc), length, o.width, o.thickness);
   const rotation = k === 0 ? 0 : 90;
-  const apron = createBoard({ posture: 'on-edge', rotation, length, width: o.width, thickness: o.thickness, position });
+  const swing = swingAlong(run);
+  const apron = createBoard({ posture: 'on-edge', rotation, ...swing, length, width: o.width, thickness: o.thickness, position });
 
   // Each end in the apron's own frame: which length end it is, and its cut from the four corners' depths.
   const W = o.width;
@@ -222,6 +320,7 @@ export function apronFrame(legA: Board, legB: Board, o: { top: number; width: nu
     entries: [m0.e.entry, m1.e.entry],
     ends: [m0.e.centre, m1.e.centre],
     legOf: [m0.e.i as 0 | 1, m1.e.i as 0 | 1],
+    ...(run.u ? { u: run.u, ...swing } : {}),
   };
 }
 
@@ -311,22 +410,19 @@ interface EndBores { leg: Board; toward: V3; lines: WorldAxis[]; legRows: Omit<H
 const stationYs = (top: number, width: number, n: number, s: number) =>
   Array.from({ length: n }, (_, j) => top - ((j + 0.5) * width) / n + s);
 
-/** The direction (exactly ±X or ±Z) from end `i` toward the other end. */
-function towardFrom(f: ApronFrame, i: 0 | 1): V3 {
-  const v: V3 = [0, 0, 0];
-  v[f.axis] = f.ends[1 - i]![f.axis] > f.ends[i]![f.axis] ? 1 : -1;
-  return v;
-}
+/** The direction (exactly ±X or ±Z on a square run) from end `i` toward the other end. */
+const towardFrom = (f: ApronFrame, i: 0 | 1): V3 => runDir(f, runAt(f, f.ends[1 - i]!) > runAt(f, f.ends[i]!) ? 1 : -1);
+
+/** The frame's centre plane, across the run. */
+const planeOf = (f: ApronFrame, thickness: number): number =>
+  (f.u ? crossAt(f, f.ends[0]) : f.position[crossAxisOf(f)] + thickness / 2);
 
 /** Each end's bores at stagger `s`, or a refusal: the ONE tilt bound (`apronTooSteep`, naming the leg). `apron` is the
  *  hole-free part the frame gives. */
 function boresAt(f: ApronFrame, apron: Board, legs: readonly [Board, Board], o: ApronOptions, s: number, nameOf: (b: Board) => string):
   [EndBores, EndBores] | string {
-  const k = f.axis;
-  const c = k === 0 ? 2 : 0;
-  const u: V3 = [0, 0, 0];
-  u[k] = 1;
-  const cc = f.position[c] + o.thickness / 2;
+  const u = runDir(f, 1);
+  const cc = planeOf(f, o.thickness);
   const out: EndBores[] = [];
   for (const i of [0, 1] as const) {
     const leg = legs[f.legOf[i]]!;
@@ -337,9 +433,7 @@ function boresAt(f: ApronFrame, apron: Board, legs: readonly [Board, Board], o: 
     const legRows: Omit<HoleRow, 'id'>[] = [];
     const apronRows: HoleRow[] = [];
     for (const y of stationYs(o.top, o.width, o.dowels, s)) {
-      const p: V3 = [0, y, 0];
-      p[k] = f.ends[i][k];
-      p[c] = cc;
+      const p = runPoint(f, runAt(f, f.ends[i]), y, cc);
       const line: WorldAxis = { p, u };
       const r = dowelLegRow(leg, line, toward, o.diameter, o.legDepth);
       if (typeof r === 'string') return apronTooSteep(nameOf(leg));
@@ -350,7 +444,8 @@ function boresAt(f: ApronFrame, apron: Board, legs: readonly [Board, Board], o: 
       const l = fromWorld(apron, p);
       const run = cut ? depthAtCross(cut, apron, l.width, o.thickness / 2) : 0;
       const mouth = toWorld(apron, { length: from === 'min' ? 0 : apron.length, width: l.width, thickness: o.thickness / 2 });
-      const a = boreRow(apron, 'length', from, mouth, toward, o.diameter, run + o.apronDepth);
+      // A diagonal's bit is along the length too, by construction: the swing's arithmetic leaves a slope of ~1e-16, dropped.
+      const { tiltAlong: _s, tiltAcross: _t, ...a } = boreRow(apron, 'length', from, mouth, toward, o.diameter, run + o.apronDepth);
       lines.push(line);
       legRows.push(r);
       apronRows.push({ ...a, id: nextId() });
@@ -437,7 +532,7 @@ export function apronPlan(doc: SloydDocument, legIds: [string, string], o: Apron
   const home = containerAt(doc, container)!;
   const base = createBoard({
     name: keep?.name ?? uniqueName('Apron', [...home.boards, ...home.instances]),
-    posture: 'on-edge', rotation: f.rotation, length: f.length, width: o.width, thickness: o.thickness, position: f.position,
+    posture: 'on-edge', rotation: f.rotation, ...swingOf(f), length: f.length, width: o.width, thickness: o.thickness, position: f.position,
     grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
     angleCuts: f.angleCuts,
   });
@@ -453,7 +548,7 @@ export function apronPlan(doc: SloydDocument, legIds: [string, string], o: Apron
         .map((b) => apronLinkNote(nameOf(b)));
       // fu 677: Add (never Fit) brings the marked dowel type of its diameter, in the SAME edit.
       const type = keep ? null : newDowelType(doc, o.diameter);
-      return { apron: r.apron, container, legs: r.legs, notes, stagger: s, ...(type ? { newTypes: [type] } : {}) };
+      return { apron: r.apron, container, legs: r.legs, notes: [...angleNotes(f), ...notes], stagger: s, ...(type ? { newTypes: [type] } : {}) };
     }
     if (first === null) {
       first = r.sentence;
@@ -462,6 +557,9 @@ export function apronPlan(doc: SloydDocument, legIds: [string, string], o: Apron
   }
   return first!;
 }
+
+/** What Add says of a diagonal apron's angle, as Add stretcher does. */
+const angleNotes = (f: ApronFrame): string[] => (f.swing === undefined ? [] : [apronAngleNote(degreesOf(Math.abs(f.swing)))]);
 
 /** One stagger's plan (`apronPlan`'s steps 5–7): the apron with its rows, the legs' storage targets' full new lists, and
  *  the world after the trial writes; or the refusal. */
@@ -554,6 +652,7 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   if (typeof f === 'string') return f;
 
   const home = containerAt(doc, container)!;
+  if (f.u) return APRON_LOOSE_ANGLED; // diagonal aprons spec A4: the loose planner joins parts square to each other
   const base = createBoard({
     name: uniqueName('Apron', [...home.boards, ...home.instances]),
     posture: 'on-edge', rotation: f.rotation, length: f.length, width: o.width, thickness: o.thickness, position: f.position,
@@ -731,6 +830,25 @@ export function apronOverlapNotes(doc: SloydDocument, apronId: string): string[]
   return addedOverlaps(flatDocument(doc), apronId).map(([name, other]) => apronOverlapNote(name, other));
 }
 
+/**
+ * The REAL neighbour of the apron framed as `f`, at its leg `i` (diagonal aprons spec A6), for the defaults: on a piece whose
+ * container holds exactly three upright parts, the frame between that leg and the third, with the end that meets the leg; null
+ * when there is no such frame, or when both runs are square (the defaults then assume a neighbour square to the apron, as on
+ * every four-legged piece). Its first leg is the shared one.
+ */
+function thirdLegFrame(doc: SloydDocument, world: readonly Board[], legIds: readonly [string, string], i: 0 | 1, f: ApronFrame,
+  o: { top: number; width: number; thickness: number; setBack?: number }): { g: ApronFrame; end: 0 | 1; ids: [string, string] } | null {
+  const container = parentPath(legIds[0]);
+  const ups = world.filter((b) => b.posture === 'upright' && parentPath(b.id) === container);
+  const third = ups.length === 3 ? ups.find((b) => !legIds.includes(b.id)) : undefined;
+  if (!third) return null;
+  const leg = ups.find((b) => b.id === legIds[f.legOf[i]])!;
+  const ids: [string, string] = [leg.id, third.id];
+  const g = addFrame(doc, [leg, third], ids, o);
+  if (typeof g === 'string' || (!f.u && !g.u)) return null;
+  return { g, end: g.legOf[0] === 0 ? 0 : 1, ids };
+}
+
 /** The panel's default Top (Global Constraints, spec §4): the lower of the two legs' highest world Y (`partBounds`, the
  *  lean included), rounded DOWN to the drag grid (a flush top). */
 export function defaultTop(doc: SloydDocument, legIds: [string, string]): number {
@@ -763,6 +881,7 @@ export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
   const k = f.axis;
   const c = k === 0 ? 2 : 0;
   const ys = stationYs(o.top, o.width, o.dowels, 0);
+  const run = runDir(f, 1);
   const mid = pieceMiddle(world, parentPath(legIds[0]), f.ends[0][1]);
   const along = (axis: 0 | 2, s: 1 | -1): V3 => { const v: V3 = [0, 0, 0]; v[axis] = s; return v; };
   let n = cap;
@@ -775,22 +894,26 @@ export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
     const at: V3 = [ax.p[0] + t * ax.u[0], 0, ax.p[2] + t * ax.u[2]];
     // fu 1009: the neighbour is set back as Add would set it back (none where its plane passes the middle: Add refuses it).
     at[k] += setBackAt(at[k], mid[k], k, o.setBack) ?? 0;
+    // The neighbour's bore lines and directions: the real one's on a three-legged piece, else square to this apron, both ways
+    // (none on a diagonal: diagonal aprons spec A6).
+    const third = thirdLegFrame(doc, world, legIds, i, f, o);
+    const sides: { p: (y: number) => V3; u: V3; toward: V3 }[] = third
+      ? [{ p: (y) => runPoint(third.g, runAt(third.g, third.g.ends[third.end]), y, planeOf(third.g, o.thickness)),
+        u: runDir(third.g, 1), toward: towardFrom(third.g, third.end) }]
+      : f.u ? [] : ([1, -1] as const).map((s) => ({ p: (y: number): V3 => [at[0], y, at[2]], u: along(c as 0 | 2, 1), toward: along(c as 0 | 2, s) }));
     // Each candidate depth: null when Add's own bore is too steep, else whether every adjacent face is clear.
     const clear = (depth: number): boolean | null => {
       const mine: HoleRow[] = [];
       for (const y of ys) {
-        const p: V3 = [0, y, 0];
-        p[k] = f.ends[i][k];
-        p[c] = f.position[c] + o.thickness / 2;
-        const r = dowelLegRow(leg, { p, u: along(k, 1) }, toward, o.diameter, depth);
+        const p = runPoint(f, runAt(f, f.ends[i]), y, planeOf(f, o.thickness));
+        const r = dowelLegRow(leg, { p, u: run }, toward, o.diameter, depth);
         if (typeof r === 'string') return null;
         mine.push({ ...r, id: `own${mine.length}` });
       }
-      for (const s of [1, -1] as const) {
+      for (const s of sides) {
         const theirs: HoleRow[] = [];
         for (const y of ys) {
-          const p: V3 = [at[0], y, at[2]];
-          const r = dowelLegRow(leg, { p, u: along(c as 0 | 2, 1) }, along(c as 0 | 2, s), o.diameter, depth);
+          const r = dowelLegRow(leg, { p: s.p(y), u: s.u }, s.toward, o.diameter, depth);
           if (typeof r === 'string') break;
           theirs.push({ ...r, id: `adj${theirs.length}` });
         }
@@ -861,8 +984,7 @@ const shouldersOf = (o: Pick<TenonApronOptions, 'shoulders'>, units: Units): { t
  *  within 1e-9 of that middle (a lone pair of legs: no inside to set it back toward), which Add refuses. Through `setBackAt`, the
  *  ONE place a set-back becomes an offset. */
 function setBackOffset(doc: SloydDocument, legIds: [string, string], f0: ApronFrame, setBack: number | undefined): number | null {
-  const c = f0.axis === 0 ? 2 : 0;
-  return setBackAt(f0.ends[0][c], pieceMiddle(worldParts(doc), parentPath(legIds[0]), f0.ends[0][1])[c], c, setBack);
+  return setBackAt(crossAt(f0, f0.ends[0]), crossAt(f0, pieceMiddle(worldParts(doc), parentPath(legIds[0]), f0.ends[0][1])), crossAxisOf(f0), setBack);
 }
 
 /** A set-back as a signed offset along the cross axis `cross` of a centre plane at `at` (fu 676; fu 1009): 0 for none; null when
@@ -923,9 +1045,8 @@ const awayFrom = (at: number, mid: number, cross: 0 | 2): 1 | -1 =>
  * along Z. `frame` is the apron's (`apronFrame`): its `ends` carry the mid-height and the centre plane.
  */
 export function outsideSign(doc: SloydDocument, legIds: [string, string], frame: ApronFrame): 1 | -1 {
-  const c = frame.axis === 0 ? 2 : 0;
   const mid = pieceMiddle(worldParts(doc), parentPath(legIds[0]), frame.ends[0][1]);
-  return awayFrom(frame.ends[0][c], mid[c], c);
+  return awayFrom(crossAt(frame, frame.ends[0]), crossAt(frame, mid), crossAxisOf(frame));
 }
 
 /** A tenon's prism in the world, as `mortiseFor` reads it: a point on its centre line, the unit direction INTO the leg along
@@ -1030,11 +1151,7 @@ function haunchStrip(apron: Board, t: RectTenon, depth: number): WorldTenon['hau
  *  planned from the same numbers whichever end of whichever apron plans it — the frame's end on the run, the tenon's centre
  *  height and cross coordinate. */
 function worldTenonAt(f: ApronFrame, i: 0 | 1, y: number, cross: number, o: { width: number; tenon: number }, depth: number): WorldTenon {
-  const k = f.axis;
-  const c = k === 0 ? 2 : 0;
-  const centre: V3 = [0, y, 0];
-  centre[k] = f.ends[i][k];
-  centre[c] = cross;
+  const centre = runPoint(f, runAt(f, f.ends[i]), y, cross);
   const toward = towardFrom(f, i);
   return { centre, into: [0 - toward[0], 0 - toward[1], 0 - toward[2]], up: [0, 1, 0], long: o.width, short: o.tenon, depth };
 }
@@ -1070,11 +1187,10 @@ function worldMouth(leg: Board, m: Mortise): { c: V3; into: V3 } {
 function linkedOutsideClash(doc: SloydDocument, legs: readonly [Board, Board], f: ApronFrame,
   o: { top: number; width: number; thickness: number; tenon: number }): { leg: Board; mate: Board } | null {
   const units = doc.units;
-  const c = f.axis === 0 ? 2 : 0;
   const out = outsideSign(doc, [legs[0].id, legs[1].id], f);
   const probe = (o.thickness - o.tenon) / 4;
   if (!(probe > 0)) return null;
-  const at = (offset: number) => tenonCentre({ joint: 'tenons', ...o, offset }, units, f.ends[0][c], out);
+  const at = (offset: number) => tenonCentre({ joint: 'tenons', ...o, offset }, units, crossAt(f, f.ends[0]), out);
   const [s0, s1] = [at(0), at(probe)];
   const depth = snapStep(units) + mortiseClearance(units);
   const tag = (k: number, i: number) => `outsides-probe-${k}-${i}`;
@@ -1097,11 +1213,13 @@ function linkedOutsideClash(doc: SloydDocument, legs: readonly [Board, Board], f
       const a = worldMouth(mate, m0);
       const b = worldMouth(mate, m1);
       const cm: 0 | 2 = Math.abs(a.into[0]) >= Math.abs(a.into[2]) ? 2 : 0;
-      const shift = b.c[cm] - a.c[cm];
+      // Across the mate's own run: a diagonal's is off the axes, read from the mouth itself (diagonal aprons spec A5).
+      const run: Run = f.u ? runAlong(a.into, cm === 2 ? 0 : 2) : { axis: cm === 2 ? 0 : 2 };
+      const shift = crossAt(run, b.c) - crossAt(run, a.c);
       if (Math.abs(shift) <= EPS) continue;
       const y = a.c[1];
       const mid = pieceMiddle(world, parentPath(mate.id), y);
-      const theirs = awayFrom(axisPointAt(mate, y)[cm], mid[cm], cm);
+      const theirs = awayFrom(crossAt(run, axisPointAt(mate, y)), crossAt(run, mid), crossAxisOf(run));
       if ((shift > 0 ? 1 : -1) !== theirs) return { leg, mate: world.find((x) => x.id === mate.id) ?? mate };
     }
   }
@@ -1142,12 +1260,12 @@ export interface TenonKeep {
 }
 
 /** Where the STORED tenon `t` of the (unleaned, on-edge) `apron` puts its section's centre in the world: its world Y and its
- *  coordinate along the cross axis `c` (the centre of the width and thickness spans its flags and insets give). */
-function keptCentre(apron: Board, t: RectTenon, c: 0 | 2): { y: number; cross: number } {
+ *  coordinate across the run (the centre of the width and thickness spans its flags and insets give). */
+function keptCentre(apron: Board, t: RectTenon, run: Run): { y: number; cross: number } {
   const span = (from: CutFrom, inset: number, size: number, whole: number) => (from === 'min' ? inset + size / 2 : whole - inset - size / 2);
   const p = toWorld(apron, { length: 0, width: span(t.widthFrom, t.widthInset, t.width, apron.width),
     thickness: span(t.thicknessFrom, t.thicknessInset, t.thickness, apron.thickness) });
-  return { y: p[1], cross: p[c] };
+  return { y: p[1], cross: crossAt(run, [p[0], p[1], p[2]]) };
 }
 
 /** The fault words of a planned mortise `m` on `leg` (its first fault): a `meets` against another mortise, or else a hole. */
@@ -1252,15 +1370,17 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     if (clash) return apronLinkedOutsides(nameOf(clash.leg), nameOf(clash.mate));
   }
   const k = f.axis;
-  const c = k === 0 ? 2 : 0;
+  const c = crossAxisOf(f);
   const out = outsideSign(doc, legIds, f);
   const L = o.tenonLength;
+  // Diagonal aprons spec A4: a through tenon meets a diagonal's leg at an angle, so it can't be flush (Fit's kept ones too).
+  if (f.u && (through0 || keep?.depths?.includes('through'))) return apronThroughAngled(nameOf(legs[f.legOf[0]]!));
   const kept = keep?.tenons;
   // fu 755: a through tenon runs its leg's whole depth along its axis, end by end: the through mortise Add will plan there, at
   // the planned section, measured by THE depth reader (`mortiseDepth`). A mortise that would tilt or twist refuses (D4).
   let throughDepths: readonly [number, number] | null = null;
   if (through0) {
-    const sec0 = tenonCentre(o, units, f.ends[0][c], out);
+    const sec0 = tenonCentre(o, units, crossAt(f, f.ends[0]), out);
     const ds: number[] = [];
     for (const i of [0, 1] as const) {
       const leg = legs[f.legOf[i]]!;
@@ -1273,11 +1393,20 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     throughDepths = [ds[0]!, ds[1]!];
   }
   const lengths = kept ? [kept[0].length, kept[1].length] as const : throughDepths ?? [L, L] as const;
-  const position: Board['position'] = [f.position[0], f.position[1], f.position[2]];
-  // The frame's `min` end is at the world min along the run (turn 0 or 90), so the min corner moves back by THAT end's tenon.
-  position[k] -= lengths[0];
+  const length = f.length + lengths[0] + lengths[1];
+  let position: Board['position'] = [f.position[0], f.position[1], f.position[2]];
+  // The min corner moves back by the tenon of the end at the world min: the frame's `min` end along X, its `max` end along Z
+  // (turned 90 a length runs toward −Z, `axisFrame`).
+  position[k] -= lengths[k === 0 ? 0 : 1];
+  if (f.u) {
+    // The box's centre, the swing's pivot, moves along the run by half the tenons' difference.
+    const ax = boardExtents({ posture: 'on-edge', rotation: f.rotation, length: f.length, width: o.width, thickness: T } as Board);
+    const s = (k === 0 ? lengths[1] - lengths[0] : lengths[0] - lengths[1]) / 2;
+    const mid: V3 = [f.position[0] + ax[0] / 2 + s * f.u[0], f.position[1] + ax[1] / 2, f.position[2] + ax[2] / 2 + s * f.u[2]];
+    position = cornerAbout(f, mid, length, o.width, T);
+  }
   const plain = createBoard({
-    name, posture: 'on-edge', rotation: f.rotation, length: f.length + lengths[0] + lengths[1], width: o.width, thickness: T, position,
+    name, posture: 'on-edge', rotation: f.rotation, ...swingOf(f), length, width: o.width, thickness: T, position,
     grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
     angleCuts: f.angleCuts,
   });
@@ -1297,7 +1426,7 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   }));
   const apron = withRectTenons(plain, tenons);
 
-  const sec = tenonCentre(o, units, f.ends[0][c], out);
+  const sec = tenonCentre(o, units, crossAt(f, f.ends[0]), out);
   let trial = doc;
   const placed: { legId: string; id: string }[] = [];
   const written = new Set<string>();
@@ -1309,7 +1438,7 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const kept_ = keep?.depths?.[i];
     const through = kept_ === 'through' || through0;
     const depth = typeof kept_ === 'number' ? kept_ : lengths[i] + mortiseClearance(units);
-    const at = kept ? keptCentre(apron, tenon, c) : sec;
+    const at = kept ? keptCentre(apron, tenon, f) : sec;
     const strip = haunchStrip(apron, tenon, depth);
     const wt: WorldTenon = { ...worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth),
       ...(through ? { through: true } : {}), ...(strip ? { haunch: strip } : {}) };
@@ -1337,6 +1466,11 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const sameFace = mortisesOf(leg).filter((x) => x.face === row.face && x.from === row.from);
     const met = sameFace.filter((x) => mortiseFaults({ ...leg, holes: [], mortises: [x] }, row, doc.bandTypes).includes('meets'));
     const clash = () => linkedOutsideClash(doc, legs, f, { top: o.top, width: o.width, thickness: T, tenon: tenon.thickness }) !== null;
+    // On a piece not square in plan two aprons can enter ONE face at different angles (a three-legged table's back leg): their
+    // tenons converge inside the leg, and a shorter one clears it. Never "taken" (diagonal aprons spec A4).
+    const crossing = (x: Mortise) => { const [p, q] = [worldMouth(leg, x).into, worldMouth(leg, row).into]; return dotL(p, q) < 1 - 1e-6; };
+    const angled = () => f.u !== undefined || met.some((x) => { const h = mortiseHolder(world, leg, x, except ?? new Set(), doc.bandTypes); return h !== undefined && swings(h); });
+    if (met.length > 0 && met.every(crossing) && angled()) return apronMortiseFaulted(nameOf(leg), apronMortiseWords('meets'));
     if (met.length > 0) return metMortise(doc, world, leg, met, nameOf, clash, except) ?? (strip && kept ? apronHaunchUnkept(nameOf(leg)) : apronDifferentMortise(nameOf(leg)));
     trial = mapWorld(trial, (ws) => ws.map((b) => (b.id === leg.id ? withMortises(b, [...mortisesOf(b), row]) : b)));
     placed.push({ legId: leg.id, id: row.id });
@@ -1365,7 +1499,7 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   const before = new Map(world.map((b) => [b.id, b]));
   const notes = after.filter((b) => !legIds.includes(b.id) && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id) ?? {})))
     .map((b) => apronMortiseLinkNote(nameOf(b)));
-  return { apron, container, legs: legsByTarget(doc, legs, new Set(), after, written), notes, stagger: 0 };
+  return { apron, container, legs: legsByTarget(doc, legs, new Set(), after, written), notes: [...angleNotes(f), ...notes], stagger: 0 };
 }
 
 /**
@@ -1394,9 +1528,9 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
     return steps(cap, units);
   }
   const k = f.axis;
-  const c = k === 0 ? 2 : 0;
+  const c = crossAxisOf(f);
   const out = outsideSign(doc, legIds, f);
-  const sec = tenonCentre(o, units, f.ends[0][c], out);
+  const sec = tenonCentre(o, units, crossAt(f, f.ends[0]), out);
   if (sec.width <= 0) return steps(cap, units);
   const ym = f.ends[0][1];
   const mid = pieceMiddle(world, parentPath(legIds[0]), ym);
@@ -1409,16 +1543,28 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
     // The adjacent apron runs along `c`; its outside is along `k`, away from the middle; fu 1009: its centre plane set back as
     // Add would set it back (none where it passes the middle: Add refuses it).
     const theirCross = at[k] + (setBackAt(at[k], mid[k], k, o.setBack) ?? 0) + awayFrom(at[k], mid[k], k) * o.offset;
-    const clear = (len: number): boolean | null => {
-      const mine = mortiseFor(leg, f.entries[i], worldTenonAt(f, i, sec.y, sec.cross, { width: sec.width, tenon: o.tenon }, len + clr));
-      if (mine === null) return null;
-      for (const s of [1, -1] as const) {
-        const toward = along(c as 0 | 2, s);
+    // The neighbours' tenons at a length: the real one's on a three-legged piece, else square to this apron, both ways (none on
+    // a diagonal: diagonal aprons spec A6).
+    const third = thirdLegFrame(doc, world, legIds, i, f, o);
+    const neighbours = (len: number): { entry: { face: Dimension; from: CutFrom }; w: WorldTenon }[] => {
+      if (third) {
+        const s3 = tenonCentre(o, units, crossAt(third.g, third.g.ends[0]), outsideSign(doc, third.ids, third.g));
+        return [{ entry: third.g.entries[third.end], w: worldTenonAt(third.g, third.end, s3.y, s3.cross, { width: s3.width, tenon: o.tenon }, len + clr) }];
+      }
+      if (f.u) return [];
+      return ([1, -1] as const).map((s) => {
+        const toward = along(c, s);
         const centre: V3 = [0, sec.y, 0];
         centre[c] = at[c];
         centre[k] = theirCross;
-        const w: WorldTenon = { centre, into: along(c as 0 | 2, (0 - s) as 1 | -1), up: [0, 1, 0], long: sec.width, short: o.tenon, depth: len + clr };
-        const theirs = mortiseFor(leg, rungEntryOf(leg, toward), w);
+        return { entry: rungEntryOf(leg, toward), w: { centre, into: along(c, (0 - s) as 1 | -1), up: [0, 1, 0], long: sec.width, short: o.tenon, depth: len + clr } };
+      });
+    };
+    const clear = (len: number): boolean | null => {
+      const mine = mortiseFor(leg, f.entries[i], worldTenonAt(f, i, sec.y, sec.cross, { width: sec.width, tenon: o.tenon }, len + clr));
+      if (mine === null) return null;
+      for (const { entry, w } of neighbours(len)) {
+        const theirs = mortiseFor(leg, entry, w);
         if (theirs === null) continue;
         const ms: Mortise[] = [{ ...mine, id: 'own' }, { ...theirs, id: 'adj' }];
         const trial: Board = { ...leg, holes: [], mortises: ms };
@@ -1547,6 +1693,16 @@ function legAtEnd(world: readonly Board[], apron: Board, rows: readonly HoleRow[
 const dowelHolder = (world: readonly Board[], leg: Board, r: HoleRow, except: ReadonlySet<string>) =>
   world.find((b) => !except.has(b.id) && b.id !== leg.id && b.holes.some((x) => isDowelPair(b, x, leg, r)));
 
+/** Of `xs` (candidates one apron end could use, each with its unit axis), those that run most nearly along `u`: every one within
+ *  about 10° of the nearest. Asked for an apron at an angle in plan alone (diagonal aprons spec A7), whose neighbour's holes can
+ *  open in the SAME face of the leg 60° apart, nearer than its own once the leg has moved. */
+function alongside<T>(apron: Board, u: V3, xs: readonly T[], axis: (x: T) => V3): readonly T[] {
+  if (!swings(apron) || xs.length === 0) return xs;
+  const off = xs.map((x) => { const a = axis(x); return Math.acos(Math.min(1, Math.abs(dotL(a, u)) / Math.hypot(a[0], a[1], a[2]))); });
+  const least = Math.min(...off);
+  return xs.filter((_, i) => off[i]! <= least + 0.175);
+}
+
 /**
  * The leg row each of `rows` (one end of `apron`, top first) uses in `leg` (spec §6.2): the row it pairs with; once stale,
  * the candidate (`candidates`) holding no other part's dowel (`dowelHolder`) and not already taken by an earlier dowel of
@@ -1559,8 +1715,8 @@ function usedRows(world: readonly Board[], apron: Board, rows: readonly HoleRow[
   return rows.map((a) => {
     const paired = leg.holes.find((r) => isDowelPair(apron, a, leg, r));
     if (paired) { taken.add(paired.id); return paired; }
-    const m = dowelMouth(apron, a).m;
-    const near = candidates(leg, a.diameter).filter((r) => !taken.has(r.id) && !dowelHolder(world, leg, r, except))
+    const { m, u } = dowelMouth(apron, a);
+    const near = alongside(apron, u, candidates(leg, a.diameter).filter((r) => !taken.has(r.id) && !dowelHolder(world, leg, r, except)), (r) => dowelMouth(leg, r).u)
       .map((r) => { const q = dowelMouth(leg, r).m; return { r, d: Math.hypot(q[0] - m[0], q[1] - m[1], q[2] - m[2]) }; })
       .sort((p, q) => p.d - q.d);
     if (near.length === 0) return null;
@@ -1571,10 +1727,12 @@ function usedRows(world: readonly Board[], apron: Board, rows: readonly HoleRow[
   });
 }
 
-/** The world axis (X 0, Z 2) a level part's length runs along, or null when its length is not horizontal. */
+/** The world axis (X 0, Z 2) a level part's length runs along (at an angle in plan: the nearer), or null when its length is not
+ *  horizontal. */
 function levelAxisOf(b: Board): 0 | 2 | null {
   const { u } = partAxis(b);
   if (u[1] !== 0) return null;
+  if (swings(b)) return Math.abs(u[0]) >= Math.abs(u[2]) ? 0 : 2;
   return u[0] !== 0 ? 0 : 2;
 }
 
@@ -1585,11 +1743,25 @@ function axisPointAt(leg: Board, y: number): V3 {
   return [p[0] + t * u[0], y, p[2] + t * u[2]];
 }
 
-/** The signed offset of `apron`'s centre plane from its legs' axis plane at its mid-height (spec §6.4), along the cross axis. */
-function apronOffset(apron: Board, k: 0 | 2, legs: readonly [Board, Board], top: number, width: number): number {
+/** The centre of a level part's box: a swing's pivot, so where the part stands whatever its angle in plan. */
+const planCentre = (b: Board): V3 => { const e = boardExtents(b); return [b.position[0] + e[0] / 2, b.position[1] + e[1] / 2, b.position[2] + e[2] / 2]; };
+
+/** The signed offset of `apron`'s centre plane from its legs' axis plane at its mid-height (spec §6.4), along the cross axis.
+ *  Where the apron or its legs' line is at an angle in plan (diagonal aprons spec A7), measured across the apron's own run from
+ *  each leg's axis point: the one distance when they agree; else a leg has moved, and the end still `seated` tells it (both or
+ *  neither: the middle, as on a square run). */
+function apronOffset(apron: Board, k: 0 | 2, legs: readonly [Board, Board], top: number, width: number, seated: readonly [boolean, boolean]): number {
   const e = boardExtents(apron);
   const c = k === 0 ? 2 : 0;
   const ym = top - width / 2;
+  const run = ownRun(apron, k);
+  const [a, b] = legs.map((l) => axisPointAt(l, ym)) as [V3, V3];
+  if (run.u || Math.min(Math.abs(a[0] - b[0]), Math.abs(a[2] - b[2])) > 1e-6) {
+    const at = crossAt(run, planCentre(apron));
+    const [oa, ob] = [at - crossAt(run, a), at - crossAt(run, b)];
+    if (Math.abs(oa - ob) > EPS && seated[0] !== seated[1]) return seated[0] ? oa : ob;
+    return (oa + ob) / 2;
+  }
   return apron.position[c] + e[c] / 2 - (axisPointAt(legs[0], ym)[c] + axisPointAt(legs[1], ym)[c]) / 2;
 }
 
@@ -1646,9 +1818,9 @@ function usedMortise(world: readonly Board[], apron: Board, t: RectTenon, leg: B
   if (seated) return seated;
   const { p, u } = tenonAxis(apron, t);
   const same = (x: number, y: number) => Math.abs(x - y) <= EPS;
-  const near = ms.filter((m) => !mortiseHolder(world, leg, m, except, bandTypes)
+  const near = alongside(apron, u, ms.filter((m) => !mortiseHolder(world, leg, m, except, bandTypes)
     && ((same(m.long, t.width) && same(m.short, t.thickness)) || (same(m.long, t.thickness) && same(m.short, t.width)))
-    && sideFacing(leg, m, u, !hasHaunch(t)) !== null).map((m) => {
+    && sideFacing(leg, m, u, !hasHaunch(t)) !== null), (m) => worldMouth(leg, m).into).map((m) => {
     const q = mortiseMouth(leg, m, sideFacing(leg, m, u, !hasHaunch(t))!);
     return { m, d: Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) };
   }).sort((x, y) => x.d - y.d);
@@ -1689,11 +1861,10 @@ function sideFacing(leg: Board, m: Mortise, u: V3, exits: boolean): SeatSide | n
  *  outside, its negative when it faces in. Two linked aprons share one stored tenon, so on opposite sides of a piece one of
  *  them has it toward its inside. */
 function towardOutside(world: readonly Board[], apron: Board, f: FoundTenonApron): number {
-  const k = levelAxisOf(apron)!;
-  const c = k === 0 ? 2 : 0;
+  const run = ownRun(apron, levelAxisOf(apron)!);
   const width = boardExtents(apron)[1];
   const mid = pieceMiddle(world, parentPath(f.legs[0].id), f.top - width / 2);
-  const out = awayFrom(apron.position[c] + boardExtents(apron)[c] / 2, mid[c], c);
+  const out = awayFrom(crossAt(run, planCentre(apron)), crossAt(run, mid), crossAxisOf(run));
   const face = f.side === 'front' || f.side === 'right' ? 1 : -1;
   return face === out ? f.tenonOffset : 0 - f.tenonOffset;
 }
@@ -1774,12 +1945,12 @@ function looseApronOf(world: readonly Board[], apron: Board, k: 0 | 2, top: numb
   const b = endOf(ends[1]);
   if (!a || !b || a.leg.id === b.leg.id) return null;
   const legs: [Board, Board] = [a.leg, b.leg];
-  return { joint: 'loose', legs, top, offset: apronOffset(apron, k, legs, top, width), seated: a.seated && b.seated, ends, looseEnds: [a.end, b.end] };
+  return { joint: 'loose', legs, top, offset: apronOffset(apron, k, legs, top, width, [a.seated, b.seated]), seated: a.seated && b.seated, ends, looseEnds: [a.end, b.end] };
 }
 
 /**
- * `apron` as an apron (spec §6.2; apron tenons spec §4.3), or null: non-null only for an UNLEANED `on-edge` part whose length
- * is level (along world X or Z), whose two ends have the SAME joint kind (`endKind`: a built rect tenon, else dowel rows;
+ * `apron` as an apron (spec §6.2; apron tenons spec §4.3), or null: non-null only for an `on-edge` part whose length is level
+ * (along world X or Z, or at an angle in plan: diagonal aprons spec A7, never a loose-tenoned one), whose two ends have the SAME joint kind (`endKind`: a built rect tenon, else dowel rows;
  * mixed ends read as a plain part), and whose two ends each find an upright leg, two DIFFERENT parts. `seated` when both ends
  * are; otherwise it is stale (the panel's note and Fit again).
  * - Dowels: both ends carry the same number (at least one) of dowel rows of one diameter, each end's leg `legAtEnd`; the
@@ -1793,7 +1964,7 @@ function looseApronOf(world: readonly Board[], apron: Board, k: 0 | 2, top: numb
  * `bandTypes`: the document's, so a banded leg's mortise is judged as the checks judge it (`seatedInMortise`).
  */
 export function apronOf(world: readonly Board[], apron: Board, bandTypes?: readonly BandType[], doc?: SloydDocument): FoundApron | null {
-  if (apron.posture !== 'on-edge' || leans(apron)) return null;
+  if (apron.posture !== 'on-edge') return null;
   const k = levelAxisOf(apron);
   if (k === null) return null;
   const kind = endKind(apron, 'min');
@@ -1803,6 +1974,7 @@ export function apronOf(world: readonly Board[], apron: Board, bandTypes?: reado
   const top = apron.position[1] + width;
 
   if (kind === 'loose') {
+    if (swings(apron)) return null;
     // A loose end is read through THE recogniser, which needs the document (units, band types): never a silent plain part.
     if (!doc) throw new Error('apronOf: a loose end needs the document');
     return looseApronOf(world, apron, k, top, width, doc);
@@ -1828,7 +2000,7 @@ export function apronOf(world: readonly Board[], apron: Board, bandTypes?: reado
     const c = k === 0 ? 2 : 0;
     const face = dirOf(apron, 'thickness')[c] >= 0 ? 1 : -1;
     return {
-      joint: 'tenons', legs, top, offset: apronOffset(apron, k, legs, top, width), seated: a.seated && b.seated, tenons: ts,
+      joint: 'tenons', legs, top, offset: apronOffset(apron, k, legs, top, width, [a.seated, b.seated]), seated: a.seated && b.seated, tenons: ts,
       tenon: t.thickness, tenonWidth: t.width, tenonLength: t.length, tenonOffset: (e[c] - t.thickness) / 2 - t.thicknessInset,
       side: apronSide(c, (t.thicknessFrom === 'max' ? face : 0 - face) as 1 | -1), clearance: [d0 ?? d1!, d1 ?? d0!],
       through: [used[0] !== null && isThrough(used[0]), used[1] !== null && isThrough(used[1])],
@@ -1845,7 +2017,7 @@ export function apronOf(world: readonly Board[], apron: Board, bandTypes?: reado
   const b = legAtEnd(world, apron, rows[1]);
   if (!a || !b || a.leg.id === b.leg.id) return null;
 
-  const offset = apronOffset(apron, k, [a.leg, b.leg], top, width);
+  const offset = apronOffset(apron, k, [a.leg, b.leg], top, width, [a.seated, b.seated]);
   const first = rows[0][0]!;
   const used = usedRows(world, apron, [first], a.leg, new Set([apron.id]))[0];
   const legRow = used && 'tied' in used ? used.tied[0]! : used;
@@ -1871,8 +2043,8 @@ function cutAsFramed(apron: Board, legs: [Board, Board], top: number, width: num
   // The frame ignores its units (`_units`); a literal, so this module keeps no runtime edge to `units`.
   const f = apronFrame(legs[0], legs[1], { top, width, thickness: apron.thickness, offset }, { display: 'imperial-fractional', precision: 16 });
   if (typeof f === 'string') return true;
-  const stock = (o: { position: Board['position']; rotation: Board['rotation']; length: number; angleCuts: AngleCut[] }): Board =>
-    createBoard({ posture: 'on-edge', position: o.position, rotation: o.rotation, length: o.length, width: apron.width, thickness: apron.thickness,
+  const stock = (o: { position: Board['position']; rotation: Board['rotation']; swing?: number; length: number; angleCuts: AngleCut[] }): Board =>
+    createBoard({ posture: 'on-edge', position: o.position, rotation: o.rotation, ...swingOf(o), length: o.length, width: apron.width, thickness: apron.thickness,
       angleCuts: o.angleCuts.filter((c) => c.face === 'length') });
   const corners = (b: Board) => worldBodyFaces(b).flat().flatMap((x) => x.verts);
   const a = corners(stock(apron));
@@ -2245,8 +2417,20 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
 
   // Every placement of a member is "the closure" to the taken check (ruling C5).
   const except = new Set(world.filter((b) => stored.has(storedOf(b))).map((b) => b.id));
-  // The rows and mortises about to move (used STALE by any member) leave the planning document; once per storage target.
-  const staleKeys = new Set(members.flatMap((m) => m.stale));
+  // The rows and mortises about to move (used STALE by any member) leave the planning document; once per storage target. An apron
+  // about to TURN in plan (diagonal aprons spec A7: one leg moved across the run) leaves every hole it uses, the ones it still
+  // fits in the leg that stayed among them: they turn with it, and left in place would stand in their own way.
+  const turning = ({ apron, found: f }: ApronMember): boolean => {
+    const line = apronLine(f.legs[0], f.legs[1], f.top - boardExtents(apron)[1] / 2, ['', '']);
+    if (typeof line === 'string') return false;
+    const [a, b] = [runDir(line.run, 1), runDir(ownRun(apron, line.run.axis), 1)];
+    return Math.hypot(a[0] - b[0], a[2] - b[2]) > EPS;
+  };
+  const usedOf = (m: ApronMember): string[] => ([0, 1] as const).flatMap((i) => {
+    const leg = m.found.legs[i];
+    return [...m.used[i].flatMap((r) => (r ? [keyOf(leg, r)] : [])), ...(m.mortises[i] ? [mkeyOf(leg, m.mortises[i]!)] : [])];
+  });
+  const staleKeys = new Set(members.flatMap((m) => (turning(m) ? usedOf(m) : m.stale)));
   let base = doc;
   const cleared = new Set<string>();
   for (const leg of world) {
@@ -2266,14 +2450,16 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
     const legs = f.legs;
     const legsRefuse = legRefusal(doc, legs, nameOf, apronMirrored);
     if (legsRefuse) return legsRefuse;
-    const line = rungLine(legs[0], legs[1], f.top - boardExtents(apron)[1] / 2, [nameOf(legs[0]), nameOf(legs[1])], APRON_NOT_SQUARE);
+    const line = apronLine(legs[0], legs[1], f.top - boardExtents(apron)[1] / 2, [nameOf(legs[0]), nameOf(legs[1])]);
     if (typeof line === 'string') return line;
     // The frame turns 0 along X, 90 along Z, its min end at the world min (a reversed apron is its twin here, above): any
-    // other turn is a run swung to the other world axis.
-    if ((line.axis === 0 ? 0 : 90) !== apron.rotation) return apronTurned(nameOf(apron));
+    // other turn is a run swung to the other world axis (a diagonal's: the nearer one, diagonal aprons spec A7).
+    const axis = line.run.axis;
+    if ((axis === 0 ? 0 : 90) !== apron.rotation) return apronTurned(nameOf(apron));
     const e = boardExtents(apron);
-    const thickness = e[line.axis === 0 ? 2 : 0];
+    const thickness = e[axis === 0 ? 2 : 0];
     const ids: [string, string] = [legs[0].id, legs[1].id];
+    if (f.joint === 'loose' && line.run.u) return APRON_LOOSE_ANGLED;
     if (f.joint === 'loose') {
       // Apron loose tenon spec §7.2: the apron re-framed (its mortises KEPT, the stored objects), each used leg mortise moved in place.
       const fr = apronFrame(legs[0], legs[1], { top: f.top, width: e[1], thickness, offset: f.offset }, doc.units, [nameOf(legs[0]), nameOf(legs[1])]);
@@ -2343,6 +2529,11 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
     const keep = (v: number, s: number) => (Math.abs(v - s) <= EPS ? s : v);
     const length = keep(p.plan.apron.length, apron.length);
     const position: Board['position'] = [0, 1, 2].map((q) => keep(p.plan.apron.position[q]!, apron.position[q]!)) as Board['position'];
+    // A diagonal's angle in plan goes with the run (diagonal aprons spec A7); `undefined` takes it off legs square again. No key
+    // for an apron square before and after.
+    const to = p.plan.apron.swing;
+    const swing = to === undefined && apron.swing === undefined ? {}
+      : { swing: to !== undefined && apron.swing !== undefined ? keep(to, apron.swing) : to };
     // In the stored order: each end cut replaced in place by its end's planned one (its id kept; the stored object when they
     // agree), or dropped when that end is now square; every other angle cut kept; an end newly cut appended.
     const plannedAt = (from: CutFrom) => p.plan.apron.angleCuts.find((c) => c.from === from);
@@ -2371,9 +2562,9 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
     const rectTenons = shortened ? rectTenonsOf(apron).map((t) => plannedT.find((q) => q.id === t.id) ?? t) : undefined;
     const back = real.get(apron.id) === apron ? null : halfTurnInPlace({ ...apron, length, position, angleCuts, holes, ...(rectTenons ? { rectTenons } : {}) });
     const replaced = new Set([...swap].filter(([id, r]) => r !== apron.holes.find((x) => x.id === id)).map(([id]) => id));
-    patchOf.set(p, back ? { length: back.length, position: back.position, angleCuts: back.angleCuts,
+    patchOf.set(p, back ? { length: back.length, position: back.position, ...swing, angleCuts: back.angleCuts,
       holes: back.holes.map((r) => (replaced.has(r.id) ? { ...tieNormal(back, r), id: r.id } : r)), ...(rectTenons ? { rectTenons: back.rectTenons } : {}) }
-      : { length, position, angleCuts, holes, ...(rectTenons ? { rectTenons } : {}) });
+      : { length, position, ...swing, angleCuts, holes, ...(rectTenons ? { rectTenons } : {}) });
   }
   // A shared row or mortise planned in two places. Two LINKED aprons (one Shape) whose shared values truly differ say so —
   // their lengths or end cuts (lowered into the Shape, `sharedPlansAgree`, AP-R18), or their one shared tenon offset toward

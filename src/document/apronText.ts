@@ -20,6 +20,14 @@ export const APRON_NOT_SQUARE =
   "These legs aren't square to each other at that height — an apron must run straight along the front, back or sides.";
 /** A corner of an end section misses the leg's entry face, or lies past one of its angle cuts (reused: stretchers'). */
 export const apronOutOfReach = stretcherOutOfReach;
+/** A diagonal apron (fu 679) whose centre line misses the leg's entry face: it meets the leg at or near its corner. */
+export const apronAtCorner = (leg: string) => `The apron would meet ${leg} on its corner, where it can't be joined. Try a thicker leg, or legs closer to square with each other.`;
+/** Add apron's note on a diagonal: a leg nudged out of line by accident gives one too, and nothing else on screen says so. */
+export const apronAngleNote = (deg: number) => (deg < 0.05 ? 'These legs are a hair out of line with each other, so the apron is not quite square.' : `The apron runs ${deg.toFixed(1)}° off square.`);
+/** Loose tenons on a diagonal apron: the loose planner joins only parts square to each other. */
+export const APRON_LOOSE_ANGLED = "A loose tenon can't join an apron that runs at an angle — use dowels or a mortise and tenon.";
+/** A through tenon on a diagonal apron: it would come out of the leg at an angle. */
+export const apronThroughAngled = (leg: string) => `The apron meets ${leg} at an angle, so a through tenon can't come out flush — use a blind tenon there.`;
 /** The two legs are not in one container (reused). */
 export const APRON_CONTAINERS = STRETCHER_CONTAINERS;
 /** A leg's placement chain crosses a mirrored instance. */
