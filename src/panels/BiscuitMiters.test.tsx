@@ -69,7 +69,8 @@ describe('the Biscuit the miters section', () => {
   it('a Rows select (Auto, 1, 2); choosing 2 passes rows: 2', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
-    const sel = screen.getByLabelText('Rows') as HTMLSelectElement;
+    // The last: Spline the miters has a Rows select too (fu 798).
+    const sel = screen.getAllByLabelText('Rows').at(-1) as HTMLSelectElement;
     expect(Array.from(sel.options).map((o) => o.text)).toEqual(['Auto', '1', '2']);
     const fn = vi.fn(() => ({ corners: 4, perCorner: null, size: '10' as const, rows: 2 as const }));
     act(() => useStore.setState({ biscuitMiters: fn }));

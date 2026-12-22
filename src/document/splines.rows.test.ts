@@ -5,6 +5,7 @@ import { BOX, boxParts, FRAME, frameParts, rabbetedFrameParts, rail, stile } fro
 import { buildCutList } from './document';
 import { applyKeys, keyJoints, keyPlan } from './keyedMiters';
 import { miterKeysOf } from './miterKeys';
+import { linkByRole } from './roleLinks';
 import { checkDesign } from './designCheck';
 import { KEEP, splineAgainPlan, type SplineAgainFields } from './miterAgain';
 import { miterSlotFaults } from './miterSlotFaults';
@@ -58,7 +59,7 @@ describe('splinePlan: two rows (fu 798)', () => {
   });
 
   it('a case corner: both rows keep the wall to the thickness faces, and the rows pair the same way round', () => {
-    for (const [t, metric] of [[1, false], [1.5, false], [1, true]] as const) {
+    for (const [t, metric] of [[0.75, false], [1, false], [1.5, false], [0.75, true], [1, true]] as const) {
       const wall = metric ? 2 / 25.4 : 1 / 16;
       const doc = docOf(boxParts(t), metric);
       const p = ok(splinePlan(doc, BOX, TWO));
@@ -71,10 +72,18 @@ describe('splinePlan: two rows (fu 798)', () => {
     }
   });
 
+  it('a 3/4" box: the rows move in a step so that 3/16" of depth stands behind the outer one', () => {
+    // Equal wall and web would put them 5/16" in, with 0.16" behind the outer row; at 3/8" there is 0.22".
+    const s = atMin(ok(splinePlan(docOf(boxParts(0.75)), BOX, TWO)));
+    expect(s.map((x) => x.depth)).toEqual([0.1875, 0.1875]);
+    expect(s[0]!.inset).toBeCloseTo(0.3125, 12);
+    expect(s[1]!.inset).toBeCloseTo(0.75 * Math.SQRT2 - 0.375 - 0.0625, 12);
+  });
+
   it('too thin: no room for the rows, or no depth behind them; a typed depth is the user\'s', () => {
     expect(splinePlan(docOf(thick(0.375)), FRAME, TWO)).toBe(splineRowsTooThin('Left', 'Top'));
-    expect(splinePlan(docOf(boxParts(0.75)), BOX, TWO)).toBe(splineRowsTooThin('Front', 'Side left'));
-    expect(splinePlan(docOf(boxParts(0.75)), BOX, { ...TWO, depth: 0.125 })).toMatchObject({ corners: 4, rows: 2 });
+    expect(splinePlan(docOf(boxParts(0.5)), BOX, { ...TWO, kerf: 1 / 16 })).toBe(splineRowsTooThin('Front', 'Side left'));
+    expect(splinePlan(docOf(boxParts(0.5)), BOX, { ...TWO, kerf: 1 / 16, depth: 1 / 16 })).toMatchObject({ corners: 4, rows: 2 });
   });
 
   it('one key in line with only one of the rows, either one: both rows stop short of it', () => {
@@ -194,5 +203,29 @@ describe('the words (fu 798)', () => {
     expect(splinedMiterKeyText(slots.slice(0, 2), units, 2)).toMatch(/^Splined miter, 2 rows of 1 slot /);
     const through = atMin(ok(splinePlan(docOf(frameParts()), FRAME, { ...TWO, through: true })));
     expect(splinedMiterKeyText(through, units, 2)).toMatch(/^Splined miter, 2 through slots /);
+  });
+});
+
+describe('linked, mirrored and turned copies (fu 798): two rows plan wherever one row does', () => {
+  const inst = (boards: Board[], over: object) => ({ ...createDocument('Placed'), boards: [], definitions: [{ id: 'd', boards, instances: [], hardware: [] }],
+    instances: [{ id: 'i', name: 'One', definition: 'd', position: [0, 0, 0], rotation: 0 }, { id: 'j', name: 'Two', definition: 'd', position: [40, 0, 3], rotation: 0, ...over }] }) as SloydDocument;
+  const frameRoles = new Map([['L', 'stile'], ['R', 'stile'], ['T', 'rail'], ['B', 'rail']]);
+  const boxRoles = new Map([['f', 'end'], ['k', 'end'], ['l', 'side'], ['r', 'side']]);
+  const docs: [string, SloydDocument][] = [
+    ['linked frame', linkByRole(docOf(thick(1.5)), frameRoles)], ['linked 3/4" box', linkByRole(docOf(boxParts(0.75)), boxRoles)], ['linked 1-1/2" box', linkByRole(docOf(boxParts(1.5)), boxRoles)],
+    ['a mirrored frame', inst(thick(1.5), { mirrored: true })], ['a turned frame', inst(thick(1.5), { rotation: 180 })], ['a mirrored box', inst(boxParts(0.75), { mirrored: true })], ['a turned box', inst(boxParts(0.75), { rotation: 90 })],
+  ];
+  for (const [name, doc] of docs) it(name, () => {
+    const ids = worldParts(doc).map((b) => b.id);
+    const corners = ids.length;
+    if (doc.definitions.length === 0) expect(doc.shapes.length).toBeGreaterThan(0);
+    for (const [through, count] of [[false, 1], [false, 2], [true, 1]] as const) {
+      expect(splinePlan(doc, ids, { ...TWO, through, count, rows: 1 })).toMatchObject({ corners, rows: 1 });
+      const p = ok(splinePlan(doc, ids, { ...TWO, through, count }));
+      const after = applySplines(doc, p);
+      expect(pairs(after)).toEqual(Array.from({ length: corners }, () => 2 * count));
+      expect(after.shapes).toHaveLength(doc.shapes.length);
+      expect(bare(ok(splineAgainPlan(after, ids, AGAIN)))).toEqual(bare(p));
+    }
   });
 });

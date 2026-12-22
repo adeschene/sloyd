@@ -12,8 +12,9 @@ two parallel splines. The recogniser already pairs such slots; nothing planned t
   3 mm) between. One home: `rowPlaces` in `splines.ts`, over `biscuitRows.ts`' numbers.
 - **D3. One depth, one kerf, one pair of stops for both rows.** The depth is the shallower row's; the stops clear cuts and key kerfs for
   either row.
-- **D4. Case corners.** The row near a thickness face has little wood behind it. An Auto depth under 3/16" (5 mm) refuses as too thin
-  (measured: 3/4" boxes refuse, 1" boxes get 1/4", 1-1/2" get 1/2"). A typed depth is the user's, judged by the fault decider alone.
+- **D4. Case corners.** The row near a thickness face has little wood behind it, so among the places D2 allows, the one nearest equal wall
+  and web that leaves both rows 3/16" (5 mm) of depth is taken (a 3/4" box: rows 3/8" in rather than 5/16", 3/16" deep). With no such
+  place an Auto depth refuses as too thin (1/2" boxes); a typed depth is the user's, judged by the fault decider alone.
 - **D5. Across is for one row.** With two, the field is hidden and its draft cleared; the planner refuses a typed one.
 - **D6. Spline again** has `As now` for Rows and keeps each corner's. Count kept is per row. Changing the rows of a CASE corner derives its
   depth again (the old one was what the old places left); a frame corner's depth is kept.

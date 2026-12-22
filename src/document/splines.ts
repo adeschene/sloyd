@@ -860,7 +860,7 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     if (rows === 2 && across !== null) return SPLINE_ROWS_ACROSS;
     const placed = acrossPlace(c, across, kerf, rules.wall);
     if (typeof placed === 'string') return placed;
-    const two = rows === 2 ? rowPlaces(c, kerf, rules, rowConsts(doc.units).web) : null;
+    const two = rows === 2 ? rowPlaces(c, kerf, rules, rowConsts(doc.units).web, leastRowDepth(doc.units)) : null;
     if (rows === 2 && two === null) return splineRowsTooThin(A.b.name, B.b.name);
     /** Each row's near edge on a side's face (row 0, then 1, the same world row on both sides). */
     const y0s: ((s: Side) => number)[] = two ?? [placed ?? ((s: Side) => (s.q[0] + s.q[1] - kerf) / 2)];
@@ -962,15 +962,18 @@ const leastRowDepth = (units: SloydDocument['units']) => (units.display === 'met
 
 /**
  * Two rows' places across a corner (fu 798; doubled loose tenons' layout, `rowDistance`): each row's centre the same distance from its own edge of
- * the shared face, on the grid, the walls and the web between as near equal as it allows; null when they do not fit. Rows are told apart by WORLD
- * place: row 0 is by side A's `q[0]` edge, which is a side's own far edge when its v runs against A's.
+ * the shared face, on the grid, the walls and the web between as near equal as it allows, among the places with wood behind them for `least` of
+ * depth on both sides (a case corner's outer row; with no such place, among all: a typed depth may still do); null when the rows do not fit. Rows are
+ * told apart by WORLD place: row 0 is by side A's `q[0]` edge, which is a side's own far edge when its v runs against A's.
  */
-function rowPlaces(c: FoundCorner, kerf: number, rules: AutoRules, web: number): ((s: Side) => number)[] | null {
+function rowPlaces(c: FoundCorner, kerf: number, rules: AutoRules, web: number, least: number): ((s: Side) => number)[] | null {
   const [A] = c.sides;
   const w = A.q[1] - A.q[0];
-  const at = rowDistance(kerf / 2 + rules.wall, webBound(w, kerf, web), w, rules.per, w / 3 - kerf / 6);
-  if (at === null) return null;
-  return ([0, 1] as const).map((row) => (s: Side) => ((row === 0) === (dot(s.v, A.v) >= 0) ? s.q[0] + at : s.q[1] - at) - kerf / 2);
+  const rowsAt = (at: number) => ([0, 1] as const).map((row) => (s: Side) => ((row === 0) === (dot(s.v, A.v) >= 0) ? s.q[0] + at : s.q[1] - at) - kerf / 2);
+  const deep = (at: number) => c.sides.every((s) => rowsAt(at).every((y0) => depthLimit(s, y0(s), kerf, rules.wall) >= least - EPS));
+  const place = (ok?: (at: number) => boolean) => rowDistance(kerf / 2 + rules.wall, webBound(w, kerf, web), w, rules.per, w / 3 - kerf / 6, ok);
+  const at = place(deep) ?? place();
+  return at === null ? null : rowsAt(at);
 }
 
 /**
