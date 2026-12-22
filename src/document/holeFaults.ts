@@ -2,7 +2,7 @@ import type { AngleCut, Board, CutFrom, Dimension, HoleRow, Region } from './typ
 import { DIMENSION_ORDER } from './geometry';
 import { hasPlugs } from './plugs';
 import { clippedRegion } from './cuts';
-import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
+import { endMiterOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, jointSpan, localSegments, recessView, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners, camRowIds } from './camBolt';
@@ -189,7 +189,7 @@ export interface StockPlane { n: V3; d: number; cut: Pick<AngleCut, 'id' | 'kind
 export interface StockChecks {
   regions: ReturnType<typeof clippedRegion>[];
   planes: StockPlane[];
-  /** Each end's END MITER id (`endCutOf`: the one length-face cut there that removes stock, a miter), else null — the cut a
+  /** Each end's END MITER id (`endMiterOf`: the one miter there, a chamfer beside it allowed: fu 1207), else null — the cut a
    *  TILTED bore enters through (`tiltedEntryOf`; a cut that removes nothing is no end cut). */
   endCuts: Record<CutFrom, string | null>;
 }
@@ -206,8 +206,7 @@ export function stockChecks(board: Board): StockChecks {
 }
 
 const endMiterId = (board: Board, end: CutFrom): string | null => {
-  const c = board.angleCuts.length > 0 ? endCutOf(board, end) : null;
-  return c && c !== 'other' ? c.id : null;
+  return board.angleCuts.length > 0 ? endMiterOf(board, end)?.id ?? null : null;
 };
 
 /**
@@ -245,7 +244,7 @@ function entryOf({ planes, endCuts }: StockChecks, h: Hole, single: boolean): Cu
   if (tiltedHole(h)) return tiltedEntryOf(planes, endCuts, h);
   // Fu 828: the entered cut is THE end miter at the bore's own end (`endCuts`, as the tilted branch), so another plane reached
   // by the air run (a taper near the end) no longer disqualifies entry; every other plane is judged by off-flat over the bore's
-  // WOOD piece (`squareEntryOffFlat`). An end with no single end miter (`endCutOf`'s 'other': a second length-face cut there)
+  // WOOD piece (`squareEntryOffFlat`). An end with no single end miter (`endMiterOf` null: a second miter there)
   // keeps the old rule, exactly ONE plane reached. So every bore that entered before enters with the same entry: its one
   // reached plane was its end's miter, which is `endCuts`' when that is set, and the fallback's otherwise.
   const id = endCuts[h.dir === 1 ? 'min' : 'max'];
@@ -270,8 +269,8 @@ function entryOf({ planes, endCuts }: StockChecks, h: Hole, single: boolean): Cu
  * A TILTED bore entering through its end's miter (dowelled miters spec §3.1, C10): its own recogniser, never the square
  * branch's "exactly one plane reached" count — a tilted bore's stored mouth often overhangs into air past an edge, where a
  * chamfer or bevel would be "reached" by the air run alone. So:
- * - the entered cut is THE end miter at the bore's own end (`endCutOf`, read once in `stockChecks`: the one length-face cut
- *   there that removes stock, a miter; one that removes nothing is not counted); any other plane is no reason to refuse
+ * - the entered cut is THE end miter at the bore's own end (`endMiterOf`, read once in `stockChecks`: the one miter there,
+ *   a chamfer beside it allowed; a cut that removes nothing is not counted); any other plane is no reason to refuse
  *   entry (the fault rules judge it);
  * - into the wood: `n·bit > HOLE_EPS`, `bit` unnormalised (face component ±1, so a parameter along it is AXIAL);
  * - along the axis `n·x + d = f0 + t·(n·bit)`: the axis crosses at `run = −f0 / (n·bit)` (axial), and a generator offset
