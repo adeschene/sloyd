@@ -10488,3 +10488,10 @@ gives both. The slope's anchor at the part's centre, right for a leg, means a th
 
 Between the two rounds a timing guard that failed half the time was first blamed on fu 1131, from three runs of each commit. Its minimum had two
 values, and warm-up chose between them (fu 1181).
+
+## Fit again for a hand-fitted mortise (fu 738) — 2026-12-22
+
+The eighth round of the autonomous run. Nothing ties a mortise to its tenon once they part, so the question was which hole the button may
+take. Two answers cover it: the one standing in the new mortise's way, whatever its size, and otherwise the nearest of the right size. Either must be
+empty on every part that shares it, or fitting one end of a rail would unseat the other. A rule written for a mortise already inside a
+dovetail came out again: the mutants showed that case never reaches it.

@@ -4708,6 +4708,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       but shallower (a tenon lengthened after its fit, `shallowerTwin`) refuses with `MORTISE_FIT_SHALLOW`, never as meeting another
       mortise (fu 737). Its sentences are `rectTenonText.ts`' (`MORTISE_FIT_*`; the container sentence `mortiseFitContainers`,
       passed to `legRefusal`'s `containers` parameter).
+      **Fit again** (fu 738; `mortiseRefitPlan`, the store's `mortiseRefitCheck` / `refitMortise`) puts `mortiseToFitPlan`'s mortise in the
+      place of the receiver's EMPTY one, found from the geometry every time (`emptyMortise`; nothing stored ties a mortise to its tenon): on the
+      face entered, the ONE the new mortise would `meet`, else the nearest of its size; several or a tie, none. **Empty means on every part that
+      shares it** (no rect tenon seated there, this one in a linked copy included; no Domino's, no loose half). The id, a through hole's face
+      (`enteredFrom`) and a pinned tenon's pin (`keepMortisePin`, then `carryDrawbore`) are kept. `keepMortisePin` turns the signs of
+      `pinOffset` and `pinStagger` when the re-fit measures the mortise from the other end (fu 1186). Mortise to fit itself never removes one.
       **A curve or profile edit adding a mortise fault is refused** (fu 735): `panels/curveRefusal.ts` `mortiseRefusal` beside
       `holeRefusal`, judged by `mortiseFaults`, refusing only an ADDED fault, wired at every Curves and Profiles site.
       **Remove** (`removeRectTenon`) does not shorten the part (fu 740). **Exploded** locks both sections (`EditLock`, inv 47).

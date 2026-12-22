@@ -647,6 +647,21 @@ describe('the offsets through the store (D11)', () => {
     expect(stateOf(f, again)).toEqual({ state: 'drawbored', draw: 1 / 16 });
   });
 
+  it.each([['off centre', { offset: 0.5 }], ['a staggered pair', { spacing: 0.75, stagger: 0.125 }]])(
+    'Fit again past the leg\'s middle, where the mortise is measured from the other end: %s, still drawbored (fu 1186)', (_, pin) => {
+      const j = jointAt(flat(), 'Front left');
+      const { a, t, b, m } = halves(flat(), j);
+      expect(s().setDrawbore(a.id, t.id, { ...SPEC, ...pin })).toBeNull();
+      const drawn = stateOf(flat(), jointAt(flat(), 'Front left'));
+      expect(drawn?.state).toBe('drawbored');
+      expect(s().updateBoard(a.id, { position: [a.position[0], 4, a.position[2]] })).toBeUndefined();
+      expect(s().fitApron(a.id)).toBeNull();
+      const f = flat();
+      const now = mortisesOf(f.boards.find((x) => x.id === b.id)!).find((x) => x.id === m.id)!;
+      expect(now.alongFrom).not.toBe(m.alongFrom);
+      expect(stateOf(f, jointAt(f, 'Front left'))).toEqual(drawn);
+    });
+
   it('a pinned tenon\'s edit keeps its offset (updateRectTenon)', () => {
     const j = jointAt(flat(), 'Front left');
     const { a, t } = halves(flat(), j);

@@ -1,10 +1,11 @@
 import type { Board, CutFrom, Dimension, Mortise, RectTenon, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER, snapStep } from './geometry';
-import { mortiseFor, mortiseNullCause, type WorldTenon } from './aprons';
+import { enteredFrom, keepMortisePin, mortiseFor, mortiseNullCause, type WorldTenon } from './aprons';
 import { mortiseJointsOf, seatedInMortise, seatSide } from './mortiseJoints';
-import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf, withMortises } from './mortises';
-import { hasHaunch, rectTenonCorners, rectTenonsOf, sectionOf } from './rectTenons';
+import { fromOtherFace, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { looseLockedMortises } from './looseTenons';
+import { builtRectTenons, hasHaunch, rectTenonCorners, rectTenonsOf, sectionOf } from './rectTenons';
 import { legRefusal } from './stretchers';
 import { fromWorld, toWorld } from './snapPoints';
 import { stockProbe } from './cuts';
@@ -30,6 +31,10 @@ import { EPS } from './tolerance';
  *  slope or twist, how many world copies of the receiver's stored part it lands in (1 when it is placed once), and whether
  *  the receiver has Shape mates (the mortise is shared, inv 45). */
 export interface FitPlan { receiverId: string; mortise: Omit<Mortise, 'id'>; tilted: boolean; copies: number; linked: boolean }
+
+/** What Fit again will do (fu 738): a `FitPlan` whose mortise takes the place (and the id) of the receiver's empty one `replaces`;
+ *  `moved` is how far apart the two mouths' centres are when the old one lies clear of the new, 0 when they run into each other. */
+export interface MortiseRefit extends FitPlan { replaces: string; moved: number }
 
 /** The trial mortise's id: a `/` is never in a stored id (inv 33), so it cannot be another mortise's. The store mints the real
  *  one (`nextId`); the planner mints none, so a readout memo burns no ids. */
@@ -152,6 +157,37 @@ function blindTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
  * Throws for a stale part or tenon id (the store checks them first).
  */
 export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: string): FitPlan | string {
+  const aim = aimMortise(doc, boardId, tenonId);
+  if (typeof aim === 'string') return aim;
+  const { part, t, receiver, m, nameOf } = aim;
+  // The tenon's own mortise, too shallow (a Length edit after the fit): every stored key the planned one's but a smaller depth.
+  if (mortisesOf(receiver).some((x) => shallowerTwin(x, m))) return MORTISE_FIT_SHALLOW(nameOf(part), nameOf(receiver));
+  // The tenon's own blind mortise, now that the tenon runs through (a Length edit into the through band after a blind fit).
+  if (mortisesOf(receiver).some((x) => blindTwin(x, m))) return MORTISE_FIT_NOW_THROUGH(nameOf(part), nameOf(receiver));
+  // A mortise at the planned place that differs only in its step (the tenon's haunch added or removed after the fit).
+  if (mortisesOf(receiver).some((x) => stepTwin(x, m))) return MORTISE_FIT_STEP_CHANGED(nameOf(part), nameOf(receiver));
+  // A mortise at the planned place whose ends differ (the tenon rounded or squared after the fit; fu 926).
+  if (mortisesOf(receiver).some((x) => samePlace(x, m) && (x.ends === 'round') !== (m.ends === 'round'))) return MORTISE_FIT_ENDS_CHANGED(nameOf(part), nameOf(receiver), t.ends === 'round');
+  return judged(doc, aim, receiver, { ...m, id: TRIAL }) ?? planned(doc, aim, m);
+}
+
+interface Aim { all: readonly Board[]; part: Board; t: RectTenon; receiver: Board; m: Omit<Mortise, 'id'>; nameOf: (b: Board) => string }
+
+/** Steps 1 to 5 of `mortiseToFitPlan`: the receiver and the mortise planned in it, before any of its own mortises is judged. */
+function aimMortise(doc: SloydDocument, boardId: string, tenonId: string): Aim | string {
+  // Mortise to fit and Fit again both ask on every change of the document (the panel): one answer per document (never written, inv 1).
+  let own = aims.get(doc);
+  if (!own) aims.set(doc, own = new Map());
+  const key = JSON.stringify([boardId, tenonId]);
+  const kept = own.get(key);
+  if (kept !== undefined) return kept;
+  const aim = findAim(doc, boardId, tenonId);
+  own.set(key, aim);
+  return aim;
+}
+const aims = new WeakMap<SloydDocument, Map<string, Aim | string>>();
+
+function findAim(doc: SloydDocument, boardId: string, tenonId: string): Aim | string {
   const all = worldParts(doc);
   const part = all.find((b) => b.id === boardId);
   const t = part && rectTenonsOf(part).find((x) => x.id === tenonId);
@@ -225,28 +261,93 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   if (!isThru && t.wedges !== undefined) return MORTISE_FIT_WEDGED_BLIND(nameOf(part), D - L, doc.units);
   if (!isThru && !(L + c < D)) return MORTISE_FIT_BETWEEN(nameOf(part), nameOf(receiver), D - L, L + c - D + snapStep(doc.units), doc.units);
   // Blind: planned again at the tenon's own depth `L + c` (`pairing.depth`), so the keys stay in `MORTISE_FIELDS` order.
-  const planned: Omit<Mortise, 'id'> = isThru ? thru : mortiseFor(receiver, entry, pairing)!;
+  const cut: Omit<Mortise, 'id'> = isThru ? thru : mortiseFor(receiver, entry, pairing)!;
   // Round ends (fu 926, spec §6): the mortise takes the tenon's; a round mortise can never tilt (inv 67), so a round tenon whose
   // mortise would tilt or twist (a raked leg) is refused.
-  if (t.ends === 'round' && ((planned.tiltAlong ?? 0) !== 0 || (planned.tiltAcross ?? 0) !== 0 || (planned.twist ?? 0) !== 0)) return MORTISE_FIT_ROUND_TILTED;
-  const m: Omit<Mortise, 'id'> = t.ends === 'round' ? { ...planned, ends: 'round' } : planned;
-  // The tenon's own mortise, too shallow (a Length edit after the fit): every stored key the planned one's but a smaller depth.
-  if (mortisesOf(receiver).some((x) => shallowerTwin(x, m))) return MORTISE_FIT_SHALLOW(nameOf(part), nameOf(receiver));
-  // The tenon's own blind mortise, now that the tenon runs through (a Length edit into the through band after a blind fit).
-  if (mortisesOf(receiver).some((x) => blindTwin(x, m))) return MORTISE_FIT_NOW_THROUGH(nameOf(part), nameOf(receiver));
-  // A mortise at the planned place that differs only in its step (the tenon's haunch added or removed after the fit).
-  if (mortisesOf(receiver).some((x) => stepTwin(x, m))) return MORTISE_FIT_STEP_CHANGED(nameOf(part), nameOf(receiver));
-  // A mortise at the planned place whose ends differ (the tenon rounded or squared after the fit; fu 926).
-  if (mortisesOf(receiver).some((x) => samePlace(x, m) && (x.ends === 'round') !== (m.ends === 'round'))) return MORTISE_FIT_ENDS_CHANGED(nameOf(part), nameOf(receiver), t.ends === 'round');
-  const row: Mortise = { ...m, id: TRIAL };
-  const trial = withMortises(receiver, [...mortisesOf(receiver), row]);
+  if (t.ends === 'round' && ((cut.tiltAlong ?? 0) !== 0 || (cut.tiltAcross ?? 0) !== 0 || (cut.twist ?? 0) !== 0)) return MORTISE_FIT_ROUND_TILTED;
+  const m: Omit<Mortise, 'id'> = t.ends === 'round' ? { ...cut, ends: 'round' } : cut;
+  return { all, part, t, receiver, m, nameOf };
+}
+
+/** Steps 6 and 7: `row` added to `on` (the receiver, without the mortise it replaces) faults, or does not seat the tenon; else null. */
+function judged(doc: SloydDocument, { part, t }: Aim, on: Board, row: Mortise): string | null {
+  const trial = withMortises(on, [...mortisesOf(on), row]);
   const faults = mortiseFaults(trial, row, doc.bandTypes);
   if (faults.length > 0) return mortiseFaultText(faults[0]!, trial, row);
-  if (!seatedInMortise(part, t, trial, row, doc.bandTypes)) return MORTISE_FIT_INTERNAL;
+  return seatedInMortise(part, t, trial, row, doc.bandTypes) ? null : MORTISE_FIT_INTERNAL;
+}
 
+/** The world parts whose mortises are the receiver's own (inv 45): one Shape's users, or one stored part's placements. */
+function sharing(doc: SloydDocument, all: readonly Board[], receiver: Board): Board[] {
+  const key = storageKey(doc, receiver.id);
+  return all.filter((u) => u.id === receiver.id || (key !== null && storageKey(doc, u.id) === key) || (receiver.shape !== undefined && u.shape === receiver.shape));
+}
+
+/** The plan for mortise `m` in the receiver, once judged. */
+function planned(doc: SloydDocument, { all, receiver }: Aim, m: Omit<Mortise, 'id'>): FitPlan {
   const key = storageKey(doc, receiver.id);
   const copies = key === null ? 1 : all.filter((u) => storageKey(doc, u.id) === key).length;
   const linked = receiver.shape !== undefined
     && all.some((u) => u.id !== receiver.id && u.shape === receiver.shape && (key === null || storageKey(doc, u.id) !== key));
   return { receiverId: receiver.id, mortise: m, tilted: m.tiltAlong !== undefined || m.tiltAcross !== undefined || m.twist !== undefined, copies, linked };
+}
+
+/** Mortise `x`'s mouth centre on `b`, in the world. */
+const mouthOf = (b: Board, x: Mortise) => world(b, mortiseFrame(b, x).centre);
+
+/**
+ * The receiver's EMPTY mortise Fit again takes over for planned mortise `m` (fu 738), or null for none. Nothing stored ties a
+ * mortise to its tenon, so it is found from the geometry, every time:
+ * - on the planned one's face (or, through, on the opposite one: the same hole from its other side), no Domino's;
+ * - the ONE the planned mortise runs into (`mortiseFaults`' own `meets`, between the two alone), whatever its size: two cannot
+ *   both stay. Two of them: null, for the user to choose;
+ * - else, of those of the planned one's size (either way round), the nearest mouth; two equally near: null;
+ * - EMPTY on every part that shares it (`sharing`): no rect tenon of any part is seated there (`seatedInMortise`, not the joint's
+ *   claim: a tenon at an exit counts), and it is half of no loose pair. This tenon seated in a linked copy counts too: moving the
+ *   mortise would unseat it.
+ */
+function emptyMortise(doc: SloydDocument, { all, receiver }: Aim, m: Omit<Mortise, 'id'>): { x: Mortise; moved: number } | null {
+  const row: Mortise = { ...m, id: TRIAL };
+  const onFace = mortisesOf(receiver).filter((x) => x.domino === undefined && x.face === m.face && (x.from === m.from || isThrough(x)));
+  if (onFace.length === 0) return null;
+  const mates = sharing(doc, all, receiver);
+  const locked = looseLockedMortises(doc, receiver.id);
+  const empty = onFace.filter((x) => !locked.has(x.id) && !mates.some((g) => {
+    const own = mortisesOf(g).find((y) => y.id === x.id);
+    return own !== undefined && all.some((a) => a.id !== g.id && builtRectTenons(a).some((t) => seatedInMortise(a, t, g, own, doc.bandTypes)));
+  }));
+  const meets = empty.filter((x) => mortiseFaults(withMortises({ ...receiver, holes: [] }, [x, row]), row, doc.bandTypes).includes('meets'));
+  if (meets.length > 0) return meets.length === 1 ? { x: meets[0]!, moved: 0 } : null;
+  const same = (p: number, q: number) => Math.abs(p - q) <= EPS;
+  const at = mouthOf(receiver, row);
+  const near = empty.filter((x) => (same(x.long, m.long) && same(x.short, m.short)) || (same(x.long, m.short) && same(x.short, m.long)))
+    .map((x) => {
+      const y = x.from === m.from ? x : fromOtherFace(receiver, x);
+      return { x, moved: y === null ? Infinity : Math.hypot(...sub(mouthOf(receiver, y), at)) };
+    }).filter((n) => n.moved < Infinity).sort((p, q) => p.moved - q.moved);
+  if (near.length === 0 || (near.length > 1 && near[1]!.moved - near[0]!.moved <= EPS)) return null;
+  return near[0]!;
+}
+
+/**
+ * Fit again's plan for rect tenon `tenonId` of world part `boardId` (fu 738): `mortiseToFitPlan`'s mortise in the place of the
+ * receiver's `emptyMortise`, judged on the receiver WITHOUT that one. Null when nothing is offered: the tenon is already seated or
+ * lands on no face (`mortiseToFitPlan` says which), or no one empty mortise is its to take. A sentence when the new mortise cannot
+ * be cut. A through hole cut from the far face stays cut from it (`enteredFrom`, inv 67), and a pinned tenon's mortise keeps its
+ * pin (`keepMortisePin`, D8). Throws for a stale part or tenon id, as `mortiseToFitPlan`.
+ */
+export function mortiseRefitPlan(doc: SloydDocument, boardId: string, tenonId: string): MortiseRefit | string | null {
+  const aim = aimMortise(doc, boardId, tenonId);
+  if (typeof aim === 'string') return null;
+  const { receiver, t } = aim;
+  const old = emptyMortise(doc, aim, aim.m);
+  if (!old) return null;
+  const cut = enteredFrom(receiver, { ...aim.m, id: old.x.id }, old.x);
+  const pinned = t.pinDiameter === undefined ? null : old.x.from === cut.from ? old.x : fromOtherFace(receiver, old.x);
+  const row = keepMortisePin(cut, pinned);
+  const on = withMortises(receiver, mortisesOf(receiver).filter((x) => x.id !== old.x.id));
+  const refused = judged(doc, aim, on, row);
+  if (refused) return refused;
+  const { id: replaces, ...m } = row;
+  return { ...planned(doc, aim, m), replaces, moved: old.moved };
 }
