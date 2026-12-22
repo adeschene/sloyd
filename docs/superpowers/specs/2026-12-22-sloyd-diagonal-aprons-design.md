@@ -1,6 +1,6 @@
 # Sloyd — aprons between legs that are not square to each other (fu 679)
 
-2026-12-22, the autonomous backlog run. Every ruling is Claude's call (the user delegates them). DRAFT.
+2026-12-22, the autonomous backlog run. Every ruling is Claude's call (the user delegates them). BUILT.
 
 ## Today
 
@@ -26,8 +26,9 @@ nudged out of line leaves its apron unfittable.
 - **A2. The part.** `on-edge`, turn 0 or 90 by the nearer axis, `swing` the exact ratio (`headingOf`, exported), `position` the
   pre-swing min corner of a box whose CENTRE is the apron's (the swing's pivot). Tenons grow the length, so the centre moves by
   half their difference along `u`.
-- **A3. The ends.** The frame's fitted planes, unchanged: a 30 degree end is an `across` slope of 0.577. A corner that leaves the
-  leg's entry face refuses, on a diagonal in words about the corner.
+- **A3. The ends.** The frame's fitted planes, unchanged: a 30 degree end is an `across` slope of 0.577. On a diagonal only the CENTRE LINE must meet
+  the leg's entry face (else `apronAtCorner`); a corner may overhang the leg's edge, which cuts nothing since the end plane is the face's.
+  Amended after measuring: requiring all four corners refused a 3/4" apron at 30 degrees on any leg under about 2".
 - **A4. The joints.** Bores and mortises run along `u`; the bore core and `mortiseFor` store the tilt. An apron's own bores are
   square to it: a slope under 1e-9 left by the swing's arithmetic is dropped (`endRows` reads "no tilt" by the key).
 - **A5. Outside and set-back.** `outsideSign`, `setBackAt`, `linkedOutsideClash` measure along `v`.
@@ -42,4 +43,13 @@ nudged out of line leaves its apron unfittable.
 - **A8. Words.** `apronAtCorner`, a Plans/readout note as the stretcher's angle note, a loose refusal that names the angle.
 - **A9.** No schema change: every field exists since 86.
 
-## Measured (to fill in at step 0)
+## Measured
+
+A 3/4" apron at 30 degrees: the outer corner lands 0.063" past a 1-3/4" leg's edge, 0.116" past a 1-1/2" one's, 0.010" past a 2" one's, inside a
+2-1/2" one's. Mortises (1/4" x 2-1/4") and 3/8" dowels are fault-free at 20, 26.6, 30 and 35 degrees on 1-1/2" to 2-1/2" legs, but for a dowel at
+35 degrees on 1-1/2".
+
+## Found on the way
+
+Turned 90, a length runs toward -Z, so the frame's `min` end is at the world max; `tenonPlan` moved the corner back by the min end's tenon
+whichever way the run went. Equal tenons hid it; a through apron between legs of unequal depth was misplaced and Fit threw. Fixed.

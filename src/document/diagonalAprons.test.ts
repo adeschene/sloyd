@@ -146,7 +146,11 @@ describe('a three-legged piece takes an apron on every side (G1)', () => {
     for (const kind of ['dowels', 'tenons'] as const) {
       const base = tripod(2);
       const doc = { ...base, boards: [...base.boards, leg('D', 60, 0)] };
-      const done = add(add(doc, 'B', 'C', kind), 'C', 'A', kind);
+      const one = add(doc, 'B', 'C', kind);
+      const o = options(one, 'C', 'A', kind);
+      const o0 = options(doc, 'C', 'A', kind);
+      expect('legDepth' in o && 'legDepth' in o0 ? o.legDepth < o0.legDepth : 'tenonLength' in o && 'tenonLength' in o0 && o.tenonLength < o0.tenonLength).toBe(true);
+      const done = add(one, 'C', 'A', kind);
       expect(found(done, 'Apron (1)')?.seated).toBe(true);
       expect(checks(done)).toEqual([]);
     }

@@ -211,7 +211,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
    - **PROHIBITION: do not stretch a feature with `resizeEnd`'s rebase (it keeps far features in the world, which breaks every joint past the line), and do not let `writeBackParts` split a definition or a Shape silently.**
 65. **A placed dimension stores WHAT it measures**: two anchors and an axis (`placedDims.ts`).
    - **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
-66. **An apron is an ordinary part; `aprons.ts` plans it**; `dowelJoints.ts` recognises dowel joints, `cutEntry` entering bores.
+66. **An apron is an ordinary part; `aprons.ts` plans it** (at an angle in plan too, fu 679: through `runAt`/`crossAt`, never `p[axis]`); `dowelJoints.ts` recognises dowel joints, `cutEntry` entering bores.
 67. **Rect tenons and mortises are stored features (`rectTenons.ts`, `mortises.ts`); `seatSide` recognises (a through one's exit too, fu 1131), `mortiseJointsOf` claims.** A drawbore pin is each half's own bore, judged by its own decider, never a tenon or mortise fault; `drawbore` recognises.
    - **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.**
    - **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
