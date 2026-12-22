@@ -6,12 +6,12 @@ import { DIMENSION_ORDER } from './geometry';
 import {
   biscuitLens, hasMiterSlots, isThroughSlot, lensVolume, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, throughShear, withMiterSlots, type SlotFace,
 } from './miterSlots';
-import { miterKeysOf } from './miterKeys';
 import { biscuitSlotsOf, faceBiscuitLens, faceSlotFace, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { isBiscuitSlot } from './biscuitModel';
 import { splineAlreadyBiscuited } from './biscuitText';
-import { splineAlreadyKeyed } from './keyText';
+import { splineKeysInTheWay } from './keyText';
+import { kerfInWay, kerfStop, leastBeside } from './keySlots';
 import { miterSlotFaults, throughSlotPieces } from './miterSlotFaults';
 import type { MiterSlotFault } from './miterSlots';
 import type { ConvexPiece } from './hulls';
@@ -820,9 +820,6 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     // Biscuits spec §8.3 (C13, both ways): an end with biscuit slots says so, before the slot test would call it splined.
     if (miterSlotsOf(s.b).some((x) => x.end === s.end && isBiscuitSlot(x))) return splineAlreadyBiscuited(s.b.name, s.end);
     if (miterSlotsOf(s.b).some((x) => x.end === s.end)) return splineAlready(s.b.name, s.end);
-    // Keyed miters C12 (C8: keys and splines on one miter are a non-goal): an end with kerfs refuses, as Key the miters refuses
-    // an end with slots.
-    if (miterKeysOf(s.b).some((x) => x.end === s.end)) return splineAlreadyKeyed(s.b.name, s.end);
     // Dowelled miters §9 (C8 both ways): an end with an entering bore refuses, as Dowel the miters refuses an end with slots.
     if (hasEnteringBore(s.b, s.end)) return splineAlreadyDowelled(s.b.name, s.end);
   }
@@ -861,6 +858,8 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     if (placed !== null && !(depth > 0)) return splineAcrossWall(A.b.name, B.b.name);
     // A through slot has no stops and no planned run (rectangular cut regions are the decider's: §4a waives them); one per side.
     if (through) {
+      const hit = c.sides.find((s) => kerfInWay(s, { x0: 0, long: s.f.U, y0: y0(s), short: kerf, depth }, rules.wall));
+      if (hit) return splineKeysInTheWay(hit.b.name, hit.end);
       for (const s of c.sides) planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots: [{ x0: 0, long: s.f.U, y0: y0(s), short: kerf, depth }], ...(scope ? { kind: ck } : {}) }]);
       continue;
     }
@@ -869,7 +868,10 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     const cuts = cutStops(c, (s) => runBox(s, y0(s), kerf, depth), pts);
     if ('blocked' in cuts) return splineCutInTheWay(cuts.blocked);
     const { cutStop, cutPart } = cuts;
-    const stop = (which: 0 | 1) => f.stops[which === c.first ? 0 : 1] ?? ceilTo(autoStopNeed(c, which, cutStop, pts) + rules.allowance);
+    // Fu 802: at a frame corner's long point the Auto stop also clears the kerfs in line with the slot.
+    const keys = c.sides.map((s) => kerfStop(s, ...endAt(s, c.first), y0(s), kerf, rules.wall));
+    const stop = (which: 0 | 1) => f.stops[which === c.first ? 0 : 1]
+      ?? ceilTo(Math.max(autoStopNeed(c, which, cutStop, pts), which === c.first ? Math.max(...keys) : 0) + rules.allowance);
     const [s0, s1] = [stop(0), stop(1)];
     // The slot length SNAPPED DOWN to the lattice (1/16", or 1 mm in a metric project; round 1's ruling), so equal corners write
     // bitwise-equal slots and one Splines row. On a FRAME corner the slots are laid from the `stops[0]` end (`c.first`, the long
@@ -879,8 +881,14 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     // two ends, each slot's inset from its nearer stop rounded DOWN (never past the stop; `symmetricRound` over the span between
     // the stops). A TYPED stop is a number the user chose: the slots start at it, as before.
     const long = floorTo((runLen - s0 - s1) / (2 * N - 1));
-    if (!(long > 0)) return cutPart !== null ? splineCutInTheWay(cutPart) : splineTooShort(A.b.name, B.b.name);
-    const fromFirst = slotMiter(A.b, A.end)!.along === 'width' || f.stops[0] !== null || f.stops[1] !== null;
+    const by = c.sides[keys[1]! > keys[0]! + EPS ? 1 : 0];
+    const keysBind = f.stops[0] === null && Math.max(...keys) > autoStopNeed(c, c.first, cutStop, pts);
+    if (keysBind && long < leastBeside(doc.units) - EPS) return splineKeysInTheWay(by.b.name, by.end);
+    if (!(long > 0)) {
+      return cutPart !== null ? splineCutInTheWay(cutPart) : splineTooShort(A.b.name, B.b.name);
+    }
+    const frame = slotMiter(A.b, A.end)!.along === 'width';
+    const fromFirst = frame || f.stops[0] !== null || f.stops[1] !== null;
     const span = runLen - s0 - s1;
     const rem = span - (2 * N - 1) * long;
     const caseStarts = fromFirst ? [] : symmetricRound(span, Array.from({ length: N }, (_, k) => rem / 2 + 2 * k * long), long, floorTo).map((x) => s0 + x);
@@ -892,6 +900,8 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
         const x0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - long;
         return { x0, long, y0: y0(s), short: kerf, depth };
       });
+      // A case corner's kerfs run across the slot, so no stop clears them; a frame corner's typed stop is the decider's (SM-R14 (b)).
+      if (!frame && slots.some((p) => kerfInWay(s, p, rules.wall))) return splineKeysInTheWay(s.b.name, s.end);
       planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots, ...(scope ? { kind: ck } : {}) }]);
     }
   }

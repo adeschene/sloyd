@@ -10,13 +10,12 @@ import { mirrorDim } from './frames';
 import { biscuitPlace, slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { biscuitJoints, applySplines, miterCorners, splinePlan, type MiterCorner, type SplineFields } from './splines';
-import { applyKeys, keyPlan } from './keyedMiters';
 import { applyDowels, dowelPlan } from './dowelledMiters';
 import { biscuitSpec } from './biscuitModel';
 import { applyBiscuits, autoBiscuitCount, biscuitCorners, biscuitPlan, type BiscuitFields, type BiscuitPlan } from './biscuits';
 import {
-  BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
-  biscuitDifferentWays, biscuitedNote, biscuitFault, biscuitLeaning, biscuitOffset, biscuitRatios, biscuitTwoParts, biscuitTooShort, biscuitTooSmall, biscuitTypeName, dowelAlreadyBiscuited, keyAlreadyBiscuited,
+  BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadySplined, biscuitCompound,
+  biscuitDifferentWays, biscuitedNote, biscuitFault, biscuitLeaning, biscuitOffset, biscuitRatios, biscuitTwoParts, biscuitTooShort, biscuitTooSmall, biscuitTypeName, dowelAlreadyBiscuited,
   splineAlreadyBiscuited,
 } from './biscuitText';
 import { endMiter } from './splineText';
@@ -355,22 +354,19 @@ describe('the refusals, each before any write (spec §8.3)', () => {
     expect(biscuitDifferentWays('Left', 'thickness', 'Top', 'width')).toBe('Left is mitered across its thickness and Top across its width — a biscuit needs both mitered the same way.');
   });
 
-  it('an end already biscuited, splined, keyed or dowelled', () => {
+  it('an end already biscuited, splined or dowelled (a keyed one plans round its kerfs, fu 802: keySlots.test.ts)', () => {
     const biscuited = applyBiscuits(doc, planOf(doc, ['L', 'T']));
     expect(biscuitPlan(biscuited, FR, AUTO)).toBe(biscuitAlready('Left', 'max'));
     const splined = applySplines(doc, splinePlan(doc, ['L', 'T'], SPLINE) as never);
     expect(biscuitPlan(splined, FR, AUTO)).toBe(biscuitAlreadySplined('Left', 'max'));
-    const keyed = applyKeys(doc, keyPlan(doc, ['L', 'T'], { count: null, kerf: null, depth: null, material: null }) as never);
-    expect(biscuitPlan(keyed, FR, AUTO)).toBe(biscuitAlreadyKeyed('Left', 'max'));
     const dowelled = applyDowels(doc, dowelPlan(doc, ['L', 'T'], { count: null, diameter: null, depth: null }) as never);
     expect(biscuitPlan(dowelled, FR, AUTO)).toBe(biscuitAlreadyDowelled('Left', 'max'));
     expect(biscuitAlready('Left', 'max')).toBe('The miter at Left\'s length max end is already biscuited; remove its biscuit slots first.');
   });
 
-  it('both ways: Spline, Key and Dowel the miters on a biscuited end each return the biscuit sentence', () => {
+  it('both ways: Spline and Dowel the miters on a biscuited end each return the biscuit sentence', () => {
     const biscuited = applyBiscuits(doc, planOf(doc, ['L', 'T']));
     expect(splinePlan(biscuited, FR, SPLINE)).toBe(splineAlreadyBiscuited('Left', 'max'));
-    expect(keyPlan(biscuited, FR, { count: null, kerf: null, depth: null, material: null })).toBe(keyAlreadyBiscuited('Left', 'max'));
     expect(dowelPlan(biscuited, FR, { count: null, diameter: null, depth: null })).toBe(dowelAlreadyBiscuited('Left', 'max'));
     expect(splineAlreadyBiscuited('Left', 'max')).toBe(biscuitAlready('Left', 'max'));
   });

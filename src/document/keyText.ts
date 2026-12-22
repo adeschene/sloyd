@@ -5,7 +5,8 @@ import { checked } from './rectTenonText';
 import { ceilToTick, formatLength, type Units } from '../units/length';
 import { endWord } from './holeText';
 import { snapStep } from './geometry';
-import { cap, endMiter, splineAlready, splineAlreadyDowelled } from './splineText';
+import type { SlotInWay } from './keySlots';
+import { cap, endMiter, splineAlreadyDowelled } from './splineText';
 
 /**
  * The words for keyed miters (keyed miters spec §4, §6, §7): THE one home (invariant 19) of the kerf's fault copy and, later,
@@ -48,9 +49,9 @@ export function keyFaultNote(name: string, b: Pick<Board, 'miterKeys'>, k: Pick<
 /** Key the miters: an end that already has kerfs (spec §7.3, draft `already keyed; remove its keys first`). */
 export const keyAlready = (name: string, end: 'min' | 'max') => `${cap(endMiter(name, end))} is already keyed; remove its keys first.`;
 
-/** Spline the miters: an end that already has kerfs (spec §4, C12; keys and splines on one miter are a non-goal, C8). The
- *  spec's one draft for both planners, so the same sentence as `keyAlready`. */
-export const splineAlreadyKeyed = keyAlready;
+/** Spline the miters: the end's kerfs leave no room for the slots (fu 802). Draft words (copy review owed). */
+export const splineKeysInTheWay = (name: string, end: 'min' | 'max') =>
+  `The key kerfs in ${endMiter(name, end)} leave no room for the spline — remove the keys, spline the miter, then key it again.`;
 
 /** Key the miters: an end that already has an entering dowel bore (dowelled miters spec §9: the C8 rule both ways). The one
  *  sentence of all three planners, so `splineAlreadyDowelled`. */
@@ -100,9 +101,10 @@ export const keyTwoParts = (name: string, end: 'min' | 'max') => `${cap(endMiter
 /** The two corner edges do not coincide: a collinear scarf, or two mismatched corners (spec §7.1; copy review fu 801 C: one
  *  sentence true of both). */
 export const keyScarf = (a: string, b: string) => `${a} and ${b} don't share an outside corner edge, so there's nowhere to saw a key.`;
-/** An end that already has slots (spec §7.3: keys and splines on one miter are a non-goal, C8); the spline planner's sentence,
- *  which is the spec's draft. */
-export const keyAlreadySplined = splineAlready;
+/** Kerfs with no room beside the end's spline slots or biscuits (fu 802). Draft words (copy review owed). */
+export const keySlotInTheWay = (name: string, end: 'min' | 'max', kind: SlotInWay) => kind === 'through'
+  ? `The through spline in ${endMiter(name, end)} runs where the key kerfs would go — change the Count so they clear it.`
+  : `The ${kind === 'spline' ? 'spline slots' : 'biscuit slots'} in ${endMiter(name, end)} leave no room for the key kerfs — change the Depth or Count, or ${kind === 'spline' ? 'move the slots' : 'use smaller biscuits'} first.`;
 /** `N` keys not fitting the corner's edge run: `L < 2N·kerf` (C13, draft verbatim). */
 export const keyTooShort = (a: string, b: string) => `The corner between ${a} and ${b} is too short for this many keys.`;
 /** Kerfs typed under one grid step whose near faces round onto the same step, so two would overlap (fu 812): the cause is the

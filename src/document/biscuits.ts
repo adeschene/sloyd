@@ -2,7 +2,7 @@ import { offAxisWords } from './offAxisText';
 import type { BiscuitSize, BiscuitSlot, CutFrom, Dimension, FlatDocument, HardwareType, MiterSlot, Region, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import {
-  allowanceFor, AUTO_IMPERIAL, AUTO_METRIC, autoStopNeed, biscuitJoints, ceilToGrid, confirmSlots, COUNT_MAX, cutStops, depthLimit, findCorners, finishSlotPlan,
+  allowanceFor, AUTO_IMPERIAL, AUTO_METRIC, autoStopNeed, biscuitJoints, ceilToGrid, confirmSlots, COUNT_MAX, cutStops, depthLimit, endAt, findCorners, finishSlotPlan,
   linkSplit, oneTargetPerGroup, outsideDefinition, runBox, sharedOn, sideOf, slotMouthCentres, symmetricRound, writePlanned, type FoundCorner, type PlannedEnd, type Side,
   type SideSlot, type SlotCornerWords, type SlotPlanWords, type SlotPoint,
 } from './splines';
@@ -21,7 +21,7 @@ import { TOUCH } from './checkTolerances';
 import { worldParts } from './tree';
 import { biscuitLens, miterSlotsOf, slotFace, slotMiter, withMiterSlots } from './miterSlots';
 import { miterLongSide } from './angleCuts';
-import { miterKeysOf } from './miterKeys';
+import { kerfInWay, kerfStop } from './keySlots';
 import { hasEnteringBore, stockChecks } from './holeFaults';
 import { autoBiscuitSizes, BISCUIT_SIZES, biscuitSpec, isBiscuitSlot, SMALL_BISCUIT_SIZES } from './biscuitModel';
 import { mirrorDim } from './frames';
@@ -32,8 +32,8 @@ import type { Board } from './types';
 import {
   BUTT_COUNT, BUTT_NO_JOINT, buttAlreadyBiscuited, buttAlreadyJoined, buttFaultReason, buttInTheWay, buttLeaning, buttLinkedDisagree,
   buttLinkSplit, buttPickSmall, buttOutsideDefinition, buttPartTooThin, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
-  BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
-  biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
+  BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadySplined, biscuitCompound,
+  biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitKeysInTheWay, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
   biscuitOutsideDefinition, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTwoParts, biscuitTypeName, BISCUIT_AGAIN_MIXED,
   BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked, biscuitAgainShared, biscuitNoRoomRows, buttTooThinRows,
 } from './biscuitText';
@@ -237,7 +237,7 @@ const thickCorner = (doc: SloydDocument, c: FoundCorner) => c.sides.every((s) =>
 
 /** One corner's layout for one size: each row's insets (`y0[row][side]`, one or two rows), the two stops (index as `run`) and the
  *  available run; or why not (`noRows`: two rows have no place across, doubled biscuits spec §3). */
-type Layout = { y0: [number, number][]; stops: [number, number]; avail: number } | { small: true } | { noRows: true } | { blocked: string };
+type Layout = { y0: [number, number][]; stops: [number, number]; avail: number } | { small: true } | { noRows: true } | { blocked: string } | { keyed: Side };
 
 /** The corner's numbers for `size` with `rows` (spec §8.2; doubled biscuits spec §3): across (one row `across`, two `acrossRows`),
  *  then the Auto stops (`cutStops` and `autoStopNeed` over the JUDGED lens's vertices, plus the allowance, rounded UP; per row, the
@@ -258,15 +258,21 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 1
     y0s = ys;
   }
   const stops: [number, number] = [0, 0];
+  let keyed: Side | null = null;   // the side whose kerfs set the long point's stop (fu 802)
   for (const y0 of y0s) {
     const yOf = (s: Side) => y0[c.sides.indexOf(s)]!;
     const pts = (s: Side, sigma: 1 | -1) => lensPoints(s, size, yOf(s), sigma);
     const cuts = cutStops(c, (s) => runBox(s, yOf(s), sp.short, sp.depth), pts);
     if ('blocked' in cuts) return { blocked: cuts.blocked };
     for (const w of [0, 1] as const) stops[w] = Math.max(stops[w], ceilTo(autoStopNeed(c, w, cuts.cutStop, pts) + allowanceFor(rules, size)));
+    for (const s of c.sides) {
+      const need = kerfStop(s, ...endAt(s, c.first), yOf(s), sp.short, rules.wall);
+      const stop = need > 0 ? ceilTo(need + rules.allowance) : 0;
+      if (stop > stops[c.first]) { stops[c.first] = stop; keyed = s; }
+    }
   }
   const avail = c.sides[0].r[1] - c.sides[0].r[0] - stops[0] - stops[1];
-  if (!(sp.long <= avail + EPS)) return { small: true };
+  if (!(sp.long <= avail + EPS)) return keyed ? { keyed } : { small: true };
   return { y0: y0s, stops, avail };
 }
 
@@ -303,7 +309,6 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
     const slots = miterSlotsOf(s.b).filter((x) => x.end === s.end);
     if (slots.some(isBiscuitSlot)) return biscuitAlready(s.b.name, s.end);
     if (slots.length > 0) return biscuitAlreadySplined(s.b.name, s.end);
-    if (miterKeysOf(s.b).some((x) => x.end === s.end)) return biscuitAlreadyKeyed(s.b.name, s.end);
     if (hasEnteringBore(s.b, s.end)) return biscuitAlreadyDowelled(s.b.name, s.end);
   }
 
@@ -355,7 +360,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
     if (bad < 0) { size = z; layouts = ls; break; }
     const l = ls[bad]!;
     const [A, B] = found[bad]!.sides;
-    why = 'blocked' in l ? biscuitCutInTheWay(l.blocked) : 'noRows' in l ? biscuitNoRoomRows(A.b.name, B.b.name, z) : biscuitTooSmall(A.b.name, B.b.name, z);
+    why = 'keyed' in l ? biscuitKeysInTheWay(l.keyed.b.name, l.keyed.end) : 'blocked' in l ? biscuitCutInTheWay(l.blocked) : 'noRows' in l ? biscuitNoRoomRows(A.b.name, B.b.name, z) : biscuitTooSmall(A.b.name, B.b.name, z);
   }
   if (size === null) return why!;
   const sp = biscuitSpec(size);
@@ -376,13 +381,16 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
     const at = startsOf(c, l, N, sp.long);   // each slot's start along the run from run[0] (`from`), rounded once
     const froms = Array.from({ length: N }, (_, j) => at[c.first === 0 ? j : N - 1 - j]!);   // slot j counted from the stops[0] end
     // Every row at every station (row 0, then 1), in the same order on both sides, so slot m is ONE world place on both (C9).
-    c.sides.forEach((s, w) => {
+    let hit: Side | null = null;   // a case corner's kerfs run across the slots, and no stop clears them (fu 802)
+    for (const [w, s] of c.sides.entries()) {
       const slots = froms.flatMap((from) => l.y0.map((y0): SideSlot => ({
         x0: s.dir === 1 ? s.r[0] + from : s.r[1] - from - sp.long, long: sp.long, y0: y0[w]!, short: sp.short, depth: sp.depth,
       })));
+      if (slots.some((p) => kerfInWay(s, p, rules.wall))) hit = hit ?? s;
       const end: PlannedEnd = R === 1 ? { s, c, slots } : { s, c, slots, rows: froms.flatMap(() => l.y0.map((_, r) => r)) };
       planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), end]);
-    });
+    }
+    if (hit) return biscuitKeysInTheWay(hit.b.name, hit.end);
   }
 
   const confirmed = confirmSlots(doc, flat, planned, { through: false, material: null, biscuit: size }, ({ name, x, fault }) => biscuitFault(name, x.end, fault));

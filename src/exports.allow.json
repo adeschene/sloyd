@@ -289,7 +289,6 @@
  "document/splines.ts:PlannedFault",
  "document/splines.ts:SlotKind",
  "document/splines.ts:Spline",
- "document/splines.ts:endAt",
  "document/splines.ts:regionNeed",
  "document/splines.ts:stopNeed",
  "document/splines.ts:storedForm",
