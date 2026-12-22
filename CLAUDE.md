@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `9d888914` (master: merge of `frame-panel-1223`: fu 1223, frame and panel in one action), bundle `index-1LKfTMDf.js`, CSS `index-BMxAUWUt.css`, SCHEMA 91** (2026-12-22; `docs/rounds.md`).
 - **Rollback:** to `dc45772a`, `index-BNNRA6Ht.js`, is free (schema 91 both). Builds before `b61fb998` REFUSE every project saved at 91 (nearest `4a489c80`, schema 90): export first. Older boundaries: `docs/rounds.md`.
-- **NEXT:** the autonomous backlog run (the user, 2026-12-21; merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1227). Every closure, with its residue and review numbers: `docs/rounds.md`.
+- **NEXT:** the autonomous backlog run (the user, 2026-12-21; merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1229). Every closure, with its residue and review numbers: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **91**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **92**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -212,7 +212,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 65. **A placed dimension stores WHAT it measures**: two anchors and an axis or `aligned`, or an angle's three (`angleOf`, `anchorsOf`, fu 1204) (`placedDims.ts`); its Plans view only through `dimensionViews` (fu 615); its drawn line's `offset` only through `offsetOf`, its sheet `row` a preference (fu 616).
    - **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
 66. **An apron is an ordinary part; `aprons.ts` plans it** (at an angle in plan too, fu 679: through `runAt`/`crossAt`, never `p[axis]`); `dowelJoints.ts` recognises dowel joints, `cutEntry` entering bores.
-67. **Rect tenons and mortises are stored features (`rectTenons.ts`, `mortises.ts`); `seatSide` recognises (a through one's exit too, fu 1131), `mortiseJointsOf` claims.** Fit again takes only a mortise empty on every part sharing it (`emptyMortise`, fu 738); a tenon's end is cut to a face only by `cutToFitPlan` (fu 739), a bare one's by `cutEndToFitPlan` (fu 1209 (b)). A drawbore pin is each half's own bore, judged by its own decider, never a tenon or mortise fault; `drawbore` recognises. A SLIDING DOVETAIL (fu 500) is a tenon's `flare` in a cut's `undercut`: `slidingJoints.ts` recognises, `slidingDovetails.ts` plans; what a cut runs into reads `reachedRegion`, never `clippedRegion`. A mortise in a PANEL GROOVE (fu 759): `mortiseGroove` recognises, never stored; a whole frame only by `panelFramePlan` (fu 1223).
+67. **Rect tenons and mortises are stored features (`rectTenons.ts`, `mortises.ts`); `seatSide` recognises (a through one's exit too, fu 1131), `mortiseJointsOf` claims.** Fit again takes only a mortise empty on every part sharing it (`emptyMortise`, fu 738); a tenon's end is cut to a face only by `cutToFitPlan` (fu 739), a bare one's by `cutEndToFitPlan` (fu 1209 (b)). A drawbore pin is each half's own bore, judged by its own decider, never a tenon or mortise fault; `drawbore` recognises. A SLIDING DOVETAIL (fu 500) is a tenon's `flare` in a cut's `undercut`: `slidingJoints.ts` recognises, `slidingDovetails.ts` plans; what a cut runs into reads `reachedRegion`, never `clippedRegion`. A mortise in a PANEL GROOVE (fu 759): `mortiseGroove` recognises, never stored; a whole frame only by `panelFramePlan` (fu 1223). A FLARED mortise (fu 750, 753): `mortiseFrame` alone knows the flare; it seats at its mouth only, and only a wedged tenon is offered one (`mayFlare`).
    - **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.**
    - **PROHIBITION: the groove exemption (fu 759) covers ONE cut, the one `mortiseGroove` names, and `off-flat` alone, never `breaks-out` or `meets`; never widen it to a second cut, a tilted mortise or a shaped edge, and never plan an apron or a loose tenon by it (`flatMortiseFaults`).**
    - **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
@@ -245,7 +245,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1227; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1229; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

@@ -4904,6 +4904,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       grooves, tenons, mortises and panels are ordinary features and ordinary parts. Every mortise is `mortiseToFitPlan`'s. The grooves lie in the middle of the thickness every part shares; a
       stile running on past the outer rail gets a STOPPED groove ending at that rail's tenon and no haunch there; a tenon's inner edge lies ON the rail groove's floor (measured: no fault, one clean line).
       Linked parts are judged by RESULT: each member ends with exactly the grooves planned for it, every tenon seated, and no part outside the frame changed but another placement of its own parts.
+      **A FLARE (fu 750, 753, schema 92; spec `2026-12-22-sloyd-flared-mortise-design.md`):** `Mortise.flare` is how much further EACH long end lies out at the far end (a through one's exit, a blind one's
+      bottom) than at the mouth. `mortiseFrame` alone knows it (the widened corners slid along the axis onto the ENTRY face first, so a tilted one's bottom stays parallel to it), and the mortise stays ONE convex frustum:
+      `prismPlanes` takes each wall's own generator, `mortiseHull` the two sloping edges, `insideMortise` the length at the point's own depth; a straight one is computed as it was, to the bit. Never on a stepped,
+      round-ended or Domino mortise (`flare-shape`; the loader drops the entry). It seats a tenon at its MOUTH only (never at the exit, and `fromOtherFace` is null), is never half of a loose tenon, and is judged on the plan
+      before it is cut: Mortise to fit offers it for a wedged tenon only (`mayFlare`), where it also allows a BLIND one (fox wedging); both kinds of Fit again keep the old one's (`withFlare`, `TenonKeep.flares`). A tenon whose
+      width lies ACROSS the mortise's long edge takes none (its wedges spread the other way: `noFlare`, `flareAtWidth`). The wedges are sized to fill it in `wedges.ts` alone, only for a tenon `mortiseJointsOf` seats: a through
+      one's at least as thick at the far face as the kerf opened to; a FOX one's no longer than its kerf and no thicker than that, every size rounded DOWN (`wedgeCut`), or the joint would never close.
       **Geometry (invs 15, 16, 47, 48, 50, 51):** the mortise is still NOT in the bodies. Every hole-like reader takes both pieces: the mesh
       (`grainTiling.ts`: a pocket with a step, WATERTIGHT; `mortiseWatertight.test.ts`), caps (each piece subtracted), probes (both pieces
       are air to `stockProbe`), snap points (both mouths' corners and centres), the Plans drawing (`holeDrawing.ts`) and the memo keys (the
