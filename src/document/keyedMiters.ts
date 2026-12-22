@@ -388,7 +388,8 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  *    catalog (`catalogOf`);
  * 2. the corners (`findKeyCorners`: a leaning part, a compound or offset miter, ratios that differ, a collinear scarf, an end in
  *    two corners), none at all;
- * 3. an end already keyed, biscuited (biscuits spec §8.3) or splined (C8), or dowelled;
+ * 3. an end already keyed or dowelled (a splined or biscuited one is planned round its slots, fu 802: step 4's Auto depth stops
+ *    `margin` short of a slot in line, `slotBehindKerf`; no room refuses `keySlotInTheWay`);
  * 4. per corner, the values (§7.2, C4, C5, C13), `L` its edge run: Count (Auto `floor(L / 1.5")`, 38 mm, clamped to 1..8);
  *    kerf (Auto 1/8", 3 mm); `L < 2N·kerf` refuses (C13); key i's near face at `L·(2i+1)/(2N) − kerf/2` from the run's start,
  *    that OFFSET rounded to the NEAREST grid step ONCE along `a`'s STORED line (fu 811, recorded: the run is the reference both

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument } from './document';
 import type { Board, SloydDocument } from './document';
-import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
+import { BOX, boxParts, FRAME, frameParts, rail, stile } from './splineFixtures';
 import { flatDocument, worldParts } from './tree';
 import { applySplines, biscuitJoints, splineFills, splineJoints, splinePlan, writePlanned, type SplineFields } from './splines';
 import { buildCutList } from './cutlist';
@@ -12,7 +12,8 @@ import { miterSlotFaults } from './miterSlotFaults';
 import { miterKeyFaults } from './miterKeyFaults';
 import { miterKeysOf } from './miterKeys';
 import { miterSlotsOf } from './miterSlots';
-import { keySlotInTheWay, splineKeysInTheWay } from './keyText';
+import { slotBehindKerf } from './keySlots';
+import { keyFault, keySlotInTheWay, splineKeysInTheWay } from './keyText';
 import { biscuitKeysInTheWay } from './biscuitText';
 
 // fu 802: keys together with a spline or biscuits on one miter. Numbers by hand on `splineFixtures.ts`: the 45° frame (1 1/2" x 3/4")
@@ -118,6 +119,63 @@ describe('a spline or biscuits on a keyed miter (fu 802)', () => {
   it('a frame too narrow for a biscuit past its keys names the keys', () => {
     const wide = docOf(frameParts());
     expect(biscuitPlan(key(wide, FRAME), FRAME, { size: 'FF', count: null })).toBe(biscuitKeysInTheWay('Left', 'max'));
+  });
+});
+
+describe('only what is in line counts (fu 802)', () => {
+  it('two slots along the run: the nearer one limits the key', () => {
+    const s = spline(docOf(frameParts()), FRAME, { count: 2 });
+    const from = Math.min(...worldParts(s)[0]!.miterSlots!.filter((x) => x.end === 'max').map((x) => (x as { station: number }).station));
+    const d = key(s, FRAME);
+    sound(d, 'spline');
+    expect(depths(d)).toEqual([from - 1 / 8]);
+  });
+
+  it('a wall under 1/16" beside the slot counts as in line', () => {
+    // Two keys at 1/8" and 1/2" (1/8" wide), a through spline centred on 3/4": 1/8" wide it stands 1/16" off, 3/16" wide 1/32".
+    expect(keyPlan(spline(docOf(frameParts()), FRAME, { through: true, kerf: 3 / 16 }), FRAME, { ...KEYS, count: 2 })).toBe(keySlotInTheWay('Left', 'max', 'through'));
+  });
+
+  it('keys on both sides of the spline leave its stops alone', () => {
+    const plain = spline(docOf(frameParts()), FRAME);
+    const d = spline(key(docOf(frameParts()), FRAME, { count: 2 }), FRAME);
+    sound(d, 'spline');
+    expect(slots(d)).toEqual(slots(plain));
+  });
+
+  it('box: one deep key between two slots', () => {
+    const d = spline(key(docOf(boxParts(0.75)), BOX, { count: 1 }), BOX, { count: 2 });
+    sound(d, 'spline');
+    expect(slots(d)).toEqual(slots(spline(docOf(boxParts(0.75)), BOX, { count: 2 })));
+  });
+
+  it('a bore in the kerf\'s way is still named as one, slot or no slot', () => {
+    const bored = frameParts().map((b) => (b.id !== 'L' ? b : { ...b, holes: [{ id: 'h', face: 'width' as const, from: 'min' as const, diameter: 0.25, depth: 0.25, along: 'length' as const, alongFrom: 'max' as const, station: 0.3125, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 0.375 }] }));
+    const s = spline(docOf(frameParts()), FRAME);
+    const d = { ...s, boards: s.boards.map((b) => (b.id === 'L' ? { ...b, holes: bored[0]!.holes } : b)) } as SloydDocument;
+    expect(keyPlan(d, FRAME, { ...KEYS, depth: 1 / 4 })).toBe(keyFault('Left', 'max', 'meets'));
+  });
+
+  it('a typed stop is the user\'s: into the key it says which stop to raise, past it any length is cut', () => {
+    const k = key(docOf(frameParts()), FRAME);
+    expect(splinePlan(k, FRAME, { ...SPLINE, stops: [1 / 2, null] })).toMatch(/raise the stop at the long point/);
+    sound(spline(k, FRAME, { stops: [1.8125, null] }), 'spline');
+  });
+
+  it('biscuits keep 1/8" past the key on every frame width they fit', () => {
+    let fitted = 0;
+    let least = Infinity;
+    for (let w = 1.5; w <= 4; w += 1 / 16) {
+      const parts = [stile('L', 'Left', 0, -1, { width: w }), rail('T', 'Top', true, { width: w })];
+      const k = key(docOf(parts), ['L', 'T']);
+      const p = biscuitPlan(k, ['L', 'T'], BISCUITS);
+      if (typeof p === 'string') continue;
+      fitted += 1;
+      for (const b of p.parts.values()) for (const x of b.miterSlots!) least = Math.min(least, slotBehindKerf(b, x.end, 0.3125, 0.125, 1 / 16)!.from - b.miterKeys![0]!.depth);
+    }
+    expect(fitted).toBeGreaterThan(10);
+    expect(least).toBeGreaterThanOrEqual(1 / 8 - 1 / 32);   // the station is rounded to the nearest 1/16"
+    expect(least).toBeLessThan(1 / 4);
   });
 });
 

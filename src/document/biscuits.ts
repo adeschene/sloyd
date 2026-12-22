@@ -282,7 +282,7 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 1
  * 1. the fields: a typed Count a whole number 1..8;
  * 2. the corners (`findCorners` with biscuit words: a leaning part, a compound or offset miter, ratios that differ, frame against
  *    case, an end in two corners), none at all;
- * 3. an end already biscuited, splined, keyed or dowelled (an entering bore);
+ * 3. an end already biscuited, splined or dowelled (an entering bore); a keyed one is planned round its kerfs (fu 802, `layoutOf`);
  * 4. the ONE size: typed, or Auto the largest of #20, #10, #0 that fits EVERY corner (across, and `long` within the run left by the
  *    stops); none refuses `biscuitTooSmall` for the first corner the smallest tried fails (a rectangular cut no stop clears:
  *    `biscuitCutInTheWay`); Rows (doubled biscuits spec §4) per corner at that size: typed 1 or 2 alone (a typed 2 with no room

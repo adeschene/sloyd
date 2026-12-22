@@ -779,7 +779,8 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  *    are neither validated nor read); a picked `material` in the catalog (`catalogOf`), else `SPLINE_MATERIAL_UNKNOWN`;
  * 2. the corners (`findCorners`: a leaning part, a compound or offset miter, ratios that differ, frame against case, an end
  *    in two corners), none at all;
- * 3. an end already biscuited (biscuits spec §8.3, the biscuit words), slotted (C5), keyed or dowelled;
+ * 3. an end already biscuited (biscuits spec §8.3, the biscuit words), slotted (C5) or dowelled (a keyed one is planned round its
+ *    kerfs, fu 802: step 4's long-point stop, `kerfStop`; no room refuses `splineKeysInTheWay`);
  * 4. per corner, the values (C10–C12): kerf (Auto 1/8", 3 mm); depth FIRST (Auto `min(T/2, 1/2")` with `T` the thinner part,
  *    cut back to leave the wall to the thickness faces on both sides, rounded DOWN to the lattice); then each stop over BOTH
  *    sides (Auto the larger need plus the allowance, rounded UP); a run too short for the stops and the count. Each slot is
