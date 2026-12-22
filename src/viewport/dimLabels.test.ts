@@ -4,7 +4,7 @@ import type { PlacedDimension, SloydDocument } from '../document/types';
 import { IMPERIAL, formatLength } from '../units/length';
 import type { Units } from '../units/length';
 import type { Projector } from './snapPick';
-import { layoutDimLabels, paintDimLabels, placedDimsDrawn } from './dimLabels';
+import { dimLineUnder, layoutDimLabels, paintDimLabels, placedDimsDrawn } from './dimLabels';
 import type { DrawnDim } from './dimLabels';
 
 const METRIC: Units = { display: 'metric-mm', precision: 1 };
@@ -22,6 +22,42 @@ const twoDims = (): SloydDocument => ({
     { id: 'dA', a: corner('a', 0), b: corner('a', 1), axis: 'x' },
     { id: 'dB', a: corner('b', 0), b: corner('b', 1), axis: 'x' },
   ] as PlacedDimension[],
+});
+
+describe('dimLineUnder (fu 618)', () => {
+  // 10 px to the inch, y up, so a line is where its inches say.
+  const flat: Projector = (at) => ({ x: at[0] * 10, y: -at[1] * 10, depth: 0 });
+  const seg = (id: string, a: [number, number, number], b: [number, number, number], leg?: [number, number, number]): DrawnDim =>
+    ({ id, seg: [a, b], legPts: [b, leg ?? b], leg: leg !== undefined, value: 1, ticks: [], mid: a });
+  const x = seg('x', [0, 0, 0], [10, 0, 0]);
+
+  it('takes a line within the radius, anywhere along it, and none past its ends', () => {
+    expect(dimLineUnder([x], flat, { x: 37, y: 5 }, 5)).toBe('x');
+    expect(dimLineUnder([x], flat, { x: 37, y: 5.1 }, 5)).toBeNull();
+    expect(dimLineUnder([x], flat, { x: 104, y: 0 }, 5)).toBe('x');
+    expect(dimLineUnder([x], flat, { x: 106, y: 0 }, 5)).toBeNull();
+  });
+  it('the nearest of two, the first of two alike', () => {
+    const y = seg('y', [0, 0.6, 0], [10, 0.6, 0]);
+    expect(dimLineUnder([x, y], flat, { x: 50, y: -4 }, 5)).toBe('y');
+    expect(dimLineUnder([x, y], flat, { x: 50, y: -2 }, 5)).toBe('x');
+    expect(dimLineUnder([x, seg('twin', [0, 0, 0], [10, 0, 0])], flat, { x: 50, y: 0 }, 5)).toBe('x');
+  });
+  it('the dashed leg counts, where there is one', () => {
+    const l = seg('l', [0, 0, 0], [10, 0, 0], [10, 8, 0]);
+    expect(dimLineUnder([l], flat, { x: 102, y: -50 }, 5)).toBe('l');
+    expect(dimLineUnder([{ ...l, leg: false }], flat, { x: 102, y: -50 }, 5)).toBeNull();
+  });
+  it('one running behind the camera is picked where it shows, never across the gap', () => {
+    const half: Projector = (at) => (at[0] > 5 ? null : flat(at));
+    expect(dimLineUnder([x], half, { x: 20, y: 0 }, 5)).toBe('x');
+    expect(dimLineUnder([x], half, { x: 80, y: 0 }, 5)).toBeNull();
+    const gap: Projector = (at) => (at[0] > 3 && at[0] < 7 ? null : flat(at));
+    expect(dimLineUnder([x], gap, { x: 50, y: 0 }, 5)).toBeNull();
+  });
+  it('one seen end-on is a point', () => {
+    expect(dimLineUnder([seg('z', [1, 0, 0], [1, 0, 9])], flat, { x: 12, y: 0 }, 5)).toBe('z');
+  });
 });
 
 describe('placedDimsDrawn (the ONE derivation the viewport and Save image share)', () => {

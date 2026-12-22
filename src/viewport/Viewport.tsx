@@ -773,8 +773,8 @@ export function Viewport({
       {explode === 0 && <PlacedDims clean={clean} />}
       {/* Live sizes (fu 258): the Select tool's selection only, as the Gizmo; exploded or clean for PlacedDims' reasons. */}
       {showSizes && tool === 'select' && explode === 0 && !clean && <LiveDims />}
-      {/* The guide selection's click (selectable-guides spec §4): Select tool only, under the guides' own condition. */}
-      {showGuides && explode === 0 && <GuidePicker enabled={tool === 'select'} />}
+      {/* The click on a guide or a placed dimension (selectable-guides spec §4, fu 618): Select tool only; guides only while they show. */}
+      {explode === 0 && <GuidePicker enabled={tool === 'select'} guides={showGuides} />}
       <StretchGuide />
 
       {shown.map((board) => (

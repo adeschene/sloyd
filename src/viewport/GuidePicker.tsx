@@ -8,6 +8,7 @@ import { visibleGuides } from '../store/visibility';
 import { isToggleModifier } from '../store/selectionGesture';
 import { isPartMesh } from './BoardMesh';
 import { CLICK_DRAG_SLOP_PX } from './pointer';
+import { dimLineUnder, DIM_PICK_PX, placedDimsDrawn } from './dimLabels';
 import { projectorFor, ndcDepth } from './projector';
 import { PICK_RADIUS_PX, pickGuide } from './snapPick';
 import type { Vec3 } from './snapPick';
@@ -21,6 +22,21 @@ import { SCENE_EXTENT } from './extent';
  */
 const OCCLUDER_BEYOND_INCHES = 0.0625;
 
+type Picked = { kind: 'dimension' | 'guide'; id: string };
+
+/** The dimension whose value is drawn under the pointer, by the labels' own boxes on the page; the nearest centre of several. */
+const labelUnder = (x: number, y: number): string | null => {
+  let best: string | null = null;
+  let bestAt = Infinity;
+  for (const label of document.querySelectorAll<HTMLElement>('[data-placed-dimension]')) {
+    const r = label.getBoundingClientRect();
+    if (r.width === 0 || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+    const at = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2);
+    if (at < bestAt) { best = label.dataset.placedDimension ?? null; bestAt = at; }
+  }
+  return best;
+};
+
 /** Reused for every pick: a per-event allocation would churn on each pointermove. */
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
@@ -28,12 +44,14 @@ const beyond = new THREE.Vector3();
 const hits: THREE.Intersection[] = [];
 
 /**
- * The guide selection's viewport pick (selectable-guides spec §4): a click in the Select tool on a guide point or a
- * construction line selects it (Shift, Ctrl or Cmd toggles). Renders nothing; mounted beside GuideMarkers under the
- * same condition (`showGuides && explode === 0`), and listens only while `enabled` (the Select tool).
+ * The viewport pick of what is not a part: a click in the Select tool on a guide point or a construction line selects it
+ * (selectable-guides spec §4; Shift, Ctrl or Cmd toggles), and one on a placed dimension's value or line selects that (fu 618).
+ * Renders nothing; mounted while nothing is exploded, `guides` following the Guides toggle, and listens only while `enabled`
+ * (the Select tool).
  *
- * ONE DECIDER for guide, part and miss (spec §4.1). R3F connects its DOM handlers, `click` and `dblclick` among them,
- * to the Canvas's WRAPPING DIV in the bubble phase, and one `click` drives both a mesh's `onClick` and the Canvas's
+ * ONE DECIDER for dimension, guide, part and miss (spec §4.1): a dimension's value (what is on top of everything), then a
+ * guide, then a dimension's line, then R3F's part or nothing. One component, because two would both hear every click.
+ * R3F connects its DOM handlers, `click` and `dblclick` among them, to the Canvas's WRAPPING DIV in the bubble phase, and one `click` drives both a mesh's `onClick` and the Canvas's
  * `onPointerMissed` (`handlePointer` in @react-three/fiber's events module). These listeners are CAPTURE-phase on the
  * canvas element inside that div, so they run first; on a guide hit `stopPropagation` keeps the click from ever
  * reaching the div, so neither the part click nor the miss runs for it. On a miss they do nothing and R3F proceeds as
@@ -44,11 +62,14 @@ const hits: THREE.Intersection[] = [];
  * the cursor ray hits, raycast directly against the meshes `isPartMesh` tags (their section-aware raycast applies, inv
  * 51; hidden parts are not mounted). A point is never occluded (its marker draws `depthTest: false`).
  */
-export function GuidePicker({ enabled }: { enabled: boolean }) {
+export function GuidePicker({ enabled, guides: withGuides }: { enabled: boolean; guides: boolean }) {
   const guides = useStore((s) => s.doc.guides);
+  const doc = useStore((s) => s.doc);
+  const hiddenIds = useStore((s) => s.hiddenIds);
+  const dims = useMemo(() => placedDimsDrawn(doc, hiddenIds), [doc, hiddenIds]);
   const hiddenGuideIds = useStore((s) => s.hiddenGuideIds);
   // Filtered in a memo, never in a selector (inv 43).
-  const shown = useMemo(() => visibleGuides(guides, hiddenGuideIds), [guides, hiddenGuideIds]);
+  const shown = useMemo(() => (withGuides ? visibleGuides(guides, hiddenGuideIds) : []), [withGuides, guides, hiddenGuideIds]);
 
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
@@ -89,11 +110,22 @@ export function GuidePicker({ enabled }: { enabled: boolean }) {
       return ndcDepth(camera, beyond);
     };
 
+    const under = (clientX: number, clientY: number): Picked | null => {
+      const label = dims.length > 0 ? labelUnder(clientX, clientY) : null;
+      if (label !== null) return { kind: 'dimension', id: label };
+      const guide = pickAt(clientX, clientY, shown);
+      if (guide !== null) return { kind: 'guide', id: guide };
+      if (dims.length === 0) return null;
+      const rect = el.getBoundingClientRect();
+      const line = dimLineUnder(dims, project, { x: clientX - rect.left, y: clientY - rect.top }, DIM_PICK_PX);
+      return line === null ? null : { kind: 'dimension', id: line };
+    };
+
     // Where the primary button last went down, for the click-versus-drag test.
     let press: { x: number; y: number } | null = null;
-    // The guide the most recent click selected, so the dblclick that follows it is stopped too: a double-click on a
+    // What the most recent click selected here, so the dblclick that follows it is stopped too: a double-click on a
     // guide must never open the assembly behind it, nor reach `onPointerMissed` (a dblclick is a click event to R3F).
-    let lastClickHit: string | null = null;
+    let lastClickHit: Picked | null = null;
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
@@ -101,24 +133,27 @@ export function GuidePicker({ enabled }: { enabled: boolean }) {
     };
 
     const onClick = (e: MouseEvent) => {
+      const again = lastClickHit !== null;
       lastClickHit = null;
       if (e.button !== 0 || !press) return;
       // Read imperatively, as the tools read the store in their handlers: the render closure could be stale.
       if (useStore.getState().tool !== 'select') return;
       // A press that travelled is an orbit or a pan, not a click (the same slop BoardMesh and R3F's miss apply).
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_DRAG_SLOP_PX) return;
-      const id = pickAt(e.clientX, e.clientY, shown);
-      if (id === null) return; // A miss: R3F decides part or nothing, as before.
+      const hit = under(e.clientX, e.clientY);
+      if (hit === null) return; // A miss: R3F decides part or nothing, as before.
       e.stopPropagation();
-      lastClickHit = id;
-      useStore.getState().selectGuide(id, isToggleModifier(e));
+      lastClickHit = hit;
+      if (hit.kind === 'guide') useStore.getState().selectGuide(hit.id, isToggleModifier(e));
+      // The second click of a double-click must not let go what the first one took.
+      else if (e.detail < 2 || !again) useStore.getState().selectDimension(hit.id);
     };
 
     const onDoubleClick = (e: MouseEvent) => {
       if (lastClickHit !== null) e.stopPropagation();
     };
 
-    // Hover (spec §4.3): a pointer cursor over a pickable guide. At most ONE pick per animation frame, from the latest
+    // Hover (spec §4.3): a pointer cursor over what a click would take, and a dimension's own highlight. At most ONE pick per animation frame, from the latest
     // pointer position; none while a button is held (an orbit or pan).
     let frame = 0;
     let at: { x: number; y: number } | null = null;
@@ -129,15 +164,26 @@ export function GuidePicker({ enabled }: { enabled: boolean }) {
       // The canvas's own style: '' falls back to what it inherits from the Canvas's wrapping div.
       el.style.cursor = next ? 'pointer' : '';
     };
+    // Only what this pointer lit is put out: the Dimensions list lights its own rows.
+    let lit: string | null = null;
+    const point = (id: string | null) => {
+      if (id === lit) return;
+      const { hoveredDimension, setHoveredDimension } = useStore.getState();
+      if (id !== null || hoveredDimension === lit) setHoveredDimension(id);
+      lit = id;
+    };
     const hover = () => {
       frame = 0;
       if (!at) return;
-      setPointing(pickAt(at.x, at.y, shown) !== null);
+      const hit = under(at.x, at.y);
+      setPointing(hit !== null);
+      point(hit?.kind === 'dimension' ? hit.id : null);
     };
     const onPointerMove = (e: PointerEvent) => {
       if (e.buttons !== 0) {
         at = null;
         setPointing(false);
+        point(null);
         return;
       }
       at = { x: e.clientX, y: e.clientY };
@@ -146,6 +192,7 @@ export function GuidePicker({ enabled }: { enabled: boolean }) {
     const onPointerLeave = () => {
       at = null;
       setPointing(false);
+      point(null);
     };
 
     el.addEventListener('pointerdown', onPointerDown, true);
@@ -161,11 +208,12 @@ export function GuidePicker({ enabled }: { enabled: boolean }) {
       el.removeEventListener('pointerleave', onPointerLeave);
       if (frame !== 0) cancelAnimationFrame(frame);
       setPointing(false);
+      point(null);
     };
     // `size.width`/`.height` rather than `size`, so a re-created size object does not resubscribe. `shown` changes
     // with the guides; the press and the last hit are per-subscription and a guide edit between a press and its click
     // is not reachable by the pointer.
-  }, [enabled, shown, gl, camera, scene, size.width, size.height]);
+  }, [enabled, shown, dims, gl, camera, scene, size.width, size.height]);
 
   return null;
 }

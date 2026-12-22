@@ -2,7 +2,7 @@ import { toWorld, fromWorld } from './snapPoints';
 import type { SnapPoint } from './snapPoints';
 import { geometryBoard } from './profiles';
 import { axisDimensions } from './geometry';
-import { worldParts } from './tree';
+import { isCovered, worldParts } from './tree';
 import type { Rekey } from './treeOps';
 import type { Board, DimAnchor, DimFrac, Dimension, PlacedDimension, SloydDocument, TapeAxis } from './types';
 import type { Vec3 } from './lineModel';
@@ -72,6 +72,12 @@ export function dimensionValue(parts: readonly Board[], d: PlacedDimension): num
   if (!a || !b) return null;
   const i = AXES.indexOf(d.axis);
   return Math.abs(b[i]! - a[i]!);
+}
+
+/** Whether the viewport draws a placed dimension: both ends resolve and neither is on a hidden part (inv 43). What is not drawn is
+ *  not selected either (fu 618). */
+export function dimensionShown(parts: readonly Board[], d: PlacedDimension, hidden: ReadonlySet<string>): boolean {
+  return dimensionValue(parts, d) !== null && ![d.a, d.b].some((x) => 'part' in x && isCovered(x.part, hidden));
 }
 
 /**

@@ -33,6 +33,13 @@ describe('DimensionsFooter (placed-dimensions spec §5)', () => {
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('opens when one is selected (fu 618)', () => {
+    st().replaceDocument(withDims([dim]));
+    render(<DimensionsFooter />);
+    act(() => st().selectDimension('d1'));
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('starts closed for a project that already has dimensions', () => {
     st().replaceDocument(withDims([dim]));
     render(<DimensionsFooter />);

@@ -1,5 +1,5 @@
-import { isCovered, worldParts } from '../document/document';
-import { DIM_EPS, dimensionValue, resolveAnchor } from '../document/placedDims';
+import { worldParts } from '../document/document';
+import { DIM_EPS, dimensionShown, dimensionValue, resolveAnchor } from '../document/placedDims';
 import type { SloydDocument } from '../document/types';
 import { formatLength } from '../units/length';
 import type { Units } from '../units/length';
@@ -30,7 +30,7 @@ export function placedDimsDrawn(doc: SloydDocument, hiddenIds: readonly string[]
   const hidden = new Set(hiddenIds);
   const out: DrawnDim[] = [];
   for (const d of doc.dimensions) {
-    if (hidden.size > 0 && [d.a, d.b].some((x) => 'part' in x && isCovered(x.part, hidden))) continue;
+    if (!dimensionShown(parts, d, hidden)) continue;
     const value = dimensionValue(parts, d);
     const a = resolveAnchor(parts, d.a);
     const b = resolveAnchor(parts, d.b);
@@ -55,6 +55,41 @@ export function placedDimsDrawn(doc: SloydDocument, hiddenIds: readonly string[]
     });
   }
   return out;
+}
+
+/** Screen pixels: how near a dimension's line a click must come (fu 618). Less than a guide's: a dimension often runs along a part's edge,
+ *  and the part beside it must stay easy to click. */
+export const DIM_PICK_PX = 5;
+/** Stretches a line is projected in, so one that runs behind the camera is still picked where it shows. */
+const PICK_STEPS = 32;
+
+/** The dimension whose drawn line (or dashed leg) passes nearest the cursor, within `radiusPx` (fu 618), or null. Drawn over
+ *  everything, so nothing hides one. */
+export function dimLineUnder(dims: readonly DrawnDim[], project: Projector, cursor: { x: number; y: number }, radiusPx: number): string | null {
+  let best: string | null = null;
+  let bestAt = radiusPx;
+  const near = (p: P, q: P): number => {
+    let min = Infinity;
+    let last: { x: number; y: number } | null = null;
+    for (let k = 0; k <= PICK_STEPS; k++) {
+      const t = k / PICK_STEPS;
+      const at = project([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]);
+      if (at && last) {
+        const dx = at.x - last.x;
+        const dy = at.y - last.y;
+        const len = dx * dx + dy * dy;
+        const s = len === 0 ? 0 : Math.min(1, Math.max(0, ((cursor.x - last.x) * dx + (cursor.y - last.y) * dy) / len));
+        min = Math.min(min, Math.hypot(last.x + dx * s - cursor.x, last.y + dy * s - cursor.y));
+      }
+      last = at;
+    }
+    return min;
+  };
+  for (const d of dims) {
+    const at = Math.min(near(...d.seg), d.leg ? near(...d.legPts) : Infinity);
+    if (at <= bestAt && (best === null || at < bestAt)) { best = d.id; bestAt = at; }
+  }
+  return best;
 }
 
 /** `.dim-label`'s box (styles.css): `font: 600 12px/1.3`, `padding: 1px 5px`, a 1px border. CSS px; scaled by the ratio. */
