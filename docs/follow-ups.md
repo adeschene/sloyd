@@ -15069,7 +15069,7 @@ bought: only by joining a pane by hand. (f) The panels Frame and panel makes are
 **Status:** owed to the user.
 
 **1236. Glazing stop residues (fu 1232 (a), 2026-12-22).** (a) Stops added to a frame already made, or taken out and made again after a change: delete them, undo, or lay them by hand. (b) A profile on a stop (an ovolo or a bevel toward the pane), and stops standing proud of the frame.
-(c) Stops of another wood than the first rail's: picked on the stops afterwards. (d) Opposite mitered stops are two rows in the cut list, mirrored as they lie, though one is the other turned round. (e) The brads that hold them, as hardware. (f) The stops follow no later change to the frame or the pane.
+(c) Stops of another wood than the first rail's: picked on the stops afterwards. (d) Opposite mitered stops are two rows in the cut list, mirrored as they lie, though one is the other turned round. (e) The brads that hold them, as hardware. (f) The stops follow no later change to the frame or the pane. (g) `Claude` ▸ joinery is offered the butts of SQUARE stops (8 sites on a door: strip to frame, strip to strip) and none of mitered ones; nothing stored marks a stop, so none are left out.
 **Status:** open ((b) and (d) first by shop worth).
 
 **1237. Glazing stops: copy and look review (for the user) (fu 1232 (a), 2026-12-22).** `Stops` with `Mitered` (the default), `Square` and `None`; the parts named `Stop`; `…, rabbets 3/8" deep, 4 stops.`; `Stile leaves less than 1/8" behind the panel for its stops — try a thinner lip or panel, or no stops.` Dev project `Glazing stops (1232 a)`.

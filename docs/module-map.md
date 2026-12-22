@@ -2184,7 +2184,7 @@ src/
                      SmallBiscuits.tsx (fu 860): `Auto may also use ☐ H9 ☐ FF` under both biscuit sections while Size is Auto; `useSmallBiscuits` their one state, read from
                      and kept by the storage singleton, never the document.
                      LooseTenonPicks.tsx (fu 674): the Tenon / Tenon material / Mortise ends selects, shared by LooseTenons and the Apron section's Loose tenon joint.
-                     PanelFrame.tsx (fu 1223): the multi-selection panel's Frame and panel section, above Box joints: four fields and the one button; the note outlives the section (`useDocBound`).
+                     PanelFrame.tsx (fu 1223): the multi-selection panel's Frame and panel section, above Box joints: its fields (more with rabbets) and the one button; the note outlives the section (`useDocBound`).
                      SlidingDovetails.tsx (fu 500): the multi-selection panel's section after LooseTenons: angle, depth, a stop at one end, cut and Remove; `SocketRow` is in Properties.tsx, `StoredTail` in RectTenons.tsx.
                      LooseTenons.tsx (loose tenons §7.4, inv 71): LooseTenons (in the multi-selection panel after BiscuitJoints, two or more parts,
                      inside the same EditLock; renders nothing when buttJoints offers no joint, but keeps showing a pending note or refusal (LT-R10,
