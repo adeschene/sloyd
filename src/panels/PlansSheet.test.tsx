@@ -566,6 +566,44 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
     expect(rowOf(alone.svg) - alone.front.y1).toBeCloseTo(DIM_BAND + DIM_ROW - 8, 1);
   });
 
+  it('the reach is twice the largest size, and a depth at the floor grows all three views\' paper (fu 624)', () => {
+    const at60 = farSheet([{ id: 'x', axis: 'x', a: { at: [-60, 54, 11.25] }, b: { at: [0, 54, 11.25] } }]);
+    expect(at60.text).not.toContain('not drawn');
+    at60.unmount();
+    const { svg, front, side, scale, text } = farSheet([{ id: 'z', axis: 'z', a: { at: [30, 0, 0] }, b: { at: [30, 0, 11.25] } }]);
+    expect(text).not.toContain('not drawn');
+    expect([side.y0, side.y1]).toEqual([front.y0, front.y1]);
+    // Its row clears its own ends, at the floor.
+    expect(seg(svg)[1]! - side.y1).toBeCloseTo(54 * scale + DIM_BAND + DIM_ROW - 8, 1);
+    inside(svg);
+    lines(svg);
+  });
+
+  it('the height column clears every end off the right, a width\'s or its own (fu 624)', () => {
+    const onIt: PlacedDimension = { id: 'y', axis: 'y', a: { at: [30, 54, 11.25] }, b: { at: [30, 55.5, 11.25] } };
+    const column = (svg: Element) => [...svg.querySelectorAll('.plan-dim-placed .plan-dim > line:first-child')].map((l) => [Number(l.getAttribute('x1')), Number(l.getAttribute('x2'))]).find(([a, b]) => a === b)![0]!;
+    const width = farSheet([onIt, { id: 'x', axis: 'x', a: { at: [30, 54, 11.25] }, b: { at: [50, 54, 11.25] } }]);
+    expect(column(width.svg) - width.front.x1).toBeCloseTo(20 * width.scale + DIM_BAND + DIM_ROW - 8, 1);
+    inside(width.svg);
+    width.unmount();
+    const own = farSheet([{ ...onIt, a: { at: [50, 54, 11.25] }, b: { at: [50, 55.5, 11.25] } }]);
+    expect(column(own.svg) - own.front.x1).toBeCloseTo(20 * own.scale + DIM_BAND + DIM_ROW - 8, 1);
+    inside(own.svg);
+  });
+
+  it('a short one off the piece has its value on the paper past it, as one on the piece does (fu 624)', () => {
+    for (const d of [
+      { id: 'x', axis: 'x', a: { at: [40, 54, 11.25] }, b: { at: [40.25, 54, 11.25] } },
+      { id: 'z', axis: 'z', a: { at: [30, 54, -10.25] }, b: { at: [30, 54, -10] } },
+    ] as PlacedDimension[]) {
+      const { svg, unmount } = farSheet([d]);
+      const label = svg.querySelector('.plan-dim-placed text')!;
+      expect(label.getAttribute('text-anchor'), d.id).toBe('start');
+      inside(svg);
+      unmount();
+    }
+  });
+
   it('what hugs the piece stays by it when the paper grows, and a dimension on the piece grows none (fu 624)', () => {
     const on: PlacedDimension = { id: 'on', axis: 'x', a: { at: [0, 54, 11.25] }, b: { at: [12, 54, 11.25] } };
     const near = farSheet([on]);
