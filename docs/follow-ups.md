@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 864 (three biscuit rows; the autonomous backlog run):** DEPLOYED 2026-12-22 in `4a489c80` (`index-BNmCyzDf.js`), no schema change; browser check `docs/browser-verification-three-biscuit-rows.md`; copy and look review fu 1220.
 - **fu 819 (dowel depths; the autonomous backlog run):** DEPLOYED 2026-12-22 in `162b379e` (`index-D3ucutcf.js`), no schema change; browser check `docs/browser-verification-dowel-depths.md`; copy and look review fu 1219.
 - **fu 500 (sliding dovetails; the autonomous backlog run):** DEPLOYED 2026-12-22 in `f2244da3` (`index-kOaQUcCk.js`), **SCHEMA 90**; browser check `docs/browser-verification-sliding-dovetails.md`; copy and look review fu 1218.
 - **fu 1204 (angle dimensions; the autonomous backlog run):** DEPLOYED 2026-12-22 in `b4038d31` (`index-C8R4jS3J.js`), **SCHEMA 89**; browser check `docs/browser-verification-angle-dimensions.md`; copy and look review fu 1217.
@@ -11722,7 +11723,7 @@ in the one `Biscuit joints` line; nothing says `2 rows of N`. A cut-list line (o
 **864. Three rows and staggered rows (doubled biscuits spec §2, §10; non-goals).** Rows is `Auto`, `1` or `2`, symmetric, on one run. A third
 row on very thick stock, or rows offset along the run, are not built.
 **Status:** open (feature-sized; ask first).
-**Status:** NARROWED, BUILT 2026-12-22 on branch `biscuit-rows-864` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-three-biscuit-rows-design.md`; no schema change): Rows `3` in Biscuit the miters and Biscuit the joints, typed only. Still open: staggered rows (Claude's call, not researched: they need a second set of marks). Review fu 1220.
+**Status:** NARROWED, DEPLOYED 2026-12-22 in `4a489c80` (`biscuit-rows-864`; the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-three-biscuit-rows-design.md`; no schema change): Rows `3` in Biscuit the miters and Biscuit the joints, typed only. Still open: staggered rows (Claude's call, not researched: they need a second set of marks). Review fu 1220.
 
 **865. Plans callouts naming doubled biscuits (doubled biscuits spec §10; joined to fu 837 and 853).** The joint callouts' tags name no
 biscuit joint, single or doubled; when 837/853 land, a doubled joint should say so.
