@@ -175,6 +175,19 @@ interface Aim { all: readonly Board[]; part: Board; t: RectTenon; receiver: Boar
 
 /** Steps 1 to 5 of `mortiseToFitPlan`: the receiver and the mortise planned in it, before any of its own mortises is judged. */
 function aimMortise(doc: SloydDocument, boardId: string, tenonId: string): Aim | string {
+  // Mortise to fit and Fit again both ask on every change of the document (the panel): one answer per document (never written, inv 1).
+  let own = aims.get(doc);
+  if (!own) aims.set(doc, own = new Map());
+  const key = JSON.stringify([boardId, tenonId]);
+  const kept = own.get(key);
+  if (kept !== undefined) return kept;
+  const aim = findAim(doc, boardId, tenonId);
+  own.set(key, aim);
+  return aim;
+}
+const aims = new WeakMap<SloydDocument, Map<string, Aim | string>>();
+
+function findAim(doc: SloydDocument, boardId: string, tenonId: string): Aim | string {
   const all = worldParts(doc);
   const part = all.find((b) => b.id === boardId);
   const t = part && rectTenonsOf(part).find((x) => x.id === tenonId);

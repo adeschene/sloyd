@@ -229,6 +229,20 @@ describe('what it keeps', () => {
     expect([now.pinDiameter, now.pinAt, now.pinFrom]).toEqual([was.pinDiameter, was.pinAt, was.pinFrom]);
     expect(drawbore(part('r'), ten(), part('R'), now)?.state).toBe('drawbored');
   });
+  it.each([
+    ['off centre', { ...PIN, offset: 0.5 }], ['a staggered pair', { ...PIN, spacing: 1, stagger: 0.125 }], ['a staggered pair, off centre', { ...PIN, offset: 0.25, spacing: 0.75, stagger: -0.125 }],
+  ])('a pin %s: still drawbored where the mortise is measured from the stile\'s other end', (_, pin) => {
+    door();
+    expect(s().setDrawbore('r', ten().id, pin)).toBeNull();
+    const from = mortisesOf(part('R'))[0]!.alongFrom;
+    const drawn = drawbore(part('r'), ten(), part('R'), mortisesOf(part('R'))[0]!);
+    expect(drawn?.state).toBe('drawbored');
+    raise(6);
+    refits();
+    const now = mortisesOf(part('R'))[0]!;
+    expect(now.alongFrom).not.toBe(from);
+    expect(drawbore(part('r'), ten(), part('R'), now)).toEqual(drawn);
+  });
   it('an empty mortise\'s pin is not kept for a tenon without one', () => {
     door();
     expect(s().setDrawbore('r', ten().id, PIN)).toBeNull();
