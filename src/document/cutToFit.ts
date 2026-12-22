@@ -2,7 +2,7 @@ import type { AngleCut, Board, RectTenon, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { facesOnShoulder, mayReach, onKeptFace, stockFace, worldTenonOf, type PartFace } from './mortiseFit';
-import { builtRectTenons, clearZone, rectTenonAt, rectTenonClearHits, rectTenonFaults } from './rectTenons';
+import { addedRectTenonFaults, builtRectTenons, clearZone, rectTenonAt, rectTenonClearHits, rectTenonFaults } from './rectTenons';
 import { endCutOf } from './roundTenons';
 import { growForTenon } from './tenonGrow';
 import { legRefusal } from './stretchers';
@@ -13,7 +13,7 @@ import { dot, sub } from './vec';
 import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import {
-  cutToFitClears, cutToFitContainers, cutToFitMirrored, cutToFitTooSteep, CUT_TO_FIT_TWO, rectTenonFaultWords,
+  cutToFitClears, cutToFitContainers, cutToFitMirrored, cutToFitTooSteep, CUT_TO_FIT_CORNER, CUT_TO_FIT_TWO, rectTenonFaultWords, rectTenonKeyText,
 } from './rectTenonText';
 
 /**
@@ -70,7 +70,7 @@ export function cutToFitPlan(doc: SloydDocument, boardId: string, tenonId: strin
   if (!target) return null;
   const names = displayNames(doc);
   const nameOf = (b: Board) => names.get(b.id) ?? b.name;
-  if ('two' in target) return CUT_TO_FIT_TWO(nameOf(target.two[0]), nameOf(target.two[1]));
+  if ('two' in target) return target.two[0].id === target.two[1].id ? CUT_TO_FIT_CORNER(nameOf(target.two[0])) : CUT_TO_FIT_TWO(nameOf(target.two[0]), nameOf(target.two[1]));
   const to = target.b;
   const refused = legRefusal(doc, [part, to], nameOf, cutToFitMirrored, cutToFitContainers(nameOf(part), nameOf(to)));
   if (refused) return refused;
@@ -113,6 +113,9 @@ export function cutToFitPlan(doc: SloydDocument, boardId: string, tenonId: strin
   const after = world.find((p) => p.id === boardId)!;
   const now = rectTenonAt(after, t.end)!;
   if (rectTenonFaults(after, now).length > 0) return rectTenonFaultWords(after, now)[0]!;
+  // The other end's tenon too: two short slanted ends can fault it alone (its `clear` zone is a box, and this miter reaches into it).
+  const added = addedRectTenonFaults(part, after, t.end === 'max' ? 'min' : 'max')[0];
+  if (added) return rectTenonKeyText(added);
   const key = storageKey(doc, part.id);
   return {
     targetId: to.id, after, cut, amount, doc: grown,

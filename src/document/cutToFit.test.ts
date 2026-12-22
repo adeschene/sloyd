@@ -13,7 +13,7 @@ import { cutToFitPlan, type CutToFit } from './cutToFit';
 import { toWorld } from './snapPoints';
 import { chooseFace } from './lean';
 import { sharedOf } from './links';
-import { CUT_TO_FIT_TWO, cutToFitClears, cutToFitContainers, cutToFitTooSteep, rectTenonFaultText } from './rectTenonText';
+import { CUT_TO_FIT_CORNER, CUT_TO_FIT_TWO, cutToFitClears, cutToFitContainers, cutToFitTooSteep, rectTenonFaultText, rectTenonKeyText } from './rectTenonText';
 import { useStore } from '../store/store';
 
 /** Cut to fit (fu 739): a hand-placed tenon's end cut so its shoulder lies on the face its centre line meets. */
@@ -204,6 +204,25 @@ describe('cutToFitPlan (fu 739)', () => {
     expect(refusal(docOf(at, both))).toBe(rectTenonFaultText('length'));
     // And past the centre line: that face is behind the shoulder there, so it is no target at all.
     expect(refusal(docOf(at, rail({ position: [(lo + hi) / 2 - 0.5, 12, -0.375], rectTenons: [T('min'), T('max')] })))).toBeNull();
+  });
+
+  it('refuses an end that would fault the OTHER tenon alone: two short ends slanted the same way', () => {
+    const min: AngleCut = { id: 'c', kind: 'miter', face: 'length', from: 'min', along: 'width', alongFrom: 'min', points: [[0, 0], [4, 2]] };
+    const short = (over: Partial<RectTenon>) => ({ width: 2, widthInset: 1, ...over });
+    const r = rail({ width: 4, angleCuts: [min], rectTenons: [T('min', short({})), T('max', short({ length: 0.5 }))] });
+    // The face crosses the centre line `gap` past the other shoulder, which is 2" along.
+    const at = (gap: number) => {
+      const p = plan(docOf(raked(-0.5), r));
+      const mid = shoulder(p.after, 'max').reduce((a, q) => a + q[0]! / 4, 0);
+      return docOf(raked(-0.5, 0, { position: [20 - mid + 2 + gap, 0, -1.5] }), r);
+    };
+    expect(refusal(at(1.25))).toBe(rectTenonKeyText('clear|angle-cut'));
+    expect(refusal(at(1.6))).toBe('PLANNED');
+  });
+
+  it('met right on a corner, names the part once', () => {
+    const post = createBoard({ id: 'leg', name: 'Leg', posture: 'on-edge', length: 6, width: 30, thickness: 6, position: [17, 0, -3], swing: 1 });
+    expect(refusal(docOf(post, rail()))).toBe(CUT_TO_FIT_CORNER('Leg'));
   });
 
   it('a mirrored Shape mate and a definition copy take the same end, reflected', () => {

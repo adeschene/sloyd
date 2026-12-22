@@ -15,7 +15,7 @@ shoulder is off the face, or at another angle to it, Mortise to fit can only say
 - (C1) The target is the face the tenon's CENTRE LINE meets nearest the shoulder, outward or back (the shoulder may be short of the
   leg or inside it). The face must look toward the part (`n · into < 0`), be met inside the stock on kept wood (as Mortise to fit
   asks: cuts, angle cuts, curves and profiles count, holes and mortises do not), and be past the part's other end or its shoulder.
-  Two at one distance: refused, naming both.
+  Two at one distance: refused, naming both (or the one part, met on its corner).
 - (C2) The shoulder plane becomes the face's plane; the tip is it moved the tenon's length along the part (the shoulder rule of the
   apron tenons spec §3.2). The part's new end is the tip's outermost section corner. The tenon's own numbers do not change.
 - (C3) The end's miter is replaced, its id kept; a face square to the part removes it. A slope across the width only is a plain
@@ -25,8 +25,8 @@ shoulder is off the face, or at another angle to it, Mortise to fit can only say
   definition's copies follow, a mirrored one by flag flips (inv 44).
 - (C6) A shoulder that moves BACK into the part never clips a feature: anything between the new shoulder and the old end is refused,
   judged on the part as it was (`rectTenonClearHits` with the tenon lengthened to the new shoulder).
-- (C7) Refused as well: Mortise to fit's container and mirrored-copy checks (`legRefusal`), any fault of the tenon on the new end (two
-  tenons that would meet among them), or one it adds to a miter, biscuit or key slot.
+- (C7) Refused as well: Mortise to fit's container and mirrored-copy checks (`legRefusal`), any fault of the tenon on the new end, a
+  fault it adds to the other end's tenon, or to a miter, biscuit or key slot.
 - (C8) It cuts no mortise. Mortise to fit, or Fit again for an old one, is the next click.
 
 ## 3. Where

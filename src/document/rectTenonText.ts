@@ -436,6 +436,8 @@ export function cutToFitText(p: { copies: number; linked: boolean; amount: numbe
 }
 /** Two parts' faces cross the tenon's centre line equally far from its shoulder. */
 export const CUT_TO_FIT_TWO = (a: string, b: string) => `${a} and ${b} are equally near this tenon — move one to say which the end is cut to.`;
+/** It crosses two faces of ONE part at their shared corner. */
+export const CUT_TO_FIT_CORNER = (target: string) => `This tenon meets ${target} right on a corner — move or turn one so it meets a face.`;
 export const cutToFitTooSteep = (part: string, target: string) =>
   `${part} meets ${target}'s face at more than 45° off square — too steep for a tenon's shoulder.`;
 /** The shoulder would move back over a feature. `hit` is `rectTenonClearHits`' key. */
