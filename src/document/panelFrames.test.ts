@@ -955,6 +955,17 @@ describe('raised panels (fu 1240; docs/superpowers/specs/2026-12-22-sloyd-raised
     expect(p.raised!.bevel * 25.4).toBeCloseTo(38, 9);
     expect(panelsOf(p.doc)[0]!.thickness * 25.4).toBeCloseTo(12, 9);
   });
+  it('a frame facing sideways, turned each way: raised toward the right, or toward the left', () => {
+    for (const rotation of [90, 270] as const) for (const other of [false, true]) {
+      const side = docOf(stile('l', 0, { rotation, position: [0, 0, 0] }), stile('r', 0, { rotation, position: [0, 0, 14.5] }),
+        rail('t', 0, { rotation, position: [0, 21.5, 2.5] }), rail('b', 0, { rotation, position: [0, 0, 2.5] }));
+      const p = fits(side, DOOR, { other });
+      expect(box(p.doc, 'Panel').filter((_, i) => i % 3 === 0)).toEqual(other ? [0, 0.5] : [0.25, 0.75]);
+      const b = panelsOf(p.doc)[0]!;
+      expect(b.angleCuts.map((c) => chamferFields(c, b)!.alongFrom)).toEqual(Array(4).fill(endFacing(b, 0, other ? -1 : 1)));
+      apart(side, DOOR, { other });
+    }
+  });
   it('in an assembly placed twice, the second turned: stored once, fitting in both', () => {
     const d: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: door().boards, instances: [], hardware: [] }],
       instances: [0, 1].map((k) => ({ id: `i${k}`, name: `Door ${k}`, definition: 'D', position: [30 * k, 2, 0], rotation: k * 90 })) as SloydDocument['instances'] };

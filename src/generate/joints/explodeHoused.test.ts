@@ -4,7 +4,7 @@ import { EXPLODE_INNER, explodeOffsets } from '../../document/explode';
 import { housedDirections, housings, type WayOut } from '../../document/housings';
 import { flatDocument, worldParts } from '../../document/tree';
 import { groupItems, setMirrored, turnInstance } from '../../document/treeOps';
-import { migrateDocument } from '../../document/document';
+import { createBoard, migrateDocument } from '../../document/document';
 import { designToDocument } from '../../document/generated';
 import { partBounds } from '../../document/worldBounds';
 import { checkDesign } from '../../document/designCheck';
@@ -191,6 +191,13 @@ describe('what is NOT housed keeps its radial move', () => {
   it('a part standing clear inside another\'s notch, touching nothing', () => {
     const d = carve(design(['Shelf', [0, 5, 0], [20, 1, 12]], ['Pipe', [8, 0, 0.5], [1, 20, 1]]), 'Shelf', [6, 5, 0], [11, 6, 3]);
     expect(housings(worldParts(d), () => false)).toEqual([]);
+  });
+  it('a tenon standing in a slot no mortise claims: its flat wood stops at the shoulder, so the two only butt (fu 1240)', () => {
+    const post = createBoard({ id: 'p', name: 'Post', length: 20, width: 3, thickness: 1.5, posture: 'upright',
+      cuts: [{ id: 'c', face: 'width', from: 'max', across: 'length', offset: 0.5, width: 0.5, depth: 1.5, stopMin: 5, stopMax: 5 }] });
+    const rail = createBoard({ id: 'r', name: 'Rail', length: 12, width: 3, thickness: 1, posture: 'on-edge', position: [2, 8, 0.25],
+      rectTenons: [{ id: 't', end: 'min', length: 1, width: 2, widthFrom: 'min', widthInset: 0.5, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25 }] });
+    expect(housings([post, rail], () => false)).toEqual([]);
   });
   it('two parts whose wood overlaps (a fault, not a joint)', () => {
     const d = carve(design(['Side', [0, 0, 0], [0.75, 20, 12]], ['Shelf', [0.25, 8, 0], [10, 0.75, 12]]), 'Side', [0.5, 8, 0], [0.75, 8.75, 12]);

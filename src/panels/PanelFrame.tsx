@@ -42,7 +42,7 @@ export function PanelFrame({ ids }: { ids: string[] }) {
   const flag = (k: string) => (r: boolean) => setBad((b) => (b[k] === r ? b : { ...b, [k]: r }));
   // The defaults go with the choice (R2): nothing typed for the one is carried to the other.
   const choose = (h: PanelHeld) => { setHeld(h); setTyped({}); setBad({}); setError(null); };
-  const raised = held === 'grooves' && f.shape === 'raised';
+  const raised = f.shape === 'raised'; // never with rabbets: `choose` puts the defaults back
   const length = (label: string, key: 'tenon' | 'stock' | 'bevel') => (
     <AutoField label={label} value={f[key]} show={(v) => formatLength(v, units)} parse={(t) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; }}
       error={PF_PARSE_LENGTH} onCommit={(v) => change({ [key]: v })} onErrorChange={flag(key)} />
