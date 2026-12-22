@@ -3,7 +3,7 @@ import type { V3 } from './angleCuts';
 import { partGeometry } from './bodies';
 import { axisFrame, DIMENSION_ORDER, fromWorldOffset } from './geometry';
 import { holeRing, tiltedHole } from './holes';
-import { drawnBottom, drawnMouth, type MortiseShape } from './mortises';
+import { drawnBottom, drawnMouth, flushEdge, type MortiseShape } from './mortises';
 import { leanMap } from './lean';
 import { sectionAxisIndex, sectionCaps, type Section } from './section';
 import { glueSeams, seamAcross } from './glueSeams';
@@ -62,7 +62,7 @@ function mortiseEdges(m: MortiseShape): [readonly number[], readonly number[]][]
   const ring = (r: readonly (readonly number[])[]) => r.forEach((p, i) => out.push([p, r[(i + 1) % r.length]!]));
   const mouth = drawnMouth(m);
   const bottom = drawnBottom(m);
-  ring(mouth);
+  mouth.forEach((p, i) => { const q = mouth[(i + 1) % mouth.length]!; if (!flushEdge(m, p, q)) out.push([p, q]); });
   ring(bottom);
   if (!m.round) for (let i = 0; i < 4; i += 1) out.push([m.mouth[i]!, m.bottom[i]!]);
   if (m.haunch) {

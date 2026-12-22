@@ -2,6 +2,8 @@ import type { BandType, Board, CutFrom, Dimension, Mortise, Region } from './typ
 import type { V3 } from './angleCuts';
 import type { Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
+import { reachedRegion } from './cuts';
+import { geometryBoard } from './profiles';
 import { acrossOf, bitVector, withinTiltBound } from './holeTilt';
 import { holeEnvelope, HOLE_EPS, HOLE_SEGMENTS, mm, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
 import { at, boreHull, clipSegment, cross, dot, hullOf, hullsMeet, len, prismPlanes, SIGNS, stadiumRings, unit, type Hull, type Quad } from './hulls';
@@ -410,6 +412,74 @@ export function mortiseRegion(b: Pick<Board, Dimension>, m: Mortise): Region {
 }
 
 /*
+ * ---- A mortise in a groove (panel grooves spec, fu 759) ----
+ */
+
+interface MortiseGroove { cut: string; region: Region; depth: number }
+
+/**
+ * THE recogniser of a mortise cut in the FLOOR of a groove (panel grooves spec G2, inv 67): the one rectangular cut on the mortise's own face and
+ * side whose floor holds its WHOLE mouth, and which is shallower than the mortise; null otherwise. A usable step's mouth counts too, but for what of it
+ * lies past the end it may leave through (`stepEnd`), and only where the cut runs out there. Never an undercut cut, a tilted or twisted mortise, or a
+ * Domino's; two such cuts (one inside another) are no groove. The numbers stay measured from the FACE (G1).
+ */
+export function mortiseGroove(b: Board, m: Mortise): MortiseGroove | null {
+  if (b.cuts.length === 0 || m.domino !== undefined || !finite(m)) return null;
+  if ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0) return null;
+  const near = b.cuts.filter((c) => c.face === m.face && c.from === m.from && c.undercut === undefined);
+  if (near.length === 0) return null;
+  const fr = mortiseFrame(b, m);
+  const st = stepUsable(b, m) ? stepPiece(fr, m) : null;
+  const end = st ? stepEnd(b, m) : null;
+  const view = geometryBoard(b);
+  const plane = DIMENSION_ORDER.filter((d) => d !== m.face);
+  const within = (p: V3, r: Region, step: boolean) => plane.every((d) => {
+    const x = p[ix(d)]!;
+    const past = step && end !== null && d === 'length';
+    return (x >= r[d][0] - EPS || (past && end.side === 'min' && r[d][0] <= EPS)) && (x <= r[d][1] + EPS || (past && end.side === 'max' && r[d][1] >= b.length - EPS));
+  });
+  const hits = near.flatMap((c) => {
+    const region = reachedRegion(view, c);
+    const depth = region[m.face][1] - region[m.face][0];
+    if (!(depth > EPS) || !(depth < mortiseDepth(b, m) - EPS)) return [];
+    return fr.mouth.every((p) => within(p, region, false)) && (st === null || st.mouth.every((p) => within(p, region, true))) ? [{ cut: c.id, region, depth }] : [];
+  });
+  return hits.length === 1 ? hits[0]! : null;
+}
+
+/** The groove under the point `p` of `b`'s stock face, or null: one plain rectangular cut on that face whose floor lies under it (the shoulder
+ *  readers' question, G7, asked before any mortise exists). */
+export function grooveUnder(b: Board, face: Dimension, from: CutFrom, p: V3): MortiseGroove | null {
+  const view = geometryBoard(b);
+  const hits = b.cuts.flatMap((c) => {
+    if (c.face !== face || c.from !== from || c.undercut !== undefined) return [];
+    const r = reachedRegion(view, c);
+    const depth = r[face][1] - r[face][0];
+    return depth > EPS && depth < b[face] - EPS && DIMENSION_ORDER.every((d) => d === face || (p[ix(d)]! > r[d][0] + EPS && p[ix(d)]! < r[d][1] - EPS)) ? [{ cut: c.id, region: r, depth }] : [];
+  });
+  return hits.length === 1 ? hits[0]! : null;
+}
+
+/** `mortiseFaults` for the readers that take no grooved mortise (G8, G12: loose tenons, Dominos and aprons): one in a groove reads `off-flat`, as every one
+ *  did before fu 759. */
+export function flatMortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandType[]): MortiseFault[] {
+  const out = mortiseFaults(b, m, bandTypes);
+  return out.includes('off-flat') || mortiseGroove(b, m) === null ? out : ['off-flat', ...out];
+}
+
+/** A mouth put on its groove's floor (spec G4): the face coordinate assigned exactly, and a corner on one of the groove's walls (within EPS) put on it,
+ *  so the mortise's walls go on from the groove's with no sliver between. */
+function ontoFloor(p: V3, m: Mortise, g: MortiseGroove): V3 {
+  const q = [...p] as V3;
+  for (const d of DIMENSION_ORDER) {
+    const i = ix(d);
+    if (d === m.face) q[i] = m.from === 'min' ? g.region[d][1] : g.region[d][0];
+    else for (const w of g.region[d]) if (Math.abs(q[i]! - w) <= EPS) q[i] = w;
+  }
+  return q;
+}
+
+/*
  * ---- Faults (apron tenons spec §3.4) ----
  */
 
@@ -530,7 +600,10 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   const stepPlanes = end?.cut === undefined ? checks.planes : checks.planes.filter((q) => q.cut.id !== end.cut);
 
   const { view, features } = shapedFeatures(b);
-  const zones = [...checks.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region), ...tenonsOf(b).map((t) => tenonZone(b, t))];
+  // The groove whose floor the mouth lies on (fu 759): that ONE cut, once, and nothing else is left out.
+  const groove = mortiseGroove(b, m);
+  const own = groove ? checks.regions.findIndex((r) => DIMENSION_ORDER.every((d) => r[d][0] === groove.region[d][0] && r[d][1] === groove.region[d][1])) : -1;
+  const zones = [...checks.regions.filter((_, i) => i !== own), ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region), ...tenonsOf(b).map((t) => tenonZone(b, t))];
   const meetsFeatures = (bx: Region) => zones.some((r) => boxMeets(bx, r, m.face)) || features.some((x) => featureFloorMeetsBox(view, x, bx, m.face)) || bandsMeet(b, m, bx, bandTypes);
   // A through mortise's EXIT mouth is judged as the entry is (within the opposite face's edges, on kept wood).
   const mouths = isThrough(m) ? [...fr.mouth, ...fr.bottom] : fr.mouth;
@@ -688,7 +761,8 @@ export function pinFarWall(b: Pick<Board, Dimension>, m: Mortise): number {
  * box, and a tilted one is refused outright), so for those both bores are one test; `leaves-mortise` reads each bore's own depth
  * (`pinBores`: a STAGGERED pair's `pinAt ∓ pinStagger/2`, pin stagger spec G4, fu 1064); the pair's place along the long span is
  * judged by the bound on the flat run, `crowded` and `meets` (each bore's own prism, so a stagger counts). In order:
- * - `leaves-mortise`: a bore leaves the mortise along its axis, its `at − r ≤ 0` (it would break into the face's edge) or
+ * - `leaves-mortise`: a bore leaves the mortise along its axis, its `at − r ≤ 0` (it would break into the face's edge; in a groove, the
+ *   groove's depth in place of 0: above its floor there is no cheek to bear on, fu 759 G11) or
  *   `at + r ≥ mortiseDepth` (a blind mortise's bottom; on a THROUGH one the far face, where the bore would break out: Claude's
  *   call, beyond the spec's blind-only words); or a pin number or the mortise's placement not finite;
  * - `too-wide`: `pinDiameter ≥ long` (a round-ended mortise's flat run, `long − short`, where the tenon's cheeks are flat); a PAIR:
@@ -715,7 +789,7 @@ export function mortisePinFaults(b: Board, m: Mortise): MortisePinFault[] {
   const numbers = pinFinite(m);
   // Each bore at its own depth (pin stagger spec G4, fu 1064): the nearer against the mouth, the farther against the bottom.
   const ats = pinBores(m).map((p) => p.at);
-  if (!numbers || Math.min(...ats) - r <= EPS || Math.max(...ats) + r >= mortiseDepth(b, m) - EPS) out.push('leaves-mortise');
+  if (!numbers || Math.min(...ats) - r <= (mortiseGroove(b, m)?.depth ?? 0) + EPS || Math.max(...ats) + r >= mortiseDepth(b, m) - EPS) out.push('leaves-mortise');
   const flat = roundEnded(m) ? m.long - m.short : m.long;
   const sp = m.pinSpacing;
   const half = (sp ?? 0) / 2;
@@ -774,6 +848,17 @@ export interface MortiseShape {
   /** A pinned mortise's windows (fu 1122, `withCrossings`; set in `partGeometry` only): every loop where one of its pins meets
    *  a long wall (the same arrays as the pin's `crossing`). Absent (no key) on every other shape. */
   windows?: readonly (readonly V3[])[];
+  /** A mortise in a GROOVE's floor (fu 759; absent, no key, on every other): the axis and the coordinate of the floor its mouth lies on, and the
+   *  groove's own walls. A mouth edge on one of them is no crease (inv 16): the mortise's wall goes on from the groove's (`flushEdge`). */
+  groove?: { floor: readonly [number, number]; walls: readonly (readonly [number, number])[] };
+}
+
+/** Whether a line lies where a grooved mortise's wall goes on, flat, from its groove's (fu 759, inv 16): both ends on the floor and on one of the
+ *  groove's walls. Always false for a mortise in no groove. */
+export function flushEdge(s: MortiseShape, A: readonly number[], E: readonly number[]): boolean {
+  if (!s.groove) return false;
+  const on = ([i, c]: readonly [number, number]) => Math.abs(A[i]! - c) <= EPS && Math.abs(E[i]! - c) <= EPS;
+  return on(s.groove.floor) && s.groove.walls.some(on);
 }
 
 
@@ -793,13 +878,25 @@ export function mortiseShapes(b: Board): MortiseShape[] {
   const out: MortiseShape[] = [];
   for (const m of builtMortises(b)) {
     if (!(m.long > 0 && m.short > 0 && (isThrough(m) || (m.depth as number) > 0)) || !finite(m)) continue;
-    const fr = mortiseFrame(b, m);
+    const face = mortiseFrame(b, m);
+    // In a groove the wood begins at its floor (fu 759): the mouth is drawn there, the bottom where it always was.
+    const g = mortiseGroove(b, m);
+    const wall = (p: V3): V3 => { const q = ontoFloor(p, m, g!); q[ix(m.face)] = p[ix(m.face)]!; return q; };
+    const fr = g ? { ...face, mouth: face.mouth.map((p) => ontoFloor(p, m, g)) as MortiseFrame['mouth'], bottom: face.bottom.map(wall) as MortiseFrame['bottom'] } : face;
     const { mouth, bottom } = fr;
     if (![...mouth, ...bottom].every((p) => p.every(Number.isFinite))) continue;
     const shape: MortiseShape = { id: m.id, mouth, bottom, through: isThrough(m) };
+    if (g) {
+      const walls = DIMENSION_ORDER.flatMap((d) => (d === m.face ? [] : g.region[d].filter((w) => w > EPS && w < b[d] - EPS).map((w) => [ix(d), w] as const)));
+      shape.groove = { floor: [ix(m.face), mouth[0][ix(m.face)]!], walls };
+    }
     if (roundEnded(m) && !hasStep(m)) shape.round = stadiumRings(mouth, bottom, HOLE_SEGMENTS / 2);
-    if (stepUsable(b, m)) {
-      const piece = stepPiece(fr, m);
+    // A step no deeper than its groove is the groove itself: nothing more is cut (G13).
+    if (stepUsable(b, m) && !(g && (m.haunchDepth as number) <= g.depth + EPS)) {
+      const whole = stepPiece(face, m);
+      // Its two inner mouth corners stay the main mouth's own objects.
+      const inner = m.haunchSide === 'max' ? [1, null, null, 2] : [null, 0, 3, null];
+      const piece = g ? { mouth: whole.mouth.map((p, i) => (inner[i] === null ? ontoFloor(p, m, g) : mouth[inner[i]!]!)) as Quad, bottom: whole.bottom.map(wall) as Quad } : stepPiece(fr, m);
       if ([...piece.mouth, ...piece.bottom].every((p) => p.every(Number.isFinite))) {
         const end = stepTrim(b, m, piece);
         shape.haunch = end ? { ...piece, end } : piece;
@@ -930,7 +1027,7 @@ const reaches = new WeakMap<MortiseShape, Plane[]>();
 /** The step's prism as `mortiseTouches` reads it: `stepPrism`, its OUTER side pushed out by PRISM_EPS when the step runs out
  *  through the end (`haunch.end`), so the end face a FLUSH step's outer side lies on is reached and opened, as a cap's plane
  *  is. Memoised per shape. */
-function reachPrism(s: MortiseShape): Plane[] {
+export function reachPrism(s: MortiseShape): Plane[] {
   const sp = stepPrism(s)!;
   if (!s.haunch!.end) return sp;
   let hit = reaches.get(s);
@@ -1025,6 +1122,7 @@ export function mortiseLines(b: Board, s: MortiseShape, clean: boolean): { mouth
       step: (s.haunch!.end ? [[lo.J, lo.X], [hi.X, hi.J]] : [[lo.J, lo.X], [lo.X, hi.X], [hi.X, hi.J]]) as [V3, V3][],
     };
   })();
+  if (s.groove) for (const k of ['mouth', 'step'] as const) raw[k] = raw[k].filter(([A, E]) => !flushEdge(s, A, E));
   if (clean) return raw;
   const planes = stockPlanes(b);
   const clip = (segs: [V3, V3][]) => segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; });

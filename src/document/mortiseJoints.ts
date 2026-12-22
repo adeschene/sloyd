@@ -1,10 +1,11 @@
-import { materialKind, type BandType, type Board, type Dimension, type FlatDocument, type Mortise, type RectTenon, type RoundTenon, type SloydDocument } from './types';
+import { materialKind, type BandType, type Board, type Dimension, type FlatDocument, type Mortise, type RectTenon, type Region, type RoundTenon, type SloydDocument } from './types';
 import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
 import { builtRectTenons, hasHaunch, hasTenonPin, isTail, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane, tenonPinAxis, tenonPinFaults } from './rectTenons';
-import { fromOtherFace, hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisePinAxis, mortisePinFaults, mortisesOf, roundEnded, stepCentre } from './mortises';
-import { toWorld } from './snapPoints';
+import { fromOtherFace, hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortiseGroove, mortisePinAxis, mortisePinFaults, mortisesOf, roundEnded, stepCentre } from './mortises';
+import { fromWorld, toWorld } from './snapPoints';
+import { DIMENSION_ORDER } from './geometry';
 import type { Hole } from './holes';
 import { TOUCH } from './checkTolerances';
 import { tenonJoints } from './tenonJoints';
@@ -58,6 +59,33 @@ const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
 };
 
 /**
+ * What keeps tenon `t` of world part `a` from sitting in a mortise on a GROOVE's floor (panel grooves spec G10, fu 759), or null (also for a mortise in no
+ * groove): `short`, the tenon is no longer than the groove is deep, so it never reaches the mortise; `narrow`, the shoulder does not stand on the face on
+ * both sides of the groove (a dado as wide as the rail, a rabbet), so it has air behind it. Read at the mouth only.
+ */
+export function grooveSeatFault(a: Board, t: RectTenon, b: Board, m: Mortise): 'short' | 'narrow' | null {
+  const g = mortiseGroove(b, m);
+  if (!g) return null;
+  if (t.length <= g.depth + TOUCH) return 'short';
+  return standsBeside(a, t, b, m.face, g.region) ? null : 'narrow';
+}
+
+/** Whether the end `t` of world part `a` is cut on stands on both sides of a groove (`region`, in `face` of `b`): past both of its walls, each inside the
+ *  stock (panel grooves spec G7, G10). Read by the seat and by the planners that look for the face under a shoulder. */
+export function standsBeside(a: Board, t: RectTenon, b: Board, face: Dimension, region: Region): boolean {
+  const sh = rectTenonCorners(a, t);
+  if (sh.length < 4) return false;
+  const x = (sh[0]![0] + sh[1]![0] + sh[2]![0] + sh[3]![0]) / 4;
+  const end = [[0, 0], [a.width, 0], [0, a.thickness], [a.width, a.thickness]].map(([w, th]) => fromWorld(b, world(a, [x, w!, th!])));
+  return DIMENSION_ORDER.some((d) => {
+    const [lo, hi] = region[d];
+    if (d === face || lo <= EPS || hi >= b[d] - EPS) return false;
+    const at = end.map((p) => p[d]);
+    return Math.min(...at) < lo - TOUCH && Math.max(...at) > hi + TOUCH;
+  });
+}
+
+/**
  * Where rect tenon `t` of world part `a` is SEATED in mortise `m` of world part `b` (spec §5.1), all in the world, or null: at its
  * `mouth`, or at its `exit`, the far face of a THROUGH mortise (fu 1131: one hole takes a tenon from either side; the shoulder on the
  * exit's plane, everything else as at the mouth). A step is cut from the mouth, so neither a stepped mortise nor a haunched tenon seats
@@ -77,6 +105,7 @@ const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
  *    only a haunched tenon, and then only with the pairing `width ↔ long` (the turned pairing never seats a haunched pair), the
  *    strip on the step's WORLD side of the axis (its world centre and the step's `stepCentre` on one side of the mortise's
  *    centre plane along `long`), the strip's world width `haunchLong` to 1e-9, and `haunchLength ≤ haunchDepth + TOUCH`;
+ * 8. at the mouth, in a groove (fu 759): `grooveSeatFault` finds nothing;
  * 6. `length ≤ depth + TOUCH` (both along the one axis: the tenon's every length line runs `length`, the mortise's every
  *    corner line `depth`) — for a BLIND mortise only: a THROUGH mortise has no length condition (through-tenons spec §5), a
  *    flush, proud or short tenon being engaged over its length either way (`throughRelation` says which).
@@ -102,6 +131,7 @@ export function seatSide(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes
   if (!parallel(out, axis)) return null;
   const side: SeatSide = dot(out, axis) > 0 ? 'mouth' : 'exit';
   if (side === 'exit' && (!isThrough(m) || hasStep(m) || hasHaunch(t))) return null;
+  if (side === 'mouth' && grooveSeatFault(a, t, b, m) !== null) return null;
 
   const tw = worldDir(a, c, [0, 1, 0]);
   const tt = worldDir(a, c, [0, 0, 1]);

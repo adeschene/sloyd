@@ -9,7 +9,7 @@ import { looseLockedMortises, type LooseLock } from '../document/looseTenons';
 import { catalogOf } from '../document/materials';
 import { materialKind } from '../document/types';
 import { dominoMortiseRow, dominoUnpairedRow, LOOSE_ENDS_ROUND, LOOSE_ENDS_SQUARE, looseMortiseRow } from '../document/looseTenonText';
-import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisePinFaults, mortisesOf } from '../document/mortises';
+import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortiseGroove, mortisePinFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon, wedgeDefaults } from '../document/aprons';
 import { floorToGrid } from '../document/stretchers';
 import { axisFrame, snapStep, snapToGrid } from '../document/geometry';
@@ -227,8 +227,8 @@ const pinDiameters = (units: Units): readonly number[] =>
   isMetric(units) ? [mm(5), mm(6), mm(8), mm(10), mm(12)] : [3 / 16, 1 / 4, 5 / 16, 3 / 8, 1 / 2];
 /** The default draw (spec D7): 1/16", or 1.5 mm. */
 const defaultDraw = (units: Units): number => (isMetric(units) ? mm(1.5) : 1 / 16);
-/** The default station (spec D7): half the tenon's length, at most 1/2" (12 mm). */
-const defaultAt = (t: RectTenon, units: Units): number => Math.min(t.length / 2, isMetric(units) ? mm(12) : 0.5);
+/** The default station (spec D7): half the tenon's length, at most 1/2" (12 mm); in a groove (fu 759, G11) measured from its floor. */
+const defaultAt = (t: RectTenon, units: Units, groove: number): number => groove + Math.min((t.length - groove) / 2, isMetric(units) ? mm(12) : 0.5);
 
 /** The diameter the Pin select suggests (spec D7): 1/4", 3/8" on a tenon 1/2" thick or more; never more than a third of the
  *  tenon's width (the largest listed one within it, else the smallest). */
@@ -278,7 +278,7 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const pinsId = useId();
   const { a, t, b, m } = seat;
   const diameter = t.pinDiameter ?? m.pinDiameter;
-  const firstAt = defaultAt(t, units);
+  const firstAt = defaultAt(t, units, mortiseGroove(b, m)?.depth ?? 0);
   const DEFAULT_DRAW = defaultDraw(units);
   const PIN_DIAMETERS = pinDiameters(units);
   // From THIS tenon's shoulder; the mortise's own number is from its mouth, which a tenon entering at the exit faces away from (fu 1131).
