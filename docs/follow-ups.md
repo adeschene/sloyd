@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 1204 (angle dimensions; the autonomous backlog run):** DEPLOYED 2026-12-22 in `b4038d31` (`index-C8R4jS3J.js`), **SCHEMA 89**; browser check `docs/browser-verification-angle-dimensions.md`; copy and look review fu 1217.
 - **fu 791 (a spline's end outlined in a rabbet; the autonomous backlog run):** DEPLOYED 2026-12-22 in `ce455b7d` (`index-Dd42hccB.js`), schema 88 unchanged; browser check `docs/browser-verification-slot-openings.md`; look review fu 1216.
 - **fu 798 (two rows of splines on a mitered corner; the autonomous backlog run):** DEPLOYED 2026-12-22 in `32ecd2fd` (`index-BT2-WFLj.js`), schema 88 unchanged; browser check `docs/browser-verification-double-splines.md`; copy and look review fu 1215.
 - **fu 849 (biscuits and loose tenons end to end; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cacf70ca` (`index-C53sTf3N.js`), schema 88 unchanged; browser check `docs/browser-verification-end-to-end-joints.md`; copy review fu 1214.
@@ -14921,7 +14922,7 @@ end…`). Dev projects `Dimension views check (fu 615)`, `Dowelled miter note ch
 
 **1204. Placed dimensions: angle, radius and diameter dimensions, and placed dimensions on the assembly, ISO, exploded and section figures** (what is left of fu 615 and
 617). An angle needs a third anchor. An assembly figure is drawn once per definition, so a dimension kept on one placement would need mapping into it.
-**Status:** angles BUILT 2026-12-22 (`angle-dimensions-1204`; spec `2026-12-22-sloyd-angle-dimensions-design.md`; SCHEMA 89): A in the Tape tool; copy and look review fu 1217. Radius and diameter (an anchor is a point; the part drawings' notes print both), and the other figures, stay open.
+**Status:** angles DEPLOYED 2026-12-22 in `b4038d31` (`angle-dimensions-1204`; spec `2026-12-22-sloyd-angle-dimensions-design.md`; SCHEMA 89): A in the Tape tool; copy and look review fu 1217. Radius and diameter (an anchor is a point; the part drawings' notes print both), and the other figures, stay open.
 
 **1205. Keys with slots on one miter: residue (fu 802, 2026-12-22).** (a) Keys with dowels on one miter still refuse each other, as do a spline and biscuits. (b) On a box
 whose deep keys are already cut, Auto does not lay slots between the keys (a Count that happens to clear them plans). (c) Biscuit the miters never drops to a smaller
