@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 798 (two rows of splines on a mitered corner; the autonomous backlog run):** DEPLOYED 2026-12-22 in `32ecd2fd` (`index-BT2-WFLj.js`), schema 88 unchanged; browser check `docs/browser-verification-double-splines.md`; copy and look review fu 1215.
 - **fu 849 (biscuits and loose tenons end to end; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cacf70ca` (`index-C53sTf3N.js`), schema 88 unchanged; browser check `docs/browser-verification-end-to-end-joints.md`; copy review fu 1214.
 - **fu 1209 (b) (Cut to fit on an end with no tenon; the autonomous backlog run):** DEPLOYED 2026-12-22 in `66e2feb0` (`index-BXzryNso.js`), schema 88 unchanged; browser check `docs/browser-verification-cut-end-to-fit.md`; copy review fu 1213 (b).
 - **fu 790 (through splines out of a shaped edge; the autonomous backlog run):** DEPLOYED 2026-12-22 in `4f5a427f` (`index-Bd_YdIn9.js`), schema 88 unchanged; browser check `docs/browser-verification-shaped-through-slots.md`; copy review fu 1212.
@@ -11131,7 +11132,7 @@ fu 773's, widened.
 
 **798. A double through spline (spec §10 C7).** Count is 1 for a through slot; two through slots on one face are two parallel kerfs, a
 double spline, which the planner never makes and the recogniser would take pair by pair. Rare.
-**Status:** BUILT 2026-12-22 (`double-splines-798`; spec `2026-12-22-sloyd-double-splines-design.md`): Rows 1 or 2 in Spline the miters, stopped or through; copy review fu 1215.
+**Status:** DEPLOYED 2026-12-22 in `32ecd2fd` (`double-splines-798`; spec `2026-12-22-sloyd-double-splines-design.md`): Rows 1 or 2 in Spline the miters, stopped or through; copy review fu 1215.
 
 **799. A rabbeted picture frame's one undo is not pinned at the store level (Task 7 review).** The browser check confirmed one undo entry
 (check 7 on the box, check 8 on the frame); `store.splines.test.ts` pins it on the box only.
