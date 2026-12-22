@@ -8,6 +8,7 @@ import { sub } from './vec';
 import { boxOf } from './miterSlotFaults';
 import { keyEdge, keyPlanes, keyPrism, keyVolume, miterKeyLineSet, miterKeyValues, type KeyLine } from './miterKeys';
 import { unionOutline } from './outline';
+import { twinFaces } from './seams';
 import { DIMENSION_ORDER } from './geometry';
 
 /*
@@ -84,10 +85,12 @@ export function kerfPieces(b: Board, k: MiterKey): ConvexPiece[] {
   const kept = keptBodies(b, k);
   const hit = PIECES.get(kept);
   if (hit) return hit;
+  const twins = twinFaces(kept.map((faces) => ({ box: null, faces: [...faces] })));
   const out = kept.map((faces) => {
     const verts: V3[] = [];
     for (const f of faces) for (const v of f.verts) if (!verts.some((q) => Math.hypot(q[0] - v[0], q[1] - v[1], q[2] - v[2]) <= 1e-9)) verts.push(v);
-    return { planes: bodyPlanes(faces), verts, volume: bodyVolume({ box: null, faces: [...faces] }) };
+    const seams = bodyPlanes(faces.filter((f) => twins.has(f)));
+    return { planes: bodyPlanes(faces), verts, volume: bodyVolume({ box: null, faces: [...faces] }), ...(seams.length > 0 ? { seams } : {}) };
   });
   PIECES.set(kept, out);
   return out;

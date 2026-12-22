@@ -792,7 +792,7 @@ src/
 │   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success notes (splinedThroughNote), the panel's labels, the Splines
 │   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText; a JOINED corner's line, splinedMiterKeyText: `Splined miter, 2 slots …` / `through slot …`, slot joint callouts); SPLINE_AS_NOW (fu 792, 793, draft, fu 1016)
 │   ├── keySolids.ts      A kerf in EASED wood (fu 804): the prism inside the part's bodies: kerfPieces (key halves), kerfWood (weight), kerfLineSet
-│   │                     (viewport, Plans), kerfSnaps; a kerf nothing eases takes miterKeys.ts' path; keySolids.test.ts
+│   │                     (viewport, Plans), kerfSnaps; clips memoised per shape; pieces carry their inner `seams`, which halfGeometry leaves out; a kerf nothing eases takes miterKeys.ts' path; keySolids.test.ts
 │   ├── keySlots.ts       Keys and slots on one miter (fu 802): slotBehindKerf (Key the miters' Auto depth), kerfStop and kerfInWay (Spline and
 │   │                     Biscuit the miters), leastBeside; intervals on the miter face, never a fault rule
 │   ├── keyedMiters.ts    THE key joint and Key the miters (keyed miters §6–§7, invs 38, 39 (d), 69), numbers only (no → units edge): keyJoints

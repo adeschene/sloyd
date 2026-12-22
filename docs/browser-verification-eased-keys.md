@@ -11,3 +11,4 @@
 | 5 | Plans: the kerfs are drawn on the coves; `Keyed miter, 2 keys 1/8", 3/4" deep (8×)`. | PASS |
 | 6 | The keys removed and Key the miters again on the eased box: four corners, no fault. | PASS |
 | 7 | X-ray on Side left: the kerf's lines follow the cove. No console errors. | PASS |
+| 8 | The faded parts' eased keys show as whole shapes. First FAILED: the seams between a key's pieces showed as streaks; fixed (`ConvexPiece.seams`). | PASS |
