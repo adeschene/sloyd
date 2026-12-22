@@ -150,7 +150,7 @@ trimmed flush to the rabbet's faces with the rest.
   follow-up.
 - **Lines:** a through slot's mouth, wall and floor segments are clipped to the kept wood, the box's planes AND minus every region
   (a segment minus a box is up to two segments), so no line is drawn in the rabbet's air. The kerf's outline on the rabbet's faces
-  (where the spline shows there) is drawn by the spline half's mesh, not by lines (follow-up: the outline as lines, for drawings).
+  (where the spline shows there) is drawn by the spline half's mesh, not by lines (follow-up: the outline as lines, for drawings; BUILT 2026-12-22, fu 791: `slotDrawing`'s `openings`).
 - **The joint** is unchanged: mouths compared as full quads (both parts are rabbeted alike on a real frame, and the mouth is the
   slot's position, not its wood). **The blank** (§5.1) is unchanged: it is cut before the rabbet trims it.
 - **Auto Depth** is unchanged (the wall rule reads the thickness faces only).
