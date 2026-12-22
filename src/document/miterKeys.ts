@@ -249,11 +249,6 @@ export function miterKeyLineSet(b: Part, k: MiterKey, clean: boolean): KeyLine[]
   return raw.flatMap((l) => { const c = clipSegment(planes, l.seg[0], l.seg[1]); return c ? [{ seg: c, outside: l.outside }] : []; });
 }
 
-/** `miterKeyLineSet`'s segments only (the viewport's feature lines). */
-export function miterKeyLines(b: Part, k: MiterKey, clean: boolean): [V3, V3][] {
-  return miterKeyLineSet(b, k, clean).map((l) => l.seg);
-}
-
 /** A part's kerfs as a cache key's tail, exact, ids included, or '' for a key-free part (G5), so a key that appends it is
  *  byte for byte as before there. The caches whose inputs a kerf changes but whose keys do not read it (`sectionCaps`' local
  *  caps, BoardMesh's edge and cap memos) append it. */

@@ -1,12 +1,13 @@
-import type { BandType, Board, MiterKey } from './types';
+import type { BandType, Board, MiterKey, Region } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
+import { sub } from './vec';
 import { HOLE_EPS } from './holes';
-import { dot } from './hulls';
+import { at, dot } from './hulls';
 import { stockChecks } from './holeFaults';
 import { slotMiter } from './miterSlots';
 import { boxOf, finiteKey, slotMeets } from './miterSlotFaults';
-import { keyEdge, keyHull, keyPrism, miterKeysOf, type MiterKeyFault } from './miterKeys';
+import { keyEdge, keyHull, keyPrism, miterKeysOf, type KeyPrism, type MiterKeyFault } from './miterKeys';
 
 /*
  * THE miter key kerf fault decider (keyed miters spec §4), apart from `miterKeys.ts` because it reads mortises, holes and the
@@ -15,6 +16,18 @@ import { keyEdge, keyHull, keyPrism, miterKeysOf, type MiterKeyFault } from './m
  */
 
 const EPS = HOLE_EPS;
+
+/** The bottom's cover: this many boxes along Q to S (fu 804). More is only less conservative. */
+const BOTTOM_BOXES = 16;
+
+/** Boxes covering the kerf's bottom over its whole run: what an easing at the mouth must stay clear of (fu 804). */
+function bottomBoxes(p: KeyPrism): Region[] {
+  const [, Q, S] = p.near, run = sub(p.far[0], p.near[0]), qs = sub(S, Q);
+  return Array.from({ length: BOTTOM_BOXES }, (_, i) => {
+    const a = at(Q, i / BOTTOM_BOXES, qs), z = at(Q, (i + 1) / BOTTOM_BOXES, qs);
+    return boxOf([a, z, at(a, 1, run), at(z, 1, run)]);
+  });
+}
 
 /**
  * THE kerf fault decider (spec §4), CONSERVATIVE (may over-report, never under-report), never sampled; faults in the order
@@ -36,6 +49,10 @@ const EPS = HOLE_EPS;
  *   on face slots being present) or another kerf's (`hullsMeet`, touching included); or the prism's box touches a
  *   rectangular cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or
  *   profile (`featureTouchesBox`, closed: fu 780) or a band (`bandsMeetSide` with the kerf's end). All of it is `slotMeets`, the ONE composition.
+ * EASED corners (fu 804, eased keys spec): the key is glued in and eased with the corner, so a curve or a profile may take the
+ *   corner's edge and any wood above the kerf's BOTTOM (Q to S over the run): it is judged on `bottomBoxes` (closed, conservative
+ *   by a box's width), never on the prism's box. What is left of the kerf is `keySolids.ts`'. An Angles chamfer there is an angle
+ *   cut, judged as before (and one on the end leaves no usable miter, `slotMiter`: fu 1207).
  */
 export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandType[]): MiterKeyFault[] {
   const out: MiterKeyFault[] = [];
@@ -69,7 +86,7 @@ export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandT
     || own.some((q) => corners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');
 
-  const meets = slotMeets(b, keyHull(b, k)!, boxOf(corners), { regions: checks.regions, own: { across: 'length', from: k.end }, bandTypes, exceptKey: k.id });
+  const meets = slotMeets(b, keyHull(b, k)!, boxOf(corners), { regions: checks.regions, own: { across: 'length', from: k.end }, bandTypes, exceptKey: k.id, bottom: bottomBoxes(prism) });
   if (meets) out.push('meets');
   return out;
 }

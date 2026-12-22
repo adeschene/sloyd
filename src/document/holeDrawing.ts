@@ -13,7 +13,8 @@ import { miterSlotInStock } from './miterSlotFaults';
 import { isBiscuitSlot } from './biscuitModel';
 import { biscuitSlotsOf, faceBiscuitLens, faceSlotLines, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotInStock } from './biscuitSlotFaults';
-import { hasMiterKeys, miterKeyLineSet, miterKeysOf } from './miterKeys';
+import { hasMiterKeys, miterKeysOf } from './miterKeys';
+import { kerfLineSet } from './keySolids';
 import { roundMouthOnSurface } from './roundTenons';
 import { boreSpan, cavitySpan, crossingLoops } from './pinCrossings';
 import { miterKeyInStock } from './miterKeyFaults';
@@ -900,7 +901,7 @@ export function biscuitSlotDrawingSegments(b: Board, toward: readonly number[], 
 
 /**
  * One part's miter KEY kerf lines for a view looking along `toward` (keyed miters spec §5, beside `miterSlotDrawingSegments`), in
- * world space, no explode offset, each with its kerf's id: the nine prism segments (`miterKeyLineSet`; inv 44: only `toWorld` of
+ * world space, no explode offset, each with its kerf's id: the nine prism segments, or an eased kerf's (`kerfLineSet`; inv 44: only `toWorld` of
  * board-local points). drawView decides what is hidden: the occluders are the kerf-free bodies. `visibleOnly` (no hidden lines):
  * a CLEAN kerf draws the edges lying ON the outside face (they show; TS's C11 for through slots), a FAULTED one every line clipped
  * to the stock. A key-free part: `[]` (drawingIdentity).
@@ -911,7 +912,7 @@ export function miterKeyDrawingSegments(b: Board, visibleOnly = false, bandTypes
   const out: { A: Vec3; E: Vec3; id: string }[] = [];
   for (const k of miterKeysOf(b)) {
     const clean = miterKeyInStock(b, k, bandTypes);
-    for (const l of miterKeyLineSet(b, k, clean)) {
+    for (const l of kerfLineSet(b, k, clean)) {
       if (visibleOnly && clean && !l.outside) continue;
       out.push({ A: P(l.seg[0]), E: P(l.seg[1]), id: k.id });
     }
