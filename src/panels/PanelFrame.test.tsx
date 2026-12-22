@@ -100,4 +100,26 @@ describe('Frame and panel', () => {
     expect(s().framePanel(IDS, panelFrameDefaults(s().doc.units))).toBeNull();
     expect(s().past).toHaveLength(0);
   });
+  it('the panel is the first rail\'s wood in grooves and glass in rabbets, until picked (glass spec G5)', () => {
+    const made = () => worldParts(s().doc).find((b) => b.name === 'Panel')!.material;
+    const sel = () => screen.getByLabelText('Panel material') as HTMLSelectElement;
+    act(() => useStore.setState({ doc: { ...s().doc, boards: parts().map((b) => (b.id === 't' || b.id === 'b' ? { ...b, material: 'oak' } : b)) } }));
+    render(<PanelFrame ids={IDS} />);
+    expect(sel().value).toBe('oak');
+    fireEvent.click(button()!);
+    expect(made()).toBe('oak');
+    act(() => s().undo());
+    fireEvent.change(screen.getByLabelText('Panel held in'), { target: { value: 'rabbets' } });
+    expect(sel().value).toBe('glass');
+    fireEvent.click(button()!);
+    expect(made()).toBe('glass');
+    act(() => s().undo());
+    fireEvent.change(sel(), { target: { value: 'mdf' } });
+    fireEvent.click(button()!);
+    expect(made()).toBe('mdf');
+  });
+  it('a picked material the project no longer has: the first rail\'s', () => {
+    expect(s().framePanel(IDS, { ...panelFrameDefaults(s().doc.units), material: 'm-s-gone1' })).toMatchObject({ panels: 1 });
+    expect(worldParts(s().doc).find((b) => b.name === 'Panel')!.material).toBe('pine');
+  });
 });

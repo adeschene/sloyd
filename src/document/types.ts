@@ -1025,6 +1025,8 @@ export const MATERIALS: Record<string, { label: string; color: string; density: 
   // A 3/4" 4×8 sheet weighs about 95–100 lb.
   mdf:     { label: 'MDF',      color: '#a89a86', density: 48,
              sheet: { length: 96, width: 48, rotate: 'free' } },
+  // Bought cut to size, so no sheet (glass spec G1, G3). 1/8" weighs about 1.6 lb a square foot. Read through `isGlass`.
+  glass:   { label: 'Glass',    color: '#b7d1c9', density: 156 },
 };
 
 /** lb/ft³: the most a stored density may be (weight spec §3.3; the densest commercial wood, lignum vitae, is about 80). */
@@ -1076,11 +1078,15 @@ export function isCustomMaterialId(id: string): boolean {
   return CUSTOM_MATERIAL_ID.test(id);
 }
 
+/** Glass (fu 1232 (b), glass spec G1): a plain sheet in kind, but see-through, bought cut to size, and never joined. */
+export const isGlass = (id: string): boolean => id === 'glass';
+
 /**
  * The kind of any material id: a custom one by its letter, a built-in by its `sheet` (MDF's free rotation is
  * the plain kind). Anything else reads as solid — the pine fallback (a part cannot carry one after load).
  */
 export function materialKind(id: string): MaterialKind {
+  if (isGlass(id)) return 'sheet-plain';
   const m = CUSTOM_MATERIAL_ID.exec(id);
   if (m) return LETTER_KIND[m[1]!]!;
   const sheet = Object.hasOwn(MATERIALS, id) ? MATERIALS[id]!.sheet : undefined;

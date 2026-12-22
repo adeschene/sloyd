@@ -167,6 +167,7 @@ describe('the Tenon material select (fu 900)', () => {
   it('lists Same as the part, then the catalog by label, and Same as the part is the default', () => {
     open(plainDoorFrame(), ALL);
     const opts = [...select().options].map((o) => o.text);
+    expect(Array.from(select().options).map((o) => o.value)).not.toContain('glass');
     expect(opts[0]).toBe('Same as the part');
     expect(opts).toContain('Maple');
     expect(select().value).toBe('');

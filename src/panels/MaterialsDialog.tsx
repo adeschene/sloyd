@@ -119,13 +119,15 @@ type DraftSize = { id: string; thickness: string; width: string; length: string;
 type Draft =
   | { mode: 'board-foot'; price: string; waste: string; rough: boolean; priceFrom?: number | null }
   | { mode: 'piece'; stock: DraftSize[] }
-  | { mode: 'sheet'; price: string; priceFrom?: number | null };
+  | { mode: 'sheet'; price: string; priceFrom?: number | null }
+  | { mode: 'area'; price: string; priceFrom?: number | null };
 // Ruling P1 (metric display): stock and sheet sizes in the Materials dialog stay imperial.
 const lengthText = (v: number) => formatLength(v, imperialAt(64));
 
 function toDraft(b: MaterialBuying): Draft {
   if (b.mode === 'board-foot') return { mode: 'board-foot', price: priceText(b.pricePerBoardFoot), waste: String(b.wasteFactor), rough: b.rough !== false, priceFrom: b.pricePerBoardFoot };
   if (b.mode === 'sheet') return { mode: 'sheet', price: priceText(b.pricePerSheet), priceFrom: b.pricePerSheet };
+  if (b.mode === 'area') return { mode: 'area', price: priceText(b.pricePerSquareFoot), priceFrom: b.pricePerSquareFoot };
   return { mode: 'piece', stock: b.stock.map((s) => ({ id: s.id, thickness: lengthText(s.thickness), width: lengthText(s.width), length: lengthText(s.length), price: priceText(s.price), from: s })) };
 }
 
@@ -149,9 +151,9 @@ function fromDraft(d: Draft): MaterialBuying | undefined {
     const waste = parseWaste(d.waste);
     return price === undefined || waste === undefined ? undefined : { mode: 'board-foot', pricePerBoardFoot: price, wasteFactor: waste, ...(d.rough ? {} : { rough: false as const }) };
   }
-  if (d.mode === 'sheet') {
+  if (d.mode === 'sheet' || d.mode === 'area') {
     const price = keptPrice(d.price, d.priceFrom);
-    return price === undefined ? undefined : { mode: 'sheet', pricePerSheet: price };
+    return price === undefined ? undefined : d.mode === 'area' ? { mode: 'area', pricePerSquareFoot: price } : { mode: 'sheet', pricePerSheet: price };
   }
   const stock = d.stock.map((s) => ({ id: s.id, thickness: sizeField(s, 'thickness'), width: sizeField(s, 'width'), length: sizeField(s, 'length'), price: keptPrice(s.price, s.from?.price) }));
   if (stock.some((s) => s.thickness === undefined || s.width === undefined || s.length === undefined || s.price === undefined)) return undefined;
@@ -471,9 +473,9 @@ export function MaterialsDialog({
             </label>
           </>
         )}
-        {d.mode === 'sheet' && (
-          <label>Price per sheet ({symbol})
-            <input className="input" aria-label={`${label}: price per sheet`} value={d.price}
+        {(d.mode === 'sheet' || d.mode === 'area') && (
+          <label>Price per {d.mode === 'sheet' ? 'sheet' : 'sq ft'} ({symbol})
+            <input className="input" aria-label={`${label}: price per ${d.mode === 'sheet' ? 'sheet' : 'square foot'}`} value={d.price}
               aria-invalid={bad(keptPrice(d.price, d.priceFrom) !== undefined)} onChange={(e) => set(m, { ...d, price: e.target.value })} />
           </label>
         )}

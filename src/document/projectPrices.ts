@@ -1,5 +1,5 @@
 import type { PieceSize, ProjectPrice } from './types';
-import { isSheetGood } from './types';
+import { isGlass, isSheetGood } from './types';
 import { BUILT_IN_MATERIAL_IDS } from './materials';
 import type { MaterialBuying, ShopSettings } from './purchase';
 import { currencySymbol, formatMoney } from '../units/quantity';
@@ -7,7 +7,7 @@ import { formatLength, imperialAt } from '../units/length';
 
 /**
  * Per-project prices (fu 265, project prices spec): the ONE home of what a project's price means. A `ProjectPrice` is per board
- * foot for a solid and per sheet for a sheet good, the unit DERIVED from the material's kind (inv 49), never stored (D1). A SIZED
+ * foot for a solid, per sheet for a sheet good and per square foot for glass, the unit DERIVED from the material's kind (inv 49), never stored (D1). A SIZED
  * price (fu 1136 (a), piece prices spec) is a solid's price per board of one size, for a browser that buys it by the piece.
  */
 
@@ -87,10 +87,14 @@ export function pieceSizeRefusal(material: string, size: PieceSize | undefined):
 }
 
 /** Whether a project price for `material` applies to how the shop buys it (D2): by the board foot for a solid, by the sheet for a
- *  sheet good. A solid bought by the piece keeps the shop's piece prices. */
+ *  sheet good, by the square foot for glass. A solid bought by the piece keeps the shop's piece prices. */
 function priceApplies(material: string, buying: MaterialBuying): boolean {
-  return isSheetGood(material) ? buying.mode === 'sheet' : buying.mode === 'board-foot';
+  return buying.mode === (isGlass(material) ? 'area' : isSheetGood(material) ? 'sheet' : 'board-foot');
 }
+
+/** The shop's one price of a material not bought by the piece, per its unit. */
+const unitPrice = (b: MaterialBuying): number | null =>
+  (b.mode === 'sheet' ? b.pricePerSheet : b.mode === 'area' ? b.pricePerSquareFoot : b.mode === 'board-foot' ? b.pricePerBoardFoot : null);
 
 /**
  * The shop Buying reads (D2): the shop with each applicable project price written into its material's entry. The SAME object
@@ -109,12 +113,12 @@ export function projectShop(shop: ShopSettings, prices: readonly ProjectPrice[] 
     }
     const b = buyingOf(material);
     if (!priceApplies(material, b)) continue;
-    materials[material] = b.mode === 'sheet' ? { ...b, pricePerSheet: price } : b.mode === 'board-foot' ? { ...b, pricePerBoardFoot: price } : b;
+    materials[material] = b.mode === 'sheet' ? { ...b, pricePerSheet: price } : b.mode === 'area' ? { ...b, pricePerSquareFoot: price } : b.mode === 'board-foot' ? { ...b, pricePerBoardFoot: price } : b;
   }
   return { ...shop, materials };
 }
 
-const unit = (material: string) => (isSheetGood(material) ? 'per sheet' : 'per bd ft');
+const unit = (material: string) => (isGlass(material) ? 'per sq ft' : isSheetGood(material) ? 'per sheet' : 'per bd ft');
 
 /** The Buying entry's field label (D3, D6; draft words). */
 export function projectPriceLabel(material: string, currency: string): string {
@@ -124,7 +128,7 @@ export function projectPriceLabel(material: string, currency: string): string {
 /** The field's placeholder (D3): the browser's price as typed, or `No price`. */
 export function browserPricePlaceholder(material: string, buying: MaterialBuying): string {
   if (!priceApplies(material, buying)) return 'Not used';
-  const v = buying.mode === 'sheet' ? buying.pricePerSheet : buying.mode === 'board-foot' ? buying.pricePerBoardFoot : null;
+  const v = unitPrice(buying);
   return v === null ? 'No price' : String(v);
 }
 
@@ -132,7 +136,7 @@ export function browserPricePlaceholder(material: string, buying: MaterialBuying
 export function projectPriceNote(material: string, label: string, project: number | undefined, buying: MaterialBuying, currency: string): string | null {
   if (project === undefined) return null;
   if (!priceApplies(material, buying)) return `This project's price ${unit(material)} is not used: this browser buys ${label} by the piece.`;
-  const browser = buying.mode === 'sheet' ? buying.pricePerSheet : buying.mode === 'board-foot' ? buying.pricePerBoardFoot : null;
+  const browser = unitPrice(buying);
   return `Priced at this project's ${formatMoney(project, currency)} ${unit(material)} (this browser: ${browser === null ? 'no price' : formatMoney(browser, currency)}).`;
 }
 

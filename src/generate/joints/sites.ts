@@ -3,6 +3,7 @@ import { TOUCH, faceContacts } from '../../document/designCheck';
 import { bandRegions } from '../../document/featureRegions';
 import { SNAP_INCHES, THIN_PANEL, axisDimensions, endFacing, spanToWorldOffset } from '../../document/geometry';
 import { leans } from '../../document/lean';
+import { isGlass } from '../../document/types';
 import { boxOf } from './pocket';
 import type { WorldBox } from './pocket';
 
@@ -137,6 +138,8 @@ export function findSites(doc: FlatDocument): Site[] {
     // before reading sites (`leaningRefusal`), so nothing is lost. Here, not in `faceContacts`: that is the document's
     // general contact list, and every reader of a site (jointFaults, joinery, unjoin, Refine's keys) comes through here.
     if (leaning[c.a] || leaning[c.b]) continue;
+    // Nothing is cut in glass, nor for it (glass spec G7).
+    if (isGlass(doc.boards[c.a].material) || isGlass(doc.boards[c.b].material)) continue;
     const A = doc.boards[c.a];
     const B = doc.boards[c.b];
     const da = axisDimensions(A)[c.axis];

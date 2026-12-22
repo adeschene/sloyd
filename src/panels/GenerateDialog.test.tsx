@@ -27,6 +27,11 @@ describe('GenerateDialog', () => {
     }, 3);
   });
 
+  it('never offers glass as the primary material (glass spec G6)', () => {
+    render(<GenerateDialog {...props()} />);
+    expect([...(screen.getByLabelText('Primary material') as HTMLSelectElement).options].map((o) => o.value)).toEqual(['any', 'pine', 'oak', 'maple', 'walnut', 'cherry', 'plywood', 'mdf']);
+  });
+
   it('disables Generate for a whitespace-only description', async () => {
     render(<GenerateDialog {...props()} />);
     await userEvent.type(screen.getByLabelText('Description'), '   ');

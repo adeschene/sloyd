@@ -648,6 +648,21 @@ describe('runRefine — custom materials (custom materials spec §6)', () => {
     expect((seen[0]![0] as { text: string }).text).toContain('Custom materials in this design: "m-s-ash1" is Ash.');
   });
 
+  it('a glass pane is offered as glass, priced so, and comes back glass (glass spec G6)', async () => {
+    const glazed = paint(doc, 'glass', []);
+    const { client } = fakeClient([echo(glazed)]);
+    const out = await go(client, glazed);
+    if ('refused' in out) throw new Error('refused');
+    expect((flatDocument(out.doc).boards[0]! as Board).material).toBe('glass');
+    const enumOf = (c: LlmClient) => (((c.complete as ReturnType<typeof vi.fn>).mock.calls[0][0] as LlmRequest).schema.$defs as { part: { properties: { material: { enum: string[] } } } }).part.properties.material.enum;
+    expect(enumOf(client)).toContain('glass');
+    const plain = fakeClient([echo(doc)]).client;
+    await go(plain, doc);
+    expect(enumOf(plain)).not.toContain('glass');
+    const spent = (d: SloydDocument) => { const estimate = vi.fn((u: LlmUsage) => u.inputTokens + u.outputTokens + u.cacheReadTokens + u.cacheWriteTokens); refineEstimateUsd({ ...fakeClient([GOOD]).client, estimateCostUsd: estimate }, d, RS); return ((estimate.mock.calls[0] as unknown[])[0] as LlmUsage).cacheWriteTokens; };
+    expect(spent(glazed)).toBe(Math.ceil((SYSTEM_PROMPT.length + JSON.stringify(designSchema(catalogOf(glazed), glazed.bandTypes, true)).length) / CHARS_PER_TOKEN));
+  });
+
   it('an untouched custom-material part keeps its material, and the derived project carries the material', async () => {
     const { client } = fakeClient([echo(doc)]);
     const out = await go(client, doc);

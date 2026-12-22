@@ -14,6 +14,7 @@ export const PF_FIELD_RABBET = 'Rabbet depth';
 export const PF_FIELD_LIP = 'Lip';
 export const PF_FIELD_OTHER = 'Rabbet the other face';
 export const PF_FIELD_TENON = 'Tenon length';
+export const PF_FIELD_MATERIAL = 'Panel material';
 export const PF_FIELD_ROOM = 'Room for the panel';
 export const PF_PARSE_LENGTH = 'Type a length, or leave it blank for Auto.';
 

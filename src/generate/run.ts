@@ -2,7 +2,7 @@ import { flatDocument, migrateDocument, worldParts, writeBackFlat } from '../doc
 import { parentPath } from '../document/tree';
 import type { FlatDocument, SloydDocument } from '../document/document';
 import { DESIGN_SCHEMA, designSchema, designToDocument, parseDesign, toWireDesign } from '../document/generated';
-import { builtInCatalog, catalogOf, pruneMaterials } from '../document/materials';
+import { builtInCatalog, catalogOf, hasGlass, pruneMaterials } from '../document/materials';
 import type { BandType, CustomMaterial, HardwareType } from '../document/types';
 import type { GeneratedDesign } from '../document/generated';
 import { collapseViolations, distinctParts, distinctPartsViolation } from '../document/assemblyChecks';
@@ -352,7 +352,7 @@ export async function runRefine(
   const keptCarried = carriedAmong(keptFlat);
   const out = await runRepairLoop(client, {
     system: SYSTEM_PROMPT,
-    schema: designSchema(catalog, doc.bandTypes),
+    schema: designSchema(catalog, doc.bandTypes, hasGlass(doc)),
     first: refineMessage(from.design, settings, catalog, base.plain),
     evaluate: (res) => evaluateDesign(res, settings, { prepare: (d) => carryFromOriginal(d, base.plain), centre: false, preexisting, exact: designValues(from.design), exactAngles: angleRatiosOf(plainFlat0.boards), materials: doc.materials, bandTypes: doc.bandTypes, hardwareTypes: doc.hardwareTypes, units: doc.units, extraFaults: (f) => featureTurned(f, plainFlat0), kept, keptCarried }),
   }, signal, onProgress);
@@ -458,7 +458,7 @@ export function refineEstimateUsd(client: LlmClient, doc: SloydDocument, setting
   const from = documentToDesign(base.plain, REFINE_MAX);
   if ('refused' in from) return null;
   const refine = costRange(client, {
-    prefixChars: SYSTEM_PROMPT.length + JSON.stringify(designSchema(catalogOf(doc), doc.bandTypes)).length,
+    prefixChars: SYSTEM_PROMPT.length + JSON.stringify(designSchema(catalogOf(doc), doc.bandTypes, hasGlass(doc))).length,
     messageChars: refineMessage(from.design, settings, catalogOf(doc), base.plain).length,
     outputTokens: Math.ceil(JSON.stringify(toWireDesign(from.design)).length * REFINE_OUTPUT_PER_CHAR),
   }, 1 + MAX_REPAIRS);

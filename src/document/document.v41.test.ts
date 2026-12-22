@@ -10,7 +10,7 @@ describe('schema 41: Board.miterKeys (keyed miters spec §3, §8)', () => {
     migrateDocument({ ...createDocument('T'), version, ...extra, boards: [{ ...base, ...boardExtra, ...(miterKeys === undefined ? {} : { miterKeys }) }] });
   const keysOf = (doc: { boards: unknown[] }, i = 0) => (doc.boards[i] as Board).miterKeys;
 
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(92));
+  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(93));
 
   it('round-trips a kerf, with and without material', () => {
     expect(keysOf(at(41, [key]))).toEqual([key]);
@@ -69,7 +69,7 @@ describe('schema 41: Board.miterKeys (keyed miters spec §3, §8)', () => {
     const slot = { id: 's1', end: 'min', stationFrom: 'min', station: 0.5, long: 2, insetFrom: 'min', inset: 0.25, short: 0.125, depth: 0.25 };
     const d = at(40, undefined, {}, { miterSlots: [slot] });
     expect(JSON.stringify(d.boards[0])).toBe(PINNED_V40_BOARD);
-    expect(d.version).toBe(92);
+    expect(d.version).toBe(93);
   });
 
   it('refuses a document at 46', () => {

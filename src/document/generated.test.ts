@@ -353,9 +353,9 @@ describe('DESIGN_SCHEMA', () => {
     expect(text.split('"+x","-x","+y","-y","+z","-z"').length - 1).toBe(1);
     expect(text.split('"material":').length - 1).toBe(1);
   });
-  it("offers exactly MATERIALS' keys", () => {
+  it("offers MATERIALS' keys but glass (glass spec G6)", () => {
     const parts = (SCHEMA as any).properties.parts.items;
-    expect(parts.properties.material.enum).toEqual(Object.keys(MATERIALS));
+    expect(parts.properties.material.enum).toEqual(Object.keys(MATERIALS).filter((m) => m !== 'glass'));
   });
   it('sets additionalProperties: false on every object', () => {
     const walk = (s: any): boolean =>
@@ -573,7 +573,9 @@ describe('the design schema per catalog (custom materials spec §6)', () => {
   });
   it("Refine's schema adds the project's ids to the material enum, still defined once in $defs", () => {
     const s = designSchema(catalogOf({ materials: [ash] })) as { $defs: { part: { properties: { material: { enum: string[] } } } } };
-    expect(s.$defs.part.properties.material.enum).toEqual([...Object.keys(MATERIALS), 'm-s-ash1']);
+    expect(s.$defs.part.properties.material.enum).toEqual([...Object.keys(MATERIALS).filter((m) => m !== 'glass'), 'm-s-ash1']);
+    const glazed = designSchema(catalogOf({ materials: [ash] }), undefined, true) as typeof s;
+    expect(glazed.$defs.part.properties.material.enum).toEqual([...Object.keys(MATERIALS), 'm-s-ash1']);
     expect(JSON.stringify(s).match(/"enum":\["pine"/g)).toHaveLength(1);
   });
   it('parseDesign accepts a custom id only with a catalog that knows it', () => {

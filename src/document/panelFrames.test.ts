@@ -43,10 +43,10 @@ function sound(before: SloydDocument, p: Plan, held: 'grooves' | 'rabbets' = 'gr
 const box = (d: SloydDocument, name: string) => { const b = partBounds(worldParts(d).find((x) => x.name === name)!); return [...b.min, ...b.max].map((v) => Math.round(v * 1e6) / 1e6); };
 const by = (d: SloydDocument, id: string) => worldParts(d).find((b) => b.id === id)!;
 
-/** A plan's document as a short hash, its made-up ids by their order. */
+/** A plan's document as a short hash, its made-up ids by their order; the version as it was when they were taken. */
 const print = (p: Plan) => {
   const seen = new Map<string, string>();
-  return createHash('sha256').update(JSON.stringify(p.doc).replace(/(?:id_[a-z0-9]+_\d+|new-\d+)/g, (x) => { if (!seen.has(x)) seen.set(x, `#${seen.size}`); return seen.get(x)!; })).digest('hex').slice(0, 16);
+  return createHash('sha256').update(JSON.stringify({ ...p.doc, version: 92 }).replace(/(?:id_[a-z0-9]+_\d+|new-\d+)/g, (x) => { if (!seen.has(x)) seen.set(x, `#${seen.size}`); return seen.get(x)!; })).digest('hex').slice(0, 16);
 };
 
 describe('grooved frames are made as they were: without a muntin before there were any (hashes taken on 402b1e8b), with one before rabbets (on d1c49afc)', () => {

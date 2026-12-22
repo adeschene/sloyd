@@ -5,7 +5,7 @@ import type { Board, RoundTenon } from '../document/document';
 import { defaultTenon, hasRoundPin, slopedShoulder, tenonAt, tenonFaults } from '../document/roundTenons';
 import { tenonJoints } from '../document/tenonJoints';
 import { kerfOffSquare, relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
-import { catalogOf } from '../document/materials';
+import { catalogOf, woodIds } from '../document/materials';
 import { floorToGrid, stretcherOf } from '../document/stretchers';
 import { DRAWBORE_TEXT as DT, TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, drawborePinOption, pegSheetNote } from '../document/rectTenonText';
 import { materialKind } from '../document/types';
@@ -216,7 +216,7 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
               <select id={woodId} className="input" value={tenon.wedgeMaterial !== undefined && catalog.ids.includes(tenon.wedgeMaterial) ? tenon.wedgeMaterial : ''}
                 onChange={(e) => setWedgeError(attempt({ wedgeMaterial: e.target.value === '' ? undefined : e.target.value }) ?? null)}>
                 <option value="">{WEDGE_WOOD_SAME}</option>
-                {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
+                {woodIds(catalog).map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
               </select>
             </div>
             <AutoField label={TF.wedgeFat} value={tenon.wedgeFat ?? null} show={(v) => formatLength(v, units)} parse={parseFat} error={WEDGE_FAT_ERROR}

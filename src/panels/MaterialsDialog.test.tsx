@@ -8,7 +8,7 @@ import { EXPLODED_TITLE } from './ViewportControls';
 import { BUILT_IN_BAND } from '../document/banding';
 import { useStore } from '../store/store';
 import { createDocument } from '../document/document';
-import type { Board, HardwareType } from '../document/types';
+import type { Board, CustomMaterial, HardwareType } from '../document/types';
 import { biscuitFrame } from '../document/biscuitFixtures';
 import { BISCUIT_TYPE_NOTE } from '../document/biscuitText';
 import { CAM_TYPE_NOTE } from '../document/camJointText';
@@ -275,6 +275,18 @@ describe('MaterialsDialog — definitions (custom materials spec §4.1)', () => 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const { plan, shop } = onSave.mock.calls[0]![0];
     expect(shop.materials[plan.library![0]!.id]).toEqual({ mode: 'sheet', pricePerSheet: null });
+  });
+  it("glass is priced by the square foot, and a project's own material called Glass does not block the Save (glass spec G3)", async () => {
+    const own: CustomMaterial = { id: 'm-p-mine1', label: 'Glass', color: '#ffffff', kind: 'sheet-plain', sheet: { length: 48, width: 36 } };
+    const { onSave } = open({ project: [own] });
+    const f = field('Glass: price per square foot');
+    expect(screen.getByLabelText('Glass: price per square foot').closest('label')!.textContent).toBe('Price per sq ft ($)');
+    fireEvent.change(f, { target: { value: 'x' } });
+    expect(saveBtn()).toBeDisabled();
+    fireEvent.change(f, { target: { value: '12.5' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].shop.materials.glass).toEqual({ mode: 'area', pricePerSquareFoot: 12.5 });
   });
   it('shows one "Ash" note pair for an imported clash and refuses Add to library', () => {
     open({ project: [ash], library: [libAsh] });

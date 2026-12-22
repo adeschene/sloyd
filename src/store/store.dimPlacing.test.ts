@@ -121,7 +121,7 @@ describe('it turns with its parts, as the axis does', () => {
 describe('loading (schema 91)', () => {
   const load = (d: object) => migrateDocument(JSON.parse(JSON.stringify({ ...docWith([]), dimensions: [{ ...along, ...d }] }))).dimensions[0] as LengthDimension;
   it('both keys come back; a malformed or empty one drops the key alone', () => {
-    expect(CURRENT_VERSION).toBe(92);
+    expect(CURRENT_VERSION).toBe(93);
     expect(load({ offset: [0, 5, 0], row: 3 })).toEqual({ ...along, offset: [0, 5, 0], row: 3 });
     for (const bad of [{ offset: [0, 5] }, { offset: [0, null, 1] }, { offset: 'up' }, { offset: [0, 0, 0] }, { row: -1 }, { row: 1.5 }, { row: '2' }, { row: null }]) expect(load(bad)).toEqual(along);
   });

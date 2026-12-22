@@ -10,7 +10,7 @@ import type { Dir, WorldTaper } from './taperWorld';
 import { angleCutsFor, sortAngleCuts } from './angleWorld';
 import type { ExactAngles, WorldBevel, WorldChamfer, WorldMiter } from './angleWorld';
 import { boardBodies } from './bodies';
-import { builtInCatalog, catalogOf } from './materials';
+import { builtInCatalog, catalogOf, woodIds } from './materials';
 import type { MaterialCatalog } from './materials';
 import { holeRowsFor, sameHoles, sortHoleRows } from './holeWorld';
 import { CURVE_SEGMENTS_MAX, copyCurve, deriveCurveKind } from './curves';
@@ -200,8 +200,7 @@ export function edgingKeys(catalog: MaterialCatalog, bandTypes: readonly BandTyp
   ];
 }
 
-/** The part, its material enum from a catalog's ids: the built-ins (from MATERIALS, so a new built-in reaches the model
- *  with no second edit), then a project's custom materials for Refine. Key order is pinned byte for byte (fu 322). */
+/** The part, its material enum from a catalog's ids: the built-ins (from MATERIALS, glass apart), then a project's custom materials for Refine. Key order is pinned byte for byte (fu 322). */
 const partSchemaFor = (materials: readonly string[], edgings: readonly string[]) => ({
   type: 'object',
   properties: {
@@ -226,11 +225,12 @@ const partSchemaFor = (materials: readonly string[], edgings: readonly string[])
  * it compiled. A new part field or enum costs once here, not twice.
  *
  * `catalog`: Generate passes the built-ins (the schema it always had, byte for byte); Refine passes the project's
- * catalog so its custom materials are choosable (custom materials spec §6), and its band types (`edging` enum).
+ * catalog so its custom materials are choosable (custom materials spec §6), and its band types (`edging` enum). `glass`: offered only
+ * to Refine, for a project with a glass part (`hasGlass`, glass spec G6).
  */
-export function designSchema(catalog: MaterialCatalog = builtInCatalog(), bandTypes: readonly BandType[] = [BUILT_IN_BAND]): Record<string, unknown> {
+export function designSchema(catalog: MaterialCatalog = builtInCatalog(), bandTypes: readonly BandType[] = [BUILT_IN_BAND], glass = false): Record<string, unknown> {
   return {
-    $defs: { dir: { type: 'string', enum: [...DIRS] }, vec3: vec3Def, part: partSchemaFor(catalog.ids, edgingKeys(catalog, bandTypes)) },
+    $defs: { dir: { type: 'string', enum: [...DIRS] }, vec3: vec3Def, part: partSchemaFor(glass ? catalog.ids : woodIds(catalog), edgingKeys(catalog, bandTypes)) },
     type: 'object',
     properties: {
       name: { type: 'string' },

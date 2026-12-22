@@ -1,6 +1,7 @@
 import type { Board, Cut, RectTenon, SloydDocument } from './types';
 import { axisDimensions, boardExtents, endFacing, spanFromWorldOffset } from './geometry';
 import { containerAt, displayNames, flatDocument, instancesOn, joinPath, lastSegment, parentPath, worldParts } from './tree';
+import { catalogOf } from './materials';
 import { mapWorld, storageKey } from './treeEdit';
 import { insertItems } from './treeOps';
 import { createBoard } from './document';
@@ -36,12 +37,12 @@ import { EPS } from './tolerance';
  */
 
 /** The section's fields: `held` in grooves or in rabbets (rabbeted frames spec, fu 1226 (c)); `panel` the panels' thickness (the grooves' width and those tenons'
- *  thickness too); `groove` how deep either is cut; `tenon` null for Auto. Rabbets only: `lip` the wood the panel lies against, `other` the face they are not usually on (R3). */
-export interface PanelFrameFields { held: PanelHeld; panel: number; groove: number; tenon: number | null; room: number; lip: number; other: boolean }
+ *  thickness too); `groove` how deep either is cut; `tenon` null for Auto. Rabbets only: `lip` the wood the panel lies against, `other` the face they are not usually on (R3). `material` the panels', null for the first rail's (glass spec G5). */
+export interface PanelFrameFields { held: PanelHeld; panel: number; groove: number; tenon: number | null; room: number; lip: number; other: boolean; material: string | null }
 
 const pick = (units: Units, mm: number, inches: number) => (isMetric(units) ? mm / 25.4 : inches);
 export const panelFrameDefaults = (units: Units, held: PanelHeld = 'grooves'): PanelFrameFields => ({
-  held, panel: held === 'grooves' ? pick(units, 6, 0.25) : pick(units, 4, 1 / 8), groove: pick(units, 10, 0.375), tenon: null, room: pick(units, 1.5, 1 / 16), lip: pick(units, 6, 1 / 4), other: false,
+  held, panel: held === 'grooves' ? pick(units, 6, 0.25) : pick(units, 4, 1 / 8), groove: pick(units, 10, 0.375), tenon: null, room: pick(units, 1.5, 1 / 16), lip: pick(units, 6, 1 / 4), other: false, material: held === 'grooves' ? null : 'glass',
 });
 /** The wood kept each side of a groove, in a rabbet's lip, and between a rabbet and a tenon; past Auto's mortise, and Auto's least tenon past the groove; the least tenon width; Auto's longest tenon. */
 const besideGroove = (u: Units) => pick(u, 3, 1 / 8);
@@ -326,7 +327,7 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const home = containerAt(out, container)!;
     const panel = createBoard({
       id: mint(), name: uniqueName('Panel', [...home.boards, ...home.instances]), ...dims, ...laid(dims, { length: long, width: wide2, thickness: through }),
-      position: box.map((s) => s[0]!) as Board['position'], grain: 'length', material: b0(frame.rails[0]!).material,
+      position: box.map((s) => s[0]!) as Board['position'], grain: 'length', material: f.material !== null && catalogOf(doc).get(f.material) ? f.material : b0(frame.rails[0]!).material,
     });
     const at = joinPath(container, panel.id);
     panels.add(panel.id);

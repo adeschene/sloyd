@@ -7,7 +7,7 @@ import {
 } from '../document/looseTenonText';
 import { DOMINO_SIZES, dominoMachine } from '../document/dominos';
 import type { DominoSize } from '../document/types';
-import { catalogOf } from '../document/materials';
+import { catalogOf, woodIds } from '../document/materials';
 
 /** The three loose-tenon picks a caller keeps (loose tenons spec §7.2; Dominos, fu 899; a picked material, fu 900; round ends, fu 898). */
 export type LoosePicks = Pick<LooseFields, 'domino' | 'material' | 'ends'>;
@@ -51,7 +51,7 @@ export function LooseTenonPicks({ value, onChange }: { value: LoosePicks; onChan
         <select id={materialId} className="input" value={material}
           onChange={(e) => onChange({ ...value, material: e.target.value || null })}>
           <option value="">{LOOSE_MATERIAL_SAME}</option>
-          {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
+          {woodIds(catalog).map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
         </select>
       </div>
       <div className="field">
