@@ -15,8 +15,9 @@ import { worldParts } from '../document/tree';
  *
  * Fixtures: (a) the tenoned stool (`tenonStoolDocument`: 8 blind leg mortises seated by cut tenons, no loose pair); (b) a 3/4"
  * carcase with a divider, loose-tenoned by the planner at Auto. Each run MOVES one part by a micro-inch (a new document: a drag
- * frame), then flattens once and builds the halves as the memo does. The MINIMUM of 9 runs after 20 warm-ups (3 left the stool's
- * minimum bimodal, 0.4 or 1.5 ms run to run: JIT warm-up, not the code).
+ * frame), then flattens once and builds the halves as the memo does. The MINIMUM of 9 runs after 300 warm-ups (3 left the stool's
+ * minimum bimodal, 0.4 or 1.5 ms run to run: JIT warm-up, not the code; by 2026-12-22 so did 20, 0.3 or 1.0–1.6 ms on unchanged
+ * code, fu 1181: at 300, seven runs 0.24–0.69 ms, and with the pre-check removed 1.33–1.54 ms, so the bound still tells them apart).
  *
  * Measured 2026-12-01 (this file alone, `uptime` 1-min load about 2, `LOOSE_PERF_LOG=1` with `--silent=false` prints both minima).
  * BEFORE `looseTenonJoints`' geometric pre-check (`someLoosePair`): the stool 1.76–2.13 ms (median 1.98), nearly all of it
@@ -50,7 +51,7 @@ function move(doc0: SloydDocument, what: (doc: SloydDocument) => unknown): numbe
   return performance.now() - start;
 }
 function minOf9(doc: SloydDocument, what: (doc: SloydDocument) => unknown): number {
-  for (let i = 0; i < 20; i += 1) move(doc, what);
+  for (let i = 0; i < 300; i += 1) move(doc, what);
   return Math.min(...Array.from({ length: 9 }, () => move(doc, what)));
 }
 const memo = (doc: SloydDocument) => looseTenonHalves(flatDocument(doc));
