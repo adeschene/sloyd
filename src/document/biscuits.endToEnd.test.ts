@@ -181,5 +181,19 @@ describe('beside other joints, a splice never stops the rest', () => {
   it('a refusal of the other joints stays theirs', () => {
     const doc = docOf([...carcase(), rail('a', 0), rail('b', 20)]);
     expect(buttBiscuitPlan(doc, all(doc), { size: null, count: 0 })).toMatch(/^Count is/);
+    // Both sets refuse: a and b's splice, and c, whose linked mate meets no post. What is left to fix is c's.
+    const post = createBoard({ id: 'post', name: 'Post', posture: 'upright', length: 20, width: 5, thickness: 3, rotation: 90, position: [80, 0, 0] });
+    useStore.setState({ doc: docOf([rail('a', 0), rail('b', 20), rail('c', 60, { length: 20 }), rail('d', 60, { position: [60, 0, 30] }), post]), past: [], future: [], selectedIds: [] });
+    useStore.getState().linkBoards(['a', 'b']);
+    useStore.getState().linkBoards(['c', 'd']);
+    const two = useStore.getState().doc;
+    expect(joints(two).map((j) => j.kind).sort()).toEqual(['end-end', 'end-face']);
+    expect(buttBiscuitPlan(two, all(two), AUTO)).toMatch(/^C, D are linked/);
+  });
+  it('an edge joint does not stand in for an end one', () => {
+    const beside = [0, 20].flatMap((x) => [-5, 5].map((z) => rail(`n${x}${z}`, x, { length: 18, position: [x + 1, 0, z] })));
+    const { l, ends } = both(linked([rail('a', 0), rail('b', 20), ...beside]));
+    expect([l.joints, l.skipped]).toEqual([4, [{ a: 'A', b: 'B', reason: looseOpenLinkedEnd('A', 'B') }]]);
+    expect(ends[0]).toHaveLength(ends[1]!.length);
   });
 });
