@@ -2,7 +2,7 @@ import type { AngleCut, Board, RectTenon, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { facesOnShoulder, mayReach, onKeptFace, stockFace, worldTenonOf, type PartFace } from './mortiseFit';
-import { addedRectTenonFaults, builtRectTenons, clearZone, rectTenonAt, rectTenonClearHits, rectTenonFaults } from './rectTenons';
+import { builtRectTenons, clearZone, rectTenonAt, rectTenonClearHits, rectTenonFaults } from './rectTenons';
 import { endCutOf } from './roundTenons';
 import { growForTenon } from './tenonGrow';
 import { legRefusal } from './stretchers';
@@ -13,7 +13,7 @@ import { dot, sub } from './vec';
 import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import {
-  cutToFitClears, cutToFitContainers, cutToFitMirrored, cutToFitTooSteep, CUT_TO_FIT_TWO, rectTenonFaultWords, rectTenonKeyText,
+  cutToFitClears, cutToFitContainers, cutToFitMirrored, cutToFitTooSteep, CUT_TO_FIT_TWO, rectTenonFaultWords,
 } from './rectTenonText';
 
 /**
@@ -113,8 +113,6 @@ export function cutToFitPlan(doc: SloydDocument, boardId: string, tenonId: strin
   const after = world.find((p) => p.id === boardId)!;
   const now = rectTenonAt(after, t.end)!;
   if (rectTenonFaults(after, now).length > 0) return rectTenonFaultWords(after, now)[0]!;
-  const added = addedRectTenonFaults(part, after, t.end === 'max' ? 'min' : 'max')[0];
-  if (added) return rectTenonKeyText(added);
   const key = storageKey(doc, part.id);
   return {
     targetId: to.id, after, cut, amount, doc: grown,

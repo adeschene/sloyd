@@ -25,8 +25,8 @@ shoulder is off the face, or at another angle to it, Mortise to fit can only say
   definition's copies follow, a mirrored one by flag flips (inv 44).
 - (C6) A shoulder that moves BACK into the part never clips a feature: anything between the new shoulder and the old end is refused,
   judged on the part as it was (`rectTenonClearHits` with the tenon lengthened to the new shoulder).
-- (C7) Refused as well: Mortise to fit's container and mirrored-copy checks (`legRefusal`), any fault of the tenon on the new end, a
-  fault it adds to the other end's tenon, or to a miter, biscuit or key slot.
+- (C7) Refused as well: Mortise to fit's container and mirrored-copy checks (`legRefusal`), any fault of the tenon on the new end (two
+  tenons that would meet among them), or one it adds to a miter, biscuit or key slot.
 - (C8) It cuts no mortise. Mortise to fit, or Fit again for an old one, is the next click.
 
 ## 3. Where

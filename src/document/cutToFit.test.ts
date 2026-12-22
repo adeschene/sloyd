@@ -13,7 +13,7 @@ import { cutToFitPlan, type CutToFit } from './cutToFit';
 import { toWorld } from './snapPoints';
 import { chooseFace } from './lean';
 import { sharedOf } from './links';
-import { CUT_TO_FIT_TWO, cutToFitClears, cutToFitContainers, cutToFitTooSteep } from './rectTenonText';
+import { CUT_TO_FIT_TWO, cutToFitClears, cutToFitContainers, cutToFitTooSteep, rectTenonFaultText } from './rectTenonText';
 import { useStore } from '../store/store';
 
 /** Cut to fit (fu 739): a hand-placed tenon's end cut so its shoulder lies on the face its centre line meets. */
@@ -30,8 +30,8 @@ const rail = (over: Partial<Board> = {}) =>
 const raked = (x: number, z = 0, over: Partial<Board> = {}) => leg({ lean: { x, z, face: chooseFace(createBoard({ posture: 'upright' }), x, z), ...(x !== 0 && z !== 0 ? { square: true as const } : {}) }, ...over });
 const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('Fit'), boards });
 const part = (doc: SloydDocument, id = 'r') => worldParts(doc).find((b) => b.id === id)!;
-const plan = (doc: SloydDocument, id = 'r', end: RectTenon['end'] = 'max'): CutToFit => {
-  const p = cutToFitPlan(doc, id, rectTenonsOf(part(doc, id)).find((t) => t.end === end)!.id, 'new-cut');
+const plan = (doc: SloydDocument, id = 'r', end: RectTenon['end'] = 'max', id2 = 'new-cut'): CutToFit => {
+  const p = cutToFitPlan(doc, id, rectTenonsOf(part(doc, id)).find((t) => t.end === end)!.id, id2);
   if (p === null || typeof p === 'string') throw new Error(String(p));
   return p;
 };
@@ -124,7 +124,7 @@ describe('cutToFitPlan (fu 739)', () => {
     const probe = plan(mapWorld(d0, (w) => w.map((b) => (b.id === 'leg' ? raked(-0.15) : b))));
     const c1 = shoulder(probe.after, 'max').reduce((a, p) => a + p[0]! / 4, 0);
     const d1 = mapWorld(d0, (w) => w.map((b) => (b.id === 'leg' ? raked(-0.15, 0, { position: [20 + c - c1, 0, -1.5] }) : b)));
-    const p = plan(d1);
+    const p = plan(d1, 'r', 'max', 'another');
     expect(p.amount).toBe(0);
     expect(p.cut!.id).toBe('new-cut');
     expect(p.after.angleCuts).toHaveLength(1);
@@ -162,6 +162,9 @@ describe('cutToFitPlan (fu 739)', () => {
     expect(refusal(docOf(leg(), leg({ id: 'q', name: 'Post', position: [20, 5, -1.5] }), rail()))).toBe(CUT_TO_FIT_TWO('Leg', 'Post'));
     const steep = createBoard({ id: 'leg', name: 'Leg', posture: 'on-edge', rotation: 0, length: 40, width: 30, thickness: 3, position: [10, 0, -1.5], swing: 0.8 });
     expect(refusal(docOf(steep, rail()))).toBe(cutToFitTooSteep('Rail', 'Leg'));
+    // The top END of a leg leaning over the rail looks mostly up: over 45° off square to the rail's width.
+    const over = [-0.5, 0.5].flatMap((x) => Array.from({ length: 50 }, (_, k) => refusal(docOf(raked(x), rail({ position: [0, 22 + k / 5, -0.375] })))));
+    expect(over).toContain(cutToFitTooSteep('Rail', 'Leg'));
     const d: Definition = { id: 'd', boards: [leg({ position: [0, 0, 0] })], instances: [], hardware: [] };
     const doc: SloydDocument = { ...createDocument('Two'), boards: [rail()], definitions: [d],
       instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [20, 0, -1.5], rotation: 0 }] };
@@ -177,6 +180,30 @@ describe('cutToFitPlan (fu 739)', () => {
     const p = plan(docOf(at, rail({ length: 20, ...bored(10) })));
     expect(p.amount).toBe(-2);
     expect(p.after.holes[0]!.station).toBe(10);
+  });
+
+  it('takes the NEAREST face either way: the leg ahead, not a divider the rail passes; and one far off all the same', () => {
+    const divider = leg({ id: 'q', name: 'Divider', position: [6, 0, -1.5], width: 1, thickness: 3 });
+    expect(plan(docOf(leg(), divider, rail())).targetId).toBe('leg');
+    expect(plan(docOf(divider, leg(), rail())).amount).toBeCloseTo(3, 9);
+    // The shoulder inside the leg, nearer its far face: back to the near one.
+    expect(plan(docOf(leg({ position: [14.5, 0, -1.5] }), rail())).amount).toBeCloseTo(-2.5, 9);
+    expect(plan(docOf(leg({ position: [150, 0, -1.5] }), rail())).amount).toBeCloseTo(133, 9);
+  });
+
+  it('a slanted shoulder is judged at its deepest corner, over a feature and over the other tenon', () => {
+    const at = raked(0.5, 0, { position: [8, 0, -1.5] });
+    const xs = shoulder(plan(docOf(at, rail())).after, 'max').map((p) => p[0]!);
+    const [lo, hi] = [Math.min(...xs) - 0.25, Math.max(...xs) + 0.25]; // the tenon's own corners: 1/2" in at each edge, half that along
+    expect(hi - lo).toBeCloseTo(1.5, 9);
+    const bored = (x: number) => rail({ holes: [{ id: 'h', face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', station: x, acrossFrom: 'min', inset: 1.5, pitch: 1, count: 1, diameter: 0.25, depth: 0.5 }] });
+    expect(refusal(docOf(at, bored((lo + hi) / 2)))).toBe(cutToFitClears('Rail', 'Leg', 'hole'));
+    expect(refusal(docOf(at, bored(lo - 0.5)))).toBe('PLANNED');
+    // The other tenon's shoulder a little past the deepest corner, short of the centre line.
+    const both = rail({ position: [lo - 0.5, 12, -0.375], rectTenons: [T('min'), T('max')] });
+    expect(refusal(docOf(at, both))).toBe(rectTenonFaultText('length'));
+    // And past the centre line: that face is behind the shoulder there, so it is no target at all.
+    expect(refusal(docOf(at, rail({ position: [(lo + hi) / 2 - 0.5, 12, -0.375], rectTenons: [T('min'), T('max')] })))).toBeNull();
   });
 
   it('a mirrored Shape mate and a definition copy take the same end, reflected', () => {
