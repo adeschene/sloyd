@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 470 (a compound miter typed by hand; the autonomous backlog run):** DEPLOYED 2026-12-22 in `bb633740` (`index-AQN_Wz3H.js`), no schema change; browser check `docs/browser-verification-typed-compound-miter.md`. Owed: copy review 1183; residue 1182.
 - **fu 679 (aprons between legs not square to each other; the autonomous backlog run):** DEPLOYED 2026-12-22 in `c131e629` (`index-DoP13rIj.js`), no schema change; browser check `docs/browser-verification-diagonal-aprons.md`. Owed: copy and look review 1180; residue 1179.
 - **fu 1131 (a through mortise entered from either face, so linked legs take a through apron; the autonomous backlog run):** DEPLOYED 2026-12-22 in `d414413c` (`index-B4JlGSrq.js`), no schema change; browser check `docs/browser-verification-through-either-face.md`. Owed: copy review 1178; residue 1177.
 - **fu 477 (round stock: a part turned round, and round rungs; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cd32d2f2` (`index-B-v2JWp3.js`), no schema change; browser check `docs/browser-verification-round-stock.md`. Owed: copy and look review 1176; residue 1175.
@@ -8016,6 +8017,7 @@ one), so a woodworker who needs a compound end cut anywhere else cannot type one
 (`Removes more than the <dimension> — reduce the <control> first.`) judged on `deepestCorner`.
 **Status:** open (feature; ask first).
 **Status:** BUILT 2026-12-22 on branch `typed-compound-miter-470` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-typed-compound-miter-design.md`, every ruling Claude's call; no schema change; inv 59). A miter row takes `Tilt across the thickness` (or width) and its long side; the bench line of every compound miter gives the saw settings. Residue 1182; copy review 1183.
+**Status:** DEPLOYED 2026-12-22 in `bb633740` (`index-AQN_Wz3H.js`).
 
 **471. A compound bevel, chamfer or taper (spec §2 non-goal).** `across` is legal only on an end miter (`kind 'miter'`, `face
 'length'`): the loader drops the CUT otherwise. A bevel or chamfer sloping across its third dimension, or a taper that does, has
