@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { biscuitMisfits } from './miterSlotFaults';
 import type { BiscuitSize } from './types';
-import { AUTO_BISCUIT_SIZES, BISCUIT_SIZES, BLADE_RADIUS, biscuitArcRadius, biscuitSpec, isBiscuitSlot } from './biscuitModel';
+import { autoBiscuitSizes, BISCUIT_SIZES, BLADE_RADIUS, biscuitArcRadius, biscuitSpec, isBiscuitSlot } from './biscuitModel';
 
 describe('the biscuit size table (biscuits spec §1)', () => {
   const rows = { '0': [47, 15, 4, 8], '10': [53, 19, 4, 10], '20': [56, 23, 4, 12.3] } as const;
   const longMm = { '0': 54.3, '10': 60.0, '20': 65.7 } as const;
   it('the size lists', () => {
     expect([...BISCUIT_SIZES]).toEqual(['20', '10', '0', 'H9', 'FF']);
-    expect([...AUTO_BISCUIT_SIZES]).toEqual(['20', '10', '0']);
+    expect([...autoBiscuitSizes(undefined)]).toEqual(['20', '10', '0']);
+    expect([...autoBiscuitSizes(['FF', 'H9'])]).toEqual(['20', '10', '0', 'H9', 'FF']); // fu 860
   });
   it('the three standard rows, bit for bit', () => {
     const base = { T: 0.15748031496062992, short: 0.15748031496062992 };

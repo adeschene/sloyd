@@ -1023,6 +1023,9 @@ select.input { cursor: pointer; }
   padding-top: 9px;
   border-top: 1px solid var(--rule-soft);
 }
+/* Beside a biscuit Size on Auto (fu 860): the two shop ticks. */
+.small-biscuits { align-items: center; gap: 4px 12px; margin: 0 0 6px; padding-top: 0; border-top: none; font-size: 11px; color: var(--ink-dim); }
+.small-biscuits label { display: inline-flex; align-items: center; gap: 4px; }
 
 .row button { flex: 1; }
 

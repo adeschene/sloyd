@@ -23,6 +23,9 @@ describe('one size label (fu 848)', () => {
     expect(buttTooThin('FF', 0.3125, IMP)).toBe('the joint is too thin for an FF biscuit (needs 5/16")');
     expect(buttTooShortFor(1, 'H9')).toBe('too short for 1 H9 biscuit');
     expect(buttBiscuitedNote(2, ['FF', 'H9'], [])).toBe('Biscuited 2 joints with FF and H9 biscuits.');
+    // Fu 860: one small size is named (it needs a cutter of its own), one standard size is not; three are listed.
+    expect(buttBiscuitedNote(1, ['FF'], [])).toBe('Biscuited 1 joint with FF biscuits.');
+    expect(buttBiscuitedNote(3, ['20', '0', 'H9'], [])).toBe('Biscuited 3 joints with #20, #0 and H9 biscuits.');
   });
   it('the # sizes are byte for byte', () => {
     expect(biscuitSlotNoun('0')).toBe('#0 biscuit slot');

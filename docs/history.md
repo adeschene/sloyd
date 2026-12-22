@@ -10517,3 +10517,8 @@ it was not new, and turning StrictMode off proved it was not only the dev server
 
 The twelfth round. The old ruling refused to widen the drawings, rightly: everything that hugs a view would have moved with its bounds. Giving the paper instead
 left the views alone. The first screenshot was correct and poor: every width had gone down to the floor with the height, so rows now clear only their own ends.
+
+## Auto and the shop's small biscuits (fu 860) — 2026-12-22
+
+The thirteenth round. Auto had been kept from H9 and FF because it could not know what the shop owns. So it asks, once, beside the control it affects. A filter written to keep a
+ticked size out of the hint turned out never to act (a ticked size that fits is chosen), and went.

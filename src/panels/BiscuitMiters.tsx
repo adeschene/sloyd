@@ -12,6 +12,7 @@ import {
 import { splineCornersLine } from '../document/splineText';
 import type { RowsField } from '../document/biscuitRows';
 import { AutoField } from './SplineMiters';
+import { SmallBiscuits, useSmallBiscuits } from './SmallBiscuits';
 
 /**
  * The Biscuit the miters section (biscuits spec §8.1), in the multi-selection panel below Dowel the miters (the caller gates on
@@ -29,6 +30,7 @@ export function BiscuitMiters({ ids }: { ids: string[] }) {
   const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? miterSlotsOf(b).filter(isBiscuitSlot).length : 0), 0), [doc, ids]);
   // The number beside Again / Remove is what Remove would take, partners included (fu 861); the selection-only count when it refuses.
   const removable = useMemo(() => (held === 0 ? 0 : removableBiscuitCount(doc, ids, 'miter') ?? held), [doc, ids, held]);
+  const small = useSmallBiscuits((s) => s.small);
   const [size, setSize] = useState<BiscuitSize | null>(null);
   const [rows, setRows] = useState<RowsField>(null);
   const rowsId = useId();
@@ -46,12 +48,12 @@ export function BiscuitMiters({ ids }: { ids: string[] }) {
   const refusal = typeof corners === 'string' ? corners : null;
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= COUNT_MAX ? Number(t) : null);
   const run = () => {
-    const r = biscuitMiters(ids, { size, count, rows });
+    const r = biscuitMiters(ids, { size, count, rows, small });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? biscuitedNote(r.corners, r.perCorner, r.size, r.rows) : null);
   };
   const again = () => {
-    const r = biscuitMitersAgain(ids, { size, count, rows });
+    const r = biscuitMitersAgain(ids, { size, count, rows, small });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? biscuitedNote(r.corners, r.perCorner, r.size, r.rows) : null);
   };
@@ -96,6 +98,7 @@ export function BiscuitMiters({ ids }: { ids: string[] }) {
         <AutoField label={BISCUIT_FIELD_COUNT} value={count} show={String} parse={parseCount} error={BISCUIT_COUNT}
           onCommit={(n) => { setCount(n); clear(); }} onErrorChange={setBad} />
       </div>
+      {size === null && <SmallBiscuits onChange={clear} />}
       <button className="add-cut" disabled={refusal !== null || bad} onClick={run}>{BISCUIT_BUTTON}</button>
       {row}
       {error && <p className="field-error" role="alert">{error}</p>}

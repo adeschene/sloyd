@@ -5,7 +5,8 @@ import { derivedName } from '../document/names';
 import { capFault } from '../document/caps';
 import { defaultShop, validateShop, type ShopSettings } from '../document/purchase';
 import { validateCustomMaterials } from '../document/materials';
-import type { BandType, CustomMaterial, HardwareType } from '../document/types';
+import { SMALL_BISCUIT_SIZES } from '../document/biscuitModel';
+import type { BandType, BiscuitSize, CustomMaterial, HardwareType } from '../document/types';
 import type { LibraryIndex, ProjectEntry } from './types';
 import type { LlmSettings, RecentEntry, SettingsStore, StorageAdapter, StorageCapabilities } from './types';
 import { LAYOUT_VERSION, parseIndex, removeEntry, sortEntries, touchEntry } from './libraryIndex';
@@ -31,6 +32,9 @@ const JOINT_LAYOUT = 1;
 /** The label sheet's chosen stock (fu 529): `{ layout: 1, stock: <id> }`. */
 const LABELS_KEY = 'sloyd.labels.v1';
 const LABELS_LAYOUT = 1;
+/** The face-frame biscuit sizes the shop can cut (fu 860): `{ layout: 1, small: ['H9', 'FF'] }`. */
+const JOINER_KEY = 'sloyd.joiner.v1';
+const JOINER_LAYOUT = 1;
 
 export class BrowserStorageAdapter implements StorageAdapter {
   private store: Storage | null;
@@ -845,6 +849,28 @@ export class BrowserStorageAdapter implements StorageAdapter {
     };
     window.addEventListener('storage', on);
     return () => window.removeEventListener('storage', on);
+  }
+
+  async getSmallBiscuits(): Promise<BiscuitSize[]> {
+    const raw = this.store ? readRaw(this.store, JOINER_KEY) : null;
+    if (raw === null) return [];
+    try {
+      const v = JSON.parse(raw) as { layout?: unknown; small?: unknown } | null;
+      const small = v?.layout === JOINER_LAYOUT && Array.isArray(v.small) ? (v.small as unknown[]) : [];
+      return SMALL_BISCUIT_SIZES.filter((z) => small.includes(z));
+    } catch {
+      return [];
+    }
+  }
+
+  async setSmallBiscuits(sizes: readonly BiscuitSize[]): Promise<boolean> {
+    if (!this.store) return false;
+    try {
+      this.store.setItem(JOINER_KEY, JSON.stringify({ layout: JOINER_LAYOUT, small: SMALL_BISCUIT_SIZES.filter((z) => sizes.includes(z)) }));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async getLabelStock(): Promise<string | null> {

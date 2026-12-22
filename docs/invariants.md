@@ -5253,8 +5253,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `'H9'` (38 × 12 × 3 mm, blade r 39, depth 6.5) join `BISCUIT_SIZES` (`['20','10','0','H9','FF']`, every size the loader accepts); a slot,
       a hardware marker and a face slot may name either. `biscuitSpec` rows carry `r` and the kerf `k` (the slot's `short`); for the three
       standard sizes `r = 50` and `k = T`, so their numbers do not move by one bit. The bump exists for the refusal gate: a 43 build's size
-      gate would DROP every slot naming FF or H9 silently. **Auto walks `AUTO_BISCUIT_SIZES` (`['20','10','0']`) and never picks FF or H9
-      (C3); a picked size plans as a picked #0 does** (one size per action, every joint judged at it). Both panels' Size selects list
+      gate would DROP every slot naming FF or H9 silently. **Auto walks `autoBiscuitSizes(small)`: `20`, `10`, `0`, then only the small sizes
+      the user ticked as the shop's (`BiscuitFields.small`, H9 then FF; fu 860); none ticked, it never picks FF or H9 (C3); a picked size plans as a picked #0 does** (one size per action, every joint judged at it). Both panels' Size selects list
       `Auto, FF, H9, #0, #10, #20` (`[...BISCUIT_SIZES].reverse()`; a test pins the six in order). **`allowanceFor(rules, size)` (`splines.ts`)
       is the ONE stop-allowance rule** read by both planners: `rules.small` (the wall, 1/16"; metric 1 mm, one grid step) for FF and H9, `rules.allowance`
       otherwise. On Auto, Biscuit the joints' `too narrow` skip adds ` — pick FF or H9 in Size`, decided by a flag on the layout result, never by

@@ -60,7 +60,7 @@ describe('the Biscuit the miters section', () => {
     await user.type(screen.getAllByLabelText('Count').at(-1)!, '2');
     await user.tab();
     await user.click(button());
-    expect(fn).toHaveBeenCalledWith(FRAME, { size: '10', count: 2, rows: null });
+    expect(fn).toHaveBeenCalledWith(FRAME, { size: '10', count: 2, rows: null, small: [] });
     expect(screen.getByText('Biscuited 4 corners with #10 biscuits')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Size'), 'Auto');
     expect(screen.queryByText(/^Biscuited/)).toBeNull();
@@ -75,7 +75,7 @@ describe('the Biscuit the miters section', () => {
     act(() => useStore.setState({ biscuitMiters: fn }));
     await user.selectOptions(sel, '2');
     await user.click(button());
-    expect(fn).toHaveBeenCalledWith(FRAME, { size: null, count: null, rows: 2 });
+    expect(fn).toHaveBeenCalledWith(FRAME, { size: null, count: null, rows: 2, small: [] });
   });
 
   it('a refusal shows the store sentence and changes nothing', async () => {
