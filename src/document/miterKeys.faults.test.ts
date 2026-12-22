@@ -107,12 +107,14 @@ describe('off-face', () => {
 });
 
 describe('breaks-out (C11: plain containment, no zero-skin rule)', () => {
-  it('a chamfer along the corner\'s edge (P on its removed side) breaks out; without it the kerf is clean', () => {
-    // Along thickness at the corner (length 20, width 0): it takes 0.1 off the outside face and 0.1 off the end.
-    const chamfer: AngleCut = { id: 'c', kind: 'chamfer', face: 'width', from: 'min', along: 'length', alongFrom: 'max', points: [[0, 0.1], [0.1, 0]] };
-    const b = { ...frame(), angleCuts: [...frame().angleCuts, chamfer] };
-    expect(faults(b)).toContain('breaks-out');
-    expect(faults(frame())).not.toContain('breaks-out');
+  it('a chamfer along the corner\'s edge may take the corner (P); one that reaches the kerf\'s bottom breaks out (fu 1207 (a))', () => {
+    // Along thickness at the corner (length 20, width 0): it takes `leg` off the outside face and `leg` off the end.
+    const chamfer = (leg: number): AngleCut => ({ id: 'c', kind: 'chamfer', face: 'width', from: 'min', along: 'length', alongFrom: 'max', points: [[0, leg], [leg, 0]] });
+    const b = (leg: number) => ({ ...frame(), angleCuts: [...frame().angleCuts, chamfer(leg)] });
+    const bottom = KEY.depth * Math.SQRT2; // on the outside face, the miter 45°
+    expect(faults(b(0.1))).toEqual([]);
+    expect(faults(b(bottom - 0.01))).toEqual([]);
+    expect(faults(b(bottom + 0.01))).toContain('breaks-out');
   });
   it('a 45° kerf whose outside vertex runs past a short part\'s far end breaks out; a shallower one does not', () => {
     // A case miter on 3/4" stock, the part 0.5 long: S is depth / cos 45° back along the length.
