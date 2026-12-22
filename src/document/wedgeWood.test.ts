@@ -47,7 +47,7 @@ describe('schema 56: the wedge wood and fat end on a rect tenon (fu 1053)', () =
   });
   it('W10: a 56 file is refused by a build at 55 (the gate: a later version refuses)', () => {
     expect(CURRENT_VERSION).toBe(91);
-    expect(() => migrateDocument(raw({}, 91))).toThrow(DocumentError);
+    expect(() => migrateDocument(raw({}, 92))).toThrow(DocumentError);
   });
   it('a 55 file with neither feature loads byte for byte as at 56', () => {
     const over = { boards: [{ ...createBoard({ id: 'a', name: 'Apron', material: 'oak' }), rectTenons: [{ ...TENON }] }] };

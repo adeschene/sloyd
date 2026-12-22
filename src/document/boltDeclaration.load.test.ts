@@ -11,7 +11,7 @@ const load = (types: unknown[]) => migrateDocument(raw(types)).hardwareTypes;
 describe('a bolt type declares its length (fu 1093, schema 66)', () => {
   it('this build writes 66', () => expect(CURRENT_VERSION).toBe(91));
 
-  it('a 78 file is refused', () => expect(() => migrateDocument(raw([], 91))).toThrow(DocumentError));
+  it('a 78 file is refused', () => expect(() => migrateDocument(raw([], 92))).toThrow(DocumentError));
 
   it('keeps a valid declaration, both sizes', () => {
     expect(load([type({ bolt: { size: '5/16', length: 1 } })])).toEqual([type({ bolt: { size: '5/16', length: 1 } })]);

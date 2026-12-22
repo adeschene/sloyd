@@ -34,7 +34,7 @@ describe('schema 28: CustomMaterial.density (weight spec §3)', () => {
   });
 
   it('refuses a v29 file', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 91 })).toThrow(/newer version/);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 92 })).toThrow(/newer version/);
   });
 
   it("Generate's design schema and the material keys and labels are byte-identical (inv 49)", () => {

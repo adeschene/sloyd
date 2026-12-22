@@ -8,7 +8,7 @@ const load = (guides: unknown[]) => migrateDocument({ ...createDocument('T'), ve
 describe('schema 32: oblique lines (construction-lines-2 spec §2.3)', () => {
   it('is the current version (34) and refuses a newer file', () => {
     expect(CURRENT_VERSION).toBe(91);
-    expect(() => migrateDocument({ ...createDocument('T'), version: 91 })).toThrow(/newer version of Sloyd/);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 92 })).toThrow(/newer version of Sloyd/);
   });
 
   it('keeps an oblique line exactly', () => {

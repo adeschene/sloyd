@@ -55,6 +55,6 @@ describe('schema 35: Dovetail.plainMin, plainMax (uneven corners spec §6)', () 
   });
 
   it('a version 39 document is refused', () => {
-    expect(() => at(91, [pins])).toThrow(/newer version/);
+    expect(() => at(92, [pins])).toThrow(/newer version/);
   });
 });

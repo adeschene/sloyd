@@ -79,7 +79,7 @@ describe('loading schema 20 (hardware spec §2.3)', () => {
       expect(board0(migrateDocument(raw({ hardwareTypes: [type({ packSize: 0 })], boards: [part({ hardware: [{ type: 'h1', count: 1 }] })] }))).hardware).toEqual([]));
   });
 
-  it('refuses a document newer than the current version', () => expect(() => migrateDocument(raw({ version: 91 }))).toThrow(DocumentError));
+  it('refuses a document newer than the current version', () => expect(() => migrateDocument(raw({ version: 92 }))).toThrow(DocumentError));
 });
 
 describe('loading schema 36: hardware links to a part\'s own rows (hardware-from-holes spec §3.3)', () => {
@@ -135,7 +135,7 @@ describe('loading schema 36: hardware links to a part\'s own rows (hardware-from
   });
   it('CURRENT_VERSION is 45; a v46 file is refused', () => {
     expect(CURRENT_VERSION).toBe(91);
-    expect(() => migrateDocument(v({ version: 91 }))).toThrow(DocumentError);
+    expect(() => migrateDocument(v({ version: 92 }))).toThrow(DocumentError);
   });
 });
 
@@ -161,7 +161,7 @@ describe('per (schema 55, fu 666)', () => {
   it('a link with no per loads with no per key', () =>
     expect('per' in hw([{ type: 'h1', count: 2, row: 'r1' }])[0]!).toBe(false));
   it('a v59 file is refused; a fresh document is 58', () => {
-    expect(() => migrateDocument(v({ version: 91 }))).toThrow(DocumentError);
+    expect(() => migrateDocument(v({ version: 92 }))).toThrow(DocumentError);
     expect(createDocument('T').version).toBe(91);
   });
 });

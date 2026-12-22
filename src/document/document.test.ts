@@ -534,7 +534,7 @@ describe('schema 4 — cuts', () => {
   });
 
   it('rejects a file from a newer schema', () => {
-    expect(() => migrateDocument({ version: 91, name: 'x', boards: [] }))
+    expect(() => migrateDocument({ version: 92, name: 'x', boards: [] }))
       .toThrow(/newer version/);
   });
 });
@@ -647,7 +647,7 @@ describe('schema v5 — stock.kerf', () => {
   // a file carrying a 1/4" kerf, silently drop it, and print a different sheet
   // count than the build that saved it.
   it('refuses a file from a newer build', () => {
-    expect(() => migrateDocument({ version: 91, name: 'X', boards: [] })).toThrow(DocumentError);
+    expect(() => migrateDocument({ version: 92, name: 'X', boards: [] })).toThrow(DocumentError);
   });
 
   it('walks a v1 file all the way to CURRENT_VERSION, gaining every field on the way', () => {
@@ -739,7 +739,7 @@ describe('guides — schema v6', () => {
   // argument is NOT v5's (a wrong purchasing number); it is silent data loss
   // on round-trip.
   it('still refuses a version above CURRENT_VERSION', () => {
-    expect(() => migrateDocument({ version: 91, name: 'x', boards: [] }))
+    expect(() => migrateDocument({ version: 92, name: 'x', boards: [] }))
       .toThrow(DocumentError);
   });
 
@@ -1186,7 +1186,7 @@ describe('v7 -> v8: true quarter turns', () => {
   it('a v8 file opens; a version above CURRENT_VERSION is still refused', () => {
     expect(CURRENT_VERSION).toBe(91);
     expect(() => migrateDocument({ ...v7([]), version: 8 })).not.toThrow();
-    expect(() => migrateDocument({ ...v7([]), version: 91 })).toThrow();
+    expect(() => migrateDocument({ ...v7([]), version: 92 })).toThrow();
   });
 });
 
@@ -1228,7 +1228,7 @@ describe('the v10 step: instances and definitions (assemblies spec §2.5)', () =
   });
 
   it('refuses a version above 30', () => {
-    expect(() => migrateDocument({ version: 91, boards: [] })).toThrow(/newer version/);
+    expect(() => migrateDocument({ version: 92, boards: [] })).toThrow(/newer version/);
   });
 });
 
@@ -1450,7 +1450,7 @@ describe('schema 14: angleCuts (angle-cuts spec §5.1)', () => {
   });
 
   it('refuses a file from a newer build', () => {
-    expect(() => migrateDocument({ ...v13([plain]), version: 91 })).toThrow(/newer version/);
+    expect(() => migrateDocument({ ...v13([plain]), version: 92 })).toThrow(/newer version/);
   });
 });
 
@@ -2036,7 +2036,7 @@ describe('schema 37: stored rectangular tenons and mortises (apron tenons spec �
     expect(first(doc).rectTenons![0]).toMatchObject({ end: 'max', length: 1 });
   });
   it('a file at 60 is refused with the newer-version sentence', () => {
-    expect(() => at(91, { mortises: [mortise] })).toThrow(/newer version of Sloyd/i);
+    expect(() => at(92, { mortises: [mortise] })).toThrow(/newer version of Sloyd/i);
   });
 });
 
@@ -2052,7 +2052,7 @@ describe('schema 38: through mortises and wedge kerfs (through-tenons spec §4, 
 
   it('is version 38; a file at 60 is refused', () => {
     expect(CURRENT_VERSION).toBe(91);
-    expect(() => at(91)).toThrow(/newer version of Sloyd/i);
+    expect(() => at(92)).toThrow(/newer version of Sloyd/i);
   });
   it('a through mortise and a wedged tenon round-trip exactly, with no depth key on the through one', () => {
     const doc = at(38, { rectTenons: [wedged], mortises: [through, { ...blind, id: 'm2' }] });

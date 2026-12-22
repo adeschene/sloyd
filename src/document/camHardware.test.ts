@@ -32,7 +32,7 @@ describe('schema 54: the HardwareType.cam marker (fu 600)', () => {
   const type = (over: object = {}) => ({ id: 't1', name: 'Cam fittings', packSize: 100, pricePerPack: null, ...over });
   it('this build writes 60', () => expect(CURRENT_VERSION).toBe(91));
   it('a 53 build would refuse this file: a v55 file is refused here', () => {
-    expect(() => migrateDocument({ version: 91, name: 'x', boards: [] })).toThrow(/newer version/);
+    expect(() => migrateDocument({ version: 92, name: 'x', boards: [] })).toThrow(/newer version/);
   });
   it('keeps `cam: true` on the FIRST marked type only; a later one is kept without it', () => {
     const got = migrateDocument(raw([type({ cam: true }), type({ id: 't2', name: 'More cams', cam: true })])).hardwareTypes;
