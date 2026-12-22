@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `82128342` (master: merge of `chamfered-miters-1207`: fu 1207 (a), chamfered miters), bundle `index-BH4l8xb5.js`, CSS `index-zwreGDBl.css`, SCHEMA 88** (2026-12-22; `docs/rounds.md`).
-- **Rollback:** to `1d75fcb8`, `index-2D4pfOPw.js`, or back to `fa005049`, `index-BWqxSu2m.js`, free; any earlier build REFUSES every project saved at 88 (nearest `d1776ed4`, `index-DsOr6pN-.js`, schema 87): export first. Older boundaries: `docs/rounds.md`.
-- **NEXT:** the autonomous backlog run (the user, 2026-12-21; merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1210). Every closure, with its residue and review numbers: `docs/rounds.md`.
+- **Production: `4f5a427f` (master: merge of `through-slot-edges-790`: fu 790, through splines out of a shaped edge), bundle `index-Bd_YdIn9.js`, CSS `index-zwreGDBl.css`, SCHEMA 88** (2026-12-22; `docs/rounds.md`).
+- **Rollback:** to `82128342`, `index-BH4l8xb5.js`, or back to `fa005049`, `index-BWqxSu2m.js`, free; any earlier build REFUSES every project saved at 88 (nearest `d1776ed4`, `index-DsOr6pN-.js`, schema 87): export first. Older boundaries: `docs/rounds.md`.
+- **NEXT:** the autonomous backlog run (the user, 2026-12-21; merge and deploy without asking). Owed: `docs/follow-ups.md` "Owed to the user (index)" (copy and look reviews 1137–1212). Every closure, with its residue and review numbers: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 23435 tests (3 todo) across 903 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 23455 tests (3 todo) across 904 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -244,7 +244,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1210; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1212; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
