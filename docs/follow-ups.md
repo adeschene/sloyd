@@ -9820,6 +9820,7 @@ narrows (`dovetailTagZone`, `fingerSetZone`). Narrowing the refusal zone needs e
 (`featureKeys.ts`); the cut-list line names it. A callout clause (`, <a> plain above`) would need the head's words and the key's sharing
 rule (two fronts with different margins would no longer share a letter).
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-22 on branch `plain-wood-652` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-plain-wood-callouts-design.md`): dovetail and box-joint callouts end with it, `1" plain above and 1/2" below`, on both parts of the corner. View only. Review fu 1222.
 
 **653. Uneven corners copy review (for the user).** Every new string, as built (lengths through `formatLength`; every string drafted,
 copy review owed by the spec and the plan):
@@ -15002,3 +15003,6 @@ and 1 in 3 rows.`, `the joint is too thin for 3 rows of #20 biscuits (needs 1")`
 **1221. A dimension's placing: copy and look review (for the user) (fu 616, 2026-12-22).** Dragging the selected dimension's line off the part; `1 dimension selected — drag it to move its line. Delete removes it.`; the selected row's `Row: Auto`, `Row 1` … `Row 6` and
 `Put back`, on a line of their own under its text. To judge by hand: whether the line goes the way you pull it in a slanted view (it follows one direction at a time, the one your pointer leaves along), and whether
 the dashed legs read well. Dev project `Dimension placing (616)`. **Status:** owed to the user.
+
+**1222. Plain wood in the callouts: copy review (for the user) (fu 652, 2026-12-22).** `Half-blind dovetails, 3 tails, 1:8, 1/4" lap, 1" plain above and 1/2" below`; also `below`, `at the left`, `at the right`, `at the front`, `at the back`,
+`above and below` when the two are equal, `at one edge` on a part off the drawing's axes. A drawer whose front stands past its sides now has two letters, one for its front corners and one for its back. Dev project `Plain wood (652)`. **Status:** owed to the user.
