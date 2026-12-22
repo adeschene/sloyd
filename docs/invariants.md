@@ -5417,7 +5417,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       no kerf term of their own, as they have none for slots (KM-R4). A resize, an angle edit and Level the ends keep the kerfs' numbers;
       a caused fault is KEPT and noted. A band type's thickness edit that ADDS a kerf fault is refused (fu 781, inv 68's rule). A faulted kerf draws clipped to the stock and joins nothing.
       **The slot side sees kerfs (C12):** `miterSlotFaults`' `meets` includes every kerf's hull, gated on `miterKeys` being present (inv
-      68); Spline the miters refuses an end that already has kerfs (`splineAlreadyKeyed`), and Key the miters one with slots.
+      68); Spline, Biscuit and Key the miters share an end since fu 802 (`keySlots.ts`); Dowel the miters and keys still refuse each other.
     - **Geometry is hole-like** (invs 48, 50): bodies stay kerf-free and convex, so contact, overlap and the footprint do not change.
       **What is left of a kerf in eased wood has ONE home, `keySolids.ts` (fu 804):** the prism inside the part's bodies (`kerfPieces`: the key
       halves; `kerfWood`: the weight), its lines (`kerfLineSet`: each wall's outline, following the easing's facets, the bottom's two edges, and
