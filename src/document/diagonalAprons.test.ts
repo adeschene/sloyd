@@ -3,12 +3,14 @@ import type { Board, SloydDocument } from './types';
 import { createBoard, createDocument, migrateDocument } from './document';
 import { applyApronPlan, pairNamed } from './apronTenonsFixture';
 import { apronFrame, apronOf, apronOverlapNotes, apronPlan, apronRefitPlan, defaultLegDepth, defaultTenonLength, defaultTenonOffset, defaultTop, type ApronOptions, type TenonApronOptions } from './aprons';
-import { APRON_LOOSE_ANGLED, APRON_NOT_SQUARE, apronAngleNote, apronOutOfReach, apronAtCorner, apronMortiseFaulted, apronMortiseWords, apronThroughAngled } from './apronText';
+import { APRON_LOOSE_ANGLED, APRON_NOT_SQUARE, APRON_ROUND_ANGLED, apronAngleNote, apronOutOfReach, apronAtCorner, apronMortiseFaulted, apronMortiseWords, apronThroughAngled } from './apronText';
 import { angleLine } from './angleText';
 import { compoundLongCorner } from './angleCuts';
 import { checkDesign, jointViolations } from './designCheck';
 import { dowelJoints } from './dowelJoints';
-import { mortiseJointsOf } from './mortiseJoints';
+import { drawbore, mortiseJointsOf } from './mortiseJoints';
+import { drawborePlan } from './drawborePlan';
+import { linkByRole } from './roleLinks';
 import { mortisesOf, withMortises } from './mortises';
 import { boardExtents } from './geometry';
 import { fromWorld } from './snapPoints';
@@ -332,5 +334,69 @@ describe('a run along Z between legs of unequal depth (a square apron)', () => {
     expect([a.position[2], a.position[2] + a.length]).toEqual([-0.875, 21.25]);
     expect(found(doc, 'Apron')!.seated).toBe(true);
     expect(worldParts(fit(doc, 'Apron'))).toEqual(worldParts(doc));
+  });
+});
+
+describe('the ways a table is really built (the review before merging)', () => {
+  const linked = (d: SloydDocument) => linkByRole(d, new Map(d.boards.map((b) => [b.id, 'leg'])));
+  /** The tripod turned a quarter: its front runs along Z and its sides nearer X. */
+  const turned = (s: number) => migrateDocument({ ...createDocument('Turned'), boards: [leg('A', 0, -12, s), leg('B', 0, 12, s), leg('C', -20.785, 0, s)] });
+  const all = (start: SloydDocument, kind: Kind, order: readonly string[]) => {
+    let doc = start;
+    const lengths: number[] = [];
+    for (const p of order) {
+      const o = options(doc, p[0]!, p[1]!, kind);
+      const plan = apronPlan(doc, pairNamed(doc, p[0]!, p[1]!), o);
+      if (typeof plan === 'string') throw new Error(`${p}: ${plan}`);
+      lengths.push('tenonLength' in o ? o.tenonLength : 'legDepth' in o ? o.legDepth : NaN, plan.apron.length);
+      doc = applyApronPlan(doc, plan);
+    }
+    expect(worldParts(doc).filter((b) => b.name.startsWith('Apron')).map((b) => found(doc, b.name)?.seated)).toEqual([true, true, true]);
+    expect(checks(doc)).toEqual([]);
+    return lengths;
+  };
+  const orders = [['AB', 'BC', 'CA'], ['CA', 'BC', 'AB'], ['BC', 'AB', 'CA']];
+
+  it.each(['dowels', 'tenons', 'haunched'] as const)('legs linked as one Shape take all three at the defaults, in any order (%s)', (kind) => {
+    for (const s of [2, 2.5]) for (const order of orders) {
+      const doc = linked(tripod(s));
+      expect(new Set(doc.boards.map((b) => ('shape' in b ? b.shape : b.id))).size).toBe(1);
+      all(doc, kind, order);
+    }
+  });
+
+  it.each(['dowels', 'tenons', 'haunched'] as const)('sides nearer X read as sides nearer Z do (%s)', (kind) => {
+    for (const s of [1.75, 2.5]) for (const order of orders) {
+      const a = all(tripod(s), kind, order), b = all(turned(s), kind, order);
+      a.forEach((n, i) => expect(b[i]).toBeCloseTo(n, 9));
+    }
+  });
+
+  it('Fit to an angle keeps a drawbore pin, which then reads misaligned, and Fit back to square draws it again', () => {
+    let doc = add(migrateDocument({ ...createDocument('P'), boards: [leg('A', -12, 0, 2.5), leg('B', 12, 0, 2.5)] }), 'A', 'B', 'tenons');
+    for (const t of of(doc, 'Apron').rectTenons!) {
+      const next = drawborePlan(doc, of(doc, 'Apron').id, t.id, { diameter: 0.25, at: 0.5, draw: 1 / 16, from: 'min', offset: 0 });
+      if (typeof next === 'string' || next === null) throw new Error(String(next));
+      doc = next;
+    }
+    const states = (d: SloydDocument) => {
+      const w = worldParts(d);
+      return mortiseJointsOf(w, d.bandTypes).map((j) => {
+        const a = w[j.tenonPart]!, b = w[j.mortisePart]!;
+        return drawbore(a, a.rectTenons!.find((t) => t.id === j.tenon)!, b, mortisesOf(b).find((m) => m.id === j.mortise)!)?.state;
+      });
+    };
+    expect(states(doc)).toEqual(['drawbored', 'drawbored']);
+    const angled = fit(moved(doc, 'B', 0, 0.5), 'Apron');
+    expect(states(angled)).toEqual(['misaligned', 'misaligned']);
+    expect(states(fit(moved(angled, 'B', 0, -0.5), 'Apron'))).toEqual(['drawbored', 'drawbored']);
+  });
+
+  it('a round-edged tenon refuses the angle, without blaming a raked leg', () => {
+    const start = add(migrateDocument({ ...createDocument('R'), boards: [leg('A', -12, 0, 2.5), leg('B', 12, 0, 2.5)] }), 'A', 'B', 'tenons');
+    const doc = moved(mapWorld(start, (w) => w.map((b) => (b.name === 'Apron'
+      ? { ...b, rectTenons: b.rectTenons!.map((t) => ({ ...t, ends: 'round' as const })) }
+      : { ...b, mortises: mortisesOf(b).map((m) => ({ ...m, ends: 'round' as const })) }))), 'B', 0, 0.5);
+    expect(apronRefitPlan(doc, of(doc, 'Apron').id)).toBe(APRON_ROUND_ANGLED);
   });
 });

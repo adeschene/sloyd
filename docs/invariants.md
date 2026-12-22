@@ -4570,6 +4570,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       among them; a stale one's hole is looked for among those running its own way (`alongside`), its neighbour's being 60° off in the
       same face. Turned 90, a length runs toward −Z, so the `min` end is at the world MAX: a tenoned apron's corner moves back by the
       tenon at the world min, whichever end that is.
+      On a piece whose legs share one store (`legsShared`: a link, one definition) a square apron's defaults judge the square neighbours
+      BESIDE the real one: the shared leg also carries its mates' joints, on faces this pair never meets. The panel's memo key holds the
+      third leg on a piece of exactly three uprights. A round-edged tenon refuses an angle (`APRON_ROUND_ANGLED`).
 67. **A rectangular tenon and a mortise are STORED features of a part (schema 37: `Board.rectTenons?`, `Board.mortises?`);
     `rectTenons.ts` is the tenon's ONE home and ONE fault decider (`rectTenonFaults`), `mortises.ts` the mortise's ONE geometry home
     and ONE fault decider (`mortiseFaults`), and `mortiseJoints.ts` `seatedInMortise` the ONE recogniser of the joint — the THIRD

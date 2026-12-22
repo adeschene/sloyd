@@ -41,7 +41,7 @@ import {
   apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronOverlapNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   APRON_SET_BACK_NO_MIDDLE, APRON_SET_BACK_OFF_LEGS, APRON_SET_BACK_RANGE, APRON_SHOULDER_RANGE, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
-  apronLinkedOutsides, apronThroughLeaning, apronThroughShared, apronAngleNote, apronAtCorner, apronThroughAngled, APRON_LOOSE_ANGLED,
+  apronLinkedOutsides, apronThroughLeaning, apronThroughShared, apronAngleNote, apronAtCorner, apronThroughAngled, APRON_LOOSE_ANGLED, APRON_ROUND_ANGLED,
   apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet, apronLooseInUse,
 } from './apronText';
 import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
@@ -837,6 +837,15 @@ function thirdLegFrame(doc: SloydDocument, world: readonly Board[], legIds: read
   return { g, end: g.legOf[0] === 0 ? 0 : 1, ids };
 }
 
+/** Whether a leg of the pair keeps its joints in one store with another leg of the piece (a link, one definition): it then holds
+ *  its mates' joints too, on faces this pair never meets, so a square apron's defaults keep the square neighbours beside the real one. */
+function legsShared(doc: SloydDocument, world: readonly Board[], legIds: readonly [string, string]): boolean {
+  const container = parentPath(legIds[0]);
+  const stored = world.filter((b) => b.posture === 'upright' && parentPath(b.id) === container)
+    .map((b) => ({ id: b.id, key: b.shape !== undefined ? `shape:${b.shape}` : storageKey(doc, b.id) ?? b.id }));
+  return stored.some((x) => legIds.includes(x.id) && stored.some((y) => y.id !== x.id && y.key === x.key));
+}
+
 /** The panel's default Top (Global Constraints, spec §4): the lower of the two legs' highest world Y (`partBounds`, the
  *  lean included), rounded DOWN to the drag grid (a flush top). */
 export function defaultTop(doc: SloydDocument, legIds: [string, string]): number {
@@ -872,6 +881,7 @@ export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
   const run = runDir(f, 1);
   const mid = pieceMiddle(world, parentPath(legIds[0]), f.ends[0][1]);
   const along = (axis: 0 | 2, s: 1 | -1): V3 => { const v: V3 = [0, 0, 0]; v[axis] = s; return v; };
+  const shared = legsShared(doc, world, legIds);
   let n = cap;
   for (const i of [0, 1] as const) {
     const leg = legs[f.legOf[i]]!;
@@ -887,8 +897,10 @@ export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
     const third = thirdLegFrame(doc, world, legIds, i, f, o);
     const sides: { p: (y: number) => V3; u: V3; toward: V3 }[] = third
       ? [{ p: (y) => runPoint(third.g, runAt(third.g, third.g.ends[third.end]), y, planeOf(third.g, o.thickness)),
-        u: runDir(third.g, 1), toward: towardFrom(third.g, third.end) }]
-      : f.u ? [] : ([1, -1] as const).map((s) => ({ p: (y: number): V3 => [at[0], y, at[2]], u: along(c as 0 | 2, 1), toward: along(c as 0 | 2, s) }));
+        u: runDir(third.g, 1), toward: towardFrom(third.g, third.end) }] : [];
+    if (!f.u && (!third || shared)) {
+      for (const s of [1, -1] as const) sides.push({ p: (y: number): V3 => [at[0], y, at[2]], u: along(c as 0 | 2, 1), toward: along(c as 0 | 2, s) });
+    }
     // A diagonal is judged against the dowels already in the leg too: its neighbours stand at any angle (A6).
     const held = f.u ? leg.holes.filter((r) => dowelHolder(world, leg, r, new Set())) : [];
     // Each candidate depth: null when Add's own bore is too steep, else whether every adjacent face is clear.
@@ -1440,7 +1452,7 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
       return mortiseNullCause(leg, f.entries[i], wt) === 'haunch' ? apronHaunchAngle(nameOf(leg)) : apronMortiseTooSteep(nameOf(leg));
     }
     // Round ends (fu 926, spec §6): the leg mortise takes its tenon's; a round mortise never tilts (a raked leg refuses).
-    if (tenon.ends === 'round' && ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0)) return MORTISE_FIT_ROUND_TILTED;
+    if (tenon.ends === 'round' && ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0)) return f.u ? APRON_ROUND_ANGLED : MORTISE_FIT_ROUND_TILTED;
     if (tenon.ends === 'round') m.ends = 'round';
     const same = mortisesOf(leg).find((x) => seatedInMortise(apron, tenon, leg, x, doc.bandTypes));
     if (same) {
@@ -1527,6 +1539,7 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
   const mid = pieceMiddle(world, parentPath(legIds[0]), ym);
   const along = (axis: 0 | 2, s: 1 | -1): V3 => { const v: V3 = [0, 0, 0]; v[axis] = s; return v; };
   const clr = mortiseClearance(units);
+  const shared = legsShared(doc, world, legIds);
   let n = cap;
   for (const i of [0, 1] as const) {
     const leg = legs[f.legOf[i]]!;
@@ -1538,18 +1551,19 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
     // a diagonal: diagonal aprons spec A6).
     const third = thirdLegFrame(doc, world, legIds, i, f, o);
     const neighbours = (len: number): { entry: { face: Dimension; from: CutFrom }; w: WorldTenon }[] => {
-      if (third) {
+      const real = () => {
+        if (!third) return [];
         const s3 = tenonCentre(o, units, crossAt(third.g, third.g.ends[0]), outsideSign(doc, third.ids, third.g));
         return [{ entry: third.g.entries[third.end], w: worldTenonAt(third.g, third.end, s3.y, s3.cross, { width: s3.width, tenon: o.tenon }, len + clr) }];
-      }
-      if (f.u) return [];
-      return ([1, -1] as const).map((s) => {
+      };
+      if (f.u || (third && !shared)) return real();
+      return [...real(), ...([1, -1] as const).map((s) => {
         const toward = along(c, s);
         const centre: V3 = [0, sec.y, 0];
         centre[c] = at[c];
         centre[k] = theirCross;
-        return { entry: rungEntryOf(leg, toward), w: { centre, into: along(c, (0 - s) as 1 | -1), up: [0, 1, 0], long: sec.width, short: o.tenon, depth: len + clr } };
-      });
+        return { entry: rungEntryOf(leg, toward), w: { centre, into: along(c, (0 - s) as 1 | -1), up: [0, 1, 0] as V3, long: sec.width, short: o.tenon, depth: len + clr } };
+      })];
     };
     // As `defaultLegDepth`: a diagonal is judged against the tenons already in the leg too.
     const held = f.u ? mortisesOf(leg).filter((m) => mortiseHolder(world, leg, m, new Set(), doc.bandTypes)) : [];
