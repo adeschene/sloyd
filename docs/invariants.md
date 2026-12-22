@@ -5396,8 +5396,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       per row, `2N` per joint), keep a web of at least `WEB` (1/8", 3 mm) between the kerfs, and are confirmed slot by slot by the ONE decider
       (`miterSlotFaults`, on the part with every new slot on it); the single row is byte for byte as before** (typed Rows 1 is exactly the
       old planner; a doubled miter does not slide, `c` moving inward is its only adjustment). When two rows do not fit a corner, Rows 2
-      refuses the whole action naming the corner; never a silent fall back to one row. The helpers are `biscuitRows.ts` (`rowDistance`,
-      `webBound`, `twoRowNeed`, `rowsKept`) and, in the miter planner, `acrossBand`, `acrossY0` and `stockAcross`. The recogniser is unchanged
+      refuses the whole action naming the corner; never a silent fall back to one row. **THREE rows (fu 864, biscuits only, NO schema change;
+      spec `2026-12-22-sloyd-three-biscuit-rows-design.md`) are typed, never Auto's:** the doubled rows, `c` nearest `w/4`, and a third down the
+      EXACT middle (as a single row is), a web on each side of it; every other rule is the doubled rows', here and in inv 70. A reader that prints
+      or keeps three asks for it (`printedRows`, `rowsKept`, `rowsNote` with `most` 3); splines, loose tenons and Dominos do not. The helpers are `biscuitRows.ts` (`rowDistance`,
+      `webBound`, `rowsNeed`, `rowsKept`) and, in the miter planner, `acrossBand`, `acrossY0` and `stockAcross`. The recogniser is unchanged
       (each row pairs with its own partner row); `finishSlotPlan` now asserts that every planned slot is paired with ITS planned
       partner, not only the pair count, matching a recognised pair to the planned slots by WORLD MOUTH CENTRE (`slotMouthCentres`, taken
       before a group rewrites slots into canonical order), never by id or list position. The check covers Spline the miters and Biscuit
@@ -5665,7 +5668,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`biscuitSlotFaults`, in `buttBiscuitPlan`'s skip-and-retry loop); the single row, centred exactly, is byte for byte as before.** Rows
       are labelled by WORLD position (`row`), so a mirrored or opposed frame pairs each row with its own partner. A joint where two rows do
       not fit is SKIPPED and named on Rows 2 (never a silent single row); Auto with Size Auto never takes a smaller size just to double
-      (`buttPickSmall`: the FF/H9 tail names only the sizes that fit, and is never offered on a typed Rows 2). `buttBiscuitPlan`'s assertion
+      (`buttPickSmall`: the FF/H9 tail names only the sizes that fit, and is never offered on a typed Rows 2 or 3). Three rows: inv 68. `buttBiscuitPlan`'s assertion
       checks each planned slot against ITS planned partner (C9), by world mouth centre within `TOUCH`, never by id. Biscuit again keeps a joint's rows (a doubled glue-up thinned until row 2
       lies outside the contact is re-planned as one row; the stale faulted slot stays, see fu 866). Residue: follow-ups 863-867.
 
@@ -6088,7 +6091,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       joint because it doubled** (C10): a failure in steps 2–5 plans the single row inline; an Auto-doubled joint the corner rule or the
       decider skips is forced single, and so is an Auto-doubled EARLIER joint the corner rule names and any other Auto-doubled joint on a
       faulted part, and the whole plan re-run (`planOnce`, each pass forcing at least one more joint). A typed `2` skips
-      (`looseTooThinRows`, `dominoTooThinRows`: the need `twoRowNeed` ceiled to the grid). Rows are labelled in part A's frame and B's by
+      (`looseTooThinRows`, `dominoTooThinRows`: the need `rowsNeed` ceiled to the grid). Rows are labelled in part A's frame and B's by
       world direction (`buttLayout`'s rule); the recogniser assertion pairs by station AND row. **The corner rule keeps ONE depth per
       side of a DOUBLED joint** (the least either row was shortened to, C9; a single row is per mortise, as before). Each part
       stores a station's two mortises in ITS OWN stored frame's across order, min side first (C11), so mirrored copies of one storage target
