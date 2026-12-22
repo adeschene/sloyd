@@ -12,6 +12,7 @@ import {
 import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
 import { AutoField, KEEP_VALUE } from './SplineMiters';
+import { useRefusal } from './useRefusal';
 
 /**
  * The Key the miters section (keyed miters spec §7.2), in the multi-selection panel below Spline the miters (the caller gates
@@ -48,7 +49,7 @@ export function KeyMiters({ ids }: { ids: string[] }) {
     if (offered) setMaterial(KEEP);
   }
   const materialId = useId();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useRefusal(doc);
   const [note, setNote] = useState<string | null>(null);
   const clear = () => { setError(null); setNote(null); };
   const flag = (i: number) => (b: boolean) => setBad((p) => (p[i] === b ? p : (p.map((x, j) => (j === i ? b : x)) as typeof p)));

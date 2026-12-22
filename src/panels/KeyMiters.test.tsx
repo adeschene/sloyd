@@ -63,6 +63,19 @@ describe('the Key the miters section', () => {
     expect(keys[0]!.kerf).toBeCloseTo(0.1875, 9);
   });
 
+  it('a refusal about the keys goes once they are removed, and Biscuit then plans (fu 802)', async () => {
+    const user = userEvent.setup();
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    await user.click(button());
+    await user.click(screen.getByRole('button', { name: 'Spline the miters' }));
+    await user.click(screen.getByRole('button', { name: 'Biscuit the miters' }));
+    expect(screen.getAllByText(/^The key kerfs in the miter at .* leave no room for the (spline|biscuits)/)).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Remove keys' }));
+    expect(screen.queryByText(/leave no room/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Biscuit the miters' }));
+    expect(screen.getByText(/^Biscuited 4 corners/)).toBeTruthy();
+  });
+
   it('the success note without a per-corner number when Auto counts differ (ruling)', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);

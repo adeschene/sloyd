@@ -10539,3 +10539,8 @@ The sixteenth round. fu 820 turned out mostly answered already: the Holes line h
 disagree. The Plans sheet got three new bands for placed dimensions; that the old three did not move was shown by rendering 150 random sheets on both builds. Of the first
 mutants on the layout six survived, because no test looked at labels against each other; a check of every label's box, on hand-made corners and then a seeded sweep, closed all
 but three margins no real label reaches.
+
+## Keys with a spline or biscuits on one miter (fu 802) — 2026-12-22
+
+The seventeenth round. Everything but the three planners already took both. A kerf's bottom is square to the miter face, so the whole question is two intervals on that
+face. The first draft let Auto plan a spline 1/16" long past a very deep key; the same 1/4" floor now holds both ways.

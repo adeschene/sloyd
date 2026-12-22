@@ -40,7 +40,7 @@
 | rect tenons, mortises | `rectTenons.ts` (a round tenon's section: `tenonSectionRing`, `tenonHalfSpaces`, fu 926), `mortises.ts` (round ends: `roundEnded`, fu 898); the stadium `stadiumRings` in `hulls.ts` (both read it), its true normal `stadiumNormal` beside it (shading only: `bodies.ts` `tenonSurfaceNormal`, `grainTiling.ts` `mortisesMesh`; fu 1101; a round loose tenon's half, `halfGeometry.ts`, fu 1102); a round tenon's Plans silhouettes `rectTenonDrawing.ts` (a tapered round tenon's too, fu 449; its bodies `bodies.ts`' `taperedTenonPlanes`); the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
 | dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; Again/Remove `dowelAgain.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
-| miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
+| miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; room beside slots `keySlots.ts` (fu 802); text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
 | biscuits | sizes `biscuitModel.ts`; joint `splines.ts` `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68; lens, allowance, rows, text, keys: `docs/module-map.md`) |
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
@@ -791,6 +791,8 @@ src/
 │   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), miterSlotPropertiesLine (Properties' Miter slots list: a through slot `Through slot <kerf>, <depth> deep`, a picked material named, `— check:` as miterSlotLine), slotFaultNote
 │   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success notes (splinedThroughNote), the panel's labels, the Splines
 │   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText; a JOINED corner's line, splinedMiterKeyText: `Splined miter, 2 slots …` / `through slot …`, slot joint callouts); SPLINE_AS_NOW (fu 792, 793, draft, fu 1016)
+│   ├── keySlots.ts       Keys and slots on one miter (fu 802): slotBehindKerf (Key the miters' Auto depth), kerfStop and kerfInWay (Spline and
+│   │                     Biscuit the miters), leastBeside; intervals on the miter face, never a fault rule
 │   ├── keyedMiters.ts    THE key joint and Key the miters (keyed miters §6–§7, invs 38, 39 (d), 69), numbers only (no → units edge): keyJoints
 │   │                     (THE recogniser, WORLD: fault-free, kept normals opposite to 1e-9, planes within TOUCH, the four miter-face vertices as sets within
 │   │                     TOUCH both ways, first match, each kerf once; a frame-type end may pair with a case-type one; `[]` key-free; the fault-free
@@ -2134,6 +2136,7 @@ src/
                      and `Remove keys` with `N key kerfs` (removableKeyCount), while a selected part holds a kerf (then Key material leads with `As now`, KEY_AS_NOW, fu 792; back to As now when Again returns), alone when no corner is offered; mounted for ONE part too, below MiterKeysPart) and MiterKeysPart (the single-part
                      `Miter keys` list after MiterSlotsPart, only on a keyed part: each kerf's bench line, read-only, with Remove —
                      `removeMiterKey`); KeyMiters.test.tsx
+                     useRefusal.ts (fu 802): the four miter sections' refusal, shown only while the document it was said of is still open and unchanged
                      DowelMiters (dowelled miters §7, invs 50, 66): DowelMiters (in the multi-selection panel for two or more parts, below KeyMiters, inside
                      its EditLock; renders nothing without a mitered corner (`dowelCorners`), a refusal shown with the button disabled; `N mitered corners`,
                      Count, Diameter, Depth (each blank for Auto, AutoField from SplineMiters); the store's `dowelMiters` refusal verbatim as the alert, the

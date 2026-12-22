@@ -11169,7 +11169,8 @@ keys with the grain across the joint` (KM-R9) and `<material> — <t> keys`; (6)
 
 **802. Keys together with a spline on one miter (spec §2, C8).** Each planner refuses an end that has the other's feature, and the
 deciders' `meets` refuses a kerf through a slot. Possible in the shop (a hidden spline and a decorative key), rare.
-**Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 on `keys-and-splines-802` (spec `2026-12-22-sloyd-keys-with-slots-design.md`): either order, spline or biscuits;
+residue 1205, copy and look review 1206.
 
 **803. Angled keys (spec §2, C2).** v1 kerfs are square to the corner's edge. The decorative crossing pattern needs a tilt on `MiterKey`
 (a schema bump), the triangle sheared along `line`, and a recogniser that compares tilted vertex sets.
@@ -14904,3 +14905,12 @@ end…`). Dev projects `Dimension views check (fu 615)`, `Dowelled miter note ch
 **1204. Placed dimensions: angle, radius and diameter dimensions, and placed dimensions on the assembly, ISO, exploded and section figures** (what is left of fu 615 and
 617). An angle needs a third anchor. An assembly figure is drawn once per definition, so a dimension kept on one placement would need mapping into it.
 **Status:** open (feature; ask first).
+
+**1205. Keys with slots on one miter: residue (fu 802, 2026-12-22).** (a) Keys with dowels on one miter still refuse each other, as do a spline and biscuits. (b) On a box
+whose deep keys are already cut, Auto does not lay slots between the keys (a Count that happens to clear them plans). (c) Biscuit the miters never drops to a smaller
+biscuit to leave room for a key cut later. **Status:** open (record-only).
+
+**1206. Keys with slots on one miter: copy and look review (for the user).** The refusals `The spline slots in … leave no room for the key kerfs — change the Depth or
+Count, or move the slots first.`, `… or use smaller biscuits first.`, `The through spline in … runs where the key kerfs would go — change the Count so they clear it.` and
+`The key kerfs in … leave no room for the spline — remove the keys, spline the miter, then key it again.` (`the biscuits`, `biscuit the miter`); and the 1/4" (6 mm) floor
+on Auto. Dev project `Keys and splines check (fu 802)`. **Status:** open (user; not blocking).
