@@ -464,8 +464,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     the ONE recogniser and `keyPlan` the ONE planner** (`keyAgainPlan`/`removeKeysPlan` the Again/Remove homes; Key again's material likewise, fu 792). Key-free is byte for byte as before (no key, never `[]` or `undefined`).
     Otherwise as inv 68 (hole-like, `withMiterKeys`, left alone by joinery). A kerf follows the corner's EDGE; never a scarf. The key is DERIVED; its
     blank is listed rounded UP, weighed at its material only when one is stored. Keys and a spline or biscuits may share a miter (fu 802): the room each
-    Auto leaves the other is `keySlots.ts`' alone (one gap both ways, so Again never drifts), never a fault rule. A curve or profile may take the corner above the kerf's BOTTOM
-    (`bottomBoxes`, passed to `slotMeets` by `miterKeyFaults` alone); what is left of the kerf and key only from `keySolids.ts` (fu 804).
+    Auto leaves the other is `keySlots.ts`' alone (one gap both ways, so Again never drifts), never a fault rule. A curve or profile (`bottomBoxes`, passed to `slotMeets` by `miterKeyFaults` alone), or an
+    angle cut (its plane keeps the bottom's four corners, fu 1207 (a)), may take the corner above the kerf's BOTTOM; what is left of the kerf and key only from `keySolids.ts` (fu 804).
 
 70. **A face biscuit slot is a STORED feature on one of a part's six stock faces (`Board.biscuitSlots?`); `biscuitSlots.ts` its ONE
     home (`stockFace` the ONE face frame), `biscuitSlotFaults` its ONE decider (CONSERVATIVE, every judged vertex a floor vertex), `lensOn` the ONE

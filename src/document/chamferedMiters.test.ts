@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, flatDocument, worldParts, type AngleCut, type Board, type MiterKey } from './document';
 import { boxParts, frameParts, BOX, FRAME } from './splineFixtures';
-import { chamferCut, compoundCut, endCutOf, endMiterOf, miterCut, miterLongSide } from './angleCuts';
+import { chamferCut, compoundCut, defaultChamfer, endCutOf, endMiterOf, keptHalfSpace, miterCut, miterLongSide } from './angleCuts';
 import { miterSlotsOf, slotMiter } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { keyVolume, miterKeysOf } from './miterKeys';
@@ -11,6 +11,8 @@ import { keyJoints } from './keyedMiters';
 import { biscuitJoints, splineJoints } from './splines';
 import { dowelJoints } from './dowelJoints';
 import { holeFaults } from './holeFaults';
+import { boardHoles } from './holes';
+import { KEEP } from './miterAgain';
 import { useStore } from '../store/store';
 
 /** A mitered corner chamfered through Angles (fu 1207 (a)): the chamfer is a second cut on the end, and the miter is still there. */
@@ -53,6 +55,64 @@ describe('miter joints on a corner chamfered through Angles (fu 1207 (a))', () =
       expect(j.cut([...FRAME])).toMatchObject({ corners: 4 });
       expect([faults(), j.found()]).toEqual([[], 4]);
     }
+  });
+  it('edited from its row: moved onto a keyed corner, deepened, and past the kerf\'s bottom kept and noted, as every angle edit is', () => {
+    set(boxParts(0.75));
+    s().keyMiters([...BOX], { count: null, kerf: null, depth: 0.25, material: null });
+    expect(s().addAngleCuts('f', [defaultChamfer(part('f'))])).toBeNull();
+    const id = part('f').angleCuts.find((c) => c.kind === 'chamfer')!.id;
+    const to = (leg: number) => s().updateAngleCut('f', id, corners(part('f'), leg)[0]!);
+    expect(to(0.125)).toBeNull();
+    expect(to(0.3)).toBeNull();
+    expect(faults()).toEqual([]);
+    expect(keyJoints(flatDocument(s().doc))).toHaveLength(4);
+    expect(to(0.36)).toBeNull(); // splined miters spec §9: an edit keeps the kerf, and its fault is noted on the row
+    expect(new Set(faults())).toEqual(new Set(['off-face', 'breaks-out']));
+    expect(keyJoints(flatDocument(s().doc))).toHaveLength(3);
+  });
+  it('a through spline across a chamfered box, keys beside a spline, and Key again', () => {
+    set(boxParts(0.75));
+    expect(chamfer(BOX, 0.25)).toBeNull();
+    expect(s().splineMiters([...BOX], { count: 1, kerf: null, depth: null, stops: [null, null], through: true, material: null })).toMatchObject({ corners: 4 });
+    expect([faults(), JOINTS.spline.found()]).toEqual([[], 4]);
+    set(boxParts(0.75));
+    chamfer(BOX, 0.125);
+    s().splineMiters([...BOX], { count: 1, kerf: null, depth: 0.25, stops: [null, null], through: false, material: null });
+    expect(JOINTS.key.cut([...BOX])).toMatchObject({ corners: 4 });
+    expect([faults(), JOINTS.spline.found(), JOINTS.key.found()]).toEqual([[], 4, 4]);
+    set(boxParts(0.75));
+    JOINTS.key.cut([...BOX]);
+    chamfer(BOX, 0.25);
+    expect(s().keyMitersAgain([...BOX], { count: 3, kerf: null, depth: null, material: KEEP })).toMatchObject({ corners: 4, perCorner: 3 });
+    expect([faults(), JOINTS.key.found()]).toEqual([[], 4]);
+  });
+  it('dowels keep their wall from the chamfer: laid out on a deeply chamfered corner, every bore stands an eighth clear of it', () => {
+    set(boxParts(0.75));
+    expect(chamfer(BOX, 0.7)).toBeNull();
+    expect(JOINTS.dowel.cut([...BOX])).toMatchObject({ corners: 4 });
+    for (const id of BOX) {
+      const b = part(id);
+      expect(boardHoles(b)).toHaveLength(4);
+      for (const h of boardHoles(b)) {
+        const c = b.angleCuts.find((x) => x.kind === 'chamfer' && x.from === (h.dir === 1 ? 'min' : 'max'))!;
+        const q = keptHalfSpace(b, c)!;
+        const dot = (v: readonly number[]) => q.n[0] * v[0]! + q.n[1] * v[1]! + q.n[2] * v[2]!;
+        expect(dot(h.bit)).toBeCloseTo(0, 9); // the bore runs along the chamfer, so one distance is its wall
+        expect(dot(h.centre) + q.d - h.radius).toBeGreaterThan(0.125 - 1e-9);
+      }
+    }
+  });
+  it('a chamfer cut into dowels is kept and noted on their holes, as any cut into a hole is', () => {
+    set(boxParts(0.75));
+    JOINTS.dowel.cut([...BOX]);
+    expect(chamfer(BOX, 0.7)).toBeNull();
+    expect(faults()).toEqual([]);
+    set(boxParts(0.75));
+    JOINTS.dowel.cut([...BOX]);
+    expect(chamfer(BOX, 1)).toBeNull();
+    expect(faults()).toHaveLength(16);
+    expect(faults().every((f) => (f as { kind: string }).kind === 'off-flat')).toBe(true);
+    expect(JOINTS.dowel.found()).toBe(4); // the joint does not vanish unsaid
   });
   it('a chamfer that reaches the joint is still refused', () => {
     set(boxParts(0.75));

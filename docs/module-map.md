@@ -587,7 +587,7 @@ src/
 │   │                     mirrorAngleCut (inv 44), deriveKind; the shop-field conversions per kind — taperFields,
 │   │                     MiterFields/BevelFields (stored slope RATIO, miterRatio 45° → 1; miterFields null for a compound miter; compoundLongCorner, its long corner for the bench line, TFa), ChamferFields (12 canonical
 │   │                     CHAMFER_EDGES, exact legs) — each with its xCut writer and default; endCutOf (THE end's own cut: none, its one end miter —
-│   │                     a round or rect tenon's tip, a miter slot's face —, or 'other'; moved here from roundTenons.ts, splined miters Task 3); imports only types/geometry
+│   │                     a round or rect tenon's tip —, or 'other'; moved here from roundTenons.ts, splined miters Task 3); endMiterOf (the end's one miter whatever chamfers stand beside it, fu 1207 (a): slots, kerfs, the corner search, a bore's entry); imports only types/geometry
 │   ├── angleText.ts      angleLine (THE bench line for every angle cut; faceName: a length face is an END),
 │   │                     shortPointLine (corner minimum, fu 281, a compound end's corners through depthAtCross; an end chamfer leaving a tongue
 │   │                     excluded, fu 385), angleDegrees (→ units); the compound miter's bench line (inv 59); Stop it's words (fu 894: STOP_CHAMFER_BUTTON,
@@ -714,7 +714,7 @@ src/
 │   │                     miterSlotValues / sameMiterSlot / copyMiterSlot, miterSlotsOf, hasMiterSlots, withMiterSlots (THE canonical order, C13, its private `canonical`:
 │   │                     end min first, then station, stable; an empty list REMOVES the key), mirrorMiterSlot(s) / lowerMiterSlots (inv 44: one flag flip per
 │   │                     dimension, re-sorted), MiterSlotFault (the kinds; the decider is miterSlotFaults.ts); the face and the prism: slotMiter (the usable end
-│   │                     miter: endCutOf's one miter, single slope, face 'length', miterFields non-null), slotFace (THE face frame: o, u, v, n, U × V; exact
+│   │                     miter: endMiterOf's, single slope, face 'length', miterFields non-null), slotFace (THE face frame: o, u, v, n, U × V; exact
 │   │                     orthogonality, u not normalised on a frame miter), slotPrism (mouth and floor; a THROUGH slot's mouth the whole face, its floor sheared along u onto the width faces), slotHull (its wall-edge axis floor[0] − mouth[0]), slotPlanes (sectionCaps' half-spaces, PRISM_EPS),
 │   │                     slotStockPlanes (private; duplicates mortises' stockPlanes, fu 785), segmentMinusBox (private; a segment minus a closed region box, dropping a remainder within HOLE_EPS of the box: the 45° sliver, TS-R14), miterSlotLines (mouth, walls, floor; a faulted slot's clipped to the stock; a THROUGH slot's also minus every rectangular region box, passed in by the caller, `stockChecks` being unimportable here, each GROWN past the stock faces it reaches, `grownRegion`, so only a region face interior to the stock is a wood edge; a sliver within HOLE_EPS of a box is dropped), grownRegion / inRegionClosed (snapPoints.ts' through-slot centre test), miterSlotSignature (a cache key's tail, ''
 │   │                     slot-free); miterSlots.test.ts, miterSlots.frame / .mirror / .lines tests, treeEdit.miterSlots.test.ts, store.miterSlots.test.ts
