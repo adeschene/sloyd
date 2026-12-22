@@ -1,5 +1,6 @@
 import { offAxisWords } from './offAxisText';
-import type { Board, RectTenon, SloydDocument } from './types';
+import type { AngleCut, Board, RectTenon, SloydDocument } from './types';
+import { mirrorAngleCut } from './angleCuts';
 import { displayNames, partAt, sideAt, worldParts } from './tree';
 import { storageKey, writeBackParts } from './treeEdit';
 import { mirrorDim } from './frames';
@@ -34,9 +35,13 @@ const flip = (e: RectTenon['end']): RectTenon['end'] => (e === 'min' ? 'max' : '
  * leaving a hole row or mortise the loader would drop (`rectTenonShrinkCuts`; a KEPT fault can put one in the trimmed
  * band); and a Shape whose users the write-back would split (inv 61's link post-condition, `rectTenonLinkSplit`).
  * A stale id returns the document unchanged.
+ *
+ * `tip` (Cut to fit, fu 739) is the end's NEW miter, on the part's own frame, in place of the kept one: null for a square end,
+ * absent to keep it. It is written whatever `amount` is (a miter turned the other way can leave the length as it was). The
+ * shoulder MOVES then, so the caller judges what a trim would clip (`cutToFitPlan`, C6).
  */
 export function growForTenon(
-  doc: SloydDocument, boardId: string, end: RectTenon['end'], amount: number, tenons: (b: Board) => RectTenon[],
+  doc: SloydDocument, boardId: string, end: RectTenon['end'], amount: number, tenons: (b: Board) => RectTenon[], tip?: AngleCut | null,
 ): SloydDocument | string {
   const world = worldParts(doc);
   const part = world.find((b) => b.id === boardId);
@@ -76,12 +81,17 @@ export function growForTenon(
       }
       // The end's miter moves OUT with the end (spec §3.1: it becomes the tip), so it keeps its stored numbers, which are
       // measured from that end; resizeEnd's rebase would have kept it in the world instead.
-      const tip = endCutOf(u, uEnd);
-      if (tip !== null && tip !== 'other') clone.angleCuts = clone.angleCuts.map((c) => (c.id === tip.id ? structuredClone(tip) : c));
+      const own = endCutOf(u, uEnd);
+      if (own !== null && own !== 'other') clone.angleCuts = clone.angleCuts.map((c) => (c.id === own.id ? structuredClone(own) : c));
       // Face biscuit slots too (fu 857): resizeEnd rebases them, so a trim can leave one with a negative station or inset.
       if (!clone.holes.every(storableRow) || !(clone.mortises ?? []).every(storableMortise) || !biscuitSlotsOf(clone).every(storableBiscuitSlot)) {
         return rectTenonShrinkCuts(nameOf(u));
       }
+    }
+    if (tip !== undefined) {
+      const was = endCutOf(u, uEnd);
+      const kept = was !== null && was !== 'other' ? clone.angleCuts.filter((c) => c.id !== was.id) : clone.angleCuts;
+      clone.angleCuts = tip === null ? kept : [...kept, reflected ? mirrorAngleCut(tip, md) : structuredClone(tip)];
     }
     if (list === null) list = tenons(clone);
     edits.push({ before: u, after: withRectTenons(clone, reflected ? mirrorRectTenons(list, md) : list) });

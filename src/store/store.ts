@@ -46,6 +46,7 @@ import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandM
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, libraryMatch, pruneHardwareLinks, sameHardware, withHardwareLink, withRememberedHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
+import { cutToFitPlan, type CutToFit } from '../document/cutToFit';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { carryDrawbore, drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
 import { followPins, followSocketPins, legJointsKept, lineJointsHeld, roundPinPlan, staleLegPins, type RoundPinSpec } from '../document/roundPinPlan';
@@ -904,6 +905,12 @@ interface StoreState {
   refitMortise: (boardId: string, tenonId: string) => string | null;
   /** Fit again's ONE decision, for the readout and the click: the plan, then Mortise to fit's gates with the old mortise gone. Null: nothing to offer. Throws for a stale id, as the plan. */
   mortiseRefitCheck: (boardId: string, tenonId: string) => MortiseRefit | string | null;
+  /** Cut to fit (fu 739): the end of rect tenon `tenonId`'s part cut so its shoulder lies on the face its centre line meets
+   *  (`cutToFitPlan`); it cuts no mortise. One undo entry. Refused as `cutToFitCheck` says; null and nothing done when nothing is
+   *  offered, while exploded or gesturing, and for a stale id. */
+  cutToFit: (boardId: string, tenonId: string) => string | null;
+  /** Cut to fit's ONE decision, for the readout and the click: the plan, then the part's own miter slots, biscuits and keys. */
+  cutToFitCheck: (boardId: string, tenonId: string) => CutToFit | string | null;
   /**
    * Drawbore pin (drawbore pins spec D6, fu 711) on rect tenon `tenonId` of the WORLD part `tenonPartId` and the mortise it is
    * seated in (`mortiseJoints`): `spec` writes the tenon's `pinDiameter = diameter`, `pinAt = at − draw` (the draw is derived,
@@ -1386,6 +1393,13 @@ function planAddRectTenon(doc: SloydDocument, boardId: string, end: RectTenon['e
   if (typeof grown === 'string') return grown;
   const after = worldParts(grown).find((b) => b.id === boardId)!;
   return rectTenonFaultWords(after, rectTenonAt(after, end)!)[0] ?? slotRefusal(doc, board, after) ?? grown;
+}
+
+/** Cut to fit's decision (fu 739): the plan, and the slots and kerfs of the part it would fault. Pure. */
+function cutToFitOn(doc: SloydDocument, boardId: string, tenonId: string, id: string): CutToFit | string | null {
+  const plan = cutToFitPlan(doc, boardId, tenonId, id);
+  if (plan === null || typeof plan === 'string') return plan;
+  return slotRefusal(doc, worldParts(doc).find((b) => b.id === boardId)!, plan.after) ?? plan;
 }
 
 /** The stored tenon for `t` on world part `b` at `end`, or null for a length the grow cannot take (not finite and > 0: the
@@ -4040,6 +4054,18 @@ export const useStore = create<StoreState>((set, get) => {
       const next: Mortise = { ...plan.mortise, id: plan.replaces };
       edit((doc) => carryDrawbore(doc, mapWorld(doc, (w) => w.map((b) =>
         (b.id === plan.receiverId ? withMortises(b, mortisesOf(b).map((m) => (m.id === next.id ? next : m))) : b)))));
+      judgeHeld();
+      return null;
+    },
+    cutToFitCheck: (boardId, tenonId) => cutToFitOn(get().doc, boardId, tenonId, 'cut-to-fit/trial'),
+    cutToFit: (boardId, tenonId) => {
+      if (readOnly() || get().gesturing) return null;
+      // The decision on a trial id first, so a refusal mints none; then the real id (Add tenon's rule).
+      const check = get().cutToFitCheck(boardId, tenonId);
+      if (check === null || typeof check === 'string') return check;
+      const plan = cutToFitOn(get().doc, boardId, tenonId, nextId());
+      if (plan === null || typeof plan === 'string') return plan;
+      edit(() => plan.doc);
       judgeHeld();
       return null;
     },

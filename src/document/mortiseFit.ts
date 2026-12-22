@@ -53,7 +53,7 @@ const world = (b: Board, p: P) => toWorld(b, { length: p[0]!, width: p[1]!, thic
  *  tip's, the unit outward length direction (`into`), and the shoulder plane's unit normal pointing toward the tip (through
  *  three mapped shoulder corners: `toWorld` is affine, so the plane through mapped points is the mapped plane). `t` must
  *  build. */
-function worldTenonOf(a: Board, t: RectTenon, depth: number): { w: WorldTenon; turned: WorldTenon; tip: V3; shoulderN: V3 } {
+export function worldTenonOf(a: Board, t: RectTenon, depth: number): { w: WorldTenon; turned: WorldTenon; tip: V3; shoulderN: V3 } {
   const k = rectTenonCorners(a, t);
   const c = mean(k.slice(0, 4));
   const centre = world(a, c);
@@ -78,7 +78,7 @@ function worldTenonOf(a: Board, t: RectTenon, depth: number): { w: WorldTenon; t
 
 /** `b`'s `face`/`from` stock face as a world plane: a point on it and its unit OUTWARD normal (three mapped corners, the sense
  *  taken away from the mapped centre of the box). */
-function stockFace(b: Board, face: Dimension, from: CutFrom): { p: V3; n: V3 } {
+export function stockFace(b: Board, face: Dimension, from: CutFrom): { p: V3; n: V3 } {
   const i = DIMENSION_ORDER.indexOf(face);
   const [j, l] = [0, 1, 2].filter((x) => x !== i) as [number, number];
   const size = DIMENSION_ORDER.map((d) => b[d]);
@@ -171,6 +171,41 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   return judged(doc, aim, receiver, { ...m, id: TRIAL }) ?? planned(doc, aim, m);
 }
 
+/** One stock face of another part. */
+export interface PartFace { b: Board; entry: { face: Dimension; from: CutFrom } }
+
+/** Whether the world point `q` on `b`'s stock face, and the point `TOUCH` further along `into`, are kept wood (fix round 1, ruling
+ *  3): `stockProbe` (cuts, angle cuts, curves and profiles, a rect tenon's waste) with the part's holes and mortises left out — a bore
+ *  or an existing mortise in the face is not a cut-away face (`mortiseFaults` judges those; a seated one is DONE). `q`'s face
+ *  coordinate is set exactly; the tip may be in the stock, on its far face or past it (a proud tenon). */
+export function onKeptFace(b: Board, { face, from }: PartFace['entry'], q: V3, into: P): boolean {
+  const on = fromWorld(b, q);
+  on[face] = from === 'max' ? b[face] : 0;
+  // Off the stock's box is off its wood: decided before the probe is built, which costs far more.
+  if (DIMENSION_ORDER.some((d) => on[d] < -TOUCH || on[d] > b[d] + TOUCH)) return false;
+  const kept = stockProbe(withMortises({ ...b, holes: [] }, []));
+  return kept(on) && kept(fromWorld(b, [0, 1, 2].map((i) => q[i]! + TOUCH * into[i]!) as unknown as V3));
+}
+
+/** The other parts' stock faces the built tenon `t`'s shoulder lies on: the planes opposed, the shoulder's centre within `TOUCH` of the
+ *  face and on kept wood. */
+export function facesOnShoulder(all: readonly Board[], part: Board, t: RectTenon): PartFace[] {
+  const { w, shoulderN } = worldTenonOf(part, t, t.length);
+  const hits: PartFace[] = [];
+  for (const b of all) {
+    if (b.id === part.id) continue;
+    for (const face of DIMENSION_ORDER) for (const from of ['min', 'max'] as const) {
+      const f = stockFace(b, face, from);
+      const opposed = Math.hypot(...[0, 1, 2].map((i) => f.n[i]! + shoulderN[i]!)) <= EPS;
+      const off = dot(f.n, sub(w.centre, f.p));
+      if (!opposed || Math.abs(off) > TOUCH) continue;
+      const q: V3 = [w.centre[0] - off * f.n[0], w.centre[1] - off * f.n[1], w.centre[2] - off * f.n[2]];
+      if (onKeptFace(b, { face, from }, q, w.into)) hits.push({ b, entry: { face, from } });
+    }
+  }
+  return hits;
+}
+
 interface Aim { all: readonly Board[]; part: Board; t: RectTenon; receiver: Board; m: Omit<Mortise, 'id'>; nameOf: (b: Board) => string }
 
 /** Steps 1 to 5 of `mortiseToFitPlan`: the receiver and the mortise planned in it, before any of its own mortises is judged. */
@@ -198,28 +233,8 @@ function findAim(doc: SloydDocument, boardId: string, tenonId: string): Aim | st
   const fault = rectTenonFaultWords(part, t)[0];
   if (fault) return fault;
 
-  const { w, turned, shoulderN } = worldTenonOf(part, t, t.length + mortiseClearance(doc.units));
-  const hits: { b: Board; entry: { face: Dimension; from: CutFrom } }[] = [];
-  for (const b of all) {
-    if (b.id === part.id) continue;
-    for (const face of DIMENSION_ORDER) for (const from of ['min', 'max'] as const) {
-      const f = stockFace(b, face, from);
-      const opposed = Math.hypot(...[0, 1, 2].map((i) => f.n[i]! + shoulderN[i]!)) <= EPS;
-      const off = dot(f.n, sub(w.centre, f.p));
-      if (!opposed || Math.abs(off) > TOUCH) continue;
-      // On KEPT wood (fix round 1, ruling 3): the shoulder centre, taken onto the face's plane (its face coordinate set
-      // exactly), is stock by `stockProbe` (cuts, angle cuts, curves and profiles, a rect tenon's waste) with the part's
-      // holes and mortises left out — a bore or an existing mortise in the face is not a cut-away face (`mortiseFaults`
-      // judges those; a seated one is DONE, below).
-      const on = fromWorld(b, [w.centre[0] - off * f.n[0], w.centre[1] - off * f.n[1], w.centre[2] - off * f.n[2]]);
-      on[face] = from === 'max' ? b[face] : 0;
-      // And the centre line just INSIDE the shoulder (`TOUCH` toward the tip, from the face-projected centre) is kept wood too:
-      // the tip may be in the stock, on its far face or past it (a proud tenon).
-      const kept = stockProbe(withMortises({ ...b, holes: [] }, []));
-      const inner = fromWorld(b, [0, 1, 2].map((i) => w.centre[i]! - off * f.n[i]! + TOUCH * w.into[i]!) as unknown as V3);
-      if (kept(on) && kept(inner)) hits.push({ b, entry: { face, from } });
-    }
-  }
+  const { w, turned } = worldTenonOf(part, t, t.length + mortiseClearance(doc.units));
+  const hits = facesOnShoulder(all, part, t);
   if (hits.length === 0) return MORTISE_FIT_NO_FACE(nameOf(part));
   if (hits.length > 1) return MORTISE_FIT_TWO(nameOf(hits[0]!.b), nameOf(hits[1]!.b));
   const { b: receiver, entry } = hits[0]!;
