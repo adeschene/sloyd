@@ -28,6 +28,7 @@ import { miterKeyInStock } from '../document/miterKeyFaults';
 import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh, plugFacesMesh } from './grainTiling';
 import { capFill } from './capFill';
 import { geometryBoard, shapedPart } from '../document/profiles';
+import { insertCaps, type InsertHalf } from '../document/insertCaps';
 import { grainTexture } from './grainTexture';
 import { CLICK_DRAG_SLOP_PX, clickPairStartedWithDrag } from './pointer';
 import { NO_PLANES, SECTION_PLANES } from './sectionPlane';
@@ -115,6 +116,8 @@ const FADED_RENDER_ORDER = -1;
  * through its own part's face.
  */
 const FADED_HALF_RENDER_ORDER = -1.5;
+/** A biscuit's colour where a section cuts it (fu 838): pressed beech. Hardware, so no material of the catalog's. */
+const BISCUIT_COLOR = '#d3ac7c';
 /**
  * X-ray's "feature lines on top" (SM-R16, the user's ruling 2026-11-04): the SELECTED part's feature lines draw with no depth test,
  * after everything faded (FADED_RENDER_ORDER) and the grid (0), so a slot or mortise buried in a joint shows. Below the shadow
@@ -176,6 +179,9 @@ interface Props {
    * (fu 1102) shades it as one surface (`halfGeometry`).
    */
   splineHalves?: readonly { pieces: ConvexPiece[]; material: string; stadium?: readonly V3[] }[];
+  /** What fills this part's joined slots where the section cuts them (`jointInserts`' entry, fu 796, 805, 838), while a section
+   *  is on: a cap over each slot's void. Absent on a part with none. */
+  inserts?: readonly InsertHalf[];
 }
 
 /** One drawn geometry of a part, at `center` in its group. `wood` (fu 1085): a plugged counterbore's flush face, drawn in that
@@ -190,7 +196,7 @@ function fadedOf(color: string): THREE.Color {
   return c.setHSL(hsl.h, hsl.s * FADED_SATURATION, hsl.l);
 }
 
-export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable, offset, color, section, bandTypes, catalog, xray, splineHalves }: Props) {
+export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable, offset, color, section, bandTypes, catalog, xray, splineHalves, inserts }: Props) {
   // Geometry is derived from the document on every render — the mesh is never
   // the source of truth. Extents already account for rotation and posture,
   // so the mesh itself is axis-aligned and never carries a rotation.
@@ -535,6 +541,23 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     // The miter slots: cut out of the cap (inv 51) but not in boardUVSignature (they are not in the meshes).
     slotSig]);
   useEffect(() => () => { cap?.fillGeo.dispose(); cap?.lineGeo.dispose(); cap?.plugGeos.forEach((g) => g.geo.dispose()); }, [cap]);
+  // The joints' inserts on the cut (fu 796, 805, 838): splines, keys, loose tenons and biscuits, each in its own wood over the void
+  // the part's cap leaves. Its own memo: it reads the partner's wood too, and is rebuilt only for a part that has inserts.
+  const insertGeos = useMemo(() => {
+    if (!section || !inserts) return null;
+    const { normal } = sectionPlaneOf(section);
+    const capN: V3 = [-normal[0], -normal[1], -normal[2]];
+    return insertCaps(board, inserts, section, offset).map(({ material, pieces }) => {
+      const fill = capFill(pieces, capN, false);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(fill, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(fill.map((_, k) => capN[k % 3]!), 3));
+      const wood = material === null ? BISCUIT_COLOR : catalog.color(material);
+      return { geo, color: new THREE.Color(wood).multiplyScalar(CAP_DARKEN), faded: fadedOf(wood).multiplyScalar(CAP_DARKEN) };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- offset: its three numbers are what is read
+  }, [section, inserts, board, catalog, offset?.[0], offset?.[1], offset?.[2]]);
+  useEffect(() => () => insertGeos?.forEach(({ geo }) => geo.dispose()), [insertGeos]);
   const capColor = useMemo(
     () => (faded ? fadedColor : new THREE.Color(color)).clone().multiplyScalar(CAP_DARKEN),
     [faded, fadedColor, color],
@@ -616,6 +639,21 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
       </lineSegments>
     </>
   );
+
+  // Nothing lies under an insert's fill (the cap has the slot's void there), so unlike a plug's it casts, and a faded part's is
+  // drawn faded. Pulled forward past the cap's fill as a plug's is: a plane flush with a slot's wall leaves both on it. Clickable
+  // as the part, as its halves are.
+  const insertNode = insertGeos && insertGeos.length > 0 && insertGeos.map(({ geo, color: c, faded: fc }, n) => (
+    <mesh key={`insert-${n}`} geometry={geo} onClick={onClick} onDoubleClick={onDoubleClick} userData={PART_MESH_DATA}
+      renderOrder={faded ? FADED_RENDER_ORDER : 0} castShadow={!faded} receiveShadow>
+      <meshStandardMaterial key={`insert-${faded}`} color={faded ? fc : c} roughness={0.9} metalness={0} side={THREE.DoubleSide}
+        shadowSide={THREE.BackSide}
+        emissive={selected ? SELECTED : '#000000'} emissiveIntensity={selected ? 0.16 : 0}
+        transparent={faded} opacity={faded ? FADED_OPACITY : 1}
+        polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+    </mesh>
+  ));
+  const cutNode = (capNode || insertNode) && <>{capNode}{insertNode}</>;
 
   // Today's group props, byte for byte, for an unleaned part. A leaning part's adds `quaternion`; the key is OMITTED
   // (never `undefined`) otherwise, so clearing a lean makes R3F reset the rotation to its default.
@@ -784,15 +822,15 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
         </lineSegments>
       ))}
 
-      {capNode && !leaned && (
+      {cutNode && !leaned && (
         <group position={offset
           ? [-center[0] - offset[0], -center[1] - offset[1], -center[2] - offset[2]]
           : [-center[0], -center[1], -center[2]]}>
-          {capNode}
+          {cutNode}
         </group>
       )}
     </group>
-    {leaned && capNode}
+    {leaned && cutNode}
     </>
   );
 }

@@ -12,6 +12,7 @@ import { hardwareKeys, hardwareTotals, hardwareUseText } from '../document/hardw
 import { isAnyLine } from '../document/types';
 import { EXPLODE_SPREAD, type ExplodeMode } from '../document/explode';
 import { detachedNote, placedDimLines } from '../document/placedDims';
+import { jointInserts } from '../document/insertCaps';
 import { ExplodedFigure, PlanTrio, SectionBlock, trioScale } from './PlanFigure';
 import type { ViewCapture } from './captureViews';
 
@@ -156,7 +157,7 @@ export function PlansSheet({ onClose, captureViews }: {
               <h3>{doc.name}</h3>
               <PlanTrio parts={parts} units={doc.units} label={doc.name} keyed={pieceKeys} section={section} bandTypes={doc.bandTypes} lines={pieceLines} placed={doc.dimensions} relationOf={pieceRelations} slotJointOf={pieceSlotJoints} fingerSetOf={pieceFingerSets} />
             </section>
-            {section && <SectionBlock parts={parts} section={section} units={doc.units} scale={pieceScale} exploded={exploded} bandTypes={doc.bandTypes} />}
+            {section && <SectionBlock parts={parts} section={section} units={doc.units} scale={pieceScale} exploded={exploded} bandTypes={doc.bandTypes} inserts={jointInserts(doc)} />}
             {assemblies.map((a) => (
               <section className="plans-section" key={a.definition}>
                 <h3>{a.title}{a.copies > 1 ? ` × ${a.copies}` : ''}{mirroredNote(a.mirroredCopies)}</h3>

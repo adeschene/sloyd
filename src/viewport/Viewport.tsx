@@ -8,6 +8,7 @@ import { visibleBoards } from '../store/visibility';
 import { catalogOf, flatDocument, isCovered, worldParts } from '../document/document';
 import { throughSplineHalves } from '../document/splines';
 import { keyHalves } from '../document/keyedMiters';
+import { jointInserts } from '../document/insertCaps';
 import { hasBlindMortise, looseJointsOf, looseTenonHalves, type LooseHalf } from '../document/looseTenons';
 import { hasMiterKeys } from '../document/miterKeys';
 import { isThroughSlot, miterSlotsOf } from '../document/miterSlots';
@@ -625,6 +626,9 @@ export function Viewport({
     if (loose) for (const [id, hs] of looseTenonHalves(flat, looseJointsOf(doc))) merged.set(id, [...(merged.get(id) ?? []), ...hs]);
     return merged.size === 0 && !slotted ? NO_SPLINE_HALVES : merged;
   }, [boards, doc]);
+  // What fills the joints' slots where the section cuts them (fu 796, 805, 838): worked out only while a section is on.
+  const cutting = section !== null;
+  const inserts = useMemo(() => (cutting ? jointInserts(doc) : undefined), [cutting, doc]);
   const selectedIds = useStore((s) => s.selectedIds);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const xray = useStore((s) => s.xray);
@@ -796,6 +800,7 @@ export function Viewport({
           catalog={catalog}
           xray={xray}
           splineHalves={splineHalves.get(board.id)}
+          inserts={inserts?.get(board.id)}
         />
       ))}
 
