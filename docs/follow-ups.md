@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 616 (placing a dimension; the autonomous backlog run):** DEPLOYED 2026-12-22 in `b61fb998` (`index-Njhgks8I.js`), SCHEMA 91; browser check `docs/browser-verification-dimension-placing.md`; copy and look review fu 1221.
 - **fu 864 (three biscuit rows; the autonomous backlog run):** DEPLOYED 2026-12-22 in `4a489c80` (`index-BNmCyzDf.js`), no schema change; browser check `docs/browser-verification-three-biscuit-rows.md`; copy and look review fu 1220.
 - **fu 819 (dowel depths; the autonomous backlog run):** DEPLOYED 2026-12-22 in `162b379e` (`index-D3ucutcf.js`), no schema change; browser check `docs/browser-verification-dowel-depths.md`; copy and look review fu 1219.
 - **fu 500 (sliding dovetails; the autonomous backlog run):** DEPLOYED 2026-12-22 in `f2244da3` (`index-kOaQUcCk.js`), **SCHEMA 90**; browser check `docs/browser-verification-sliding-dovetails.md`; copy and look review fu 1218.
@@ -9490,7 +9491,7 @@ exploded figure and the section figure, are not built. Placed-dimensions spec §
 **616. Placed dimensions: dragging a dimension's row or offset.** The sheet packs rows itself (`packPlaced`) and the viewport draws the segment from A
 along the axis; neither can be dragged. Spec §1 non-goals.
 **Status:** open (feature; ask first).
-**Status:** NARROWED, BUILT 2026-12-22 on branch `dimension-placing-616` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-dimension-placing-design.md`; SCHEMA 91): in the viewport the selected length's line drags off its points; in Dimensions it asks for its row on the sheet, a preference. Still open: dragging on the sheet itself (it takes no edits, and undo does not run while it is open), and pulling out an angle's arc. Review fu 1221.
+**Status:** NARROWED, DEPLOYED 2026-12-22 in `b61fb998` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-dimension-placing-design.md`; SCHEMA 91): in the viewport the selected length's line drags off its points; in Dimensions it asks for its row on the sheet, a preference. Still open: dragging on the sheet itself (it takes no edits, and undo does not run while it is open), and pulling out an angle's arc. Review fu 1221.
 
 **617. Placed dimensions: aligned, angle, radius and diameter dimensions.** Every placed dimension measures along world X, Y or Z. Spec §1 non-goals.
 **Status:** DEPLOYED 2026-12-22 in `fa005049`, built on `placed-dims-615` (spec `2026-12-22-sloyd-dimension-views-design.md`; aligned only: angle, radius and diameter are fu 1204; review fu 1203).
