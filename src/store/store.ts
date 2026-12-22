@@ -1074,7 +1074,7 @@ interface StoreState {
    * for through, built from them so the panel never plans twice; `perCorner` is 1 for through); null and nothing done while
    * exploded (inv 47) or gesturing, and for a stale id.
    */
-  splineMiters: (ids: string[], f: SplineFields) => { corners: number; perCorner: number | null } | string | null;
+  splineMiters: (ids: string[], f: SplineFields) => { corners: number; perCorner: number | null; rows: 1 | 2 | null } | string | null;
   /**
    * Key the miters (keyed miters spec §7) among world parts `ids`: as `splineMiters` — `keyPlan` decides every refusal before
    * `edit()` (its sentence returned), ONE `edit` writes the plan (`applyKeys`, through the write-back, inv 46), then held points
@@ -1088,7 +1088,7 @@ interface StoreState {
    * the plan (`applySplines`), ONE undo entry; held points re-judged (inv 24). Null and nothing done while exploded or gesturing,
    * and for a stale id.
    */
-  splineMitersAgain: (ids: string[], f: SplineAgainFields) => { corners: number; perCorner: number | null } | string | null;
+  splineMitersAgain: (ids: string[], f: SplineAgainFields) => { corners: number; perCorner: number | null; rows: 1 | 2 | null } | string | null;
   /** Key again (fu 806): as `splineMitersAgain`, decided by `keyAgainPlan`, written by `applyKeys`. */
   keyMitersAgain: (ids: string[], f: KeyAgainFields) => { corners: number; perCorner: number | null } | string | null;
   /**
@@ -4703,7 +4703,7 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => applySplines(doc, plan));
       // Inv 24: slots were cut in miter faces (their mouths are snap points); judged on the written document.
       judgeHeld();
-      return { corners: plan.corners, perCorner: plan.perCorner };
+      return { corners: plan.corners, perCorner: plan.perCorner, rows: plan.rows };
     },
 
     keyMiters: (ids, f) => {
@@ -4728,7 +4728,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (typeof plan === 'string') return plan;
       edit((doc) => applySplines(doc, plan));
       judgeHeld(); // Inv 24: slots were re-cut in miter faces; judged on the written document.
-      return { corners: plan.corners, perCorner: plan.perCorner };
+      return { corners: plan.corners, perCorner: plan.perCorner, rows: plan.rows };
     },
 
     keyMitersAgain: (ids, f) => {

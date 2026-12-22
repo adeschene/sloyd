@@ -34,11 +34,11 @@ function refuses(call: () => unknown, sentence: string | null) {
 describe('splineMitersAgain', () => {
   it('re-plans after a resize in ONE undo entry; undo restores the old slots', () => {
     setup(box());
-    expect(s().splineMiters(BOX, { ...AGAIN, count: 2, through: false, material: null })).toEqual({ corners: 4, perCorner: 2 });
+    expect(s().splineMiters(BOX, { ...AGAIN, count: 2, through: false, material: null })).toEqual({ corners: 4, perCorner: 2, rows: 1 });
     taller();
     const old = slotsOf('f');
     const past = s().past.length;
-    expect(s().splineMitersAgain(BOX, AGAIN)).toEqual({ corners: 4, perCorner: 2 });
+    expect(s().splineMitersAgain(BOX, AGAIN)).toEqual({ corners: 4, perCorner: 2, rows: 1 });
     expect(s().past.length).toBe(past + 1);
     expect(slotsOf('f')).not.toEqual(old);
     act(() => s().undo());

@@ -18,13 +18,13 @@ export function rowConsts(units: SloydDocument['units']): { web: number; thick: 
 /**
  * The row distance `c` for a part of width `w`: the grid step `m/per` inside `[lo, hi]` (both ends widened by 1e-9) nearest
  * `target`, the LOWER of two equally near; `null` when no step lies in the interval. `target` defaults to `w/3` (doubled biscuits);
- * doubled loose tenons (fu 902) pass `w/3 − T/6`, equal wall and web.
+ * doubled loose tenons (fu 902) pass `w/3 − T/6`, equal wall and web. Steps `ok` refuses are passed over (fu 798: splines, for depth).
  */
-export function rowDistance(lo: number, hi: number, w: number, per: number, target: number = w / 3): number | null {
+export function rowDistance(lo: number, hi: number, w: number, per: number, target: number = w / 3, ok: (c: number) => boolean = () => true): number | null {
   let best: number | null = null;
   for (let m = Math.ceil((lo - TOL) * per); m / per <= hi + TOL; m++) {
     const c = m / per;
-    if (c < lo - TOL) continue;
+    if (c < lo - TOL || !ok(c)) continue;
     if (best === null || Math.abs(c - target) < Math.abs(best - target) - TOL) best = c;
   }
   return best;

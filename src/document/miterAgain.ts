@@ -7,6 +7,7 @@ import { isBiscuitSlot } from './biscuitModel';
 import { miterLongSide } from './angleCuts';
 import { findCorners, splineJoints, splinePlan, type FoundCorner, type Side, type SplineFields, type SplineKept, type SplinePlan } from './splines';
 import { keyCorners, keyJoints, keyPlan, type KeyFields, type KeyKept, type KeyPlan } from './keyedMiters';
+import { acrossPlace, rowsKept } from './biscuitRows';
 import { SPLINE_AGAIN_NOTHING, SPLINE_REMOVE_NOTHING, splineAgainLinked } from './splineText';
 import { KEY_AGAIN_NOTHING, KEY_REMOVE_NOTHING, keyAgainLinked } from './keyText';
 import { EPS } from './tolerance';
@@ -67,13 +68,18 @@ export function splineAgainPlan(doc: SloydDocument, ids: readonly string[], f: S
     const was = isThroughSlot(x0);
     // `converts` is an equivalent (dead) term: the planner ignores count for a through slot, so `converts || was` equals `was` in effect.
     const converts = f.through !== null && f.through !== was;
+    // Its rows (fu 798), by the slots' places across the face; the count is then per row.
+    const V = slotFace(w.b, w.end)!.V;
+    const rows = rowsKept(mine.map((x) => acrossPlace(x.inset, x.insetFrom, x.short, V)));
     kept.set(jointKey(c.sides.map((s) => s.b.id)), {
+      ...(f.rows == null ? { rows } : {}),
       ...(f.through === null ? { through: was } : {}),
-      ...(f.count === null ? { count: converts || was ? 1 : mine.length } : {}),
+      ...(f.count === null ? { count: converts || was ? 1 : Math.ceil(mine.length / rows) } : {}),
       ...(f.kerf === null ? { kerf: x0.short } : {}),
-      ...(f.depth === null ? { depth: x0.depth } : {}),
+      // A case corner's depth is what its slots' places leave: with a new number of rows it is derived again (fu 798).
+      ...(f.depth === null && !(f.rows != null && f.rows !== rows && slotMiter(w.b, w.end)!.along === 'thickness') ? { depth: x0.depth } : {}),
       ...(f.material === KEEP ? { material: x0.material ?? null } : {}),
-      ...(f.across == null ? { across: keptAcross(c, w, x0) } : {}),
+      ...(f.across == null ? { across: rows === 2 || f.rows === 2 ? null : keptAcross(c, w, x0) } : {}),
     });
     for (const { s, x } of old) drop.set(s.b.id, (drop.get(s.b.id) ?? new Set()).add(x.id));
     written.push(...c.sides.map((s) => s.b.id));
@@ -83,7 +89,7 @@ export function splineAgainPlan(doc: SloydDocument, ids: readonly string[], f: S
   const shared = sharedOutsideSelection(doc, [...new Set(written)], ids);
   if (shared) return splineAgainLinked(shared.part, shared.other);
   const { trial, parts: stripped } = stripPerGroup(doc, drop, (b: Board, off) => withMiterSlots(b, miterSlotsOf(b).filter((x) => !off.has(x.id))));
-  const plan = splinePlan(trial, ids, { ...f, count: f.count ?? 1, through: f.through ?? false, material: f.material === KEEP ? null : f.material }, {
+  const plan = splinePlan(trial, ids, { ...f, rows: f.rows ?? 1, count: f.count ?? 1, through: f.through ?? false, material: f.material === KEEP ? null : f.material }, {
     only: (s) => kept.has(jointKey(s)),
     kept: (s) => kept.get(jointKey(s)) ?? null,
   });

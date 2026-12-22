@@ -88,7 +88,7 @@ const TIE_KEYS = (Object.keys(MITER_SLOT_FIELDS) as (keyof typeof MITER_SLOT_FIE
  *  the table's order (code review M3: doubled rows put two slots at one end and station, and `agree` compares by index, so a tie
  *  kept by input order made the planned order depend on which part was side 0). Total; a stable sort. A new array. */
 function canonical(ss: readonly MiterSlot[]): MiterSlot[] {
-  // A through slot sorts first at its end (it is alone there when fault-free): `-Infinity` for its absent station.
+  // A through slot sorts first at its end: `-Infinity` for its absent station (two, a double spline (fu 798), then by the tie keys).
   const at = (s: MiterSlot) => (isThroughSlot(s) ? -Infinity : s.station!);
   return [...ss].sort((x, y) => {
     const c = endRank(x.end) - endRank(y.end) || (at(x) === at(y) ? 0 : at(x) < at(y) ? -1 : 1);
