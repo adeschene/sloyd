@@ -15,5 +15,6 @@ claude-in-chrome). Dev project `Round stock check (fu 477)` (new, left in place)
 | 8 | 3D view | smooth shading round the rung, no line along it | PASS |
 | 9 | A new 12" × 1-1/2" × 1-1/2" board: `Turn it round`, `Square it again`, undo | round at 1-1/2", then no profiles, two undo entries, undo brings the round back | PASS |
 | 10 | Console | no errors | PASS |
+| 11 | After the re-fit fix: Diameter 7/8" to 1-1/4" on the linked rungs, `Square it again`, undo | the shoulders 0.030" and 0.021" clear of the legs' wood at each step, both rungs alike, no alert, one undo entry each | PASS |
 
-10/10. By the user's eye: review 1176.
+11/11. By the user's eye: review 1176.

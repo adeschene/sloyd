@@ -297,7 +297,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     A round floor (`recess.floor`, fu 1158 (a)): ONE convex piece of tilted planes per cell, only through `floorPieces`;
     faces tagged `cove`, drawn only at the mouth (`covePair`), never a profile's joins; bound `floorBound` (`floor-too-big`, kept).
     ROUND STOCK (fu 477) is no part kind: `roundStock.ts` is its ONE home. Recognised, never stored (`roundOf`, on the geometry view): width =
-    thickness and four plain End to end roundovers of half the width along the length. One bench line and key; written only by `setRound`.
+    thickness and four plain End to end roundovers of half the width along the length. One bench line and key; written only by `setRound`, which
+    re-fits a seated rung in the same edit (a larger section would stand in the leg) and drops a chamfer the turning takes away.
 
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band

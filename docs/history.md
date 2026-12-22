@@ -10456,5 +10456,6 @@ The fourth round of the autonomous run. The follow-up asked for a new kind of pa
 cylinder from four roundovers, so nothing is stored and the round is a recogniser, one line of words, and a planner that measures a circle.
 Review of the draft caught that the recogniser had to read the geometry view (a diagram never sees the stored profiles), that a linked
 rung's new diameter would have pulled its twin off its line, and that dropping the lines along the turning might take the outline off
-Plans; measured, the silhouettes already drew it, and it had been drawn twice. Twenty-seven mutants; the tests gained a thicker part, a
+Plans; measured, the silhouettes already drew it, and it had been drawn twice. The review before merging asked what a LARGER diameter did to
+a seated rung: its shoulder went 0.016" into the leg, unreported, so the diameter now re-fits the rung in one edit. Mutation: the tests gained a thicker part, a
 mortise in the way, a rung a square could not fit, and a shoulder measured on the leg's own wood.

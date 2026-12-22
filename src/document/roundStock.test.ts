@@ -3,11 +3,15 @@ import { partGeometry } from './bodies';
 import { buildCutList } from './cutlist';
 import { buildDiagrams } from './diagram';
 import { checkDesign } from './designCheck';
+import { chamferCut } from './angleCuts';
 import { createBoard, createDocument, defaultHole, flatDocument, worldParts } from './document';
 import { mortiseFaults } from './mortises';
 import { drawView, FRONT, TOP } from './drawing';
 import { partFeatures } from './featureKeys';
-import { profileFromFields, type ProfileFields } from './profiles';
+import { geometryBoard, profileFromFields, type ProfileFields } from './profiles';
+import { smoothLines } from './curves';
+import { twoSide } from './sweepFixtures';
+import { clearance } from './roundStockFixtures';
 import { resizedSection, roundRefusal, roundStock, squaredAgain, turnedRound } from './roundStock';
 import { toWorld } from './snapPoints';
 import { squareStoolDocument } from './stoolFixture';
@@ -47,6 +51,22 @@ describe('round stock (fu 477): the recogniser', () => {
     expect(t.profiles.map((p) => p.id)).toContain('a');
     expect(squaredAgain(t).profiles.map((p) => p.id)).toEqual(['e']);
   });
+  it('leaves a run that turns from a long edge onto an end alone, and one back to the other long edge', () => {
+    const side = (from: 'min' | 'max') => ({ across: 'width' as const, from });
+    const wrap: ProfileCut = { ...prof('w', {}), run: { start: { side: side('min'), from: 'min', at: 5 }, end: { side: side('max'), from: 'min', at: 5 } } };
+    expect(squaredAgain(bar({ profiles: [wrap] })).profiles).toEqual([wrap]);
+    const turnOn = twoSide('t', side('min'), 5, { across: 'length', from: 'min' }, 0.5);
+    expect(squaredAgain(bar({ profiles: [turnOn] })).profiles).toEqual([turnOn]);
+  });
+  it('drops the long-edge chamfers the turning takes away (an octagon), keeps one that bites into the round', () => {
+    const cham = (leg: number) => bar({ angleCuts: [{ id: 'c', ...chamferCut({ face: 'width', from: 'max', along: 'thickness', alongFrom: 'max', legFace: leg, legAlong: leg }, bar()) }] });
+    // By hand: an octagon's chamfer on a 1" square has legs 1 - 1/√2, and its flat just touches the circle.
+    expect(turnedRound(cham(1 - Math.SQRT1_2)).angleCuts).toEqual([]);
+    expect(turnedRound(cham(0.295)).angleCuts).toHaveLength(1);
+    expect(turnedRound(cham(0.25)).angleCuts).toEqual([]);
+    expect(turnedRound(cham(0.4)).angleCuts).toHaveLength(1);
+    expect(roundStock(turnedRound(cham(0.25)))).toBe(1);
+  });
   it('names what turning would break', () => {
     expect(roundRefusal(bar(), turnedRound(bar()))).toBeNull();
     const near = bar({ holes: [{ id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min', station: 7, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.2 }] });
@@ -85,6 +105,12 @@ describe('round stock: no line along the turning (R4)', () => {
     expect(long({ ...turnedRound(bar()), profiles: turnedRound(bar()).profiles.map((p) => ({ ...p, size: 0.4 })) })).toBe(0);
     const nose = bar({ width: 4, profiles: [prof('t', { size: 0.5 }), prof('u', { size: 0.5, vFrom: 'min' })] });
     expect(long(nose)).toBe(2); // the two square edges of the far side
+  });
+  it('the smooth pairs: at each of the four places two arcs meet, their own two and exactly one more', () => {
+    const t = turnedRound(bar());
+    const met = (b: Board) => { const at = smoothLines(geometryBoard(b)).map((l) => l.p.map((v) => v.toFixed(6)).join()); return at.filter((p) => at.filter((q) => q === p).length > 1).length; };
+    expect(met(t)).toBe(12);
+    expect(met({ ...t, profiles: t.profiles.map((p) => ({ ...p, size: 0.4 })) })).toBe(0);
   });
   it('a join that does not meet tangent keeps its line', () => {
     // A roundover over a cove on one edge: they meet at half thickness, the cove's face square to the roundover's.
@@ -142,6 +168,14 @@ describe('a round rung (R5)', () => {
     expect(round.gap).toBeLessThanOrEqual(add(pair(46.25, 22.25), 'A', 'D', O1).gap + 1e-9);
     for (const r of [round, add(pair(46.25, 22.25), 'A', 'D', { ...O1, round: true, fitted: true })])
       expect(checkDesign(flatDocument(r.doc), { width: null, depth: null, height: null, maxParts: 9 }).filter((v) => v.kind === 'overlap')).toEqual([]);
+  });
+  it('is never let into the leg, wherever its length falls on the grid', () => {
+    const lean = { x: 0.15, z: 0.1, face: 'width' as const, square: true as const };
+    for (let n = 0; n < 16; n += 1) {
+      const doc: SloydDocument = { ...createDocument(), boards: [{ ...leg('A', 0, 0), lean }, { ...leg('D', 46.25 + n / 256, 22.25), lean }] };
+      const r = add(doc, 'A', 'D', { height: 8, size: 1.25, diameter: 0.5, round: true });
+      expect(clearance(r.doc, r.rung.id).every((d) => d >= -1e-9)).toBe(true);
+    }
   });
   it('takes a rung whose square corners would hang off a leaning leg, where its circle does not', () => {
     const lean = { x: 0, z: 0.2, face: 'width' as const, square: true as const };

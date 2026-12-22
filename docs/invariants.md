@@ -2136,7 +2136,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     face's four edges and says them once (`Turn it round, 1" diameter, end to end`); the Plans key reads the entry's `round`. The store's
     one writer is `setRound` (turn, another diameter, square again): a new diameter keeps the part on its centre line in the WORLD
     (`resizedSection`), and every linked copy on its OWN (the section is the Shape's, the corner is not, inv 45), the legs following as for
-    any section edit; it refuses only a fault it ADDS. Typing Width or Thickness alone leaves four ordinary roundovers.
+    any section edit; a SEATED rung is re-fitted in the same edit (`writeRefit`, as a typed depth), since its shoulder cleared the legs at its
+    old section only (measured: 1" to 1-1/4" stood 0.016" in a stool's leg, and no check said so); it refuses only a fault it ADDS. A
+    long-edge chamfer whose flat lies outside the circle (an octagon's just touches it) is dropped by the turning; a bigger one is kept. Typing Width or Thickness alone leaves four ordinary roundovers.
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

@@ -4313,12 +4313,18 @@ export const useStore = create<StoreState>((set, get) => {
       const side = sideAt(doc0, id);
       const mates = new Set(oneEditPerTarget(doc0, [id, ...sameSideFirst(doc0, shapeMates(world0, targets), () => side)]));
       mates.delete(id);
-      const grabbed = get().grabbed;
-      if (grabbed && grabbed.owner.id === id) set({ grabbed: null });
-      edit((doc) => {
-        const next = mapWorld(doc, (w) => w.map((b) => (b.id === id ? after : mates.has(b.id) ? sized(b) : b)));
-        return sized(board) === board ? next : followLegs(doc, next, targets);
-      });
+      const next = mapWorld(doc0, (w) => w.map((b) => (b.id === id ? after : mates.has(b.id) ? sized(b) : b)));
+      const drop = () => { if (get().grabbed?.owner.id === id) set({ grabbed: null }); };
+      // A seated rung is re-fitted in the same edit, as a typed depth is (fu 479): its shoulder stands where its OLD section cleared the
+      // legs, so a larger round, or the square's corners, would stand in the wood. A refused fit writes nothing.
+      const turned = worldParts(next).find((b) => b.id === id)!;
+      if (stretcherOf(world0, board)?.seated && stretcherOf(worldParts(next), turned)) {
+        const refused = writeRefit(next, id);
+        if (refused === null) drop();
+        return refused;
+      }
+      drop();
+      edit((doc) => (sized(board) === board ? next : followLegs(doc, next, targets)));
       judgeHeld();
       return null;
     },

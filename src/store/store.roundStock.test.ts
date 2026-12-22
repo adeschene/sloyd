@@ -4,6 +4,7 @@ import { createBoard, createDocument, flatDocument, worldParts } from '../docume
 import type { Board, SloydDocument } from '../document/document';
 import { checkDesign } from '../document/designCheck';
 import { roundStock } from '../document/roundStock';
+import { clearance } from '../document/roundStockFixtures';
 import { ROUND_MEETS_HOLE, ROUND_NOT_POSITIVE } from '../document/roundStockText';
 import { tenonJoints } from '../document/tenonJoints';
 import { toWorld } from '../document/snapPoints';
@@ -70,6 +71,33 @@ describe('setRound (fu 477)', () => {
       near(axis(get(x)), was[i]!);
       expect(roundStock(get(x))).toBe(1);
       expect(stretcherOf(world(), get(x))).toMatchObject({ seated: true });
+      for (const d of clearance(s().doc, x)) expect(d).toBeGreaterThanOrEqual(-1e-9);
+    });
+  });
+  describe('on a seated rung: its shoulder re-fitted in the same edit', () => {
+    const lean = { x: 0.15, z: 0.1, face: 'width' as const, square: true as const };
+    const leg = (id: string, x: number, z: number) => createBoard({ id, name: id, posture: 'upright', length: 28, width: 1.75, thickness: 1.75, position: [x, 0, z], lean });
+    const rung = (fitted: boolean) => {
+      setup({ ...createDocument(), boards: [leg('A', 0, 0), leg('D', 46.25, 22.25)] });
+      expect(s().addStretcher(['A', 'D'], 8, 1, 0.5, fitted, true)).toBeNull();
+      return s().selectedIds[0]!;
+    };
+    it.each([[false, 1.25], [false, null], [true, 1.25], [true, null]] as const)('cut to the legs %s, to %s: never into the leg, one entry, undone whole', (fitted, to) => {
+      const id = rung(fitted);
+      const before = s().doc, n = s().past.length;
+      expect(s().setRound(id, to)).toBeNull();
+      for (const d of clearance(s().doc, id)) { expect(d).toBeGreaterThanOrEqual(-1e-9); expect(d).toBeLessThanOrEqual(fitted ? 1e-9 : 0.05); }
+      expect(stretcherOf(world(), get(id))).toMatchObject({ seated: true, ...(fitted ? { fitted: 'flush' } : {}) });
+      expect(roundStock(get(id))).toBe(to);
+      expect(s().past).toHaveLength(n + 1);
+      s().undo();
+      expect(s().doc).toBe(before);
+    });
+    it('a refused fit writes nothing', () => {
+      const id = rung(false);
+      const before = s().doc;
+      expect(s().setRound(id, 4)).toEqual(expect.any(String));
+      expect(s().doc).toBe(before);
     });
   });
   it('linked splayed legs bored into the seat: a linked pair turned and made thicker, all four stay seated', () => {

@@ -1,4 +1,5 @@
-import type { BandType, Board, CurveCut, ProfileCut } from './types';
+import { chamferFields } from './angleCuts';
+import type { AngleCut, BandType, Board, CurveCut, ProfileCut } from './types';
 import { curveFaults, spanOf } from './curves';
 import { geometryBoard, profileFaults, profileFields, profileFromFields, viewProfileFaults, type ProfileFields } from './profiles';
 import { nextId } from './ids';
@@ -38,7 +39,16 @@ export const roundStock = (b: Board): number | null => (b.profiles.length < 4 ? 
 const alongLength = (p: ProfileCut) => 'start' in p.run && p.run.start.side.across === 'width' && p.run.end.side.across === 'width'
   && p.run.start.side.from === p.run.end.side.from;
 
-/** `b` turned round at its own width: its long edges' profiles replaced by the four. A round part keeps the four's ids. */
+/** A long-edge chamfer the turning takes away whole: its flat lies outside the circle (an octagon's just touches it). */
+function turnedAway(b: Board, c: AngleCut): boolean {
+  const f = c.kind === 'chamfer' ? chamferFields(c, b) : null;
+  if (!f || f.face !== 'width' || f.along !== 'thickness') return false;
+  const r = b.width / 2;
+  return (r / f.legFace + r / f.legAlong - 1) / Math.hypot(1 / f.legFace, 1 / f.legAlong) >= r - EPS;
+}
+
+/** `b` turned round at its own width: its long edges' profiles replaced by the four, a chamfer the turning takes away dropped (square
+ *  to octagon to round). A round part keeps the four's ids. */
 export function turnedRound(b: Board): Board {
   const rest = b.profiles.filter((p) => !alongLength(p));
   const four = (['min', 'max'] as const).flatMap((uFrom) => (['min', 'max'] as const).map((vFrom): ProfileCut => {
@@ -47,7 +57,7 @@ export function turnedRound(b: Board): Board {
     const was = b.profiles.find((x) => alongLength(x) && x.face === p.face && 'start' in x.run && x.run.start.side.from === uFrom);
     return { id: was?.id ?? nextId(), ...p };
   }));
-  return { ...b, profiles: [...rest, ...four] };
+  return { ...b, profiles: [...rest, ...four], ...(b.angleCuts.some((c) => turnedAway(b, c)) ? { angleCuts: b.angleCuts.filter((c) => !turnedAway(b, c)) } : {}) };
 }
 
 /** `b` with its long edges square again. */

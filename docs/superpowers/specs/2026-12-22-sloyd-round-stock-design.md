@@ -27,8 +27,9 @@ A round LEG is another matter: a socket bored into it "would run into the roundo
   replaces the long edges' own profiles by the four. Withheld where they would add a fault to a profile, a hole or a mortise
   (`roundRefusal`; a corner joint's refusal is the store's, on the click). One store action, `setRound`. On a round part the four rows are one: `Round, 1" diameter` with a Diameter field and `Square it again` (removes the
   four). Diameter writes width, thickness and the four radii in ONE edit, the part kept on its centre line in the world, leaning and swung parts too, and EVERY linked copy on its own (the section
-  is shared, a position is not), the legs following as for any section edit; it refuses what would add a
-  fault to a tenon. Typing Width or Thickness alone leaves roundovers that no longer make a round, shown as rows again.
+  is shared, a position is not), the legs following as for any section edit; a seated rung is
+  re-fitted in the same edit (found in review: its shoulder cleared the legs at the old section only), and a refused fit writes nothing; it
+  refuses what would add a fault to a tenon. A long-edge chamfer the turning takes away (square to octagon to round) goes with it. Typing Width or Thickness alone leaves roundovers that no longer make a round, shown as rows again.
 - **R3. One bench line:** `Turn it round, 1" diameter, end to end`, in `curveLineEntries`, so the cut list, the part diagram and the
   Plans key say the same.
 - **R3a.** The four are recognised on the geometry VIEW (`roundOf`: straight profiles are its curves there), so a stored part and a
