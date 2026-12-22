@@ -11,7 +11,8 @@ import { storableMortise, storableRow } from './holeRebase';
 import { biscuitSlotsOf, storableBiscuitSlot } from './biscuitSlots';
 import { mirrorRectTenons, rectTenonAt, rectTenonFaults, withRectTenons } from './rectTenons';
 import { endCutOf } from './roundTenons';
-import { rectTenonFaultText, rectTenonLeaning, rectTenonLinkSplit, rectTenonShrinkClear, rectTenonShrinkCuts } from './rectTenonText';
+import { toWorld } from './snapPoints';
+import { cutEndInTheWay, cutEndLinkSplit, cutEndOffPart, rectTenonFaultText, rectTenonLeaning, rectTenonLinkSplit, rectTenonShrinkClear, rectTenonShrinkCuts } from './rectTenonText';
 
 const flip = (e: RectTenon['end']): RectTenon['end'] => (e === 'min' ? 'max' : 'min');
 
@@ -39,9 +40,12 @@ const flip = (e: RectTenon['end']): RectTenon['end'] => (e === 'min' ? 'max' : '
  * `tip` (Cut to fit, fu 739) is the end's NEW miter, on the part's own frame, in place of the kept one: null for a square end,
  * absent to keep it. It is written whatever `amount` is (a miter turned the other way can leave the length as it was). The
  * shoulder MOVES then, so the caller judges what a trim would clip (`cutToFitPlan`, C6).
+ *
+ * `bare` (fu 1209 (b), `cutEndToFitPlan` only): the end has no tenon. A leaning part is taken, its other end held where it is in the
+ * world, and the refusals speak of the end.
  */
 export function growForTenon(
-  doc: SloydDocument, boardId: string, end: RectTenon['end'], amount: number, tenons: (b: Board) => RectTenon[], tip?: AngleCut | null,
+  doc: SloydDocument, boardId: string, end: RectTenon['end'], amount: number, tenons: (b: Board) => RectTenon[], tip?: AngleCut | null, bare = false,
 ): SloydDocument | string {
   const world = worldParts(doc);
   const part = world.find((b) => b.id === boardId);
@@ -50,7 +54,7 @@ export function growForTenon(
   const nameOf = (b: Board) => names.get(b.id) ?? b.name;
   const users = part.shape === undefined ? [part] : [part, ...world.filter((w) => w.shape === part.shape && w.id !== part.id)];
   const leaning = users.find(leans);
-  if (leaning) return offAxisWords(leaning, rectTenonLeaning(nameOf(leaning)));
+  if (leaning && !bare) return offAxisWords(leaning, rectTenonLeaning(nameOf(leaning)));
 
   // A shrink on a tenon with a KEPT `clear` fault (controller ruling, fix 1): the trimmed band lies inside the old clear
   // zone, so with no clear fault nothing there can be clipped; with one, the feature in it could be. Refused before any resize.
@@ -76,7 +80,7 @@ export function growForTenon(
         resizeEnd(clone, k, s, amount);
       } catch (e) {
         // resizeEnd's one refusal (rebaseCuts): a cut stored into the moving end that cannot be re-faced.
-        if (e instanceof EndCutIntoError) return rectTenonFaultText('clear');
+        if (e instanceof EndCutIntoError) return bare ? cutEndInTheWay(nameOf(u), uEnd, 'cut') : rectTenonFaultText('clear');
         throw e;
       }
       // The end's miter moves OUT with the end (spec §3.1: it becomes the tip), so it keeps its stored numbers, which are
@@ -85,13 +89,19 @@ export function growForTenon(
       if (own !== null && own !== 'other') clone.angleCuts = clone.angleCuts.map((c) => (c.id === own.id ? structuredClone(own) : c));
       // Face biscuit slots too (fu 857): resizeEnd rebases them, so a trim can leave one with a negative station or inset.
       if (!clone.holes.every(storableRow) || !(clone.mortises ?? []).every(storableMortise) || !biscuitSlotsOf(clone).every(storableBiscuitSlot)) {
-        return rectTenonShrinkCuts(nameOf(u));
+        return bare ? cutEndOffPart(nameOf(u)) : rectTenonShrinkCuts(nameOf(u));
       }
     }
     if (tip !== undefined) {
       const was = endCutOf(u, uEnd);
       const kept = was !== null && was !== 'other' ? clone.angleCuts.filter((c) => c.id !== was.id) : clone.angleCuts;
       clone.angleCuts = tip === null ? kept : [...kept, reflected ? mirrorAngleCut(tip, md) : structuredClone(tip)];
+    }
+    // A lean turns about the box, so a leaning part's far end moves as it grows: put it back (exact to rounding, the map being affine).
+    if (bare && leans(u)) {
+      const at = (b: Board) => toWorld(b, { length: uEnd === 'max' ? 0 : b.length, width: 0, thickness: 0 });
+      const [p, q] = [at(u), at(clone)];
+      clone.position = clone.position.map((v, i) => v + p[i]! - q[i]!) as Board['position'];
     }
     if (list === null) list = tenons(clone);
     edits.push({ before: u, after: withRectTenons(clone, reflected ? mirrorRectTenons(list, md) : list) });
@@ -104,7 +114,7 @@ export function growForTenon(
       const p = partAt(after, id);
       return p && 'shape' in p && !('length' in p) ? p.shape : `plain:${storageKey(doc, id)}`;
     };
-    if (users.some((u) => shapeOf(u.id) !== shapeOf(part.id))) return rectTenonLinkSplit(users.map(nameOf));
+    if (users.some((u) => shapeOf(u.id) !== shapeOf(part.id))) return (bare ? cutEndLinkSplit : rectTenonLinkSplit)(users.map(nameOf));
   }
   return after;
 }

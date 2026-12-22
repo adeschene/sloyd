@@ -13,7 +13,9 @@ import { clearPlacement, jointDims } from '../document/jointOverlap';
 import type { AngleCut, BevelFields, Board, ChamferFields, CutFrom, Dimension, CompoundFields, MiterFields } from '../document/document';
 import { DimensionField } from './DimensionField';
 import { AngleField } from './AngleField';
-import { Popover } from './Popover';
+import { Popover, type PopoverItem } from './Popover';
+import { cutEndToFit as endToFit, cutEndToFitText } from '../document/rectTenonText';
+import { displayNames } from '../document/tree';
 import { formatLength } from '../units/length';
 import { cap } from '../document/textCase';
 
@@ -296,6 +298,18 @@ export function AngleCuts({ board }: { board: Board }) {
     [cuts, ...jointDims(board).map((d) => cuts.map((c) => mirrorAngleCut(c as AngleCut, d)))],
     (b, cs) => ({ ...b, angleCuts: [...b.angleCuts, ...cs.map((c, i) => ({ ...c, id: `__preset${i}` }) as AngleCut)] }))));
   const units = useStore((s) => s.doc.units);
+  const cutEndToFit = useStore((s) => s.cutEndToFit);
+  // Cut to fit (fu 1209 (b)): one item per end whose centre line meets a part's face; judged only while the menu is open.
+  const fits = (): PopoverItem[] => (['min', 'max'] as const).flatMap((end) => {
+    const { cutEndToFitCheck, doc } = useStore.getState();
+    const plan = cutEndToFitCheck(board.id, end);
+    if (plan === null) return [];
+    const label = endToFit(end);
+    if (typeof plan === 'string') return [{ label, detail: plan, disabled: true, run: () => {} }];
+    const names = displayNames(doc);
+    const nameOf = (id: string) => names.get(id) ?? id;
+    return [{ label, detail: cutEndToFitText(plan, nameOf(board.id), nameOf(plan.targetId), plan.cut && angleLine(plan.after, plan.cut, units), units), run: () => setError(cutEndToFit(board.id, end)) }];
+  });
   const raised = defaultRaisedPanel(board);
   // The menu's lengths read the project's units (presets minors 3); imperial formats as written before, `1/4"`.
   const tongue = formatLength(0.25, units);
@@ -304,7 +318,7 @@ export function AngleCuts({ board }: { board: Board }) {
       <h3>Angles{board.angleCuts.length > 0 && <span className="h3-count"> · {board.angleCuts.length}</span>}</h3>
       {board.angleCuts.map((cut) => <AngleRow key={cut.id} board={board} cut={cut} />)}
       <Popover className="add-angle" label={<>+ Add<span aria-hidden="true"> ▾</span></>} title="Add an angle cut"
-        items={[
+        items={() => [
           { label: 'Taper', detail: 'Slope one face along the length', run: () => addAngleCuts(board.id, [defaultTaper(board)]) },
           // fu 278: independent rows in one undo entry; never withheld (each removes at most ¼ of either cross dimension).
           { label: 'Taper two faces', detail: "Slope two adjacent faces (a leg's inside faces)", run: () => addAngleCuts(board.id, defaultTaperFaces(board, TAPER_TWO)) },
@@ -321,6 +335,7 @@ export function AngleCuts({ board }: { board: Board }) {
           { label: 'Chamfer', detail: 'Knock off one edge at 45°', run: () => addAngleCuts(board.id, [defaultChamfer(board)]) },
           // Withheld under 1/2" thick (presets-batch spec §3.2): the 1/4" tongue would leave too shallow a bevel.
           ...(raised ? [{ label: 'Raised panel', detail: `Bevel the four front edges, leaving a ${tongue} tongue`, run: () => addAngleCuts(board.id, raised) }] : []),
+          ...fits(),
         ]} />
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
