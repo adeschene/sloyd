@@ -25,6 +25,7 @@ describe('the words, by the way the wood faces', () => {
     expect(plainWords(upright, 'length', 1, 0, IMPERIAL)).toBe('1" plain below');
     expect(plainWords(upright, 'length', 2, 1, IMPERIAL)).toBe('1" plain above and 2" below');
     expect(plainWords(upright, 'length', 1, 1, IMPERIAL)).toBe('1" plain above and below');
+    expect(plainWords(upright, 'length', 1, 1.001, IMPERIAL)).toBe('1" plain above and below');   // equal as printed
     expect(plainWords(upright, 'length', 0, 0, IMPERIAL)).toBe('');
     expect(plainWords(upright, 'length', 0, 1, MM)).toMatch(/^25 mm plain above$/);
   });
