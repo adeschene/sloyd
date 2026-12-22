@@ -239,10 +239,11 @@ describe('sliding dovetails: the tail', () => {
   const p = run(shelfDoc());
   const s = part(p.doc, 's');
   const t = builtRectTenons(s)[0]!;
-  it('may run the full width only while flared; its thickness shoulders never reach 0', () => {
+  it('may run the full width, as a plain tongue may (fu 1226 (b)); the thickness shoulders of both never reach 0', () => {
     expect(rectTenonFaults(s, t)).toEqual([]);
     const { flare: _f, ...plain } = t;
-    expect(rectTenonFaults(s, plain)).toContain('size');
+    expect(rectTenonFaults(s, plain)).toEqual([]);
+    expect(rectTenonFaults(s, { ...plain, thickness: 0.75, thicknessInset: 0 })).toContain('size');
     expect(rectTenonFaults(s, { ...t, thickness: 0.75, thicknessInset: 0 })).toContain('size');
   });
   it('takes nothing else with it, and keeps a neck', () => {

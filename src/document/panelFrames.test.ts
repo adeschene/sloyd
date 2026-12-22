@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { createBoard, createDocument } from './document';
+import { createBoard, createDocument, migrateDocument } from './document';
 import type { Board, Cut, SloydDocument } from './types';
 import { panelFrameDefaults, panelFrameOf, panelFramePlan, type PanelFrameFields } from './panelFrames';
 import { rectTenonFaults, rectTenonsOf } from './rectTenons';
 import { mortiseFaults, mortiseGroove, mortisesOf } from './mortises';
 import { mortiseJointsOf } from './mortiseJoints';
+import { mortiseToFitPlan } from './mortiseFit';
+import { stubTenonsOf } from './stubTenons';
 import { checkDesign } from './designCheck';
 import { flatDocument, worldParts } from './tree';
 import { axisFrame, endFacing } from './geometry';
@@ -701,5 +703,93 @@ describe('rabbets (fu 1226 (c); docs/superpowers/specs/2026-12-22-sloyd-rabbeted
       expect(stopsOf(p.doc)).toHaveLength(4);
       for (const b of stopsOf(p.doc)) expect(b.angleCuts.map((c) => miterFields(c, b)!.ratio)).toEqual([1, 1]);
     });
+  });
+});
+
+describe('stub tenons (fu 1226 (b); docs/superpowers/specs/2026-12-22-sloyd-stub-frames-design.md)', () => {
+  const linked = (d: SloydDocument, ...groups: string[][]) => linkByRole(d, new Map(groups.flatMap((g, i) => g.map((id) => [id, `role${i}`] as [string, string]))));
+  const stub = (d: SloydDocument, ids: string[], o: Partial<PanelFrameFields> = {}) => run(d, ids, { joints: 'stub', ...o });
+  /** Framed, every tongue fault-free and held by its groove, no mortise, and nothing found that the plain parts did not have. */
+  const framed = (d: SloydDocument, ids: string[], o: Partial<PanelFrameFields> = {}): Plan => {
+    const p = stub(d, ids, o);
+    if (p === null || typeof p === 'string') throw new Error(`refused: ${p}`);
+    const parts = worldParts(p.doc);
+    expect(parts.flatMap((b) => mortisesOf(b))).toEqual([]);
+    expect(parts.flatMap((b) => rectTenonsOf(b).flatMap((t) => rectTenonFaults(b, t)))).toEqual([]);
+    expect(stubTenonsOf(parts)).toHaveLength(parts.flatMap((b) => rectTenonsOf(b)).length);
+    expect(findings(p.doc).filter((v) => !findings(d).some((x) => x.kind === v.kind))).toEqual([]);
+    // What is made opens again as it was.
+    expect(worldParts(migrateDocument(JSON.parse(JSON.stringify(p.doc))))).toEqual(parts);
+    return p;
+  };
+  const up = (id: string, x: number, y: number, length: number) => createBoard({ id, name: `Muntin ${id}`, width: 2, thickness: 0.75, length, posture: 'upright', position: [x, y, 0] });
+  const runs = (d: SloydDocument, id: string) => by(d, id).cuts.map((c) => [c.stopMin, c.stopMax]);
+
+  it('a door: grooves right along, a tongue the rail\'s full height bar its own groove, the panel as before', () => {
+    const p = framed(door(), DOOR);
+    expect([p.panels, p.tenons, p.length, p.muntins, p.stops]).toEqual([1, 4, 0.375, null, 0]);
+    expect(DOOR.map((id) => runs(p.doc, id))).toEqual(Array(4).fill([[0, 0]]));
+    for (const id of ['t', 'b']) {
+      expect(by(p.doc, id).length).toBe(12.75);
+      expect(rectTenonsOf(by(p.doc, id)).map((t) => [t.length, t.width, t.widthInset, t.thickness, t.haunchFrom])).toEqual(Array(2).fill([0.375, 2.125, 0, 0.25, undefined]));
+    }
+    expect(box(p.doc, 'Panel')).toEqual(box(made(door(), DOOR).doc, 'Panel'));
+  });
+  it('muntins on both sides of a middle rail: stubs in its two grooves, however near each other', () => {
+    const p = framed(docOf(...door().boards as Board[], rail('m', 10, { width: 1.5 }), up('d', 7.5, 2.5, 7.5), up('u', 7.75, 11.5, 10)), [...DOOR, 'm', 'd', 'u']);
+    expect([p.panels, p.tenons, p.length, p.muntins]).toEqual([4, 6, 0.375, { tenons: 4, length: 0.375 }]);
+    expect(rectTenonsOf(by(p.doc, 'm')).map((t) => [t.width, t.widthInset])).toEqual([[0.75, 0.375], [0.75, 0.375]]);
+  });
+  it('a horn, and legs running past: the groove stops where the tongue does', () => {
+    const horn = framed(docOf(stile('l', 0, { length: 25 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR);
+    expect(runs(horn.doc, 'l')[0]!.map((v) => v + 0).sort()).toEqual([0, 1]);
+    expect(runs(horn.doc, 'r')).toEqual([[0, 0]]);
+    const leg = { width: 1.5, thickness: 1.5 };
+    const legs = framed(docOf(stile('l', 0, leg), stile('r', 13.5, leg), rail('t', 21.5, { position: [1.5, 21.5, 0.375] }), rail('b', 5, { position: [1.5, 5, 0.375] })), DOOR);
+    expect(runs(legs.doc, 'l')[0]!.map((v) => v + 0).sort()).toEqual([0, 5]);
+  });
+  it('lying flat, and in metric', () => {
+    const flat = (id: string, o: Partial<Board>) => createBoard({ id, name: id, ...S, posture: 'flat', ...o });
+    framed(docOf(flat('l', { length: 24, position: [0, 0, 0] }), flat('r', { length: 24, position: [0, 0, 14.5] }), flat('t', { length: 12, rotation: 90, position: [0, 0, 2.5] }), flat('b', { length: 12, rotation: 90, position: [21.5, 0, 2.5] })), DOOR);
+    const mm = (v: number) => v / 25.4;
+    const s = { width: mm(63), thickness: mm(19) };
+    const p = framed({ ...docOf(stile('l', 0, { ...s, length: mm(600) }), stile('r', mm(363), { ...s, length: mm(600) }), rail('t', 0, { ...s, length: mm(300), position: [mm(63), mm(537), 0] }),
+      rail('b', 0, { ...s, length: mm(300), position: [mm(63), 0, 0] })), units: { display: 'metric-mm', precision: 1 } as unknown as SloydDocument['units'] }, DOOR);
+    expect(rectTenonsOf(by(p.doc, 'b')).map((t) => [t.length, t.width, t.thickness].map((v) => Math.round(v * 25.4 * 1e6) / 1e6))).toEqual([[10, 53, 6], [10, 53, 6]]);
+  });
+  it('two frames on one leg: grooves in two faces, both held', () => {
+    const leg = (id: string, x: number, z: number) => stile(id, 0, { width: 1.5, thickness: 1.5, position: [x, 0, z] });
+    const d = docOf(leg('l', 0, 0), leg('r', 13.5, 0), leg('f', 0, 13.5), rail('t', 0, { position: [1.5, 21.5, 0] }), rail('b', 0, { position: [1.5, 3, 0] }),
+      rail('u', 0, { rotation: 90, position: [0, 21.5, 1.5] }), rail('v', 0, { rotation: 90, position: [0, 3, 1.5] }));
+    const one = framed(d, DOOR);
+    expect(framed(one.doc, ['l', 'f', 'u', 'v']).panels).toBe(1);
+  });
+  it('linked stiles: a mirrored pair and one turned half round are made; the same way round refuses', () => {
+    const d = linked(door(), ['l', 'r']);
+    expect(framed({ ...d, boards: d.boards.map((b) => (b.id === 'r' ? { ...b, mirrored: true } : b)) } as SloydDocument, DOOR).doc.shapes).toHaveLength(1);
+    framed(linked(docOf(stile('l', 0), stile('r', 14.5, { rotation: 180 }), rail('t', 21.5), rail('b', 0)), ['l', 'r']), DOOR);
+    expect(stub(d, DOOR)).toBe('Stile l and Stile r are linked, but the frame cuts them differently — unlink them first.');
+  });
+  it('in an assembly placed twice', () => {
+    const d: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: door().boards, instances: [], hardware: [] }],
+      instances: [0, 1].map((k) => ({ id: `i${k}`, name: `Door ${k}`, definition: 'D', position: [30 * k, 0, 0], rotation: 90 * k })) as SloydDocument['instances'] };
+    expect(stubTenonsOf(worldParts(framed(d, DOOR.map((id) => `i0/${id}`)).doc))).toHaveLength(8);
+  });
+  it('refuses a stile with too little behind its groove; a typed tenon length means nothing to it', () => {
+    const thin = (width: number) => docOf(stile('l', 2.5 - width, { width }), stile('r', 14.5), rail('t', 21.5), rail('b', 0));
+    expect(framed(thin(0.625), DOOR).panels).toBe(1);
+    expect(stub(thin(0.5625), DOOR)).toBe('Stile l is too narrow: its groove would leave less than 1/4" of wood behind it.');
+    expect(framed(door(), DOOR, { tenon: 0.25 }).length).toBe(0.375);
+    expect(framed(door(), DOOR, { tenon: 3 }).length).toBe(0.375);
+  });
+  it('with rabbets it means nothing', () => {
+    const f = { ...panelFrameDefaults(door().units, 'rabbets') };
+    let k = 0;
+    const plan = (joints: 'mortise' | 'stub') => { k = 0; return panelFramePlan(door(), DOOR, { ...f, joints }, () => `n${k += 1}`); };
+    expect(plan('stub')).toEqual(plan('mortise'));
+  });
+  it('Mortise to fit on a finished stub says the tenon is too short', () => {
+    const p = framed(door(), DOOR);
+    expect(mortiseToFitPlan(p.doc, 'b', rectTenonsOf(by(p.doc, 'b'))[0]!.id)).toMatch(/no longer than Stile [lr]'s groove is deep/);
   });
 });

@@ -21,10 +21,11 @@ import { addedRectTenonFaults, faultOfKey, rectTenonAt, rectTenonFaults, rectTen
 import { mortiseClearance, mortisesOf, withMortises } from './mortises';
 import { mortiseJointsOf } from './mortiseJoints';
 import { mortiseToFitPlan } from './mortiseFit';
+import { stubTenonsOf } from './stubTenons';
 import { mortiseFaultText, rectTenonFaultText } from './rectTenonText';
 import { slidingEndTaken } from './slidingDovetailText';
 import {
-  PF_CONTAINERS, pfBehindLip, pfLinked, pfLip, pfLinkedOutside, pfMeets, pfMirrored, pfMortiseMeets, pfMuntinRoom, pfNotSeated, pfOverlaps, pfOverlapsOwn, pfRail, pfRoom, pfSizes, pfStile, pfStopRoom, pfTenonShort, pfThin, type PanelHeld, type PanelStops,
+  PF_CONTAINERS, pfBehindLip, pfLinked, pfLip, pfLinkedOutside, pfMeets, pfMirrored, pfMortiseMeets, pfMuntinRoom, pfNotSeated, pfOverlaps, pfOverlapsOwn, pfRail, pfRoom, pfSizes, pfBack, pfStile, pfStopRoom, pfTenonShort, pfThin, type PanelHeld, type PanelJoints, type PanelStops,
 } from './panelFrameText';
 import { uniqueName } from './names';
 import { TOUCH } from './checkTolerances';
@@ -38,12 +39,12 @@ import { EPS } from './tolerance';
  */
 
 /** The section's fields: `held` in grooves or in rabbets (rabbeted frames spec, fu 1226 (c)); `panel` the panels' thickness (the grooves' width and those tenons'
- *  thickness too); `groove` how deep either is cut; `tenon` null for Auto. Rabbets only: `lip` the wood the panel lies against, `other` the face they are not usually on (R3). `material` the panels', null for the first rail's (glass spec G5). `stops` the strips behind each, with rabbets only (glazing stops spec T1). */
-export interface PanelFrameFields { held: PanelHeld; panel: number; groove: number; tenon: number | null; room: number; lip: number; other: boolean; material: string | null; stops: PanelStops }
+ *  thickness too); `groove` how deep either is cut; `tenon` null for Auto. Rabbets only: `lip` the wood the panel lies against, `other` the face they are not usually on (R3). `material` the panels', null for the first rail's (glass spec G5). `stops` the strips behind each, with rabbets only (glazing stops spec T1). `joints` with grooves only: tenons in mortises, or stubs the grooves alone hold (stub frames spec ST1). */
+export interface PanelFrameFields { held: PanelHeld; panel: number; groove: number; tenon: number | null; room: number; lip: number; other: boolean; material: string | null; stops: PanelStops; joints: PanelJoints }
 
 const pick = (units: Units, mm: number, inches: number) => (isMetric(units) ? mm / 25.4 : inches);
 export const panelFrameDefaults = (units: Units, held: PanelHeld = 'grooves'): PanelFrameFields => ({
-  held, panel: held === 'grooves' ? pick(units, 6, 0.25) : pick(units, 4, 1 / 8), groove: pick(units, 10, 0.375), tenon: null, room: pick(units, 1.5, 1 / 16), lip: pick(units, 6, 1 / 4), other: false, material: held === 'grooves' ? null : 'glass', stops: held === 'grooves' ? 'none' : 'mitered',
+  held, panel: held === 'grooves' ? pick(units, 6, 0.25) : pick(units, 4, 1 / 8), groove: pick(units, 10, 0.375), tenon: null, room: pick(units, 1.5, 1 / 16), lip: pick(units, 6, 1 / 4), other: false, material: held === 'grooves' ? null : 'glass', stops: held === 'grooves' ? 'none' : 'mitered', joints: 'mortise',
 });
 /** The wood kept each side of a groove, in a rabbet's lip, and between a rabbet and a tenon; past Auto's mortise, and Auto's least tenon past the groove; the least tenon width; Auto's longest tenon. */
 const besideGroove = (u: Units) => pick(u, 3, 1 / 8);
@@ -113,6 +114,7 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const { units } = doc;
   const { up, run, through } = frame;
   const rabbets = f.held === 'rabbets';
+  const stub = !rabbets && f.joints === 'stub';
   if (![f.panel, f.groove, f.tenon ?? 1].every((v) => Number.isFinite(v) && v > 0)) return pfSizes(f.held);
   if (!(f.room >= 0 && f.room < f.groove - EPS)) return pfRoom(f.held);
   if (rabbets && !(Number.isFinite(f.lip) && f.lip >= besideGroove(units) - EPS)) return pfLip(besideGroove(units), units);
@@ -150,17 +152,20 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   };
 
   // F5: one tenon length for the frame, Auto by its narrower stile.
-  if (!rabbets && f.tenon !== null && f.tenon <= f.groove + EPS) return pfTenonShort;
+  if (!rabbets && !stub && f.tenon !== null && f.tenon <= f.groove + EPS) return pfTenonShort;
   const wide = (id: string) => boardExtents(b0(id))[run]!;
   const narrow = wide(frame.stiles[0]) <= wide(frame.stiles[1]) ? frame.stiles[0] : frame.stiles[1];
-  const length = f.tenon ?? Math.min(longestAuto(units), floorToGrid(wide(narrow) - mortiseClearance(units) - pastMortise(units), units));
+  // ST2: a stub fills the groove's depth; the wood behind it is what a narrow stile lacks.
+  const thinBack = stub ? frame.stiles.find((id) => wide(id) - f.groove < pastMortise(units) - EPS) : undefined;
+  if (thinBack !== undefined) return pfBack(nameOf(thinBack), pastMortise(units), units);
+  const length = stub ? f.groove : f.tenon ?? Math.min(longestAuto(units), floorToGrid(wide(narrow) - mortiseClearance(units) - pastMortise(units), units));
   // Auto asks for a tenon that holds: well past the groove's floor; in whole wood (rabbets), as long as the least is wide (R7).
   const holds = rabbets ? leastTenon(units) : f.groove + pastMortise(units);
-  if (f.tenon === null && length < holds - EPS) return pfStile(nameOf(narrow), f.held);
+  if (!stub && f.tenon === null && length < holds - EPS) return pfStile(nameOf(narrow), f.held);
   /** How far a tenon lies in from an edge that faces an opening: at the groove's floor, or past the rabbet with wood between (R6). */
   const inset = rabbets ? f.groove + besideGroove(units) : f.groove;
-  /** The outer shoulder of rail `id`'s tenons: a third of what the groove leaves. */
-  const outer = (id: string) => floorToGrid((b0(id).width - inset) / 3, units);
+  /** The outer shoulder of rail `id`'s tenons: a third of what the groove leaves; a stub's has none (ST2). */
+  const outer = (id: string) => (stub ? 0 : floorToGrid((b0(id).width - inset) / 3, units));
   const last = frame.rails.length - 1;
   const inner = (i: number) => i > 0 && i < last;
   for (const [i, id] of frame.rails.entries()) {
@@ -178,7 +183,7 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const crowded = (frame.rows[row === i ? i - 1 : i] ?? []).some((x) => gap(id, x) < pastMortise(units) - EPS);
     return Math.min(whole, crowded ? (w - pastMortise(units)) / 2 : Infinity) - mortiseClearance(units);
   };
-  const rooms = frame.rows.flatMap((row, k) => row.flatMap((id) => [k, k + 1].map((i) => ({ rail: frame.rails[i]!, room: floorToGrid(roomIn(i, k, id), units) }))));
+  const rooms = stub ? [] : frame.rows.flatMap((row, k) => row.flatMap((id) => [k, k + 1].map((i) => ({ rail: frame.rails[i]!, room: floorToGrid(roomIn(i, k, id), units) }))));
   const tight = rooms.find((r) => r.room < holds - EPS);
   if (tight) return pfMuntinRoom(nameOf(tight.rail), f.held);
   const short = Math.min(length, ...rooms.map((r) => r.room));
@@ -237,10 +242,11 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const railTenons = frame.rails.flatMap((r, i) => frame.stiles.map((s, k) => {
     const b = b0(r);
     const toward: -1 | 1 = i === 0 ? 1 : -1; // the opening's side of an outer rail
-    const haunched = !rabbets && !inner(i) && past(s, toward === 1 ? -1 : 1) === 0;
+    const haunched = !rabbets && !stub && !inner(i) && past(s, toward === 1 ? -1 : 1) === 0;
     const t: Omit<RectTenon, 'id'> = {
       end: endFacing(b, run, k === 0 ? -1 : 1), length, width: b.width - inset - (inner(i) ? inset : outer(r)),
-      widthFrom: inner(i) ? 'min' : endFacing(b, up, toward), widthInset: inset,
+      // A stub's outer edge IS the rail's: placed from there, so no rounding leaves a sliver.
+      ...(stub && !inner(i) ? { widthFrom: endFacing(b, up, toward === 1 ? -1 : 1), widthInset: 0 } : { widthFrom: inner(i) ? 'min' as const : endFacing(b, up, toward), widthInset: inset }),
       ...across(b),
       ...(haunched ? { haunchFrom: endFacing(b, up, toward === 1 ? -1 : 1), haunchInset: 0, haunchLength: f.groove } : {}),
     };
@@ -298,7 +304,7 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const cutInto = new Map<string, number>();
   /** The mortises part `id` holds past its own and those of the joints so far: a linked part's. */
   const strayMortises = (id: string) => mortisesOf(part(id)).length - mortisesOf(b0(id)).length - (cutInto.get(id) ?? 0);
-  for (const { part: rail, into: stile, t } of tenons) {
+  if (!stub) for (const { part: rail, into: stile, t } of tenons) {
     const id = rectTenonAt(part(rail), t.end)!.id;
     const seat = seats(rail).get(id);
     const own = seat?.into === stile && mortisesOf(b0(stile)).some((m) => m.id === seat.mortise);
@@ -320,7 +326,9 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   // N10: a linked rail given another one's mortises.
   const stray = members.find((id) => strayMortises(id) !== 0);
   if (stray !== undefined) return linkedTo(stray);
-  const loose = tenons.find(({ part: p, into, t }) => seats(p).get(rectTenonAt(part(p), t.end)!.id)?.into !== into);
+  const boards = worldParts(out);
+  const held = stub ? new Map(stubTenonsOf(boards).map((s) => [`${boards[s.tenonPart]!.id}|${s.tenon}`, boards[s.groovePart]!.id])) : null;
+  const loose = tenons.find(({ part: p, into, t }) => held ? held.get(`${p}|${rectTenonAt(part(p), t.end)!.id}`) !== into : seats(p).get(rectTenonAt(part(p), t.end)!.id)?.into !== into);
   if (loose !== undefined) return pfNotSeated(nameOf(loose.part), nameOf(loose.into));
 
   // F10: nothing outside the frame changed but another placement of its own parts.

@@ -6,7 +6,7 @@ import {
   onRectTenonSurface, rectTenonsOf, haunchHalfSpaces, rectTenonWaste, sameRectTenon, hasHaunch, shoulderPlane, tenonHalfSpaces, withRectTenons,
 } from './rectTenons';
 import { boardBodies, bodyVerts, bodyVolume, partGeometry, type Body } from './bodies';
-import { keptHalfSpace, type V3 } from './angleCuts';
+import { keptHalfSpace, miterCut, type V3 } from './angleCuts';
 import { apronPlan } from './aprons';
 import { squareStoolDocument } from './stoolFixture';
 import { worldParts } from './tree';
@@ -212,8 +212,15 @@ describe('rectTenonFaults (apron tenons spec §3.4)', () => {
     expect(rectTenonFaults(b, centred('max', { width: 0 }))).toEqual(['size']);
     expect(rectTenonFaults(b, centred('max', { thicknessInset: 0 }))).toEqual(['size']);
     expect(rectTenonFaults(b, centred('max', { widthInset: NaN }))).toEqual(['size']);
-    // A zero shoulder on the FAR side faults too (strict, symmetric: the controller's ruling), on either axis.
-    expect(rectTenonFaults(b, centred('max', { widthInset: 1, width: 2 }))).toEqual(['size']);
+    // A zero shoulder across the THICKNESS faults on either side; a plain tenon may be flush across the WIDTH, on one side or both (stub frames spec ST0, fu 1226 (b)).
+    for (const o of [{ widthInset: 1, width: 2 }, { widthInset: 0, width: 2 }, { widthInset: 0, width: 3 }]) expect(rectTenonFaults(b, centred('max', o))).toEqual([]);
+    expect(rectTenonFaults(b, centred('max', { widthInset: 1, width: 2.01 }))).toEqual(['size']);
+    const flush = { widthInset: 0, width: 2 };
+    for (const o of [{ wedges: 1, wedgeDepth: 0.25, wedgeKerf: 0.0625 }, { ends: 'round' }, { pinDiameter: 0.25, pinAt: 0.5 }, { haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25 }] as const) {
+      expect(rectTenonFaults(b, centred('max', { ...flush, ...o }))).toContain('size');
+    }
+    const mitered = { ...b, angleCuts: [{ id: 'a', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 0.25 }, b) }] };
+    expect(rectTenonFaults(mitered, centred('max', flush))).toContain('size');
     expect(rectTenonFaults(b, centred('max', { thicknessInset: 0.25, thickness: 0.5 }))).toEqual(['size']);
     // Clear by a hair: a shoulder of 0.001 on the far side.
     expect(rectTenonFaults(b, centred('max', { widthInset: 1, width: 1.999 }))).toEqual([]);
@@ -331,6 +338,12 @@ describe('tenonOffset / tenonPlace (hand tenons, fu 712)', () => {
     for (const off of [0, 1 / 8, -1 / 8, 3 / 32]) {
       const p = tenonPlace(0.25, off, 0.75);
       expect(tenonOffset(0.25, p.from, p.inset, 0.75)).toBe(off);
+    }
+  });
+  it('flush is exactly 0, whatever the rounding: the loader drops a negative inset (fu 1226 (b))', () => {
+    for (let w = 20; w < 120; w += 1) for (let s = 7; s < w; s += 1) {
+      const [dim, size] = [w / 25.4, s / 25.4];
+      for (const at of [(dim - size) / 2, dim / 2 - size / 2]) expect(tenonPlace(size, at, dim)).toEqual({ from: 'max', inset: 0 });
     }
   });
   it('centred is min-side with equal shoulders', () => expect(tenonPlace(0.25, 0, 0.75)).toEqual({ from: 'min', inset: 0.25 }));

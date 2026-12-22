@@ -309,6 +309,11 @@ function shoulderXs(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<RectTenon, 
 /** The two boxes overlap with positive extent on every dimension (round tenons' `meets`). */
 const meets = (a: Region, z: Region) => DIMENSION_ORDER.every((d) => Math.min(a[d][1], z[d][1]) - Math.max(a[d][0], z[d][0]) > EPS);
 
+/** Whether tenon `t`'s width shoulders may be ZERO, as a tail's may: a plain tongue, flush with the part's edge where it fills a groove right to the end (stub frames spec, fu 1226 (b)).
+ *  Never one with wedges, a haunch, a pin, round ends or a mitered end: each is laid out on wood beside it. */
+const mayBeFlush = (t: RectTenon, endCut: ReturnType<typeof endCutOf>): boolean =>
+  t.wedges === undefined && !hasHaunch(t) && !hasTenonPin(t) && t.ends !== 'round' && endCut === null;
+
 export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'wedge-fat' | 'haunch' | 'round-haunch' | 'flare' | 'clear';
 
 /**
@@ -316,7 +321,7 @@ export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'wedge-fat' 
  * - `size`: a size, the length or an inset not positive (or not finite), or the section not strictly inside the end section
  *   (`inset + size < dimension`, by more than 1e-9, on each axis): a zero shoulder on EITHER side faults (the controller's
  *   ruling, symmetric under a side-flag flip); a TAIL's WIDTH insets alone may be 0 (sliding dovetails spec S3: a shelf's tail runs
- *   its full width), its thickness shoulders as strict as any;
+ *   its full width), and a PLAIN tenon's (`mayBeFlush`, stub frames spec ST0, fu 1226 (b)); their thickness shoulders as strict as any;
  * - `end`: the end is not square and not ONE end miter (`endCutOf`'s `'other'`), or it also carries a round tenon, a dovetail
  *   or a box joint;
  * - `length`: at a section corner or the axis, the shoulder reaches the other end's shoulder (or, with none, the other end's
@@ -340,12 +345,12 @@ export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
   const out: RectTenonFault[] = [];
   const pos = (v: number) => Number.isFinite(v) && v > 0;
   const tail = isTail(t);
-  const widthOk = tail
+  const endCut = endCutOf(b, t.end);
+  const widthOk = tail || mayBeFlush(t, endCut)
     ? Number.isFinite(t.widthInset) && t.widthInset >= 0 && t.widthInset + t.width <= b.width + EPS
     : pos(t.widthInset) && t.widthInset + t.width < b.width - EPS;
   if (![t.length, t.width, t.thickness, t.thicknessInset].every(pos) || !widthOk || t.thicknessInset + t.thickness >= b.thickness - EPS) out.push('size');
 
-  const endCut = endCutOf(b, t.end);
   const here = (z: JointZone) => z.dim === 'length' && z.end === t.end;
   const dovetails = dovetailJointZones(b);
   const fingers = fingerJointZones(b);
@@ -512,7 +517,8 @@ export function tenonOffset(size: number, from: CutFrom, inset: number, dim: num
 
 /** `tenonOffset`'s inverse: the flag names the side whose shoulder shrinks (`min` for offset <= 0), so the barefaced limit is `inset -> 0`. */
 export function tenonPlace(size: number, offset: number, dim: number): { from: CutFrom; inset: number } {
-  return { from: offset <= 0 ? 'min' : 'max', inset: (dim - size) / 2 - Math.abs(offset) };
+  const inset = (dim - size) / 2 - Math.abs(offset);
+  return { from: offset <= 0 ? 'min' : 'max', inset: Math.abs(inset) <= EPS ? 0 : inset }; // flush is 0: the loader drops a negative inset
 }
 
 const faultKey = (kind: RectTenonFault, hit?: string) => (hit ? `${kind}|${hit}` : kind);

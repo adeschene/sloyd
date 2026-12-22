@@ -61,7 +61,7 @@ const article = (noun: string) => (/^[aeiou]/.test(noun) ? 'an' : 'a');
 /** The fault copy (copy review fu 737). A `clear` fault names what it met when `hit` is given (`rectTenonClearHits`' key). */
 export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
   switch (f) {
-    case 'size': return "A tenon needs a size and a length more than zero, and must leave a shoulder all round the part's end.";
+    case 'size': return "A tenon needs a size and a length more than zero, and must leave a shoulder all round the part's end (only a plain one may be flush with its edges).";
     case 'end': return 'A tenon needs a square end or one end miter, and no other joint on that end.';
     case 'length': return 'The tenons would meet — shorten one.';
     case 'wedges': return "The wedge kerfs don't fit: use 1 to 3, each shallower than the tenon, with wood between them and at both edges.";
@@ -570,6 +570,9 @@ export function rectTenonShoulders(b: Pick<Board, 'width' | 'thickness'>,
   if ([w0!, w1!, t0!, t1!].some((x) => x < -1e-9)) return null;
   return `Shoulders ${f(w0!)} and ${f(w1!)} on the width min and max sides, ${f(t0!)} and ${f(t1!)} on the thickness min and max sides`;
 }
+
+/** A stub tenon's line in the Plans' key (stub frames spec ST3, fu 1226 (b)): the tenon's own, said to be held by the groove alone. */
+export const stubTenonKeyText = (line: string) => `Stub ${line.charAt(0).toLowerCase()}${line.slice(1)}, in a groove`;
 
 /** The Add form's grow note (spec §3.1: the part grows by the tenon; its length then includes it, as the cut list says). */
 export const rectTenonGrows = (length: number, units: Units) =>
