@@ -83,10 +83,16 @@ describe('a flared mortise\'s shape (M4 to M7)', () => {
     const flat = [M, n].map(({ flare: _f, ...m }) => m);
     expect(mortiseFaults(slab(M, { mortises: flat }), flat[0]!)).toEqual([]);
   });
+  it('one leaning past the end wall is clear: the wall\'s slope is judged as it is, not as a box', () => {
+    const n: Mortise = { ...M, id: 'n', station: 12, inset: 3.25, long: 1, short: 0.25, flare: 0.4, tiltAcross: 0.3 };
+    expect(mortiseFaults(slab(M, { mortises: [M, n] }), M)).toEqual([]);
+  });
   it('never on a stepped or round-ended one, nor a zero or negative number', () => {
     expect(mortiseFaults(slab(M), { ...M, ends: 'round' })).toContain('flare-shape');
     expect(mortiseFaults(slab(M), { ...M, haunchSide: 'min', haunchLong: 0.5, haunchDepth: 0.25 })).toContain('flare-shape');
+    expect(mortiseFaults(slab(M), { ...M, domino: '5x30' })).toContain('flare-shape');
     for (const flare of [0, -0.1]) expect(mortiseFaults(slab(M), { ...M, flare })).toContain('size');
+    for (const flare of [NaN, Infinity]) expect(mortiseFaults(slab(M), { ...M, flare })).toEqual(['size']);
   });
   it('a section takes the frustum: wider lower down, and a trapezium along its middle', () => {
     for (const [m, h] of [[M, 1], [thr(M), 1.5]] as const) {
@@ -110,6 +116,9 @@ describe('a flared mortise drawn (M5)', () => {
     const segs = mortiseDrawingSegments(b, [0, -1, 0], true);
     expect(segs).toHaveLength(6);
     expect(new Set(segs.flatMap((s) => [round(s.A)[0], round(s.E)[0]]))).toEqual(new Set([8.75, 9, 11, 11.25]));
+    // The entry's two SHORT edges, across the width.
+    const inner = segs.filter((x) => [9, 11].includes(round(x.A)[0]!) && round(x.A)[0] === round(x.E)[0]);
+    expect(inner.map((x) => Math.abs(x.A[2]! - x.E[2]!))).toEqual([0.5, 0.5]);
     // On the exit's plane, so nothing hides them.
     expect(new Set(segs.flatMap((s) => [round(s.A)[1], round(s.E)[1]]))).toEqual(new Set([0]));
   });
@@ -128,7 +137,7 @@ describe('the loader (M2, M3)', () => {
     expect('flare' in load(straight).mortises![0]!).toBe(false);
   });
   it('drops the entry for a flare that is no length, or on a stepped, round or Domino mortise', () => {
-    for (const bad of [{ ...M, flare: 0 }, { ...M, flare: -1 }, { ...M, flare: '1/4' }, { ...M, ends: 'round' },
+    for (const bad of [{ ...M, flare: 0 }, { ...M, flare: -1 }, { ...M, flare: '1/4' }, { ...M, ends: 'round' }, { ...M, domino: '5x30' },
       { ...M, haunchSide: 'min', haunchLong: 0.5, haunchDepth: 0.25 }]) expect(load(bad).mortises ?? []).toEqual([]);
   });
 });
@@ -172,6 +181,10 @@ describe('Mortise to fit with a flare (M9)', () => {
     const m = fit(0.125);
     expect(m).toMatchObject({ depth: 2 + 1 / 16, flare: 0.125 });
     expect(seatSide(part('r'), ten(), part('P'), m)).toBe('mouth');
+  });
+  it('a flared one too near the far face to be blind and not through is refused as any other', () => {
+    joint(2.95);
+    expect(mortiseToFitPlan(s().doc, 'r', ten().id, 0.125)).toMatch(/^Rail's tenon stops .* short of Post's far face/);
   });
   it('an unwedged tenon ignores a flare', () => {
     joint(2, { wedged: false });
@@ -293,6 +306,24 @@ describe('the wedges (M12 to M14)', () => {
     expect(list.rows[0]!.line).toBe("2 × 19 mm × 6 mm × 3.1 mm, Pine, cut to a wedge, driven by the mortise's floor");
     expect(list.pieces[0]!.length).toBeLessThanOrEqual(0.75);
     expect(list.pieces[0]!.thickness).toBeCloseTo(3.1 / 25.4, 9);
+  });
+  it('a coarse display never rounds a fox wedge away: 1/8" at quarters reads 1/8"', () => {
+    joint(2);
+    fit(0.0625);
+    const d = s().doc;
+    const row = buildCutList(flatDocument({ ...d, units: { display: 'imperial-fractional', precision: 4 } } as SloydDocument)).wedges!;
+    expect(row.rows[0]!.line).toContain('× 1/8", Pine');
+    expect(row.pieces[0]!.thickness).toBe(0.125);
+  });
+  it('a fox wedge keeps its own row beside a trimmed one of the very same size', () => {
+    joint(2, { tenon: { wedgeFat: 3 / 16 } });
+    fit(0.125);
+    const lone = createBoard({ id: 'x', length: 20, width: 3, thickness: 0.75, position: [0, 0, 40],
+      rectTenons: [{ ...ten(), id: 'lt', wedgeDepth: 0.25, wedgeFat: 3 / 16 }] });
+    setup({ ...s().doc, boards: [...s().doc.boards, lone] });
+    const rows = wedges();
+    expect(rows.map((r) => [r.length, r.width, r.thickness])).toEqual([[0.75, 0.25, 3 / 16], [0.75, 0.25, 3 / 16]]);
+    expect(rows.map((r) => r.line.includes('driven'))).toContain(false);
   });
   it('a typed fat end stays, fox or not', () => {
     joint(2, { tenon: { wedgeFat: 0.1 } });
