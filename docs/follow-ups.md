@@ -23,7 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
-- **fu 477 (round stock: a part turned round, and round rungs; the autonomous backlog run):** BUILT 2026-12-22 on branch `round-stock-477`, no schema change; browser check `docs/browser-verification-round-stock.md`. Owed: copy and look review 1176; residue 1175.
+- **fu 477 (round stock: a part turned round, and round rungs; the autonomous backlog run):** DEPLOYED 2026-12-22 in `cd32d2f2` (`index-B-v2JWp3.js`), no schema change; browser check `docs/browser-verification-round-stock.md`. Owed: copy and look review 1176; residue 1175.
 - **fu 478 (a stretcher's shoulders cut to its legs; the autonomous backlog run):** DEPLOYED 2026-12-22 in `7484e53f` (`index-au-ZsXi1.js`), SCHEMA 87; browser check `docs/browser-verification-fitted-shoulders.md`. Owed: copy and look review 1174; residue 1173.
 - **fu 475 (diagonal and X stretchers, and an angle in plan for any level part, three-legged stools (481); the autonomous backlog run):** DEPLOYED 2026-12-21 in `a0cc4086` (`index-iKiGrljw.js`), SCHEMA 86; browser check `docs/browser-verification-diagonal-stretchers.md`. Owed: copy and look review 1172; residue 1171.
 - **fu 1166 (a) + (b) (a profile's band round an opening running into another profile's band; the autonomous backlog run):** DEPLOYED 2026-12-21 in `1bee1cc3` (`index-DeVrn9Yf.js`), no schema change; browser check `docs/browser-verification-opening-bands.md`. Owed: copy review 1170.
@@ -8090,6 +8090,7 @@ about 1/4" for a 1" rung on the square-set stool). Real staked work turns the ru
 (a body, a cut-list line, drawings).
 **Status:** open (feature-sized; needs a spec).
 **Status:** BUILT 2026-12-22 on branch `round-stock-477` (spec `docs/superpowers/specs/2026-12-22-sloyd-round-stock-design.md`, every ruling Claude's call; no schema change; invs 16, 53, 60). It needed no round part: four End to end roundovers of half the width already build a cylinder, so round stock is recognised (`roundStock.ts`), not stored. Properties offers `Turn it round` on square stock, one row with a Diameter in place of the four profiles, and `Square it again`; Add stretcher takes `Rung` `Square` / `Round`; the cut list, part diagram and Plans say it once. The entry's claim that the gap disappears is wrong for a leg leaning one way (the circle reaches as far as the square's side: the gap is the same); leaning both ways it shrinks (0.243" to 0.236" for a 1" rung on the stool); `Cut to the legs` (fu 478) closes it for both. Browser check `docs/browser-verification-round-stock.md`. Residue 1175; review 1176.
+**Status:** MERGED and DEPLOYED 2026-12-22 in `cd32d2f2` (`index-B-v2JWp3.js`), no schema change.
 
 **478. A shoulder cut to the leg's face (spec §2, §5.3, §11).** The shoulder stays square to the rung's axis; a coped or angled
 shoulder that sits flush on a leaning leg's face is a compound cut no single stored cut holds (an end cut whose plane is the leg's
