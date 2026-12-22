@@ -174,6 +174,6 @@ const notDrawn = (view: string, dropped: NotDrawn, why: (n: number) => string): 
  *  label as `placedDimLines` built it; `null` when none. */
 export const noRoomNote = (view: string, dropped: NotDrawn) => notDrawn(view, dropped, () => 'no room');
 
-/** One view's note for the placed dimensions reaching past its drawing (ruling 4), named as `noRoomNote` names them. */
+/** One view's note for the placed dimensions with an end too far off the piece (ruling 4, fu 624), named as `noRoomNote` names them. */
 export const offDrawingNote = (view: string, dropped: NotDrawn) =>
-  notDrawn(view, dropped, (n) => (n === 1 ? 'it reaches past the drawing' : 'they reach past the drawing'));
+  notDrawn(view, dropped, (n) => (n === 1 ? 'it reaches too far from the piece' : 'they reach too far from the piece'));
