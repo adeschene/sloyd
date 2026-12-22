@@ -15043,4 +15043,4 @@ opens (no crush allowance). Dev project `Flared mortises (750)`. **Status:** owe
 tenons (always Auto today). **Status:** open ((b) first by shop worth).
 
 **1231. Muntins: copy and look review (for the user) (fu 1226 (a), 2026-12-22).** The word `muntin` for the centre upright (some say mullion or centre stile); `2 stiles, 3 rails, 2 muntins, 4 openings`; `Framed 4 panels: 6 tenons 1-1/2" long and 4 in the muntins 1-5/16" long, grooves 3/8" deep.`;
-`Rail is too narrow for the muntins' tenons — try shallower grooves, or a wider rail.`; 1/4" of wood kept between two muntins' mortises in one rail. Dev project `Four-panel door (1226)`. **Status:** owed to the user.
+`Rail is too narrow for the muntins' tenons — try shallower grooves, or a wider rail.`; 1/4" of wood kept between two muntins' mortises in one rail; the refusal says `muntins'` for a single one too. Dev project `Four-panel door (1226)`. **Status:** owed to the user.

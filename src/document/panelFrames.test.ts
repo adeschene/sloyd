@@ -363,7 +363,7 @@ describe('muntins (fu 1226 (a); docs/superpowers/specs/2026-12-22-sloyd-muntins-
       expect(p.muntins!.length).toBe(1.4375);
     });
     it('both sides of it: half each with wood between, also when they miss each other by a hair; well apart, their full room', () => {
-      const at = (x: number) => made(three(3, lower(7.5), upper(x, 3)), [...IDS, 'd', 'u']).muntins!.length;
+      const at = (x: number) => { const d = three(3, lower(7.5), upper(x, 3)); const p = made(d, [...IDS, 'd', 'u']); sound(d, p); return p.muntins!.length; };
       expect(at(7.5)).toBe(1.3125);
       // Tenons 1-1/4" wide: past each other by 1/32", then by 1/4".
       expect(at(7.5 + 1.25 + 1 / 32)).toBe(1.3125);
@@ -405,6 +405,14 @@ describe('muntins (fu 1226 (a); docs/superpowers/specs/2026-12-22-sloyd-muntins-
     ['one short of its rail', three(3, muntin('d', 7.5, 2.5, 7)), [...IDS, 'd']],
     ['one with its width across the frame', docOf(...door().boards as Board[], muntin('d', 7.5, 2.5, 19, { width: 0.75, thickness: 0.7 , rotation: 90 })), [...DOOR, 'd']],
   ])('not a frame: %s', (_n, d, ids) => { expect(panelFrameOf(d, ids)).toBeNull(); });
+  it.each([90, 180, 270] as const)('a four-panel door turned %s°', (rotation) => {
+    const at = (x: number, len: number, y: number): [number, number, number] => (rotation === 180 ? [17 - x - len, y, 0] : [0, y, rotation === 90 ? 17 - x - len : x]);
+    const d = docOf(stile('l', 0, { rotation, position: at(0, 2.5, 0) }), stile('r', 0, { rotation, position: at(14.5, 2.5, 0) }), rail('t', 0, { rotation, position: at(2.5, 12, 21.5) }), rail('b', 0, { rotation, position: at(2.5, 12, 0) }),
+      rail('m', 0, { width: 3, rotation, position: at(2.5, 12, 10) }), muntin('d', 0, 0, 7.5, { rotation, position: at(5, 2, 2.5) }), muntin('u', 0, 0, 8.5, { rotation, position: at(9, 2, 13) }));
+    const p = made(d, [...IDS, 'd', 'u']);
+    sound(d, p);
+    expect([p.panels, p.muntins]).toEqual([4, { tenons: 4, length: 1.5 }]);
+  });
   it('lying flat, and in metric', () => {
     const flat = (id: string, o: Partial<Board>) => createBoard({ id, name: id, ...S, posture: 'flat', ...o });
     const f = docOf(flat('l', { length: 24, position: [0, 0, 0] }), flat('r', { length: 24, position: [0, 0, 14.5] }), flat('t', { length: 12, rotation: 90, position: [0, 0, 2.5] }),

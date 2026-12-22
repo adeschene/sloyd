@@ -22,7 +22,7 @@ Every decision is Claude's (delegated). No schema change.
   muntins too and refuses only as F5 (longer than the groove).
 - **N8. Mortises** by `mortiseToFitPlan`, as F7. A panel in every opening, from the bottom up and in each row along the rails.
 - **N9. Said:** `2 stiles, 3 rails, 2 muntins, 4 openings`; `Framed 4 panels: 6 tenons 1-1/2" long and 4 in the muntins 1-3/16" long, grooves 3/8" deep.` (one length when they are the same). Without a muntin every word is as it was.
-- **N10. Linked muntins** share their grooves and tenons. Linked middle rails now differ by where muntins stand, so F10's result is judged on the mortises too: each member ends with exactly the mortises it had and the joints planned into it, else it is
+- **N10. Linked muntins** share their grooves and tenons. Linked middle rails now differ by where muntins stand, so F10's result is judged on the mortises too: each member ends with exactly the mortises it had and one more for each joint planned into it that had none there already (a joint seated in a mortise the part had cuts none), else it is
   linked to a part the frame cuts differently (the same muntins in each row: made; in one row only, or at other places: refused).
 
 ## 3. Not here
