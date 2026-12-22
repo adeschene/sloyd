@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **88**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **89**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -209,7 +209,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 63. **`weight.ts` is the ONE place weight is computed**; partial totals say so, never a silent undercount.
 64. **`stretchPlan` is the ONE stretch decider**; everything past the line moves `+δ` exactly (then the leg follow, inv 58).
    - **PROHIBITION: do not stretch a feature with `resizeEnd`'s rebase (it keeps far features in the world, which breaks every joint past the line), and do not let `writeBackParts` split a definition or a Shape silently.**
-65. **A placed dimension stores WHAT it measures**: two anchors and an axis or `aligned` (`placedDims.ts`); its Plans view only through `dimensionViews` (fu 615).
+65. **A placed dimension stores WHAT it measures**: two anchors and an axis or `aligned`, or an angle's three (`angleOf`, `anchorsOf`, fu 1204) (`placedDims.ts`); its Plans view only through `dimensionViews` (fu 615).
    - **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
 66. **An apron is an ordinary part; `aprons.ts` plans it** (at an angle in plan too, fu 679: through `runAt`/`crossAt`, never `p[axis]`); `dowelJoints.ts` recognises dowel joints, `cutEntry` entering bores.
 67. **Rect tenons and mortises are stored features (`rectTenons.ts`, `mortises.ts`); `seatSide` recognises (a through one's exit too, fu 1131), `mortiseJointsOf` claims.** Fit again takes only a mortise empty on every part sharing it (`emptyMortise`, fu 738); a tenon's end is cut to a face only by `cutToFitPlan` (fu 739), a bare one's by `cutEndToFitPlan` (fu 1209 (b)). A drawbore pin is each half's own bore, judged by its own decider, never a tenon or mortise fault; `drawbore` recognises.
@@ -244,7 +244,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1216; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1217; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

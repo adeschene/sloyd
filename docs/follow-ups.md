@@ -14921,7 +14921,7 @@ end…`). Dev projects `Dimension views check (fu 615)`, `Dowelled miter note ch
 
 **1204. Placed dimensions: angle, radius and diameter dimensions, and placed dimensions on the assembly, ISO, exploded and section figures** (what is left of fu 615 and
 617). An angle needs a third anchor. An assembly figure is drawn once per definition, so a dimension kept on one placement would need mapping into it.
-**Status:** open (feature; ask first).
+**Status:** angles BUILT 2026-12-22 (`angle-dimensions-1204`; spec `2026-12-22-sloyd-angle-dimensions-design.md`; SCHEMA 89): A in the Tape tool; copy and look review fu 1217. Radius and diameter (an anchor is a point; the part drawings' notes print both), and the other figures, stay open.
 
 **1205. Keys with slots on one miter: residue (fu 802, 2026-12-22).** (a) Keys with dowels on one miter still refuse each other, as do a spline and biscuits. (b) On a box
 whose deep keys are already cut, Auto does not lay slots between the keys (a Count that happens to clear them plans). (c) Biscuit the miters never drops to a smaller
@@ -14970,3 +14970,7 @@ refusals `Front and Side left are too thin where they meet for 2 rows of splines
 Rows to 1.` Dev project `Double splines (798)`. **Status:** owed to the user.
 
 **1216. A spline's end outlined in a rabbet: look review (for the user) (fu 791, 2026-12-22).** Dev project `Splines into a rabbet (791)`, seen from behind and in Plans. **Status:** owed to the user.
+
+**1217. Angle dimensions: copy and look review (for the user) (fu 1204, 2026-12-22).** The Tape's hints (`A marks one side of an angle`, `One side marked · hover the other side and press A`,
+`One side marked · A keeps the angle, 92.9°`), its four refusals, the list's `Angle 92.9° Leg` and `Rail to Leg, corner on Leg`, the sheet's two notes; the arc's size, and that a label covers a
+small arc from far off. Dev project `Angle dimensions (1204)`. **Status:** owed to the user.

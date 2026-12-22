@@ -12,7 +12,7 @@ import type { Units } from '../units/length';
 import { explodeOffsets, type ExplodeMode } from '../document/explode';
 import { DIM_LABEL_PAD, EXT_GAP, fitChain, noRoomNote, offDrawingNote, packPlaced, runningNote, type PackedLine, type PlacedLabel } from './planDims';
 import { DIM_BAND, DIM_ROW, ISO_MARGIN, PLACED_ROWS_MAX, PLAN_WIDTH, VIEW_GAP, layoutTrio, toSvg, type Placement, type Rect2, type TrioLayout, type TrioRows } from './planLayout';
-import { detachedNote, placedDimLines, skewNote, type PlacedLine, type PlacedLines, type ViewLines } from '../document/placedDims';
+import { detachedNote, flatNote, placedDimLines, skewAngleNote, skewNote, type PlacedAngle, type PlacedLine, type PlacedLines, type ViewLines } from '../document/placedDims';
 import type { Section } from '../document/section';
 import { insertDrawings, type InsertHalf } from '../document/insertCaps';
 import { cuttingLine, hatchPatterns, HATCHES, plugHatches, markedView, sectionTitle, sectionViewOf, type CuttingLine } from '../document/sectionView';
@@ -136,16 +136,52 @@ function Slanted({ a, b, label, from }: { a: P2; b: P2; label: string; from: P2 
   );
 }
 
+/** SVG units: an angle's arc (fu 1204), and how much wider each further one at the same corner is drawn. */
+const ANGLE_R = 34;
+const ANGLE_STEP = 30;
+
+/** An angle (fu 1204): its arc at the corner the short way round, a line from the corner along each side to just past it, and the label
+ *  beyond the arc, level, held on the page. */
+function Angle({ apex, a, b, label, ring, page }: { apex: P2; a: P2; b: P2; label: string; ring: number; page: { width: number; height: number } }) {
+  const r = ANGLE_R + ring * ANGLE_STEP;
+  const way = (p: P2) => Math.atan2(p[1] - apex[1], p[0] - apex[0]);
+  const from = way(a);
+  const turn = Math.atan2(Math.sin(way(b) - from), Math.cos(way(b) - from));
+  const at = (t: number, off: number): P2 => [apex[0] + Math.cos(t) * off, apex[1] + Math.sin(t) * off];
+  const [p, q] = [at(from, r), at(from + turn, r)];
+  const mid = from + turn / 2;
+  const half: P2 = [labelWidth(label) / 2, (LABEL_ASCENT + LABEL_DESCENT) / 2];
+  const c = at(mid, r + EXT_GAP + Math.abs(Math.cos(mid)) * half[0] + Math.abs(Math.sin(mid)) * half[1]);
+  const on = (v: number, h: number, size: number) => Math.min(size - h, Math.max(h, v));
+  const ext = (t: number) => { const e = at(t, r + TICK); return <line className="plan-ext" x1={apex[0]} y1={apex[1]} x2={e[0]} y2={e[1]} />; };
+  const tick = (t: P2) => <line x1={t[0] - TICK / 2} y1={t[1] + TICK / 2} x2={t[0] + TICK / 2} y2={t[1] - TICK / 2} />;
+  return (
+    <g className="plan-dim-placed plan-dim-angle">
+      {ext(from)}
+      {ext(from + turn)}
+      <g className="plan-dim">
+        <path d={`M${p[0]} ${p[1]}A${r} ${r} 0 0 ${turn > 0 ? 1 : 0} ${q[0]} ${q[1]}`} />
+        {tick(p)}
+        {tick(q)}
+        <text className="plan-dim-label" x={on(c[0], half[0], page.width)} y={on(c[1], half[1], page.height) + (LABEL_ASCENT - LABEL_DESCENT) / 2} textAnchor="middle">{label}</text>
+      </g>
+    </g>
+  );
+}
+
 interface Fitted { overall: DimLine | null; chain: DimLine[] }
 
 /** Placed dimensions packed into rows (`packPlaced`). */
 type Packed = readonly PackedLine[];
 /** One view's placed dimensions as laid out: its rows below it, its column beside it, the slanted ones (fu 617), and the SVG units of paper
  *  between the view's own edge and its bands (`pastEdges`, fu 624), 0 when every anchor is on the piece. */
-interface ViewFit { h: Packed; v: Packed; slanted: readonly PlacedLine[]; below: number; right: number }
+interface ViewFit { h: Packed; v: Packed; slanted: readonly PlacedLine[]; angles: readonly PlacedAngle[]; below: number; right: number }
 interface PlacedFit { lay: TrioLayout; front: ViewFit; side: ViewFit; top: ViewFit; notes: string[] }
-const NO_FIT: ViewFit = { h: [], v: [], slanted: [], below: 0, right: 0 };
-const allOf = (l: ViewLines): PlacedLine[] => [...l.h, ...l.v, ...l.slanted];
+const NO_FIT: ViewFit = { h: [], v: [], slanted: [], angles: [], below: 0, right: 0 };
+type Placed = PlacedLine | PlacedAngle;
+const allOf = (l: ViewLines): Placed[] => [...l.h, ...l.v, ...l.slanted, ...l.angles];
+/** Where it is anchored on the drawing, an angle's corner included. */
+const endsOf = (l: Placed): P2[] => ('apex' in l ? [l.apex, l.a, l.b] : [l.a, l.b]);
 const rowsOf = (p: Packed) => p.reduce((n, x) => Math.max(n, x.row + 1), 0);
 
 /** Overhang room is reserved in steps of this many SVG units, so the fit below settles in finitely many passes. */
@@ -158,12 +194,12 @@ const ON_DRAWING_EPS = 1e-9;
 /** How far off the piece an anchor may be and still be drawn, in the piece's own largest sizes (fu 624): a wall cabinet's height above the
  *  floor is; a point across the room is not, for the paper it needs would shrink every view to nothing. */
 const PLACED_REACH = 2;
-const withinReach = (l: PlacedLine, d: Drawing, reach: number) => [l.a, l.b].every((p) => [0, 1].every((k) =>
+const withinReach = (l: Placed, d: Drawing, reach: number) => endsOf(l).every((p) => [0, 1].every((k) =>
   p[k]! >= d.bounds.min[k]! - reach - ON_DRAWING_EPS && p[k]! <= d.bounds.max[k]! + reach + ON_DRAWING_EPS));
 
 /** `d`'s bounds taking in the lines' anchors; the SAME bounds when all are on it. */
-function taking(d: Drawing, lines: readonly PlacedLine[]): Rect2 {
-  const pts = lines.flatMap((l) => [l.a, l.b]);
+function taking(d: Drawing, lines: readonly Placed[]): Rect2 {
+  const pts = lines.flatMap(endsOf);
   if (pts.every((p) => [0, 1].every((k) => p[k]! >= d.bounds.min[k]! - ON_DRAWING_EPS && p[k]! <= d.bounds.max[k]! + ON_DRAWING_EPS))) return d.bounds;
   const lo = (k: 0 | 1) => Math.min(d.bounds.min[k], ...pts.map((p) => p[k]));
   const hi = (k: 0 | 1) => Math.max(d.bounds.max[k], ...pts.map((p) => p[k]));
@@ -175,7 +211,7 @@ function taking(d: Drawing, lines: readonly PlacedLine[]): Rect2 {
  * stay in line: Front and Plan share the way along, Front and Side the way up. No drawing's own bounds move, so what hugs the piece (the
  * chains, the overall dimensions, the tags) stays by it.
  */
-function paperFor([f, s, t]: readonly [Drawing, Drawing, Drawing], front: readonly PlacedLine[], side: readonly PlacedLine[], top: readonly PlacedLine[]): readonly [Rect2, Rect2, Rect2] {
+function paperFor([f, s, t]: readonly [Drawing, Drawing, Drawing], front: readonly Placed[], side: readonly Placed[], top: readonly Placed[]): readonly [Rect2, Rect2, Rect2] {
   const pf = taking(f, front);
   const ps = taking(s, side);
   const pt = taking(t, top);
@@ -243,8 +279,8 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
   if (!lines) return { lay: layoutTrio(f.bounds, s.bounds, t.bounds), front: NO_FIT, side: NO_FIT, top: NO_FIT, notes: [] };
   const reach = PLACED_REACH * Math.max(...[0, 1].map((k) => f.bounds.max[k]! - f.bounds.min[k]!), s.bounds.max[0] - s.bounds.min[0]);
   const near = (ls: ViewLines, d: Drawing): ViewLines => {
-    const keep = (l: PlacedLine) => withinReach(l, d, reach);
-    return { h: ls.h.filter(keep), v: ls.v.filter(keep), slanted: ls.slanted.filter(keep) };
+    const keep = (l: Placed) => withinReach(l, d, reach);
+    return { h: ls.h.filter(keep), v: ls.v.filter(keep), slanted: ls.slanted.filter(keep), angles: ls.angles.filter(keep) };
   };
   const [fl, sl, tl] = [near(lines.front, f), near(lines.side, s), near(lines.top, t)];
   const [pf, ps, pt] = paperFor(drawings, allOf(fl), allOf(sl), allOf(tl));
@@ -266,7 +302,7 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
     const sv = pack(sl.v, downTo(ps), upTo(ps));
     const th = pack(tl.h, pt.min[0] * sc - DIM_BAND, pt.max[0] * sc + DIM_BAND + held.topRight * DIM_ROW + held.overGap + VIEW_GAP - DIM_LABEL_PAD);
     const tv = pack(tl.v, pt.min[1] * sc, pt.max[1] * sc + DIM_BAND + held.overPlan);
-    const fitOf = (d: Drawing, l: ViewLines, h: Packed, v: Packed): ViewFit => ({ h, v, slanted: l.slanted, ...pastEdges(d, l.h, l.v, h, sc) });
+    const fitOf = (d: Drawing, l: ViewLines, h: Packed, v: Packed): ViewFit => ({ h, v, slanted: l.slanted, angles: l.angles, ...pastEdges(d, l.h, l.v, h, sc) });
     const next: Held = {
       frontBelow: Math.max(held.frontBelow, rowsOf(fh.packed)),
       frontRight: Math.max(held.frontRight, rowsOf(fv.packed)),
@@ -339,8 +375,8 @@ const byRowOutermostFirst = (ps: Packed): PackedLine[] => [...ps].sort((p, q) =>
 
 /** One elevation with its dimensions: chain above/left, overall below/right (spec §5.4); placed dimensions in rows beyond
  *  the overall one, each extension line from its anchor (placed-dimensions spec §6.2). */
-function Elevation({ d, at, scale, h, v, view, lines, placed }: {
-  d: Drawing; at: Placement; scale: number; h: Fitted; v: Fitted; view: View; lines?: readonly AnyLine[]; placed: ViewFit;
+function Elevation({ d, at, scale, h, v, view, lines, placed, page }: {
+  d: Drawing; at: Placement; scale: number; h: Fitted; v: Fitted; view: View; lines?: readonly AnyLine[]; placed: ViewFit; page: { width: number; height: number };
 }) {
   const { h: placedH, v: placedV, below: pastBelow, right: pastRight } = placed;
   const map = toSvg(d, at, scale);
@@ -401,6 +437,7 @@ function Elevation({ d, at, scale, h, v, view, lines, placed }: {
       {placedH.map((p) => p.datum !== undefined && datumMark([X(p.datum), hRow(p.row)], p.line.id))}
       {placedV.map((p) => p.datum !== undefined && datumMark([vRow(p.row), Y(p.datum)], p.line.id))}
       {placed.slanted.map((l) => <Slanted key={`ps${l.id}`} a={map(l.a)} b={map(l.b)} label={l.label} from={[(left + right) / 2, (top + bottom) / 2]} />)}
+      {placed.angles.map((l) => <Angle key={`pa${l.id}`} apex={map(l.apex)} a={map(l.a)} b={map(l.b)} label={l.label} ring={l.ring} page={page} />)}
       {h.overall && hDim(h.overall, bottom + DIM_BAND / 2, bottom)}
       {h.chain.map((c) => hDim(c, top - DIM_BAND / 2, top))}
       {v.overall && vDim(v.overall, right + DIM_BAND / 2, right)}
@@ -479,7 +516,7 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
     return <Elevation key={x.view.title} d={x.d} at={at} scale={lay.scale} view={x.view} lines={lines && lines.length > 0 ? lines : undefined}
       h={{ overall: x.dims.horizontal.overall, chain: h.chain }}
       v={{ overall: x.dims.vertical.overall, chain: v.chain }}
-      placed={placed} />;
+      placed={placed} page={lay} />;
   };
   const drawn = [draw(top, lay.top, fit.top), draw(front, lay.front, fit.front), draw(side, lay.side, fit.side)];
   const marked = section ? (markedView(section) === 'top' ? { x: top, at: lay.top } : { x: front, at: lay.front }) : null;
@@ -516,6 +553,8 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
   if (keys.unkeyed.length > 0) notes.push(`Not lettered (no room): ${keys.unkeyed.join(', ')}.`);
   notes.push(...fit.notes);
   if (placedLines && placedLines.skew.length > 0) notes.push(skewNote(placedLines.skew));
+  if (placedLines && placedLines.skewAngles.length > 0) notes.push(skewAngleNote(placedLines.skewAngles));
+  if (placedLines && placedLines.flat > 0) notes.push(flatNote(placedLines.flat));
   if (placedLines && placedLines.detached > 0) notes.push(detachedNote(placedLines.detached));
   return (
     <figure className="plans-figure-wrap">

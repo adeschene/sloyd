@@ -1,22 +1,22 @@
 import { worldParts } from '../document/document';
-import { DIM_EPS, dimensionShown, dimensionValue, resolveAnchor } from '../document/placedDims';
+import { DIM_EPS, angleOf, angleText, dimensionShown, dimensionValue, resolveAnchor, type AngleReading } from '../document/placedDims';
+import { add, dot, len, scale, sub } from '../document/vec';
 import type { SloydDocument } from '../document/types';
 import { formatLength } from '../units/length';
-import type { Units } from '../units/length';
 import { TICK, tokenColor } from './dimDraw';
 import type { Projector } from './snapPick';
 
 type P = [number, number, number];
 
-/** One placed dimension as drawn: the segment A to A', the dashed leg A' to B, the end ticks and the label's midpoint. */
+/** One placed dimension as drawn: its line (the segment A to A', or an angle's arc), the dashed legs (A' to B, or an angle's two sides), the
+ *  end ticks, the label and where it sits. */
 export interface DrawnDim {
   id: string;
-  seg: [P, P];
-  legPts: [P, P];
-  value: number;
+  line: P[];
+  legs: [P, P][];
+  text: string;
   ticks: [P, P][];
   mid: P;
-  leg: boolean;
 }
 
 /**
@@ -31,11 +31,17 @@ export function placedDimsDrawn(doc: SloydDocument, hiddenIds: readonly string[]
   const out: DrawnDim[] = [];
   for (const d of doc.dimensions) {
     if (!dimensionShown(parts, d, hidden)) continue;
+    if (d.axis === 'angle') {
+      const r = angleOf(parts, d);
+      if (typeof r !== 'string') out.push(angleDim(d.id, r));
+      continue;
+    }
     const value = dimensionValue(parts, d);
     const a = resolveAnchor(parts, d.a);
     const b = resolveAnchor(parts, d.b);
     if (value === null || !a || !b) continue;
-    if (d.axis === 'aligned') { out.push(alignedDim(d.id, a, b, value)); continue; }
+    const text = formatLength(value, doc.units);
+    if (d.axis === 'aligned') { out.push(alignedDim(d.id, a, b, text)); continue; }
     const i = d.axis === 'x' ? 0 : d.axis === 'y' ? 1 : 2;
     const a2: P = [a[0], a[1], a[2]];
     a2[i] = b[i];
@@ -49,22 +55,47 @@ export function placedDimsDrawn(doc: SloydDocument, hiddenIds: readonly string[]
       return [lo, hi];
     };
     out.push({
-      id: d.id, seg: [a, a2], legPts: [a2, b], value,
+      id: d.id, line: [a, a2], text,
       ticks: [tick(a), tick(a2)],
       mid: [(a[0] + a2[0]) / 2, (a[1] + a2[1]) / 2, (a[2] + a2[2]) / 2],
-      leg: Math.hypot(a2[0] - b[0], a2[1] - b[1], a2[2] - b[2]) > DIM_EPS,
+      legs: Math.hypot(a2[0] - b[0], a2[1] - b[1], a2[2] - b[2]) > DIM_EPS ? [[a2, b]] : [],
     });
   }
   return out;
 }
 
 /** An aligned dimension (fu 617): the segment from point to point, no leg, its ticks square to it (level, or along X on an upright one). */
-function alignedDim(id: string, a: P, b: P, value: number): DrawnDim {
+function alignedDim(id: string, a: P, b: P, text: string): DrawnDim {
   const [dx, dz] = [b[0] - a[0], b[2] - a[2]];
   const flat = Math.hypot(dx, dz);
   const across: P = flat > DIM_EPS ? [dz / flat, 0, -dx / flat] : [1, 0, 0];
   const tick = (p: P): [P, P] => [-1, 1].map((k) => p.map((c, i) => c + (k * across[i]! * TICK) / 2) as P) as [P, P];
-  return { id, seg: [a, b], legPts: [b, b], value, ticks: [tick(a), tick(b)], mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], leg: false };
+  return { id, line: [a, b], legs: [], text, ticks: [tick(a), tick(b)], mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] };
+}
+
+/** An angle's arc: this much of its shorter side, and never more than so many inches (fu 1204). */
+const ARC_OF_SIDE = 0.6;
+const ARC_MAX = 3;
+/** Chords in every arc, whatever its angle: `DimLine` rewrites a line's points in place only while their count holds, and a drawn line given
+ *  another count draws the old number of segments. */
+const ARC_CHORDS = 36;
+
+/** An angle (fu 1204): the arc at its corner, a dashed line along each side, ticks across the arc's ends, the label at its middle. */
+function angleDim(id: string, r: Exclude<AngleReading, string>): DrawnDim {
+  const [ua, ub] = [sub(r.a, r.apex), sub(r.b, r.apex)];
+  const radius = Math.min(ARC_MAX, ARC_OF_SIDE * Math.min(len(ua), len(ub)));
+  const u = scale(ua, 1 / len(ua));
+  // Square to `u`, in the angle's plane, on `b`'s side.
+  const w0 = sub(ub, scale(u, dot(ub, u)));
+  const w = scale(w0, 1 / len(w0));
+  const turn = (r.deg * Math.PI) / 180;
+  const at = (t: number, off: number): P => add(r.apex, add(scale(u, Math.cos(t) * off), scale(w, Math.sin(t) * off)));
+  const tick = (t: number): [P, P] => [at(t, radius - TICK / 2), at(t, radius + TICK / 2)];
+  return {
+    id, text: angleText(r.deg),
+    line: Array.from({ length: ARC_CHORDS + 1 }, (_, k) => at((turn * k) / ARC_CHORDS, radius)),
+    legs: [[r.apex, r.a], [r.apex, r.b]], ticks: [tick(0), tick(turn)], mid: at(turn / 2, radius),
+  };
 }
 
 /** Screen pixels: how near a dimension's line a click must come (fu 618). Less than a guide's: a dimension often runs along a part's edge,
@@ -96,7 +127,7 @@ export function dimLineUnder(dims: readonly DrawnDim[], project: Projector, curs
     return min;
   };
   for (const d of dims) {
-    const at = Math.min(near(...d.seg), d.leg ? near(...d.legPts) : Infinity);
+    const at = Math.min(...d.line.slice(1).map((q, i) => near(d.line[i]!, q)), ...d.legs.map((l) => near(...l)));
     if (at <= bestAt && (best === null || at < bestAt)) { best = d.id; bestAt = at; }
   }
   return best;
@@ -119,13 +150,12 @@ interface LabelBox {
 }
 
 /**
- * Each drawn dimension's label as a box on the capture (fu 622): the value through `formatLength` with the document's units
- * (inv 52), centred on the projected midpoint (drei's `center`), everything × `ratio` (the renderer's pixel ratio; `project`
+ * Each drawn dimension's label as a box on the capture (fu 622): its text as `placedDimsDrawn` built it,
+ * centred on the projected midpoint (drei's `center`), everything × `ratio` (the renderer's pixel ratio; `project`
  * gives CSS px). `measure` is the text's width in device px at the scaled font. A midpoint the camera cannot see has no box.
  */
 export function layoutDimLabels(
   dims: readonly DrawnDim[],
-  units: Units,
   project: Projector,
   ratio: number,
   measure: (text: string) => number,
@@ -134,7 +164,7 @@ export function layoutDimLabels(
   for (const d of dims) {
     const p = project(d.mid);
     if (!p) continue;
-    const text = formatLength(d.value, units);
+    const { text } = d;
     const w = measure(text) + 2 * (PAD_X + BORDER) * ratio;
     const h = (LABEL_FONT_PX * LINE + 2 * (PAD_Y + BORDER)) * ratio;
     out.push({ text, x: p.x * ratio - w / 2, y: p.y * ratio - h / 2, w, h });

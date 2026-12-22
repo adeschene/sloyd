@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { createBoard } from '../document/document';
-import type { PlacedDimension } from '../document/types';
+import type { DimAxis, DimView, PlacedDimension } from '../document/types';
 import { IMPERIAL } from '../units/length';
 import { PlanTrio, trioScale } from './PlanFigure';
 import { labelWidth } from './diagramLabels';
@@ -11,7 +11,7 @@ import { DIM_BAND, PLAN_WIDTH } from './planLayout';
 afterEach(cleanup);
 type P = [number, number, number];
 const box = (length = 30, width = 12, thickness = 20) => createBoard({ id: 'b', length, width, thickness });
-const d = (id: string, axis: PlacedDimension['axis'], a: P, b: P, view?: PlacedDimension['view']): PlacedDimension => ({ id, axis, a: { at: a }, b: { at: b }, ...(view ? { view } : {}) });
+const d = (id: string, axis: DimAxis, a: P, b: P, view?: DimView): PlacedDimension => ({ id, axis, a: { at: a }, b: { at: b }, ...(view ? { view } : {}) });
 function sheet(dims: PlacedDimension[], board = box()) {
   const { container } = render(<PlanTrio parts={[board]} units={IMPERIAL} label="t" placed={dims} />);
   const svg = container.querySelector('svg')!;
@@ -162,5 +162,65 @@ describe('straight dimensions (fu 617)', () => {
     const s = sheet([d('h', 'aligned', [0, 0, 0], [30, 0, 0]), d('v', 'aligned', [0, 0, 0], [0, 20, 0]), d('k', 'aligned', [0, 0, 0], [1, 2, 2])]);
     expect(s.marks.map((m) => m.text.textContent)).toEqual(['30"', '20"']);
     expect(s.notes).toEqual(['1 straight dimension not drawn: it slants out of all three views (3")']);
+  });
+});
+
+describe('angles on the sheet (fu 1204)', () => {
+  const ang = (id: string, apex: P, a: P, b: P): PlacedDimension => ({ id, axis: 'angle', apex: { at: apex }, a: { at: a }, b: { at: b } });
+  const drawn = (dims: PlacedDimension[]) => {
+    const { container } = render(<PlanTrio parts={[box()]} units={IMPERIAL} label="t" placed={dims} />);
+    const svg = container.querySelector('svg')!;
+    const [, , W, H] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number];
+    const marks = [...svg.querySelectorAll('.plan-dim-angle')].map((g) => {
+      const arc = g.querySelector('path')!.getAttribute('d')!.match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number);
+      const [x0, y0, r, , , large, sweep, x1, y1] = arc as [number, number, number, number, number, number, number, number, number];
+      const e = g.querySelector('.plan-ext')!;
+      const apex = [Number(e.getAttribute('x1')), Number(e.getAttribute('y1'))] as const;
+      const t = g.querySelector('text')!;
+      return { x0, y0, r, large, sweep, x1, y1, apex, text: t.textContent!, tx: Number(t.getAttribute('x')), ty: Number(t.getAttribute('y')) };
+    });
+    return { W, H, marks, notes: [...container.querySelectorAll('.plans-notes li')].map((x) => x.textContent) };
+  };
+  it('an arc from side to side the short way, its label inside the angle and off the arc', () => {
+    const { marks: [m] } = drawn([ang('g', [0, 0, 0], [20, 0, 0], [15, 20, 0])]);   // Front: up is up, so the page turns the other way
+    expect(m!.text).toBe('53.1°');
+    expect([m!.x0 - m!.apex[0], m!.y0 - m!.apex[1]].map((v) => v / m!.r)).toEqual([expect.closeTo(1, 6), expect.closeTo(0, 6)]);
+    expect([m!.x1 - m!.apex[0], m!.y1 - m!.apex[1]].map((v) => v / m!.r)).toEqual([expect.closeTo(0.6, 6), expect.closeTo(-0.8, 6)]);
+    expect([m!.large, m!.sweep]).toEqual([0, 0]);
+    const [dx, dy] = [m!.tx - m!.apex[0], m!.ty - m!.apex[1]];
+    expect(dx).toBeGreaterThan(0);
+    expect(dy).toBeLessThan(0);
+    expect(Math.hypot(dx, dy)).toBeGreaterThan(m!.r);
+    const turned = drawn([ang('g', [0, 0, 0], [15, 20, 0], [20, 0, 0])]).marks[0]!;
+    expect([turned.sweep, turned.tx, turned.ty]).toEqual([1, expect.closeTo(m!.tx, 6), expect.closeTo(m!.ty, 6)]);
+  });
+  it('one that opens to the left, where the direction wraps, goes the short way too', () => {
+    const { marks: [m] } = drawn([ang('g', [25, 10, 0], [10, 16, 0], [10, 6, 0])]);
+    expect(m!.text).toBe('36.7°');
+    expect(m!.tx).toBeLessThan(m!.apex[0] - m!.r);
+    expect(Math.abs(m!.ty - m!.apex[1])).toBeLessThan(m!.r / 2);
+    expect(m!.sweep).toBe(0);
+  });
+  it('two at one corner are drawn one outside the other', () => {
+    const { marks } = drawn([ang('g', [0, 0, 0], [20, 0, 0], [0, 20, 0]), ang('h', [0, 0, 0], [20, 0, 0], [20, 20, 0])]);
+    expect(marks[1]!.r).toBeGreaterThan(marks[0]!.r + 20);
+  });
+  it('at each corner of the piece, opening out of it, the label stays on the page', () => {
+    for (const [x, y] of [[0, 0], [30, 0], [0, 20], [30, 20]] as const) for (const [dx, dy] of [[-1, 1], [-1, -1], [1, 1], [1, -1]] as const) {
+      const { W, H, marks: [m] } = drawn([ang('g', [x, y, 0], [x + dx, y + dy, 0], [x + dx, y - dy / 2, 0])]);
+      const half = labelWidth(m!.text) / 2;
+      expect([m!.tx - half >= -1e-6, m!.tx + half <= W + 1e-6, m!.ty - 20 >= -1e-6, m!.ty <= H]).toEqual([true, true, true, true]);
+    }
+  });
+  it('off the piece gets paper; too far, slanted, lined up and lost are each named', () => {
+    const near = drawn([ang('g', [-10, 0, 0], [0, 0, 0], [0, 20, 0])]);
+    expect(near.marks).toHaveLength(1);
+    expect(near.marks[0]!.apex[0]).toBeGreaterThan(0);
+    const gone: PlacedDimension = { id: 'x', axis: 'angle', apex: { part: 'no', frac: { length: 0, width: 0, thickness: 0 } }, a: { at: [1, 0, 0] }, b: { at: [0, 1, 0] } };
+    const { marks, notes } = drawn([ang('f', [-500, 0, 0], [0, 0, 0], [0, 20, 0]), ang('s', [0, 0, 0], [5, 0, 0], [0, 5, 1]), ang('l', [0, 0, 0], [5, 0, 0], [9, 0, 0]), gone]);
+    expect(marks).toHaveLength(0);
+    expect(notes).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^Front: 1 placed dimension not drawn — it reaches too far from the piece \(angle 2.3°\)$/),
+      '1 angle not drawn: it slants out of all three views (90°)', '1 angle not drawn: its points are in one line', '1 placed dimension not drawn — its part was deleted']));
   });
 });

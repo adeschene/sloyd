@@ -64,7 +64,7 @@
 | stretch (parametric resize) | `stretch.ts` `stretchPlan`, `stretchPart.ts`, `cuts.ts` `stretchCut`, `stretchText.ts`; `panels/StretchSection.tsx` (inv 64) |
 | part labels | `labels.ts` (strings, sticker geometry), `panels/LabelsSheet.tsx` |
 | construction lines | `lineModel.ts`, `snapPoints.ts`, `lineFaces.ts`, `visibleGuides`, store `moveGuideLine` (invs 24, 25) |
-| placed dimensions | `placedDims.ts` (`dimensionShown`: drawn, so selectable), `planDims.ts` `packPlaced` (inv 65); selecting one: store `selectDimension`, `GuidePicker.tsx` (THE click on what is not a part), `dimLabels.ts` `dimLineUnder` (fu 618); every drei `Html` label takes `labelPortal.ts` (fu 1191); live sizes `viewport/liveDims.ts` (fu 258) |
+| placed dimensions | `placedDims.ts` (`dimensionShown`: drawn, so selectable; angles `angleOf`, fu 1204), `dimAnchors.ts` (`anchorsOf`), `planDims.ts` `packPlaced` (inv 65); selecting one: store `selectDimension`, `GuidePicker.tsx` (THE click on what is not a part), `dimLabels.ts` `dimLineUnder` (fu 618); every drei `Html` label takes `labelPortal.ts` (fu 1191); live sizes `viewport/liveDims.ts` (fu 258) |
 | saved views | `document/views.ts`, `viewCamera.ts`, `ViewsFooter.tsx` (invs 43, 47); views out (fu 541): `panels/captureViews.ts` `viewCapturer` (THE capture loop), store `viewSnapshot` / `showViewForCapture` / `restoreViewSnapshot`, `ViewportHandle.settled` |
 | weight | `weight.ts`; text `units/quantity.ts` (inv 63) |
 | drawings | `drawing.ts` `drawView` (inv 47), `plans.ts`, `section.ts` (inv 51) |
@@ -1552,7 +1552,8 @@ src/
 │   │                     `stretchBoxJoints.test.ts`) and `placedChiral`; every number dyadic
 │   ├── views.ts          saved views (saved views spec §2): `rekeyViews(doc, rekey, lift)` applies an edit's item-path re-key (and a dissolved
 │   │                     assembly's `lift`) to every view's `hidden`, in the SAME edit as the live `hiddenIds`; `validateViews` is in document.ts (schema 29)
-│   ├── placedDims.ts     THE placed-dimensions home (inv 65, fu 253): `dimensionViews` / `printView` (which Plans view one prints in, fu 615), `skewNote` (fu 617), `resolveAnchor` (the ONE anchor→world reader; `frac` scales the part's CURRENT
+│   ├── dimAnchors.ts     `anchorsOf`, every anchor of a placed dimension, an angle's corner included: a leaf (fu 1204; angleDims.test.ts)
+│   ├── placedDims.ts     THE placed-dimensions home (inv 65, fu 253): angles `angleOf`, `angleText`, their notes (fu 1204); `dimensionViews` / `printView` (which Plans view one prints in, fu 615), `skewNote` (fu 617), `resolveAnchor` (the ONE anchor→world reader; `frac` scales the part's CURRENT
 │   │                     `geometryBoard` size, `local` keeps its station, both through `toWorld`; a missing part → null = detached), `anchorFor` (the ONE
 │   │                     snap point→anchor converter, by geometry within `DIM_EPS`; `DimAnchor | null`, null for a board point whose part is gone),
 │   │                     `dimensionValue`, `dimensionAxis` (D's decider: the locked axis, else the one differing axis, else the 'Lock an axis' refusal;
@@ -2240,7 +2241,7 @@ The rule is `CLAUDE.md`'s ("a module imports `units` when it produces a string a
 this list moved from there on 2026-10-29, its content unchanged (regrouped into three bullets).
 
 - **Take it:** `cutlist.ts`, `diagram.ts`, `nesting.ts` (`formatLength`, so one dimension never reads two ways on one sheet) and
-  `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/PlacedDims.tsx` and `viewport/LiveDims.tsx` (`formatLength`, their labels), `viewport/dimLabels.ts` (`formatLength`, the values Save image paints, fu 622), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
+  `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/LiveDims.tsx` (`formatLength`, its labels), `viewport/dimLabels.ts` (`formatLength`, the placed dimensions' labels, on screen and as Save image paints them, fu 622), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
   fu 355; its model `message` stays decimal inches), `sectionView.ts` (the section's heading), `dovetailBench.ts` (the bench
   drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `rectTenonText.ts`, `stretcherText.ts`, `roundStockText.ts`, `apronText.ts`, `boxJointText.ts`,
   `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `alignText.ts` (fu 534: a guide target's option text), `splineText.ts` (splined miters: every slot and spline string), `looseTenonText.ts` (loose tenons, fu 674: every loose-tenon string — the cut-list row, Buying's labels, the planner's sentences, the panel's and Properties' words) and `biscuitText.ts` (a biscuit slot's place on its miter face, copy review fu 831; a face slot's centres; Biscuit the joints' too narrow and too thin lengths, fu 847), `wedgeText.ts` (fu 751: the Wedges row line, Buying's stock label and planing note; `formatLength`, `ceilToTick`), `pegText.ts` (fu 1057: the Pegs row line, Buying's stock label and planing note; `formatLength`, `ceilToTick`), `proudText.ts` (fu 487/499: the proud line), `projectPrices.ts` (fu 265: the price field's label and placeholder, Buying's project-price note; `currencySymbol`, `formatMoney`; fu 1136 (a): the size match key, `formatLength` at 1/64"), and `labels.ts` (part labels' strings) (`banding.ts` and

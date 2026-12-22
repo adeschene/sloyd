@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { DimAnchor, DimView } from '../document/types';
-import { dimensionShown, dimensionValue, dimensionViews, printView } from '../document/placedDims';
+import { angleOf, angleText, dimensionShown, dimensionValue, dimensionViews, printView } from '../document/placedDims';
 import { formatLength } from '../units/length';
 
 /**
@@ -11,6 +11,7 @@ import { formatLength } from '../units/length';
  * for a world-fixed end. A detached row says `(part deleted)`, a row on a hidden part `(hidden)`; both stay deletable.
  * A row's text selects it (fu 618), as the viewport's click does; one that is not drawn cannot be selected.
  * The selected row also offers the sheet view it prints in (fu 615), when it can print in more than one.
+ * An angle (fu 1204) reads `Angle 84.3°`, then its part, or its two sides and its corner; one whose points an edit lined up says so.
  * Hover sets the store's `hoveredDimension` (view state) so the viewport emphasises it.
  */
 const VIEW_NAME: Record<DimView, string> = { front: 'Front', side: 'Side', top: 'Plan' };
@@ -38,6 +39,17 @@ export function DimensionsList() {
     const hidden = new Set(hiddenIds);
     const end = (a: DimAnchor) => ('part' in a ? names.get(a.part) ?? 'a deleted part' : 'a point');
     return doc.dimensions.map((d) => {
+      if (d.axis === 'angle') {
+        const read = angleOf(parts, d);
+        const shown = dimensionShown(parts, d, hidden);
+        const [corner, a, b] = [end(d.apex), end(d.a), end(d.b)];
+        return {
+          id: d.id, shown, views: [], view: null,
+          text: typeof read === 'string' ? 'Angle' : `Angle ${angleText(read.deg)}`,
+          span: corner === a && corner === b ? corner : `${a} to ${b}, corner on ${corner}`,
+          state: read === 'detached' ? '(part deleted)' : read === 'flat' ? '(its points are in one line)' : shown ? '' : '(hidden)',
+        };
+      }
       const value = dimensionValue(parts, d);
       const shown = dimensionShown(parts, d, hidden);
       const state = value === null ? '(part deleted)' : shown ? '' : '(hidden)';

@@ -21,6 +21,7 @@ import { placeBoard, placeInstance, rotateVec, withMirror } from './frames';
 import type { Container } from './tree';
 import { containerAt, definitionAt, instanceAt, itemPaths, joinPath, lastSegment, parentPath, partsBelow } from './tree';
 import { updateContainer } from './treeEdit';
+import { anchorsOf } from './dimAnchors';
 
 export type Rekey = (path: string) => string;
 /**
@@ -202,7 +203,7 @@ export function ungroupItem(doc: SloydDocument, path: string):
   // anchor names, or lies under one (a lifted assembly's parts): a detached anchor must never re-attach to a different
   // part that lands at its old path (placed-dimensions spec §7, Amended (build) ruling 13; inv 65). An anchor on the
   // moving child itself names its CURRENT path, under `inst.id`, never a landing path, so it re-keys onto the child.
-  const anchored = new Set(doc.dimensions.flatMap((d) => [d.a, d.b]).flatMap((a) => ('part' in a ? [a.part] : [])));
+  const anchored = new Set(doc.dimensions.flatMap(anchorsOf).flatMap((a) => ('part' in a ? [a.part] : [])));
   const placements = containerPlacements(doc, container);
   const named = (id: string) => anchored.size > 0 && placements.some((at) => {
     const landing = joinPath(at, id);

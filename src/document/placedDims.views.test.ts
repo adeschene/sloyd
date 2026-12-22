@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, migrateDocument, validateDimensions } from './document';
-import type { DimAnchor, PlacedDimension, SloydDocument } from './types';
+import type { DimAnchor, LengthDimension, SloydDocument } from './types';
 import { dimensionAxis, dimensionValue, dimensionViews, placedDimLines, printView, skewNote, turnDimensions } from './placedDims';
 import { worldParts } from './tree';
 import { IMPERIAL } from '../units/length';
 
 // Placed dimensions 2 (fu 615, 617; schema 88): the view a dimension prints in, and aligned (straight) dimensions.
 const at = (x: number, y: number, z: number): DimAnchor => ({ at: [x, y, z] });
-const dim = (axis: PlacedDimension['axis'], a: DimAnchor, b: DimAnchor, view?: PlacedDimension['view']): PlacedDimension => ({ id: 'd', axis, a, b, ...(view ? { view } : {}) });
+const dim = (axis: LengthDimension['axis'], a: DimAnchor, b: DimAnchor, view?: LengthDimension['view']): LengthDimension => ({ id: 'd', axis, a, b, ...(view ? { view } : {}) });
 const O = at(0, 0, 0);
 
 describe('the views a dimension can print in (fu 615)', () => {
@@ -65,7 +65,7 @@ describe('aligned dimensions (fu 617)', () => {
     const before: SloydDocument = { ...createDocument('T'), boards: [createBoard({ id: 'p', length: 30, width: 40, thickness: 1 })], dimensions: [dim('aligned', c(0), c(1), 'top')] };
     const after = { ...before, boards: [{ ...before.boards[0]!, rotation: 90 as const }] };
     expect(turnDimensions(before, after)).toBe(after);
-    expect(dimensionValue(worldParts(after), after.dimensions[0]!)).toBeCloseTo(50, 9);
+    expect(dimensionValue(worldParts(after), after.dimensions[0] as LengthDimension)).toBeCloseTo(50, 9);
   });
 });
 

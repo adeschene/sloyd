@@ -4,11 +4,12 @@ import { geometryBoard } from './profiles';
 import { axisDimensions } from './geometry';
 import { isCovered, worldParts } from './tree';
 import type { Rekey } from './treeOps';
-import type { Board, DimAnchor, DimAxis, DimFrac, DimView, Dimension, PlacedDimension, SloydDocument, TapeAxis } from './types';
+import type { AngleDimension, Board, DimAnchor, DimAxis, DimFrac, DimView, Dimension, LengthDimension, PlacedDimension, SloydDocument, TapeAxis } from './types';
 import type { Vec3 } from './lineModel';
 import { FRONT, SIDE, TOP, type P2, type View } from './drawing';
 import { formatLengthBare, type Units } from '../units/length';
-import { dot } from './vec';
+import { cross, dot, sub } from './vec';
+import { anchorsOf } from './dimAnchors';
 
 /**
  * Placed dimensions: anchors, the D decider and re-key (placed-dimensions spec §2, §2.1, §2.2, §3).
@@ -65,8 +66,29 @@ export function anchorFor(parts: readonly Board[], p: SnapPoint): DimAnchor | nu
   return { part: board.id, frac };
 }
 
-/** A placed dimension's length: `|b − a|` along its axis (an aligned one's, straight), or `null` when either end is detached (spec §2). */
-export function dimensionValue(parts: readonly Board[], d: PlacedDimension): number | null {
+/** The least sine of an angle that is one: under it the three points are in one line and name no plane. */
+const FLAT_SIN = 1e-6;
+/** What an angle dimension reads (angle dimensions spec §3): `detached` when a part is gone; `flat` when a side is on the corner or the points are
+ *  in one line (a resize can bring them there, and undo takes them back), so never read as detached; else its degrees, 0 to 180 exclusive. */
+export type AngleReading = 'detached' | 'flat' | { deg: number; apex: P3; a: P3; b: P3 };
+type P3 = [number, number, number];
+
+export function angleOf(parts: readonly Board[], d: Pick<AngleDimension, 'apex' | 'a' | 'b'>): AngleReading {
+  const [apex, a, b] = [d.apex, d.a, d.b].map((x) => resolveAnchor(parts, x));
+  if (!apex || !a || !b) return 'detached';
+  const [u, v] = [sub(a, apex), sub(b, apex)];
+  const [lu, lv] = [Math.hypot(...u), Math.hypot(...v)];
+  if (lu <= DIM_EPS || lv <= DIM_EPS) return 'flat';
+  const across = Math.hypot(...cross(u, v));
+  if (across <= FLAT_SIN * lu * lv) return 'flat';
+  return { deg: (Math.atan2(across, dot(u, v)) * 180) / Math.PI, apex, a, b };
+}
+
+/** An angle as every reader prints it: one decimal, none on a whole number. */
+export const angleText = (deg: number): string => `${Number(deg.toFixed(1))}°`;
+
+/** A placed length's value: `|b − a|` along its axis (an aligned one's, straight), or `null` when either end is detached (spec §2). */
+export function dimensionValue(parts: readonly Board[], d: LengthDimension): number | null {
   const a = resolveAnchor(parts, d.a);
   const b = resolveAnchor(parts, d.b);
   if (!a || !b) return null;
@@ -75,10 +97,11 @@ export function dimensionValue(parts: readonly Board[], d: PlacedDimension): num
   return Math.abs(b[i]! - a[i]!);
 }
 
-/** Whether the viewport draws a placed dimension: both ends resolve and neither is on a hidden part (inv 43). What is not drawn is
- *  not selected either (fu 618). */
+/** Whether the viewport draws a placed dimension: every anchor resolves, none is on a hidden part (inv 43), and an angle is one. What is
+ *  not drawn is not selected either (fu 618). */
 export function dimensionShown(parts: readonly Board[], d: PlacedDimension, hidden: ReadonlySet<string>): boolean {
-  return dimensionValue(parts, d) !== null && ![d.a, d.b].some((x) => 'part' in x && isCovered(x.part, hidden));
+  const read = d.axis === 'angle' ? typeof angleOf(parts, d) === 'object' : dimensionValue(parts, d) !== null;
+  return read && !anchorsOf(d).some((x) => 'part' in x && isCovered(x.part, hidden));
 }
 
 /**
@@ -135,8 +158,8 @@ export function turnDimensions(before: SloydDocument, after: SloydDocument): Slo
   };
   let changed = false;
   const dimensions = after.dimensions.map((d) => {
-    // An aligned dimension has no axis to turn (fu 617).
-    if (!onParts.includes(d) || d.axis === 'aligned' || !('part' in d.a) || !('part' in d.b)) return d;
+    // An aligned dimension and an angle have no axis to turn (fu 617, 1204).
+    if (!onParts.includes(d) || d.axis === 'aligned' || d.axis === 'angle' || !('part' in d.a) || !('part' in d.b)) return d;
     const ta = remap(d.a.part, d.axis);
     const tb = d.b.part === d.a.part ? ta : remap(d.b.part, d.axis);
     if (ta === null || ta !== tb || ta === d.axis) return d;
@@ -158,6 +181,10 @@ export function rekeyDimensions(doc: SloydDocument, rekey: Rekey): SloydDocument
   const dimensions = doc.dimensions.map((d) => {
     const na = anchor(d.a);
     const nb = anchor(d.b);
+    if (d.axis === 'angle') {
+      const apex = anchor(d.apex);
+      return apex === d.apex && na === d.a && nb === d.b ? d : { ...d, apex, a: na, b: nb };
+    }
     return na === d.a && nb === d.b ? d : { ...d, a: na, b: nb };
   });
   return changed ? { ...doc, dimensions } : doc;
@@ -169,15 +196,23 @@ const AXIS_VIEWS: Record<TapeAxis, readonly DimView[]> = { x: ['front', 'top'], 
 const TRUE_EPS = 1e-6;
 
 /** The views a dimension can print in (fu 615), its default first: the two its axis lies in; for an aligned one those it reads TRUE in
- *  (it lies parallel to the paper), so none for one that slants out of all three. Empty when detached. */
+ *  (it lies parallel to the paper), so none for one that slants out of all three; an angle's, the one its plane is parallel to. Empty when
+ *  detached, or when an angle is none. */
 export function dimensionViews(parts: readonly Board[], d: PlacedDimension): readonly DimView[] {
+  if (d.axis === 'angle') {
+    const r = angleOf(parts, d);
+    return typeof r === 'string' ? [] : trueViews([sub(r.a, r.apex), sub(r.b, r.apex)]);
+  }
   const a = resolveAnchor(parts, d.a);
   const b = resolveAnchor(parts, d.b);
   if (!a || !b) return [];
   if (d.axis !== 'aligned') return AXIS_VIEWS[d.axis];
-  const run = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
-  return (['front', 'side', 'top'] as const).filter((v) => Math.abs(dot(run, VIEWS[v].toward)) <= TRUE_EPS);
+  return trueViews([sub(b, a)]);
 }
+
+/** The views every one of `runs` lies parallel to the paper of. */
+const trueViews = (runs: readonly Vec3[]): DimView[] =>
+  (['front', 'side', 'top'] as const).filter((v) => runs.every((r) => Math.abs(dot(r, VIEWS[v].toward)) <= TRUE_EPS));
 
 /** The view it prints in: the one picked, when it can print there, else the default; null when it can print in none. */
 export function printView(d: PlacedDimension, views: readonly DimView[]): DimView | null {
@@ -187,10 +222,14 @@ export function printView(d: PlacedDimension, views: readonly DimView[]): DimVie
 /** One placed dimension on the Plans sheet (spec §6.2), in its view's drawing coordinates (inches): `from < to` along the
  *  view direction, `a` and `b` the anchors projected into the view, the label built here (inv 19). */
 export interface PlacedLine { id: string; from: number; to: number; a: P2; b: P2; label: string; axis: DimAxis }
-/** One view's placed dimensions: rows along the paper, rows up it, and the slanted ones drawn beside what they measure (fu 617). */
-export interface ViewLines { h: PlacedLine[]; v: PlacedLine[]; slanted: PlacedLine[] }
-/** The sheet's placed dimensions by view; `skew` those that read true in no view, `detached` how many lost their part. */
-export type PlacedLines = Record<DimView, ViewLines> & { skew: string[]; detached: number };
+/** One angle on the sheet (fu 1204), its three points in its view's drawing coordinates. `ring`: how many of the view's angles at the same
+ *  corner come before it, each drawn wider than the last. */
+export interface PlacedAngle { id: string; apex: P2; a: P2; b: P2; label: string; ring: number }
+/** One view's placed dimensions: rows along the paper, rows up it, the slanted ones drawn beside what they measure (fu 617), and the angles. */
+export interface ViewLines { h: PlacedLine[]; v: PlacedLine[]; slanted: PlacedLine[]; angles: PlacedAngle[] }
+/** The sheet's placed dimensions by view; `skew` and `skewAngles` those that read true in no view, `flat` how many angles are none now,
+ *  `detached` how many lost their part. */
+export type PlacedLines = Record<DimView, ViewLines> & { skew: string[]; skewAngles: string[]; flat: number; detached: number };
 
 /**
  * The sheet's placed dimensions (spec §6.1; fu 615): each in its own view (`dimensionViews`: X in Front or Plan, Y in Front or Side, Z
@@ -199,9 +238,22 @@ export type PlacedLines = Record<DimView, ViewLines> & { skew: string[]; detache
  * counted, never listed. Labels are `formatLengthBare` (inv 52: bare mm in metric), measured later by the panel layer (inv 19).
  */
 export function placedDimLines(parts: readonly Board[], dims: readonly PlacedDimension[], units: Units): PlacedLines {
-  const none = (): ViewLines => ({ h: [], v: [], slanted: [] });
-  const out: PlacedLines = { front: none(), side: none(), top: none(), skew: [], detached: 0 };
+  const none = (): ViewLines => ({ h: [], v: [], slanted: [], angles: [] });
+  const out: PlacedLines = { front: none(), side: none(), top: none(), skew: [], skewAngles: [], flat: 0, detached: 0 };
   for (const d of dims) {
+    if (d.axis === 'angle') {
+      const r = angleOf(parts, d);
+      if (r === 'detached') { out.detached++; continue; }
+      if (r === 'flat') { out.flat++; continue; }
+      const label = angleText(r.deg);
+      const name = dimensionViews(parts, d)[0];
+      if (name === undefined) { out.skewAngles.push(label); continue; }
+      const on = (p: P3): P2 => [dot(p, VIEWS[name].right), dot(p, VIEWS[name].up)];
+      const apex = on(r.apex);
+      const ring = out[name].angles.filter((o) => Math.hypot(o.apex[0] - apex[0], o.apex[1] - apex[1]) <= TRUE_EPS).length;
+      out[name].angles.push({ id: d.id, apex, a: on(r.a), b: on(r.b), label, ring });
+      continue;
+    }
     const pa = resolveAnchor(parts, d.a);
     const pb = resolveAnchor(parts, d.b);
     if (!pa || !pb) { out.detached++; continue; }
@@ -222,6 +274,14 @@ export function placedDimLines(parts: readonly Board[], dims: readonly PlacedDim
 /** The sheet's note for aligned dimensions no view shows at their true length (fu 617). Draft words (copy review fu 1203). */
 export const skewNote = (labels: readonly string[]) =>
   `${labels.length === 1 ? '1 straight dimension' : `${labels.length} straight dimensions`} not drawn: ${labels.length === 1 ? 'it slants' : 'they slant'} out of all three views (${labels.join(', ')})`;
+
+/** The same for angles (fu 1204). Draft words (copy review fu 1217). */
+export const skewAngleNote = (labels: readonly string[]) =>
+  `${labels.length === 1 ? '1 angle' : `${labels.length} angles`} not drawn: ${labels.length === 1 ? 'it slants' : 'they slant'} out of all three views (${labels.join(', ')})`;
+
+/** The sheet's note for angles whose points an edit brought into one line (fu 1204). */
+export const flatNote = (n: number) =>
+  n === 1 ? '1 angle not drawn: its points are in one line' : `${n} angles not drawn: their points are in one line`;
 
 /** The sheet's one note for detached dimensions (spec §6.3): nothing disappears silently. */
 export const detachedNote = (n: number) =>

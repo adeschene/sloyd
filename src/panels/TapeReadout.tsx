@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseLength, formatLength } from '../units/length';
 import { heldRoot, isAnyLine, newLineOf, offsetPoint, sameNewLine, tapeAxisFromKey, tapeLineFor, towardFor } from '../document/document';
-import { keepTapeDimension, useStore, shownTapeNotice } from '../store/store';
-import { dimensionAxis } from '../document/placedDims';
+import { keepTapeAngle, keepTapeDimension, useStore, shownTapeNotice, shownTapeSide } from '../store/store';
+import { angleOf, angleText, dimensionAxis } from '../document/placedDims';
 
 /**
  * WHY the refusal is a union rather than a boolean — follow-up 144, closed here
@@ -26,6 +26,9 @@ const ERROR_TEXT: Record<Exclude<TapeError, null>, string> = {
   unparseable: "Can't read that as a length",
   degenerate: 'No direction to place along',
 };
+
+/** Offered only with no axis locked, where A would be refused. */
+const ANGLE_HINT = ' · A marks one side of an angle';
 
 /**
  * The tape's live distance and typed-length entry — SketchUp's VCB.
@@ -53,6 +56,8 @@ export function TapeReadout() {
   const text = useStore((s) => s.tapeTyped);
   const setText = useStore((s) => s.setTapeTyped);
   const axis = useStore((s) => s.tapeAxis);
+  // Null until A marks an angle's side, and changing only when that point moves (a string, so the selector's result is stable).
+  const sideKey = useStore((s) => JSON.stringify(shownTapeSide(s)));
   // Subscribed so the 'that line is already there' hint follows the document (inv 15's rule: a value read in render is a subscription).
   const guides = useStore((s) => s.doc.guides);
   // Placed dimensions (spec §3): D's refusal. Read ONLY through `shownTapeNotice`, which drops it when the held points or axis change.
@@ -150,7 +155,13 @@ export function TapeReadout() {
   const keepable = hovered !== null && text.trim() === '' && 'axis' in dimensionAxis(anchor.at, hovered.at, axis);
   // Points off on two or three axes, none locked (fu 617): only the straight distance can be kept.
   const straight = !keepable && hovered !== null && text.trim() === '' && 'axis' in dimensionAxis(anchor.at, hovered.at, axis, true);
-  const hint = keepable ? `${base} · D keeps it as a dimension` : straight ? `${base} · Shift+D keeps the straight distance` : base;
+  // An angle (angle dimensions spec §4): with a side marked, that is what the user is doing, so the hint says only that.
+  const side = JSON.parse(sideKey) as [number, number, number] | null;
+  const angle = side && hovered ? angleOf([], { apex: { at: anchor.at }, a: { at: side }, b: { at: hovered.at } }) : null;
+  const hint = side && text.trim() === '' && !axis
+    ? angle !== null && typeof angle !== 'string' ? `One side marked · A keeps the angle, ${angleText(angle.deg)}` : 'One side marked · hover the other side and press A'
+    : keepable ? `${base} · D keeps it as a dimension${axis ? '' : ANGLE_HINT}`
+    : straight ? `${base} · Shift+D keeps the straight distance${ANGLE_HINT}` : base;
 
   // `step` is Shift+Enter: with a distance typed, the anchor MOVES to the offset point (kind 'offset', its `base` the root it
   // started from) instead of a guide point being placed, so 'a line 3 in from that edge' is one gesture (spec §4.1).
@@ -250,6 +261,11 @@ export function TapeReadout() {
             // Shift+Enter, or backspaced) the hint offers D, and App's listener never sees it. The SAME action App calls,
             // so the two cannot disagree; with text in the box D is a character like any other.
             if ((e.key === 'd' || e.key === 'D') && !e.ctrlKey && !e.metaKey && !e.altKey && text.trim() === '' && keepTapeDimension(e.shiftKey)) {
+              e.preventDefault();
+              return;
+            }
+            // A, forced here for the same reason: an angle's side, then the angle (angle dimensions spec §4).
+            if ((e.key === 'a' || e.key === 'A') && !e.ctrlKey && !e.metaKey && !e.altKey && text.trim() === '' && keepTapeAngle()) {
               e.preventDefault();
               return;
             }

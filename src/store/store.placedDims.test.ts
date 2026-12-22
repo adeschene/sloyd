@@ -1,10 +1,12 @@
 import { useStore, shownTapeNotice, keepTapeDimension, TAPE_TYPED_PENDING } from './store';
 import { createBoard, createDocument, snapPointsFor } from '../document/document';
 import { worldParts } from '../document/tree';
-import { dimensionValue } from '../document/placedDims';
+import { dimensionValue as lengthOf } from '../document/placedDims';
+import type { Board, LengthDimension, PlacedDimension } from '../document/types';
 import type { SnapPoint } from '../document/document';
 
 const st = () => useStore.getState();
+const dimensionValue = (ps: readonly Board[], d: PlacedDimension) => lengthOf(ps, d as LengthDimension);
 const parts = () => worldParts(st().doc);
 
 /** Two corner points of the first part that differ along X only. */

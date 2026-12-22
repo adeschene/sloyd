@@ -11,7 +11,7 @@ import { labelWidth } from './diagramLabels';
 import { EXT_GAP } from './planDims';
 import { DIM_BAND, DIM_ROW, MAX_PLAN_SCALE, PLACED_ROWS_MAX, PLAN_WIDTH, TRIO_MAX_HEIGHT, VIEW_GAP } from './planLayout';
 import { IMPERIAL } from '../units/length';
-import type { HoleRow, PlacedDimension } from '../document/types';
+import type { DimAxis, HoleRow, PlacedDimension } from '../document/types';
 import { boardsBounds } from '../document/geometry';
 import { worldParts } from '../document/tree';
 import { dovetailedDrawer } from '../document/jointCalloutFixtures';
@@ -537,7 +537,7 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
   });
 
   it('left, right, above and behind: each drawn at its true length, the views in line, clear of the next view (fu 624)', () => {
-    const cases: [string, PlacedDimension['axis'], [number, number, number], [number, number, number]][] = [
+    const cases: [string, DimAxis, [number, number, number], [number, number, number]][] = [
       ['left', 'x', [-20, 54, 11.25], [0, 54, 11.25]],
       ['right', 'x', [30, 54, 11.25], [50, 54, 11.25]],
       ['above', 'y', [0, 55.5, 11.25], [0, 80, 11.25]],
