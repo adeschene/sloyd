@@ -458,13 +458,17 @@ function faceGradient(leg: Board, w: V3): V3 | null {
   return Math.hypot(g[0], g[1], g[2]) <= EPS ? null : g;
 }
 
+/** A planned tenon number as stored, float noise off it (1e-10, well inside every seat and contact tolerance): the cut list matches
+ *  cuts EXACTLY (inv 18), and two rungs that are one piece came out 0.8750000000000003 and 0.8749999999999994 long. */
+const tidy = (v: number) => Math.round(v * 1e10) / 1e10;
+
 /** The shoulder slopes on `rung`'s tenon at `end` that lay it on a face of gradient `g` (F6): the length runs along `w` from the
  *  `min` end and against it from the `max` one. */
 function slopesOn(rung: Board, end: RoundTenon['end'], g: V3 | null): Pick<RoundTenon, 'slopeWidth' | 'slopeThickness'> {
   if (!g) return {};
   const o = toWorld(rung, { length: 0, width: 0, thickness: 0 });
   const along1 = (d: 'width' | 'thickness') => (end === 'min' ? 1 : -1) * dot(g, sub(toWorld(rung, { length: 0, width: 0, thickness: 0, [d]: 1 }), o));
-  const sw = along1('width'), st = along1('thickness');
+  const sw = tidy(along1('width')), st = tidy(along1('thickness'));
   return { ...(Math.abs(sw) > EPS ? { slopeWidth: sw } : {}), ...(Math.abs(st) > EPS ? { slopeThickness: st } : {}) };
 }
 
@@ -637,7 +641,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
     grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
   });
   const endAt = endsFacing(base, line, mid);
-  const tenons: RoundTenon[] = ENDS.map((_, i) => ({ id: nextId(), end: endAt[i]!, diameter: o.diameter, length: shoulders[i]! - tips[i]!, ...(fit.grads ? slopesOn(base, endAt[i]!, fit.grads[i]!) : {}) }));
+  const tenons: RoundTenon[] = ENDS.map((_, i) => ({ id: nextId(), end: endAt[i]!, diameter: o.diameter, length: tidy(shoulders[i]! - tips[i]!), ...(fit.grads ? slopesOn(base, endAt[i]!, fit.grads[i]!) : {}) }));
   if (tenons.some((t) => t.length <= EPS)) return refuse(stretcherOutOfReach(nameOf(legs[tenons.findIndex((t) => t.length <= EPS)]!)));
   const rung = withTenons(base, tenons);
   for (const t of tenons) {
@@ -1135,7 +1139,7 @@ export function refitPlan(doc: SloydDocument, rungId: string, shoulders?: 'squar
     if (endsFacing(moved0, line, fit.mid)[0] !== 'min') return stretcherTurned(nameOf(rung));
     const recut = fit.grads !== null || isFitted(pair);
     const tenons = pair.map((t, i): RoundTenon => {
-      const plain = { ...t, length: keep(fit.shoulders[i]! - fit.tips[i]!, t.length) };
+      const plain = { ...t, length: keep(tidy(fit.shoulders[i]! - fit.tips[i]!), t.length) };
       if (!recut) return plain;
       // Shoulders cut to the legs, or squared again (fu 478, F6): the slopes the faces need, and a pin left where it is in the leg.
       const { slopeWidth: sw, slopeThickness: st, ...square } = plain;
@@ -1149,7 +1153,7 @@ export function refitPlan(doc: SloydDocument, rungId: string, shoulders?: 'squar
       const w0 = sub(s0, tip0).map((v) => v / out) as V3;
       const was = dot(sub(s0, boreEnds(legs[i]!, row)[0]), w0);
       const is = fit.shoulders[i]! - (mouthAt(legs[i]!, line, i === 0) ?? 0);
-      return { ...square, ...kept, pinAt: keep(t.pinAt + is - was, t.pinAt) };
+      return { ...square, ...kept, pinAt: keep(tidy(t.pinAt + is - was), t.pinAt) };
     });
     const bad = tenons.findIndex((t) => t.length <= EPS);
     if (bad >= 0) return stretcherOutOfReach(nameOf(legs[bad]!));

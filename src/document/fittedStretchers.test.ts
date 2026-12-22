@@ -74,9 +74,13 @@ describe('shoulders cut to the legs (fu 478)', () => {
       expect(stretcherOf(worldParts(doc), part(doc, id))).toMatchObject({ seated: true, fitted: 'flush' });
     }
     expect(overlaps(doc)).toEqual([]);
-    // The same rung either side: one cut-list line, so the same numbers to the last bit but for the way round.
-    const slopes = (id: string) => part(doc, id).tenons!.flatMap((t) => [t.length, Math.abs(t.slopeWidth ?? 0), Math.abs(t.slopeThickness ?? 0)]);
-    slopes(ids[0]!).forEach((v, k) => expect(v).toBeCloseTo(slopes(ids[1]!)[k]!, 9));
+    // Front and back are ONE piece turned end for end (its length and width flipped): each end's slope is the other's, the thickness one
+    // negated, to the last bit. The cut list still lists them apart (residue 1173 (i)).
+    const at2 = (id: string, end: 'min' | 'max') => part(doc, id).tenons!.find((t) => t.end === end)!;
+    for (const [end, other] of [['min', 'max'], ['max', 'min']] as const) {
+      const f = at2(ids[0]!, end), b = at2(ids[1]!, other);
+      expect([f.length, f.slopeWidth, f.slopeThickness]).toEqual([b.length, b.slopeWidth, -b.slopeThickness!]);
+    }
   });
   it('legs square to the rung: exactly the square plan, and no slope', () => {
     const doc = pair(40.03, 0); // off the grid, so the square plan has slack to split

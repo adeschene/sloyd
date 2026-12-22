@@ -3037,7 +3037,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       face is off square the plan is the square one exactly, so nothing is stored. `stretcherOf` says `flush` or `off` by comparing
       the stored shoulders with the ones the legs ask for now: `off` reads stale though the tenons may still sit in their sockets.
       Re-cutting moves a pinned tenon's `pinAt` with its shoulder, so the pin stays where it is in the leg. `setStretcherShoulders`
-      re-cuts the rung and its Shape mates, never another rung of the closure. A middle (H) rung has the option only where a rail's
+      re-cuts the rung and its Shape mates, never another rung of the closure. Planned tenon lengths, slopes and pin places are stored to
+      1e-10 (`tidy`): the cut list matches EXACTLY (inv 18), and noise split two alike rungs into two rows. A middle (H) rung has the option only where a rail's
       face is off square, which `isRail` does not allow today.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they are
