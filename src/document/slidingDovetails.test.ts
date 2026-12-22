@@ -14,6 +14,7 @@ import { explodeOffsets } from './explode';
 import { keptParts, keptWhy } from './leanKeep';
 import { refaceFromEnd, resizeEnd } from './resizeEnd';
 import { buildCutList } from './cutlist';
+import { buildDiagrams } from './diagram';
 
 /** Two uprights 3/4" thick standing 24" high, 10" deep, 20" apart inside, and a shelf 3/4" thick butting both, 12" up. */
 function shelfDoc(over: Partial<Board> = {}, shelfDepth = 10): SloydDocument {
@@ -264,6 +265,17 @@ describe('sliding dovetails: drawn, checked and listed', () => {
     const rows = cutListRows(run(shelfDoc()).doc);
     expect(rows).toContainEqual(expect.stringMatching(/^1\/2" sliding dovetail socket, 1\/4" deep, sides undercut 14° — into the /));
     expect(rows).toContainEqual('Sliding dovetail tail 1/2" thick at the shoulder and 5/8" at the tip, 10" wide, 1/4" long, sides 14° — length includes it');
+  });
+  it('the part diagram opens the edge view, the tail leaning in to its neck', () => {
+    const s = part(run(shelfDoc()).doc, 's');
+    const v = buildDiagrams(s, createDocument('x').units).find((x) => x.face === 'width')!;
+    const t = v.rectTenons!.find((x) => x.end === 'max')!;
+    const [, lo, hi] = t.lines;
+    expect(lo!.map(([x]) => x)).toEqual([20.25, 20.5]);
+    expect(lo![0]![1]).toBeCloseTo(0.0625 + 0.25 * TAN, 12);
+    expect(lo![1]![1]).toBeCloseTo(0.0625, 12);
+    expect(hi![0]![1]).toBeCloseTo(0.6875 - 0.25 * TAN, 12);
+    expect(hi![1]![1]).toBeCloseTo(0.6875, 12);
   });
   it('the exploded joint slides out of the open end, never off the tail', () => {
     const p = run(shelfDoc({}, 10), ['l', 's'], { ...F, stop: { side: 1, by: 0.75 } });

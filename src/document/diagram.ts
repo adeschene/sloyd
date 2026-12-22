@@ -14,7 +14,7 @@ import { angleCutsThatRemoveStock, keptHalfSpace, throughOf } from './angleCuts'
 import { angleLine } from './angleText';
 import { curveOutline, cutoutFields, handholdFields, jointSpan, recessView, spanOf, twiceArea, uvDims } from './curves';
 import { builtTenons, endCutOf, kerfTheta, shoulderAt, shoulderStationAt, slopedShoulder, tenonSlope, tenonTip } from './roundTenons';
-import { builtRectTenons, hasHaunch, kerfBottomPlane, kerfSlabs, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
+import { builtRectTenons, hasHaunch, isTail, kerfBottomPlane, kerfSlabs, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { curveLineEntries } from './curveText';
 import { DRAWING_CURVE_TOLERANCE, DRAWING_CURVE_SEGMENTS_MAX } from './curveDrawing';
 import { fingerSets, type FingerSet } from './boxJoints';
@@ -376,7 +376,9 @@ function rectTenonLines(b: Board, t: RectTenon, v: Pick<DiagramView, 'face' | 'h
   const haunchHere = v.face === 'thickness' && strip !== null;
   for (const a of span(vi)) {
     const from = haunchHere && a === strip!.inner ? u * t.haunchLength! : 0;
-    lines.push([at(on(sh, a, m, from)), at(on(sh, a, m, u * t.length))]);
+    // A sliding dovetail's tail leans in toward its shoulder on the view that shows its thickness (sliding dovetails spec S6).
+    const lean = t.flare !== undefined && vi === 2 ? (a === span(vi)[0] ? 1 : -1) * t.flare * t.length : 0;
+    lines.push([at(on(sh, a + lean, m, from)), at(on(sh, a, m, u * t.length))]);
   }
   if (haunchHere) {
     const k = u * t.haunchLength!;
@@ -977,6 +979,8 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
     if (tenons.some((t) => t[k] !== undefined) && ![...views.values()].some((v) => v.face === face)) ensure(face, 'min');
   }
   if ((tenons.length > 0 || rects.length > 0) && ![...views.values()].some((v) => v.face !== 'length')) ensure('thickness', 'min');
+  // A sliding dovetail's shape shows only on the edge: its view too.
+  if (rects.some(isTail) && !views.has('width|min') && !views.has('width|max')) ensure('width', 'min');
   // A banded part's marks ride on every thickness view, so one is opened when there is none (edge banding 2, Q1) — here, with
   // the tenon's, so the holes and curves below are drawn into it like any other view (code review R9: opened after them, it
   // carried the band marks but not a hole's depth box or note). Nothing between here and the band marks opens a view, so the
