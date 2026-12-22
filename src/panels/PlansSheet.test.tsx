@@ -69,6 +69,11 @@ describe('PlansSheet', () => {
     expect(css).not.toMatch(/@page \{[^}]*Dimensions in mm/);
   });
 
+  it('the cutting line\'s letters take the sheet\'s text colour, not SVG\'s black (fu 1196)', () => {
+    const css = readFileSync('src/styles.css', 'utf8').replace(/\s+/g, ' ');
+    expect(css).toMatch(/\.plans-cut-mark text \{ fill: currentColor;/);
+  });
+
   it('draws the exploded view, the piece, then each assembly with its count', () => {
     act(() => useStore.getState().replaceDocument(cabinetsDoc()));
     render(<PlansSheet onClose={() => {}} />);
@@ -427,10 +432,9 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
             }));
             const { container, unmount } = render(<PlansSheet onClose={() => {}} />);
             const svg = pieceFigure(container).querySelector('svg')!;
-            // Drawn only when both ends lie on the piece's drawing (Amended ruling 4), judged on the board's own bounds here.
-            const onPiece = from >= bb.min[i] - 1e-9 && from + span <= bb.max[i] + 1e-9;
-            expect(svg.querySelectorAll('.plan-dim-placed text')).toHaveLength(onPiece ? 1 : 0);
-            expect(pieceFigure(container).textContent!.includes('reaches past the drawing')).toBe(!onPiece);
+            // Drawn whether or not its ends lie on the piece's drawing (fu 624): the paper takes them in.
+            expect(svg.querySelectorAll('.plan-dim-placed text')).toHaveLength(1);
+            expect(pieceFigure(container).textContent).not.toContain('not drawn');
             inside(svg, `${board.id} ${axis} from ${from} span ${span}`);
             lines(svg, `${board.id} ${axis} from ${from} span ${span}`);
             unmount();
@@ -454,39 +458,233 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
     }
     const { container } = render(<PlanTrio parts={worldParts(doc)} units={IMPERIAL} label="c" placed={dims} />);
     const svg = container.querySelector('svg')!;
-    const onPiece = dims.filter((d) => {
-      const i = ({ x: 0, y: 1, z: 2 } as const)[d.axis];
-      const [a, c] = [(d.a as { at: number[] }).at[i]!, (d.b as { at: number[] }).at[i]!];
-      return Math.min(a, c) >= b.min[i] - 1e-9 && Math.max(a, c) <= b.max[i] + 1e-9;
-    });
-    expect(onPiece.length).toBeGreaterThan(8);
-    expect(svg.querySelectorAll('.plan-dim-placed')).toHaveLength(onPiece.length);
+    expect(svg.querySelectorAll('.plan-dim-placed')).toHaveLength(dims.length);
     inside(svg);
     lines(svg);
   });
 
-  it('a dimension reaching past the drawing is not drawn, and the note says so (Amended ruling 4)', () => {
-    // The re-review's probe: Z −60..−59.75 beside a 30 × 11.25 × 1.5 board drew at x ≈ 1089 of 1000.
+  it('a dimension too far from the piece is not drawn, and the note says so (Amended ruling 4, fu 624)', () => {
+    // Twice the piece's largest size (30") is the reach: 60" is drawn (below), a hair past it is not.
     act(() => useStore.getState().replaceDocument({
       ...createDocument('P'), boards: [createBoard({ id: 'b', length: 30, width: 11.25, thickness: 1.5 })],
-      dimensions: [{ id: 'z', axis: 'z', a: { at: [0, 0, -60] }, b: { at: [0, 0, -59.75] } }],
+      dimensions: [{ id: 'z', axis: 'z', a: { at: [0, 0, -60.25] }, b: { at: [0, 0, -60] } }],
     }));
     const { container } = render(<PlansSheet onClose={() => {}} />);
     expect(container.querySelector('.plan-dim-placed')).toBeNull();
-    expect(screen.getByText('Side: 1 placed dimension not drawn — it reaches past the drawing (Z 1/4")')).toBeInTheDocument();
+    expect(screen.getByText('Side: 1 placed dimension not drawn — it reaches too far from the piece (Z 1/4")')).toBeInTheDocument();
+    // Left out, it asks for no paper either.
+    expect(trioScale(worldParts(useStore.getState().doc), [], useStore.getState().doc.dimensions, IMPERIAL)).toBe(trioScale(worldParts(useStore.getState().doc)));
   });
 
-  it('two off the drawing read plural; one across the drawing (perpendicular) is off it too', () => {
+  // fu 624: paper for an anchor off the piece.
+  const farSheet = (dimensions: PlacedDimension[]) => {
+    // A wall cabinet's stand-in: 30 wide, 11-1/4 deep, its underside 54" above the floor.
+    const board = createBoard({ id: 'b', length: 30, width: 11.25, thickness: 1.5, position: [0, 54, 0] });
+    const { container, unmount } = render(<PlanTrio parts={[board]} units={IMPERIAL} label="far" placed={dimensions} />);
+    const svg = container.querySelector('svg')!;
+    const [top, front, side] = views(container);
+    const box = (g: Element) => {
+      const n = [...g.querySelectorAll('path')].flatMap((p) => [...p.getAttribute('d')!.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]));
+      const k = (i: number) => n.map((q) => q[i]!);
+      return { x0: Math.min(...k(0)), x1: Math.max(...k(0)), y0: Math.min(...k(1)), y1: Math.max(...k(1)) };
+    };
+    return { svg, top: box(top!), front: box(front!), side: box(side!), scale: trioScale([board], [], dimensions, IMPERIAL), text: container.textContent!, html: container.innerHTML, unmount };
+  };
+  const seg = (svg: Element, n = 0) => {
+    const l = svg.querySelectorAll('.plan-dim-placed')[n]!.querySelector('.plan-dim line')!;
+    return (['x1', 'y1', 'x2', 'y2'] as const).map((k) => Number(l.getAttribute(k)));
+  };
+
+  it('a height above the floor is drawn at its true length, and the three views stay in line (fu 624)', () => {
+    const { svg, top, front, side, scale, text } = farSheet([{ id: 'y', axis: 'y', a: { at: [0, 0, 11.25] }, b: { at: [0, 54, 11.25] } }]);
+    expect(text).not.toContain('not drawn');
+    const [x1, y1, , y2] = seg(svg);
+    expect(Math.abs(y2! - y1!)).toBeCloseTo(54 * scale, 6);
+    // The upper end is at the cabinet's underside, the lower end 54" of paper below it.
+    expect(Math.min(y1!, y2!)).toBeCloseTo(front.y1, 1);
+    expect(x1!).toBeGreaterThan(front.x1);
+    expect([top.x0, top.x1]).toEqual([front.x0, front.x1]);
+    expect([side.y0, side.y1]).toEqual([front.y0, front.y1]);
+    expect(top.y1).toBeLessThan(front.y0);
+    inside(svg);
+    lines(svg);
+  });
+
+  it('left, right, above and behind: each drawn at its true length, the views in line, clear of the next view (fu 624)', () => {
+    const cases: [string, PlacedDimension['axis'], [number, number, number], [number, number, number]][] = [
+      ['left', 'x', [-20, 54, 11.25], [0, 54, 11.25]],
+      ['right', 'x', [30, 54, 11.25], [50, 54, 11.25]],
+      ['above', 'y', [0, 55.5, 11.25], [0, 80, 11.25]],
+      ['behind', 'z', [30, 54, -20], [30, 54, 0]],
+      ['in front', 'z', [30, 54, 11.25], [30, 54, 30]],
+      ['across', 'x', [0, 40, 11.25], [30, 40, 11.25]],
+    ];
+    for (const [name, axis, a, b] of cases) {
+      const { svg, top, front, side, scale, text, unmount } = farSheet([{ id: 'd', axis, a: { at: a }, b: { at: b } }]);
+      expect(text, name).not.toContain('not drawn');
+      const [x1, y1, x2, y2] = seg(svg);
+      const k = ({ x: 0, y: 1, z: 2 } as const)[axis];
+      expect(Math.abs(axis === 'y' ? y2! - y1! : x2! - x1!), name).toBeCloseTo(Math.abs(b[k] - a[k]) * scale, 6);
+      expect([top.x0, top.x1], name).toEqual([front.x0, front.x1]);
+      expect([side.y0, side.y1], name).toEqual([front.y0, front.y1]);
+      // A Front dimension stays left of the side view, a Side one right of the front view, and all below the plan.
+      if (axis === 'z') expect(Math.min(x1!, x2!), name).toBeGreaterThan(front.x1); else expect(Math.max(x1!, x2!), name).toBeLessThan(side.x0);
+      expect(Math.min(y1!, y2!), name).toBeGreaterThan(top.y1);
+      if (axis !== 'y') expect(y1!, name).toBeGreaterThan(front.y1); // its row is below the view and any paper it needed
+      if (name === 'across') expect(y1!, name).toBeGreaterThan(front.y1 + 14 * scale);
+      inside(svg, name);
+      lines(svg, name);
+      unmount();
+    }
+  });
+
+  const floor: PlacedDimension = { id: 'y', axis: 'y', a: { at: [0, 0, 11.25] }, b: { at: [0, 54, 11.25] } };
+  it('a width on the piece stays by the piece beside a height that runs to the floor (fu 624)', () => {
+    const { svg, front } = farSheet([floor, { id: 'x', axis: 'x', a: { at: [0, 54, 11.25] }, b: { at: [12, 54, 11.25] } }, { id: 'z', axis: 'z', a: { at: [30, 54, 0] }, b: { at: [30, 54, 11.25] } }]);
+    for (const l of [...svg.querySelectorAll('.plan-dim-placed .plan-dim > line:first-child')]) {
+      const [y1, y2] = [Number(l.getAttribute('y1')), Number(l.getAttribute('y2'))];
+      if (y1 === y2) expect(y1 - front.y1).toBeCloseTo(DIM_BAND + DIM_ROW - 8, 1); // its first row, as if the height were not there
+    }
+    expect(svg.querySelectorAll('.plan-dim-placed')).toHaveLength(3);
+    inside(svg);
+  });
+
+  it('where the two bands would meet, the widths go below the height (fu 624)', () => {
+    // A height's end a little below the view would run its extension line through the first row of widths.
+    const x: PlacedDimension = { id: 'x', axis: 'x', a: { at: [0, 54, 11.25] }, b: { at: [12, 54, 11.25] } };
+    const low = farSheet([{ ...floor, id: 'low', a: { at: [0, 49, 11.25] } }, x]);
+    const rowOf = (svg: Element) => [...svg.querySelectorAll('.plan-dim-placed .plan-dim > line:first-child')].map((l) => [Number(l.getAttribute('y1')), Number(l.getAttribute('y2'))]).find(([a, b]) => a === b)![0]!;
+    const drop = 5 * low.scale;
+    expect(drop).toBeGreaterThan(DIM_BAND);
+    expect(drop).toBeLessThan(DIM_BAND + DIM_ROW);
+    expect(rowOf(low.svg) - low.front.y1).toBeCloseTo(drop + DIM_BAND + DIM_ROW - 8, 1);
+    inside(low.svg);
+    low.unmount();
+    // A short width at the right edge: its label runs past the edge, into the height's column.
+    const edge: PlacedDimension = { id: 'e', axis: 'x', a: { at: [29.75, 54, 11.25] }, b: { at: [30, 54, 11.25] } };
+    const past = farSheet([floor, edge]);
+    expect(rowOf(past.svg) - past.front.y1).toBeCloseTo(54 * past.scale + DIM_BAND + DIM_ROW - 8, 1);
+    inside(past.svg);
+    past.unmount();
+    // The same width with no height beside it keeps its place.
+    const alone = farSheet([edge]);
+    expect(rowOf(alone.svg) - alone.front.y1).toBeCloseTo(DIM_BAND + DIM_ROW - 8, 1);
+  });
+
+  it('the reach is twice the largest size, and a depth at the floor grows all three views\' paper (fu 624)', () => {
+    const at60 = farSheet([{ id: 'x', axis: 'x', a: { at: [-60, 54, 11.25] }, b: { at: [0, 54, 11.25] } }]);
+    expect(at60.text).not.toContain('not drawn');
+    at60.unmount();
+    const { svg, front, side, scale, text } = farSheet([{ id: 'z', axis: 'z', a: { at: [30, 0, 0] }, b: { at: [30, 0, 11.25] } }]);
+    expect(text).not.toContain('not drawn');
+    expect([side.y0, side.y1]).toEqual([front.y0, front.y1]);
+    // Its row clears its own ends, at the floor.
+    expect(seg(svg)[1]! - side.y1).toBeCloseTo(54 * scale + DIM_BAND + DIM_ROW - 8, 1);
+    inside(svg);
+    lines(svg);
+  });
+
+  it('the height column clears every end off the right, a width\'s or its own (fu 624)', () => {
+    const onIt: PlacedDimension = { id: 'y', axis: 'y', a: { at: [30, 54, 11.25] }, b: { at: [30, 55.5, 11.25] } };
+    const column = (svg: Element) => [...svg.querySelectorAll('.plan-dim-placed .plan-dim > line:first-child')].map((l) => [Number(l.getAttribute('x1')), Number(l.getAttribute('x2'))]).find(([a, b]) => a === b)![0]!;
+    const width = farSheet([onIt, { id: 'x', axis: 'x', a: { at: [30, 54, 11.25] }, b: { at: [50, 54, 11.25] } }]);
+    expect(column(width.svg) - width.front.x1).toBeCloseTo(20 * width.scale + DIM_BAND + DIM_ROW - 8, 1);
+    inside(width.svg);
+    width.unmount();
+    const own = farSheet([{ ...onIt, a: { at: [50, 54, 11.25] }, b: { at: [50, 55.5, 11.25] } }]);
+    expect(column(own.svg) - own.front.x1).toBeCloseTo(20 * own.scale + DIM_BAND + DIM_ROW - 8, 1);
+    inside(own.svg);
+  });
+
+  it('a short one off the piece has its value on the paper past it, as one on the piece does (fu 624)', () => {
+    for (const d of [
+      { id: 'x', axis: 'x', a: { at: [40, 54, 11.25] }, b: { at: [40.25, 54, 11.25] } },
+      { id: 'z', axis: 'z', a: { at: [30, 54, -10.25] }, b: { at: [30, 54, -10] } },
+    ] as PlacedDimension[]) {
+      const { svg, unmount } = farSheet([d]);
+      const label = svg.querySelector('.plan-dim-placed text')!;
+      expect(label.getAttribute('text-anchor'), d.id).toBe('start');
+      inside(svg);
+      unmount();
+    }
+  });
+
+  it('the paper to the left is room for a value with none on its right (fu 624)', () => {
+    const post = createBoard({ id: 'p', length: 84, width: 3, thickness: 3, posture: 'upright' });
+    const b = boardsBounds([post])!;
+    const wide: PlacedDimension = { id: 'w', axis: 'x', a: { at: [b.min[0], b.min[1], b.max[2]] }, b: { at: [b.max[0] - 1 / 16, b.min[1], b.max[2]] } };
+    const left: PlacedDimension = { id: 'l', axis: 'x', a: { at: [b.min[0] - 20, b.min[1], b.max[2]] }, b: { at: [b.min[0], b.min[1], b.max[2]] } };
+    const anchorOf = (placed: PlacedDimension[]) => {
+      const { container, unmount } = render(<PlanTrio parts={[post]} units={IMPERIAL} label="post" placed={placed} />);
+      const svg = container.querySelector('svg')!;
+      inside(svg);
+      const a = labelExtents(svg).find((e) => e.text.textContent === '2-15/16"')!.text.getAttribute('text-anchor');
+      unmount();
+      return a;
+    };
+    expect(anchorOf([wide])).toBe('start');
+    expect(anchorOf([wide, left])).toBe('end');
+  });
+
+  it('tags and the cutting line stay with their own views, and the section keeps the scale (fu 624)', () => {
+    const hole: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 1, depth: 0.5, along: 'length', alongFrom: 'min', station: 6, count: 1, pitch: 1, acrossFrom: 'min', inset: 4 };
+    const board = createBoard({ id: 'b', length: 30, width: 11.25, thickness: 1.5, position: [0, 54, 0], holes: [hole] });
+    const section = { axis: 'front' as const, at: 5, flip: false };
+    const look = (placed: PlacedDimension[]) => {
+      const { container, unmount } = render(<PlanTrio parts={[board]} units={IMPERIAL} label="k" keyed={new Set(['b'])} section={section} placed={placed} />);
+      const svg = container.querySelector('svg')!;
+      const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+      const plan = [...views(container)[0]!.querySelectorAll('.plan-visible')].flatMap((p) => [...p.getAttribute('d')!.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const));
+      const [x0, x1, y0, y1] = [Math.min(...plan.map((p) => p[0])), Math.max(...plan.map((p) => p[0])), Math.min(...plan.map((p) => p[1])), Math.max(...plan.map((p) => p[1]))];
+      const scale = trioScale([board], [], placed, IMPERIAL);
+      const tags = [...svg.querySelectorAll('.plans-key-mark')].map((g) => {
+        const c = g.querySelector('.plans-key-tag')!;
+        const d = g.querySelector('.plans-leader-dot')!;
+        const n = (e: Element, k: string) => Number(e.getAttribute(k));
+        expect(n(c, 'cx') >= 0 && n(c, 'cx') <= w! && n(c, 'cy') >= 0 && n(c, 'cy') <= h!).toBe(true);
+        // On the plan, in the drawing's own inches; and how far the tag stands from what it names.
+        return { x: (n(d, 'cx') - x0) / scale, y: (n(d, 'cy') - y0) / scale, off: Math.hypot(n(c, 'cx') - n(d, 'cx'), n(c, 'cy') - n(d, 'cy')) };
+      });
+      const cut = svg.querySelector('.plans-cut-line')!.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number);
+      const out = { tags, cut: [cut[0]! - x0, cut[2]! - x1, (cut[1]! - y0) / (y1 - y0)] };
+      unmount();
+      return out;
+    };
+    const near = look([]);
+    expect(near.tags.length).toBeGreaterThan(0);
+    for (const placed of [[floor], [floor, { id: 'x', axis: 'x', a: { at: [-20, 54, 11.25] }, b: { at: [0, 54, 11.25] } } as PlacedDimension]]) {
+      const far = look(placed);
+      expect(far.tags).toHaveLength(near.tags.length);
+      far.tags.forEach((t, i) => {
+        expect(t.x).toBeCloseTo(near.tags[i]!.x, 1);
+        expect(t.y).toBeCloseTo(near.tags[i]!.y, 1);
+        expect(t.off).toBeLessThan(near.tags[i]!.off + DIM_BAND);
+      });
+      far.cut.forEach((c, i) => expect(c).toBeCloseTo(near.cut[i]!, 1));
+    }
+  });
+
+  it('what hugs the piece stays by it when the paper grows, and a dimension on the piece grows none (fu 624)', () => {
+    const on: PlacedDimension = { id: 'on', axis: 'x', a: { at: [0, 54, 11.25] }, b: { at: [12, 54, 11.25] } };
+    const near = farSheet([on]);
+    expect(near.scale).toBe(trioScale([createBoard({ id: 'b', length: 30, width: 11.25, thickness: 1.5, position: [0, 54, 0] })], [], [{ ...on, b: { at: [30, 54, 11.25] } }], IMPERIAL));
+    near.unmount();
+    const far = farSheet([{ id: 'y', axis: 'y', a: { at: [0, 0, 11.25] }, b: { at: [0, 54, 11.25] } }]);
+    const overall = [...views(far.svg.parentElement!)[1]!.querySelectorAll('.plan-dim')].find((g) => !g.closest('.plan-dim-placed'))!.querySelector('line')!;
+    expect(Number(overall.getAttribute('y1')) - far.front.y1).toBeCloseTo(DIM_BAND / 2, 1);
+  });
+
+  it('two too far off read plural; one across the drawing (perpendicular) counts too', () => {
     act(() => useStore.getState().replaceDocument({
       ...createDocument('P'), boards: [createBoard({ id: 'b', length: 30, width: 11.25, thickness: 1.5 })],
       dimensions: [
-        { id: 'x', axis: 'x', a: { at: [-5, 0, 0] }, b: { at: [3, 0, 0] } },
-        // Along X within the board, but 4" above it: its anchors are off the Front drawing across the span.
-        { id: 'x2', axis: 'x', a: { at: [0, 5.5, 0] }, b: { at: [2, 5.5, 0] } },
+        { id: 'x', axis: 'x', a: { at: [-65, 0, 0] }, b: { at: [3, 0, 0] } },
+        // Along X within the board, but 70" above it: its anchors are off the Front drawing across the span.
+        { id: 'x2', axis: 'x', a: { at: [0, 71.5, 0] }, b: { at: [2, 71.5, 0] } },
       ],
     }));
     render(<PlansSheet onClose={() => {}} />);
-    expect(screen.getByText('Front: 2 placed dimensions not drawn — they reach past the drawing (X 8", X 2")')).toBeInTheDocument();
+    expect(screen.getByText('Front: 2 placed dimensions not drawn — they reach too far from the piece (X 68", X 2")')).toBeInTheDocument();
   });
 
   it('far off the piece, along or across the span, nothing placed leaves the paper (Amended ruling 4)', () => {
@@ -524,7 +722,7 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
     }));
     const { container } = render(<PlansSheet onClose={() => {}} />);
     expect(container.querySelectorAll('.plan-dim-placed')).toHaveLength(1);
-    expect(screen.queryByText(/reaches past the drawing/)).toBeNull();
+    expect(screen.queryByText(/not drawn/)).toBeNull();
   });
 
   it('rows are capped at PLACED_ROWS_MAX per band: the scale stays positive and the note names the rest (Amended ruling 2)', () => {

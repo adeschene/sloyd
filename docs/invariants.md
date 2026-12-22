@@ -4264,14 +4264,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       side-below): a line that would open a 7th first sends the band's lines that share a datum onto RUNNING lines (`withRunning`, fu 623; kept only
       if fewer are then left out, a sheet that fits is untouched; circle at the datum, `runningNote`), and one still without a row is not
       drawn and the figure's notes name it (`noRoomNote`); one whose span or an anchor's
-      projection lies outside its view's drawing bounds (beyond `DIM_EPS`) is not drawn and is noted (`offDrawingNote`; Amended ruling 4,
-      decided before packing). `trioScale(parts, bandTypes, placed?, units?)` and `layoutTrio`'s rows count the rows in the scale, and
+      projection lies off the piece gets paper of its own (`paperFor`, fu 624: the drawings' own bounds never move, the views stay in line; its rows clear
+      their own ends only, `pastEdges`), and one farther off than `PLACED_REACH` (2) of the piece's largest size is not drawn and is noted (`offDrawingNote`;
+      Amended ruling 4, decided before packing). `trioScale(parts, bandTypes, placed?, units?)` and `layoutTrio`'s rows count the rows in the scale, and
       `fitPlaced` re-packs at each new scale until the row counts hold (rows and reserves only grow, so it terminates). **A dimension-free
       project's sheet and drawings are byte for byte as before** (pinned; its file gains only `dimensions: []` and version 33).
     - **The `→ units` edge:** `placedDims.ts` imports `units/length` for `placedDimLines`' labels alone (`formatLengthBare`); the viewport
       and the list format the value with `formatLength`, the document's own `Units`.
-    - **Left out on purpose (fu 615–624):** a per-dimension view, assembly figures, dragging, aligned/angle/radius/diameter, selecting in
-      the viewport, Refine carrying them, a typed offset, an ordinate style, widening the bounds for off-drawing anchors.
+    - **Left out on purpose (fu 615–624):** a per-dimension view, assembly figures, dragging, aligned/angle/radius/diameter,
+      Refine carrying them, a typed offset, an ordinate style (built in part, fu 623).
     **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
     Follow-ups 615–628.
 

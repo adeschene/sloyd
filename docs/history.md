@@ -10512,3 +10512,8 @@ version always took running lines on overflow; writing the "never worse" test sh
 The eleventh round. The unit tests were green while no value could be clicked: the label's marker had gone to a 3D object, not the page. Looking for
 it showed a second thing, older than the round: after every reload the first dimension had a line and no number. Putting the old file back proved
 it was not new, and turning StrictMode off proved it was not only the dev server's.
+
+## Placed dimensions off the piece (fu 624) — 2026-12-22
+
+The twelfth round. The old ruling refused to widen the drawings, rightly: everything that hugs a view would have moved with its bounds. Giving the paper instead
+left the views alone. The first screenshot was correct and poor: every width had gone down to the floor with the height, so rows now clear only their own ends.

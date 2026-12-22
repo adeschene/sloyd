@@ -435,7 +435,6 @@
  "panels/planKeys.ts:KeyView",
  "panels/planKeys.ts:chooseView",
  "panels/planKeys.ts:letterOf",
- "panels/planLayout.ts:Rect2",
  "panels/planLayout.ts:layoutSingle",
  "panels/priceDraft.ts:parsePrice",
  "storage/browser.ts:AUTOSAVE_KEY",
