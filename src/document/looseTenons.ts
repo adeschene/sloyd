@@ -1,7 +1,7 @@
 import type { Board, DominoSize, FlatDocument, Mortise, SloydDocument } from './types';
 import { dominoDims } from './dominos';
 import type { V3 } from './angleCuts';
-import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortiseShapes, mortisesOf, roundEnded } from './mortises';
+import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseGroove, mortiseFrame, mortiseShapes, mortisesOf, roundEnded } from './mortises';
 import { HOLE_SEGMENTS } from './holes';
 import { convexPiece, prismPlanes, stadiumRings, type ConvexPiece } from './hulls';
 import { mortiseJoints } from './mortiseJoints';
@@ -128,7 +128,7 @@ export function looseTenonJoints(flat: FlatDocument): LooseJoint[] {
   }
   const halves: (WorldHalf[] | null)[] = boards.map((b, i) => {
     const hs = mortisesOf(b)
-      .filter((m) => blindPlain(m) && !taken.has(key(i, m.id)) && mortiseFaults(b, m, flat.bandTypes).length === 0)
+      .filter((m) => blindPlain(m) && !taken.has(key(i, m.id)) && mortiseFaults(b, m, flat.bandTypes).length === 0 && mortiseGroove(b, m) === null)
       .map((m) => worldHalf(b, m));
     return hs.length > 0 ? hs : null;
   });

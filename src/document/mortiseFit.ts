@@ -2,8 +2,8 @@ import type { Board, CutFrom, Dimension, Mortise, RectTenon, SloydDocument } fro
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER, snapStep } from './geometry';
 import { enteredFrom, keepMortisePin, mortiseFor, mortiseNullCause, type WorldTenon } from './aprons';
-import { mortiseJointsOf, seatedInMortise, seatSide } from './mortiseJoints';
-import { fromOtherFace, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { grooveSeatFault, mortiseJointsOf, seatedInMortise, seatSide, standsBeside } from './mortiseJoints';
+import { fromOtherFace, grooveUnder, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortiseGroove, mortisesOf, withMortises } from './mortises';
 import { looseLockedMortises } from './looseTenons';
 import { TAIL_NO_MORTISE } from './slidingDovetailText';
 import { builtRectTenons, hasHaunch, isTail, rectTenonCorners, rectTenonsOf, sectionOf } from './rectTenons';
@@ -14,7 +14,7 @@ import { TOUCH } from './checkTolerances';
 import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import {
-  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_ENDS_CHANGED, MORTISE_FIT_ROUND_TILTED, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_ENDS_CHANGED, MORTISE_FIT_GROOVE_SHORT, MORTISE_FIT_ROUND_TILTED, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
   mortiseFitHaunchAcross, mortiseFitMirrored, mortiseFitTooSteep, rectTenonFaultWords,
 } from './rectTenonText';
 import { cross, dot, sub } from './vec';
@@ -188,12 +188,21 @@ export function mayReach(b: Board, c: P, into?: P): boolean {
  *  3): `stockProbe` (cuts, angle cuts, curves and profiles, a rect tenon's waste) with the part's holes and mortises left out — a bore
  *  or an existing mortise in the face is not a cut-away face (`mortiseFaults` judges those; a seated one is DONE). `q`'s face
  *  coordinate is set exactly; the tip may be in the stock, on its far face or past it (a proud tenon). */
-export function onKeptFace(b: Board, { face, from }: PartFace['entry'], q: V3, into: P): boolean {
+export function onKeptFace(b: Board, { face, from }: PartFace['entry'], q: V3, into: P, part: Board, t: RectTenon): boolean {
   const on = fromWorld(b, q);
   on[face] = from === 'max' ? b[face] : 0;
   // Off the stock's box is off its wood: decided before the probe is built, which costs far more.
   if (DIMENSION_ORDER.some((d) => on[d] < -TOUCH || on[d] > b[d] + TOUCH)) return false;
   const kept = stockProbe(withMortises({ ...b, holes: [] }, []));
+  // Over a groove on this face (fu 759, G7): the shoulder standing on the face either side of it, the wood under its floor is what must be there. Over a
+  // cut as wide as the shoulder the face is cut away.
+  const groove = grooveUnder(b, face, from, DIMENSION_ORDER.map((d) => on[d]) as unknown as V3);
+  if (groove !== null) {
+    if (!standsBeside(part, t, b, face, groove.region)) return false;
+    const deep = groove.depth;
+    const at = (s: number) => ({ ...on, [face]: from === 'max' ? b[face] - s : s });
+    return kept(at(deep)) && kept(at(deep + TOUCH));
+  }
   return kept(on) && kept(fromWorld(b, [0, 1, 2].map((i) => q[i]! + TOUCH * into[i]!) as unknown as V3));
 }
 
@@ -210,7 +219,7 @@ export function facesOnShoulder(all: readonly Board[], part: Board, t: RectTenon
       const off = dot(f.n, sub(w.centre, f.p));
       if (!opposed || Math.abs(off) > TOUCH) continue;
       const q: V3 = [w.centre[0] - off * f.n[0], w.centre[1] - off * f.n[1], w.centre[2] - off * f.n[2]];
-      if (onKeptFace(b, { face, from }, q, w.into)) hits.push({ b, entry: { face, from } });
+      if (onKeptFace(b, { face, from }, q, w.into, part, t)) hits.push({ b, entry: { face, from } });
     }
   }
   return hits;
@@ -291,15 +300,21 @@ function findAim(doc: SloydDocument, boardId: string, tenonId: string): Aim | st
   // Round ends (fu 926, spec §6): the mortise takes the tenon's; a round mortise can never tilt (inv 67), so a round tenon whose
   // mortise would tilt or twist (a raked leg) is refused.
   if (t.ends === 'round' && ((cut.tiltAlong ?? 0) !== 0 || (cut.tiltAcross ?? 0) !== 0 || (cut.twist ?? 0) !== 0)) return MORTISE_FIT_ROUND_TILTED;
-  const m: Omit<Mortise, 'id'> = t.ends === 'round' ? { ...cut, ends: 'round' } : cut;
+  const flat: Omit<Mortise, 'id'> = t.ends === 'round' ? { ...cut, ends: 'round' } : cut;
+  // A haunch no longer than its groove is deep fills the groove (fu 759, G6): the step is the groove, and nothing more is cut for it.
+  const groove = t.haunchLength === undefined || flat.haunchDepth === undefined ? null : mortiseGroove(receiver, { ...flat, id: TRIAL });
+  const m = groove && t.haunchLength! <= groove.depth + EPS ? { ...flat, haunchDepth: groove.depth } : flat;
   return { all, part, t, receiver, m, nameOf };
 }
 
 /** Steps 6 and 7: `row` added to `on` (the receiver, without the mortise it replaces) faults, or does not seat the tenon; else null. */
-function judged(doc: SloydDocument, { part, t }: Aim, on: Board, row: Mortise): string | null {
+function judged(doc: SloydDocument, { part, t, nameOf }: Aim, on: Board, row: Mortise): string | null {
   const trial = withMortises(on, [...mortisesOf(on), row]);
   const faults = mortiseFaults(trial, row, doc.bandTypes);
   if (faults.length > 0) return mortiseFaultText(faults[0]!, trial, row);
+  // In a groove (fu 759, G10): why the tenon does not sit there.
+  const groove = grooveSeatFault(part, t, trial, row);
+  if (groove === 'short') return MORTISE_FIT_GROOVE_SHORT(nameOf(part), nameOf(on));
   return seatedInMortise(part, t, trial, row, doc.bandTypes) ? null : MORTISE_FIT_INTERNAL;
 }
 

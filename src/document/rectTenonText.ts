@@ -2,7 +2,7 @@ import type { AngleCut, BandType, Board, CutFrom, Dimension, Mortise, RectTenon 
 import { endCutOf } from './roundTenons';
 import { faultOfKey, neckOf, rectTenonClearHits, rectTenonFaults, tenonPinFaults, type RectTenonFault, type TenonPinFault } from './rectTenons';
 import { rectTenonsOf } from './rectTenons';
-import { hasStep, mortiseFaults, mortiseFrame, mortisePinFaults, mortisesOf, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault, type MortisePinFault } from './mortises';
+import { hasStep, mortiseFaults, mortiseFrame, mortiseGroove, mortisePinFaults, mortisesOf, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault, type MortisePinFault } from './mortises';
 import { DIMENSION_ORDER, axisFrame } from './geometry';
 import { acrossOf } from './holes';
 import { asEntered, type Drawbore, type ThroughRelation } from './mortiseJoints';
@@ -257,6 +257,9 @@ export function mortiseText(m: Mortise, units: Units, b?: Board, vertical = true
 /** What follows a mortise's position words: the chopping tilt (a hole row's words), the turn in degrees and the stepped slot. THE one
  *  home, shared by `mortiseText` and `mortiseTenonKeyText` (fu 714). */
 function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical: boolean): string {
+  // In a groove (fu 759, G9; drafts for its copy review): the depth is from the face, and how much of it is past the groove.
+  const groove = b ? mortiseGroove(b, m) : null;
+  const past = groove && !m.through ? ` from the face, ${formatLength((m.depth ?? 0) - groove.depth, units)} past the groove` : '';
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
   const words = stepWords(m, units, b, vertical);
   const step = words ? `, ${words}` : '';
@@ -275,7 +278,7 @@ function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical:
       : `${formatLength(m.pinAt - Math.abs(g) / 2, units)} and ${formatLength(m.pinAt + Math.abs(g) / 2, units)} in from the face, the farther one toward ${fartherEnd(m, g, b, vertical)}`;
   const pin = m.pinDiameter === undefined || m.pinAt === undefined ? ''
     : `, bored ${m.pinDepth === undefined ? 'through ' : ''}for ${pins}${at}${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre toward ${fartherEnd(m, m.pinOffset, b, vertical)}` : ''}${stop}`;
-  return `${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
+  return `${past ? `, the depth${past}` : ''}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
 }
 
 /** The end of a mortise's long span its staggered pair's FARTHER bore lies toward (pin stagger spec G9, fu 1064): the `+` bore (away
@@ -333,6 +336,9 @@ export function stepWords(m: Mortise, units: Units, b?: Board, vertical = true):
   if (b && !stepUsable(b, m)) return '';
   const f = (n: number) => formatLength(n, units);
   const word = vertical ? verticalWord(b, stepDirection(m)!) : null;
+  // The groove is deep enough for the haunch already (fu 759, G13): nothing more is cut for it.
+  const g = b ? mortiseGroove(b, m) : null;
+  if (g && (m.haunchDepth as number) <= g.depth + EPS) return 'the haunch fills the groove';
   const end = word ? `the ${word} end` : edgeName(toward);
   return `with a ${f(m.haunchLong as number)} haunch slot at ${end}, ${f(m.haunchDepth as number)} deep`;
 }
@@ -383,6 +389,9 @@ export const mortiseFitContainers = (part: string, receiver: string) =>
 export const MORTISE_FIT_DONE = (part: string) => `${part}'s tenon already has its mortise.`;
 
 /** The planned mortise faults nothing but does not seat the tenon: an internal error (spec §5.1). */
+/** The tenon never reaches the mortise under the groove it passes through (panel grooves spec G10, fu 759). */
+export const MORTISE_FIT_GROOVE_SHORT = (part: string, receiver: string) => `${part}'s tenon is no longer than ${receiver}'s groove is deep — lengthen the tenon.`;
+
 export const MORTISE_FIT_INTERNAL = 'The mortise would not hold the tenon — please report this.';
 
 /** A part reached through a mirrored instance (`legRefusal`'s mirrored sentence; `part` is the tenoned part). */

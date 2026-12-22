@@ -10,6 +10,7 @@ import { EPS } from './tolerance';
 import { stadiumRings } from './hulls';
 import { HOLE_SEGMENTS, type Hole } from './holes';
 import { MIN_PIN_SKIN, pinBores } from './mortises';
+import { reachedRegion } from './cuts';
 
 /**
  * Every field of `RectTenon` that decides "same tenon": all but `id` (apron tenons spec §3.1). A TABLE CHECKED AGAINST THE
@@ -331,7 +332,7 @@ export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'wedge-fat' 
  * - `flare` (sliding dovetails spec S3): a slope not in (0, 1], a neck not positive, or a tail with wedges, a haunch, round ends, a pin or
  *   a mitered end;
  * - `clear`: any other feature meets the tenon's zone — the slab from the shoulder's deepest corner to the end, over the full
- *   section: cuts, angle cuts, holes, curves, profiles, bands and mortises (`featuresMeeting`, round tenons' own boxes), and
+ *   section: cuts (but the part's own grooves that end in the tenon's waste, `withoutOwnGrooves`, fu 759), angle cuts, holes, curves, profiles, bands and mortises (`featuresMeeting`, round tenons' own boxes), and
  *   any round tenon's, dovetail's or box joint's zone.
  * `t` is judged on `b` (stored there or not; the OTHER end's stored tenon is read from `b`).
  */
@@ -466,9 +467,31 @@ export function clearZone(b: Board, t: RectTenon): Region {
   };
 }
 
+/**
+ * The part without the grooves that end in the tenon's waste (panel grooves spec G5, fu 759): a rectangular cut along the length, no undercut, in a
+ * broad face or an edge, that runs out through the tenon's end and whose section misses the tenon's and its haunch's (touching allowed). The shoulder
+ * cuts it off, so the tenon is whole. Every other cut stays, and is judged. The SAME part when there is none; never for a sliding dovetail's tail.
+ */
+function withoutOwnGrooves(b: Board, t: RectTenon): Board {
+  if (b.cuts.length === 0 || isTail(t)) return b;
+  const s = sectionOf(b, t);
+  const strips: Pick<Region, 'width' | 'thickness'>[] = [s];
+  if (hasHaunch(t) && t.haunchInset !== undefined) {
+    strips.push({ width: t.haunchFrom === 'min' ? [t.haunchInset, s.width[0]] : [s.width[1], b.width - t.haunchInset], thickness: s.thickness });
+  }
+  const over = (p: readonly [number, number], q: readonly [number, number]) => Math.min(p[1], q[1]) - Math.max(p[0], q[0]) > EPS;
+  const cuts = b.cuts.filter((c) => {
+    if (c.across !== 'length' || c.undercut !== undefined) return true;
+    const r = reachedRegion(b, c);
+    if (t.end === 'max' ? r.length[1] < b.length - EPS : r.length[0] > EPS) return true;
+    return strips.some((x) => over(r.width, x.width) && over(r.thickness, x.thickness));
+  });
+  return cuts.length === b.cuts.length ? b : { ...b, cuts };
+}
+
 function clearHits(b: Board, t: RectTenon): string[] {
   const zone = clearZone(b, t);
-  const hits: string[] = featuresMeeting(b, zone, t.end, endCutOf(b, t.end));
+  const hits: string[] = featuresMeeting(withoutOwnGrooves(b, t), zone, t.end, endCutOf(b, t.end));
   const joint = (key: string, rs: readonly Region[]) => { if (rs.some((r) => meets(r, zone))) hits.push(key); };
   joint('tenon', tenonsOf(b).map((r) => tenonZone(b, r)));
   joint('dovetail', dovetailJointZones(b).map((z) => z.region));

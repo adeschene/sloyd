@@ -17,11 +17,11 @@ import { builtPath } from './profilePath';
 import { faceCover, twinFaces } from './seams';
 import { sweptSmoothPair } from './sweptEdges';
 import { builtRectTenons, haunchHalfSpaces, kerfBottomPlane, kerfSlabs, rectTenonValues, sectionOf, shoulderPlane, tenonHalfSpaces } from './rectTenons';
-import { hasStep, mortiseShapes, mortiseValues, stepLeavesStock, stepPrism, type MortiseShape } from './mortises';
+import { drawnMouth, flushEdge, hasStep, mortiseShapes, mortiseValues, stepLeavesStock, stepPrism, type MortiseShape } from './mortises';
 import { pinHoles } from './drawbore';
 import { withCrossings } from './pinCrossings';
 import { add, cross, dot, len, scale, sub } from './vec';
-import { stadiumNormal } from './hulls';
+import { prismPlanes, stadiumNormal } from './hulls';
 
 /** Inches. Below any bench precision, above float drift on part-sized numbers. */
 export const BODY_EPS = 1e-9;
@@ -1495,7 +1495,23 @@ function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
  * dropped and the parts outside kept, cut exactly at the slot's walls. A part with no such step gets the SAME array.
  */
 function withoutRunOutSlots(edges: Segment[], board: Board, mortises: readonly MortiseShape[], notches: readonly (readonly Plane[])[] = []): Segment[] {
-  const slots = [...mortises.flatMap((m) => (stepLeavesStock(board, m) ? [stepPrism(m)!] : [])), ...notches];
+  // A mortise in a groove (fu 759): where its wall goes on, flat, from the groove's, the groove's floor line is no crease.
+  const flush = mortises.flatMap((m) => {
+    if (!m.groove) return [];
+    const ring = drawnMouth(m);
+    return ring.map((p, i) => [p, ring[(i + 1) % ring.length]!] as [V3, V3]).filter(([A, E]) => flushEdge(m, A, E));
+  });
+  if (flush.length > 0) {
+    edges = edges.flatMap((seg) => {
+      const A: V3 = [seg[0].length, seg[0].width, seg[0].thickness];
+      const E: V3 = [seg[1].length, seg[1].width, seg[1].thickness];
+      const l = len(sub(E, A));
+      const kept = l > SLIVER ? minusCovered([A, E], scale(sub(E, A), 1 / l), flush) : [[A, E] as [V3, V3]];
+      return kept.length === 1 && kept[0]![0] === A && kept[0]![1] === E ? [seg] : kept.map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
+    });
+  }
+  // In a groove the step's mouth is no stock face, so its prism is taken exact (no push past the floor).
+  const slots = [...mortises.flatMap((m) => (stepLeavesStock(board, m) ? [m.groove ? prismPlanes(m.haunch!.mouth, m.haunch!.bottom, 0) : stepPrism(m)!] : [])), ...notches];
   if (slots.length === 0) return edges;
   const EPS = 1e-9;
   const cut = ([P, Q]: Segment, prism: readonly { n: V3; d: number }[]): Segment[] => {
@@ -1543,7 +1559,7 @@ export function smoothJoins(board: Board): readonly SmoothJoin[] {
 export function boardEdges(board: Board): Segment[] {
   board = geometryBoard(board);
   // A run-out step's slot is taken out of the edges (review fix 1b); a part without a step never builds shapes here.
-  return edgesOf(board, () => boardBodies(board), board.mortises?.some(hasStep) ? mortiseShapes(board) : NO_MORTISES, withMates(honouredHoles(board)));
+  return edgesOf(board, () => boardBodies(board), board.mortises?.some((m) => hasStep(m) || board.cuts.length > 0) ? mortiseShapes(board) : NO_MORTISES, withMates(honouredHoles(board)));
 }
 
 /** A part's board-local geometry, shared by every part with the same geometry key. NEVER mutate it (frozen). */

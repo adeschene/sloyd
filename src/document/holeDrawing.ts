@@ -6,7 +6,7 @@ import { camGroove, camGrooveRims, camLoop, coneSilhouettes, FLOOR_SNAP, headsMe
 import { hasPlugs } from './plugs';
 import { boxPlanes, cutEntry, holeInStock, notchLines, openNotch, pluggedEnds, slideToCut, stockChecks, type CutEntry, type PluggedEnds } from './holeFaults';
 import { fromWorld, toWorld } from './snapPoints';
-import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
+import { flushEdge, mortiseInStock, mortiseLines, mouthRing, type MortiseShape } from './mortises';
 import { clipSegment, stadiumRings } from './hulls';
 import { biscuitLens, hasMiterSlots, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
@@ -741,6 +741,10 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
   if (shapes.length === 0) return [];
   const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
   const all: { A: Vec3; E: Vec3; id: string }[] = [];
+  // A mouth's outline; in a groove (fu 759) without the edges whose wall goes on from the groove's (`flushEdge`), its lines edge by edge.
+  const mouthLines = (m: MortiseShape, ring: readonly V3[]): [Vec3, Vec3][] => (m.groove
+    ? ring.map((p, i) => [p, ring[(i + 1) % ring.length]!] as const).filter(([A, E]) => !flushEdge(m, A, E)).map(([A, E]) => [P(A), P(E)] as [Vec3, Vec3])
+    : outline(ring.map(P), toward));
   for (const m of shapes) {
     // Each mortise's lines, then drawn once on the sheet when its mouth is seen edge-on (fu 723).
     const out: { A: Vec3; E: Vec3; id: string }[] = [];
@@ -769,7 +773,7 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       // silhouette is not a facet edge (inv 16).
       const r = stadiumRings(m.mouth, m.bottom, DRAWING_HOLE_SEGMENTS / 2);
       const mouth = r.mouth.map(P), bottom = r.bottom.map(P);
-      out.push(...outline(mouth, toward).map(([A, E]) => ({ A, E, id: m.id })));
+      out.push(...mouthLines(m, r.mouth).map(([A, E]) => ({ A, E, id: m.id })));
       if (visibleOnly) {
         if (m.through) out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
         flush();
@@ -795,7 +799,7 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       continue;
     }
     // A stepped mortise's mouth is its whole opening (`mouthRing`: main and step as one outline, the shared edge not drawn).
-    out.push(...outline(mouthRing(m).map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+    out.push(...mouthLines(m, mouthRing(m)).map(([A, E]) => ({ A, E, id: m.id })));
     // A clean THROUGH mortise's exit is a drawn mouth too (through-tenons spec §7.2): seen from the far face it is visible.
     if (visibleOnly) {
       if (m.through) out.push(...outline(m.bottom.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));

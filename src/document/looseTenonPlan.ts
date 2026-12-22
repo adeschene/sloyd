@@ -8,7 +8,7 @@ import {
   autoStopNeed, boxEnd, cutStops, linkSplit, oneTargetPerGroup, outsideDefinition, runBox, symmetricRound, writePlanned,
   type FoundCorner, type Side,
 } from './splines';
-import { isThrough, mirrorMortise, mortiseAcrossPlace, mortiseClearance, mortiseFaults, mortiseFrame, mortisePieceCorners, mortisesOf, sameMortiseBox, withMortises } from './mortises';
+import { isThrough, mirrorMortise, mortiseAcrossPlace, mortiseClearance, flatMortiseFaults, mortiseFaults, mortiseFrame, mortisePieceCorners, mortisesOf, sameMortiseBox, withMortises } from './mortises';
 import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
 import { addedMiterSlotFaults } from './miterSlotFaults';
 import { addedMiterKeyFaults } from './miterKeyFaults';
@@ -1317,7 +1317,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       const b = targetBoard(id);
       const after = withNew(b, es);
       for (const e of uniq(b, es)) {
-        const fs = mortiseFaults(after, mOn(b, e), doc.bandTypes);
+        const fs = flatMortiseFaults(after, mOn(b, e), doc.bandTypes);
         if (fs.length > 0) { fault = { joint: e.joint, part: id, reason: looseFaultReason(e.s.b.name, e.s.face, e.s.from, fs[0]!) }; break; }
       }
       if (fault) break;

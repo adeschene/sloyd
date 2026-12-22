@@ -55,7 +55,7 @@ function targetOf(all: readonly Board[], part: Board, t: RectTenon): Target | { 
       const at = dot(f.n, sub(f.p, w.centre)) / facing;
       if (at <= EPS - room) continue;
       const q = w.centre.map((c, i) => c + at * w.into[i]!) as V3;
-      if (onKeptFace(b, { face, from }, q, w.into)) found.push({ b, entry: { face, from }, at });
+      if (onKeptFace(b, { face, from }, q, w.into, part, t)) found.push({ b, entry: { face, from }, at });
     }
   }
   found.sort((p, q) => Math.abs(p.at) - Math.abs(q.at));

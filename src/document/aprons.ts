@@ -24,7 +24,7 @@ import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
-import { fromOtherFace, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesAgree, mortisesOf, sameMortiseBox, withMortises } from './mortises';
+import { flatMortiseFaults, fromOtherFace, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFrame, mortisesAgree, mortisesOf, sameMortiseBox, withMortises } from './mortises';
 import { claimedMortises, dominoOf, looseOldMortises, looseTenonJoints, looseTenonOf } from './looseTenons';
 import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sameRectTenon, sectionOf, withRectTenons } from './rectTenons';
 import { mortiseJointsOf, seatedInMortise, seatSide, type SeatSide } from './mortiseJoints';
@@ -730,17 +730,17 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
       if (b.id === at || !before.has(b.id)) continue;
       const was = new Set(mortisesOf(before.get(b.id)!).map((m) => m.id));
       for (const m of mortisesOf(b)) {
-        if (was.has(m.id) || mortiseFaults(b, m, doc.bandTypes).length === 0) continue;
+        if (was.has(m.id) || flatMortiseFaults(b, m, doc.bandTypes).length === 0) continue;
         // A candidate is a SHAPE mortise, so the clash with it can show on any link-mate: judged by its id, named by the apron's leg
         // that offered it.
         const holder = legs.find((l) => { const c = candidates.get(l.id); return !!c && mortisesOf(b).some((x) => c.has(x.id)); });
         const cands = holder ? new Set([...candidates.values()].flatMap((c) => [...c])) : null;
         const different = !!cands
-          && mortiseFaults(withMortises(b, mortisesOf(b).filter((x) => !cands.has(x.id))), m, doc.bandTypes).length === 0;
+          && flatMortiseFaults(withMortises(b, mortisesOf(b).filter((x) => !cands.has(x.id))), m, doc.bandTypes).length === 0;
         // Final review I2: a candidate in the way that ANOTHER apron uses through a link-mate is locked (`looseLockedMortises`), so
         // "remove it first" would be a dead end: name the apron using it.
         const blocking = different ? [...cands!].find((c) => mortisesOf(b).some((x) => x.id === c)
-          && mortiseFaults(withMortises(b, mortisesOf(b).filter((x) => x.id !== c)), m, doc.bandTypes).length === 0) : undefined;
+          && flatMortiseFaults(withMortises(b, mortisesOf(b).filter((x) => x.id !== c)), m, doc.bandTypes).length === 0) : undefined;
         const user = blocking ? inUseBy(blocking) : undefined;
         if (different && user) return { fault: 'different', part: nameOf(holder!), inUse: user };
         // Link-mates carry the same mortises, so the meeting is named on the apron's OWN leg of that Shape when it has one.
@@ -1272,10 +1272,10 @@ function keptCentre(apron: Board, t: RectTenon, run: Run): { y: number; cross: n
 }
 
 /** The fault words of a planned mortise `m` on `leg` (its first fault): a `meets` against another mortise, or else a hole. */
-function mortiseWords(leg: Board, m: Mortise, faults: readonly ReturnType<typeof mortiseFaults>[number][], doc: SloydDocument): string {
+function mortiseWords(leg: Board, m: Mortise, faults: readonly ReturnType<typeof flatMortiseFaults>[number][], doc: SloydDocument): string {
   const f = faults[0]!;
   if (f !== 'meets') return apronMortiseWords(f);
-  return apronMortiseWords(f, !mortiseFaults({ ...leg, holes: [] }, m, doc.bandTypes).includes('meets'));
+  return apronMortiseWords(f, !flatMortiseFaults({ ...leg, holes: [] }, m, doc.bandTypes).includes('meets'));
 }
 
 /**
@@ -1467,7 +1467,7 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     }
     const row: Mortise = { ...m, id: nextId() };
     const sameFace = mortisesOf(leg).filter((x) => x.face === row.face && x.from === row.from);
-    const met = sameFace.filter((x) => mortiseFaults({ ...leg, holes: [], mortises: [x] }, row, doc.bandTypes).includes('meets'));
+    const met = sameFace.filter((x) => flatMortiseFaults({ ...leg, holes: [], mortises: [x] }, row, doc.bandTypes).includes('meets'));
     const clash = () => linkedOutsideClash(doc, legs, f, { top: o.top, width: o.width, thickness: T, tenon: tenon.thickness }) !== null;
     // On a piece not square in plan two aprons can enter ONE face at different angles (a three-legged table's back leg): their
     // tenons converge inside the leg, and a shorter one clears it. Never "taken" (diagonal aprons spec A4).
@@ -1485,12 +1485,12 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   for (const { legId, id } of placed) {
     const leg = after.find((b) => b.id === legId)!;
     const m = mortisesOf(leg).find((x) => x.id === id)!;
-    const faults = mortiseFaults(leg, m, doc.bandTypes);
+    const faults = flatMortiseFaults(leg, m, doc.bandTypes);
     // fu 755 D9: a through end whose leg shares its stored mortises with the other end's leg (a link, or one definition) meets
     // the other end's new mortise from the opposite face. One plain hole serves both (reused above, fu 1131); what is left is a
     // haunched pair (its step is cut from one face) or two holes that overlap without being one.
     const shared = () => mortisesOf(leg).some((x) => x.id !== id && placed.some((p) => p.id === x.id)
-      && mortiseFaults({ ...leg, holes: [], mortises: [x] }, m, doc.bandTypes).includes('meets'));
+      && flatMortiseFaults({ ...leg, holes: [], mortises: [x] }, m, doc.bandTypes).includes('meets'));
     if (through0 && faults.includes('meets') && shared()) return apronThroughShared(nameOf(leg), o.haunched === true);
     if (faults.length > 0) return apronMortiseFaulted(nameOf(leg), mortiseWords(leg, m, faults, doc));
   }
@@ -1575,10 +1575,10 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
         if (theirs === null) continue;
         const ms: Mortise[] = [{ ...mine, id: 'own' }, { ...theirs, id: 'adj' }];
         const trial: Board = { ...leg, holes: [], mortises: ms };
-        if (ms.some((m) => mortiseFaults(trial, m, doc.bandTypes).length > 0)) return false;
+        if (ms.some((m) => flatMortiseFaults(trial, m, doc.bandTypes).length > 0)) return false;
       }
       const own: Mortise = { ...mine, id: 'own' };
-      if (f.u && mortiseFaults({ ...leg, holes: [], mortises: [...held, own] }, own, doc.bandTypes).length > 0) return false;
+      if (f.u && flatMortiseFaults({ ...leg, holes: [], mortises: [...held, own] }, own, doc.bandTypes).length > 0) return false;
       return true;
     };
     while (n > 1) {
@@ -2718,7 +2718,7 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
   for (const { legId, id } of placedM) {
     const leg = after.find((b) => b.id === legId)!;
     const m = mortisesOf(leg).find((x) => x.id === id)!;
-    const faults = mortiseFaults(leg, m, bt);
+    const faults = flatMortiseFaults(leg, m, bt);
     if (faults.length > 0) return apronMortiseFaulted(nameOf(leg), mortiseWords(leg, m, faults, doc));
   }
   for (const p of planned) {

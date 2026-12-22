@@ -23,7 +23,7 @@ import { camGroove, camLoop, headsMeet, mateHole, type CamGroove } from '../docu
 import { socketWindows, windowTriangles } from '../document/pinCrossings';
 import { builtRectTenons, rectTenonValues } from '../document/rectTenons';
 import { bodyTenons, tenonValues } from '../document/roundTenons';
-import { drawnBottom, drawnMouth, mortiseDrawState, mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
+import { drawnBottom, drawnMouth, mortiseDrawState, mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, reachPrism, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
 import { partGeometry } from '../document/bodies';
 import { axisDimensions, faceGrainKinds, grainFamily } from './grainFaces';
 import type { Dimension, GrainFamily, GrainKind } from './grainFaces';
@@ -1193,7 +1193,9 @@ function mortisedFace(f: BodyFace, reaching: readonly Hole[], mortises: readonly
   let pieces: V3[][] = [f.verts];
   for (const h of reaching) { const prism = holePrism(h); pieces = pieces.flatMap((p) => minusPrism(p, prism)); }
   for (const m of mortises) {
-    for (const prism of [mortisePrism(m), stepPrism(m)]) if (prism) pieces = pieces.flatMap((p) => minusPrism(p, prism));
+    // The step as the touch test reads it (`reachPrism`): a step FLUSH with the end opens the end face too (fu 759: in a groove as wide as the
+    // mortise that face's opening runs from edge to edge, so it is never `notchOf`'s).
+    for (const prism of [mortisePrism(m), m.haunch ? reachPrism(m) : null]) if (prism) pieces = pieces.flatMap((p) => minusPrism(p, prism));
   }
   return pieces.flatMap(fan);
 }
