@@ -1009,7 +1009,7 @@ src/
 │   ├── biscuitRows.ts    The two-row numbers of doubled biscuits (fu 833, 851; invs 68, 70), numbers only, imports only the document type: RowsField
 │   │                     (1 | 2 | null for Auto), rowConsts(units) (WEB 1/8" or 3 mm; thick 1 1/2" or 38 mm), rowDistance (the grid step `c` inside the
 │   │                     interval nearest `target`, default w/3 (doubled loose tenons, fu 902, pass w/3 − T/6: equal wall and web), the lower on a tie, null when none), webBound, twoRowNeed (the least width that fits two rows), rowsKept
-│   │                     (Again's read of a joint's old rows: 2 at two or more distinct across places, else 1), acrossPlace(inset, from, short, V) (THE slot's offset from its across
+│   │                     (Again's read of a joint's old rows: 2 at two or more distinct across places, else 1), rowsNote (fu 863: the hardware line's `2 rows of 4 in 2 joints`, by `printedRows`), acrossPlace(inset, from, short, V) (THE slot's offset from its across
 │   │                     min side, V passed in: both Again planners and the Plans key), printedRows (2 only for exactly two places holding equal counts: whether
 │   │                     a rows split may be PRINTED, slot joint callouts §4.2); biscuitRows.test.ts
 │   ├── biscuitSlots.ts   THE face biscuit slot (butt biscuits, schema 43, inv 70; hole-like, NOT in the bodies), numbers only (no → units edge).
