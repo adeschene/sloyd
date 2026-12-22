@@ -992,7 +992,7 @@ src/
 │   │                     off the drag path), sharedOutsideSelection (C9); store biscuitMitersAgain / biscuitButtsAgain / removeBiscuits; the panels' buttons
 │   │                     read a selected part's slots (BiscuitMiters.tsx, BiscuitJoints.tsx; the count only while one is held); tests biscuits.again / biscuits.remove / store.biscuitAgain / panels/BiscuitAgain / panels/BiscuitRemoveCount
 │   │                     BISCUIT THE JOINTS (butt biscuits §8, inv 70): ButtKind, FaceSide (Side & { plain, face, from, along }, R-P2), ButtJoint, ButtPlan;
-│   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH; THIN_PANEL on EITHER part of an edge ↔ face, BB-R25; a leaning
+│   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH, end to end by either part's, fu 849, biscuits.endToEnd.test.ts; THIN_PANEL on EITHER part of an edge ↔ face, BB-R25; a leaning
 │   │                     part refuses), worldFaceSlot0 (worldSlot0's face analogue: flag flips, station rounded in a's stored frame), buttBiscuitPlan (THE
 │   │                     planner, pure: skips named in order (already biscuited, shaped, joined, an edging on the face; too thin, too narrow, in the way, too
 │   │                     short; a planned decider fault, BB-R17, re-judged in a loop; too narrow and too thin pass their numbers, fu 847 C: the run floored to

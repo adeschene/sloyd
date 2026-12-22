@@ -52,6 +52,12 @@ describe('which parts meet end to end', () => {
     expect(joints(docOf([rail('a', 0), rail('b', 20, { position: [20, 0, 1] })]))).toEqual([]);
     expect(joints(docOf([rail('a', 0), rail('b', 20.25)]))).toEqual([]);
   });
+  it('a small block lying flat on a wide end is still no joint: only an end may be the smaller one', () => {
+    const block = createBoard({ id: 'k', name: 'K', posture: 'upright', rotation: 90, length: 2, width: 2, thickness: T, position: [20, 0.5, 1] });
+    const wide = rail('a', 0, { thickness: 3 });
+    expect(joints(docOf([wide, block]))).toEqual([]);
+    expect(joints(docOf([wide, { ...block, length: 6, width: 8, position: [20, -1, -1] }])).map((j) => j.kind)).toEqual(['end-face']); // the control
+  });
   it('a leaning part refuses, as in any offered joint', () => {
     const up = (id: string, y: number, over: Partial<Board> = {}) => createBoard({ id, name: id.toUpperCase(), posture: 'upright', length: 20, width: 5, thickness: T, position: [0, y, 0], ...over });
     expect(joints(docOf([up('a', 0), up('b', 20)])).map((j) => j.kind)).toEqual(['end-end']);
