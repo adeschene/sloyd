@@ -4899,6 +4899,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `grooveSeatFault` refuses a tenon no longer than the groove is deep (`short`) or a shoulder with no stock beside it (`narrow`), at the mouth only. A
       pin's `leaves-mortise` is measured from the groove's floor. **The rail's own groove** running out through its tenoned end is no `clear` fault while its
       section misses the tenon and the haunch (`withoutOwnGrooves`, never for a tail): it ends in the shoulder's waste.
+      **A WHOLE FRAME (fu 1223; spec `2026-12-22-sloyd-frame-and-panel-design.md`):** `panelFrames.ts` is its ONE recogniser (`panelFrameOf`: the selected parts are two stiles and the
+      rails butted between them, each rail's WIDTH along the stiles, and nothing else; anything else is null, never a refusal) and planner (`panelFramePlan`, all or nothing). It stores nothing:
+      grooves, tenons, mortises and panels are ordinary features and ordinary parts. Every mortise is `mortiseToFitPlan`'s. The grooves lie in the middle of the thickness every part shares; a
+      stile running on past the outer rail gets a STOPPED groove ending at that rail's tenon and no haunch there; a tenon's inner edge lies ON the rail groove's floor (measured: no fault, one clean line).
+      Linked parts are judged by RESULT: each member ends with exactly the grooves planned for it, every tenon seated, and no part outside the frame changed but another placement of its own parts.
       **Geometry (invs 15, 16, 47, 48, 50, 51):** the mortise is still NOT in the bodies. Every hole-like reader takes both pieces: the mesh
       (`grainTiling.ts`: a pocket with a step, WATERTIGHT; `mortiseWatertight.test.ts`), caps (each piece subtracted), probes (both pieces
       are air to `stockProbe`), snap points (both mouths' corners and centres), the Plans drawing (`holeDrawing.ts`) and the memo keys (the

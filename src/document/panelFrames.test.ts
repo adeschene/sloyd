@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest';
+import { createBoard, createDocument } from './document';
+import type { Board, Cut, SloydDocument } from './types';
+import { panelFrameDefaults, panelFrameOf, panelFramePlan, type PanelFrameFields } from './panelFrames';
+import { rectTenonFaults, rectTenonsOf } from './rectTenons';
+import { mortiseFaults, mortiseGroove, mortisesOf } from './mortises';
+import { mortiseJointsOf } from './mortiseJoints';
+import { checkDesign } from './designCheck';
+import { flatDocument, worldParts } from './tree';
+import { partBounds } from './worldBounds';
+import { linkByRole } from './roleLinks';
+import { PF_CONTAINERS } from './panelFrameText';
+import { applyBoxJoints, boxJointPlan } from './boxJoints';
+import { applyDovetails, dovetailPlan } from './dovetails';
+
+/** Frame and panel in one action (fu 1223): docs/superpowers/specs/2026-12-22-sloyd-frame-and-panel-design.md. */
+type Plan = { doc: SloydDocument; panels: number; tenons: number; length: number };
+const docOf = (...boards: Board[]): SloydDocument => ({ ...createDocument('d'), boards });
+const S = { width: 2.5, thickness: 0.75 };
+const stile = (id: string, x: number, o: Partial<Board> = {}) => createBoard({ id, name: `Stile ${id}`, ...S, length: 24, posture: 'upright', position: [x, 0, 0], ...o });
+const rail = (id: string, y: number, o: Partial<Board> = {}) => createBoard({ id, name: `Rail ${id}`, ...S, length: 12, posture: 'on-edge', position: [2.5, y, 0], ...o });
+const DOOR = ['l', 'r', 't', 'b'];
+const door = (o: Partial<Board> = {}) => docOf(stile('l', 0, o), stile('r', 14.5, o), rail('t', 21.5, o), rail('b', 0, o));
+const fields = (d: SloydDocument, o: Partial<PanelFrameFields> = {}) => ({ ...panelFrameDefaults(d.units), ...o });
+let n = 0;
+const run = (d: SloydDocument, ids: string[], o: Partial<PanelFrameFields> = {}) => panelFramePlan(d, ids, fields(d, o), () => `new-${n += 1}`);
+const made = (d: SloydDocument, ids: string[], o: Partial<PanelFrameFields> = {}): Plan => { const p = run(d, ids, o); if (p === null || typeof p === 'string') throw new Error(`refused: ${p}`); return p; };
+const findings = (d: SloydDocument) => checkDesign(flatDocument(d), { width: null, depth: null, height: null, maxParts: 99 });
+/** Every tenon seated, no fault on any part, no finding the plain parts did not have, and `per` joints for each rail. */
+function sound(before: SloydDocument, p: Plan) {
+  const parts = worldParts(p.doc);
+  expect(mortiseJointsOf(parts)).toHaveLength(p.tenons);
+  for (const b of parts) {
+    for (const t of rectTenonsOf(b)) expect(rectTenonFaults(b, t)).toEqual([]);
+    for (const m of mortisesOf(b)) { expect(mortiseFaults(b, m)).toEqual([]); expect(mortiseGroove(b, m)).not.toBeNull(); }
+  }
+  expect(findings(p.doc).filter((v) => !findings(before).some((x) => x.kind === v.kind))).toEqual([]);
+}
+const box = (d: SloydDocument, name: string) => { const b = partBounds(worldParts(d).find((x) => x.name === name)!); return [...b.min, ...b.max].map((v) => Math.round(v * 1e6) / 1e6); };
+const by = (d: SloydDocument, id: string) => worldParts(d).find((b) => b.id === id)!;
+
+describe('what is a frame (F1, F2)', () => {
+  it('two stiles and the rails between them, in any order of selection', () => {
+    expect(panelFrameOf(door(), ['t', 'r', 'b', 'l'])).toEqual({ stiles: ['l', 'r'], rails: ['b', 't'], up: 1, run: 0, through: 2 });
+  });
+  it.each<[string, SloydDocument, string[]]>([
+    ['three parts', door(), ['l', 'r', 't']],
+    ['a fifth part', docOf(...door().boards as Board[], createBoard({ id: 'x', position: [40, 0, 0] })), [...DOOR, 'x']],
+    ['a rail short of one stile', docOf(stile('l', 0), stile('r', 14.5), rail('t', 21.5), rail('b', 0, { length: 11 })), DOOR],
+    ['two rails touching', docOf(stile('l', 0), stile('r', 14.5), rail('t', 2.5), rail('b', 0)), DOOR],
+    ['shelves between two sides', docOf(stile('l', 0, { width: 0.75, thickness: 10, posture: 'upright' }), stile('r', 12.75, { width: 0.75, thickness: 10 }),
+      ...[0, 12].map((y, i) => createBoard({ id: `s${i}`, length: 12, width: 10, thickness: 0.75, posture: 'flat', position: [0.75, y, 0] }))), ['l', 'r', 's0', 's1']],
+    ['a leaning stile', docOf(stile('l', 0, { lean: { x: 3, z: 0, face: 'thickness' } } as Partial<Board>), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR],
+  ])('not %s', (_n, d, ids) => { expect(panelFrameOf(d, ids)).toBeNull(); expect(run(d, ids)).toBeNull(); });
+});
+
+describe('the frame made', () => {
+  it('a door: grooves, haunched tenons, mortises, a panel 1/16" short of each groove', () => {
+    const d = door();
+    const p = made(d, DOOR);
+    sound(d, p);
+    expect([p.panels, p.tenons, p.length]).toEqual([1, 4, 1.5]);
+    expect(box(p.doc, 'Panel')).toEqual([2.1875, 2.1875, 0.25, 14.8125, 21.8125, 0.5]);
+    const panel = worldParts(p.doc).find((b) => b.name === 'Panel')!;
+    expect([panel.length, panel.width, panel.thickness, panel.posture, panel.material]).toEqual([19.625, 12.625, 0.25, 'upright', by(d, 'l').material]);
+    expect(by(p.doc, 't').length).toBe(15);
+    expect(rectTenonsOf(by(p.doc, 'b')).map((t) => [t.width, t.widthFrom, t.widthInset, t.haunchFrom, t.haunchLength])).toEqual(Array(2).fill([1.4375, 'max', 0.375, 'min', 0.375]));
+    for (const id of DOOR) expect(by(p.doc, id).cuts.map((c) => [c.across, c.offset, c.width, c.depth, c.stopMin, c.stopMax])).toEqual([['length', 0.25, 0.25, 0.375, 0, 0]]);
+  });
+  it('two panels: the middle rail grooved on both edges, its tenons without a haunch', () => {
+    const d = docOf(...door().boards as Board[], rail('m', 11));
+    const p = made(d, [...DOOR, 'm']);
+    sound(d, p);
+    expect([p.panels, p.tenons]).toEqual([2, 6]);
+    expect(by(p.doc, 'm').cuts).toHaveLength(2);
+    expect(rectTenonsOf(by(p.doc, 'm')).map((t) => [t.width, t.haunchFrom])).toEqual([[1.75, undefined], [1.75, undefined]]);
+    expect(worldParts(p.doc).slice(-2).map((b) => b.name)).toEqual(['Panel', 'Panel (1)']);
+    expect(box(p.doc, 'Panel').slice(1, 5)).toEqual([2.1875, 0.25, 14.8125, 11.3125]);
+  });
+  it('legs running past the lower rail: the groove stops at its tenon, no haunch there; thicker legs keep the panel in line', () => {
+    const leg = { width: 1.5, thickness: 1.5 };
+    const d = docOf(stile('l', 0, leg), stile('r', 13.5, leg), rail('t', 21.5, { position: [1.5, 21.5, 0.375] }), rail('b', 5, { position: [1.5, 5, 0.375] }));
+    const p = made(d, DOOR);
+    sound(d, p);
+    expect(p.length).toBe(1.1875);
+    expect(by(p.doc, 'l').cuts.map((c) => [c.offset, c.stopMin, c.stopMax])).toEqual([[0.625, 5.6875, 0]]);
+    expect(rectTenonsOf(by(p.doc, 'b')).map((t) => t.haunchFrom)).toEqual([undefined, undefined]);
+    expect(rectTenonsOf(by(p.doc, 't')).map((t) => t.haunchFrom)).toEqual(['max', 'max']);
+    expect(box(p.doc, 'Panel').filter((_, i) => i % 3 === 2)).toEqual([0.625, 0.875]);
+  });
+  it('a horn on one stile only: that end alone has no haunch', () => {
+    const d = docOf(stile('l', 0, { length: 25 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0));
+    const p = made(d, DOOR);
+    sound(d, p);
+    expect(rectTenonsOf(by(p.doc, 't')).filter((t) => t.haunchFrom === undefined)).toHaveLength(1);
+    expect(by(p.doc, 'l').cuts[0]!.stopMax).toBe(1.6875);
+  });
+  it.each([90, 180, 270] as const)('turned %s°', (rotation) => {
+    // The door about the vertical, each part by its own turn, set where the turned door has it.
+    const at = (x: number, len: number, y: number): [number, number, number] => (rotation === 180 ? [17 - x - len, y, 0] : [0, y, rotation === 90 ? 17 - x - len : x]);
+    const d = docOf(stile('l', 0, { rotation, position: at(0, 2.5, 0) }), stile('r', 0, { rotation, position: at(14.5, 2.5, 0) }),
+      rail('t', 0, { rotation, position: at(2.5, 12, 21.5) }), rail('b', 0, { rotation, position: at(2.5, 12, 0) }));
+    sound(d, made(d, DOOR));
+  });
+  it('lying flat, the panel along the stiles; stiles lying across a standing frame, the panel upright', () => {
+    const flat = (id: string, o: Partial<Board>) => createBoard({ id, name: id, ...S, posture: 'flat', ...o });
+    const f = docOf(flat('l', { length: 24, position: [0, 0, 0] }), flat('r', { length: 24, position: [0, 0, 14.5] }),
+      flat('t', { length: 12, rotation: 90, position: [0, 0, 2.5] }), flat('b', { length: 12, rotation: 90, position: [21.5, 0, 2.5] }));
+    const p = made(f, DOOR);
+    sound(f, p);
+    const panel = worldParts(p.doc).find((b) => b.name === 'Panel')!;
+    expect([panel.posture, panel.length, panel.width]).toEqual(['flat', 19.625, 12.625]);
+    const w = docOf(createBoard({ id: 'l', ...S, length: 24, posture: 'on-edge' }), createBoard({ id: 'r', ...S, length: 24, posture: 'on-edge', position: [0, 14.5, 0] }),
+      createBoard({ id: 't', ...S, length: 12, posture: 'upright', position: [0, 2.5, 0] }), createBoard({ id: 'b', ...S, length: 12, posture: 'upright', position: [21.5, 2.5, 0] }));
+    const q = made(w, DOOR);
+    sound(w, q);
+    const up = worldParts(q.doc).find((b) => b.name === 'Panel')!;
+    expect([up.posture, up.length, up.width]).toEqual(['upright', 12.625, 19.625]);
+  });
+  it('in metric', () => {
+    const mm = (v: number) => v / 25.4;
+    const s = { width: mm(63), thickness: mm(19) };
+    const d: SloydDocument = { ...docOf(stile('l', 0, { ...s, length: mm(600) }), stile('r', mm(363), { ...s, length: mm(600) }),
+      rail('t', 0, { ...s, length: mm(300), position: [mm(63), mm(537), 0] }), rail('b', 0, { ...s, length: mm(300), position: [mm(63), 0, 0] })), units: { display: 'metric-mm', precision: 1 } as unknown as SloydDocument['units'] };
+    const p = made(d, DOOR);
+    sound(d, p);
+    expect(p.length * 25.4).toBeCloseTo(38, 9);
+    const panel = worldParts(p.doc).find((b) => b.name === 'Panel')!;
+    expect([panel.length * 25.4, panel.width * 25.4, panel.thickness * 25.4].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([491, 317, 6]);
+  });
+  it('parts overlapping elsewhere already are no reason to refuse', () => {
+    const d = docOf(...door().boards as Board[], createBoard({ id: 'x', name: 'X', position: [40, 0, 0] }), createBoard({ id: 'y', name: 'Y', position: [41, 0, 0] }));
+    expect(findings(d).some((v) => v.kind === 'overlap')).toBe(true);
+    expect(made(d, DOOR).tenons).toBe(4);
+  });
+  it('a groove already there is kept, not cut twice; a different one refuses', () => {
+    const g: Cut = { id: 'mine', face: 'width', from: 'max', across: 'length', offset: 0.25, width: 0.25, depth: 0.375, stopMin: 0, stopMax: 0 };
+    const d = docOf(stile('l', 0, { cuts: [g] }), stile('r', 14.5), rail('t', 21.5), rail('b', 0));
+    const p = made(d, DOOR);
+    sound(d, p);
+    expect(by(p.doc, 'l').cuts).toEqual([g]);
+    expect(run(docOf(stile('l', 0, { cuts: [{ ...g, depth: 0.25 }] }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR)).toMatch(/groove would run into another feature on Stile l/);
+  });
+});
+
+describe('refusals', () => {
+  const refused = (d: SloydDocument, ids: string[], o: Partial<PanelFrameFields> = {}) => { const p = run(d, ids, o); expect(typeof p).toBe('string'); return p as string; };
+  it('fields', () => {
+    expect(refused(door(), DOOR, { panel: 0 })).toMatch(/more than zero/);
+    expect(refused(door(), DOOR, { room: 0.375 })).toMatch(/less than the grooves are deep/);
+    expect(refused(door(), DOOR, { room: -0.1 })).toMatch(/zero or more/);
+    expect(refused(door(), DOOR, { tenon: 0.375 })).toMatch(/longer than the grooves are deep/);
+    sound(door(), made(door(), DOOR, { room: 0 }));
+    expect(made(door(), DOOR, { tenon: 0.5 }).length).toBe(0.5); // typed: any longer than the groove
+  });
+  it('too thin beside the groove, a stile too narrow, a rail too narrow, each named', () => {
+    expect(refused(door(), DOOR, { panel: 0.5625 })).toMatch(/^Stile l would keep less than 1\/8"/);
+    expect(refused(docOf(stile('l', 1.75, { width: 0.75 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR)).toMatch(/^Stile l is too narrow/);
+    expect(refused(docOf(stile('l', 0), stile('r', 14.5), rail('t', 23, { width: 1 }), rail('b', 0)), DOOR)).toMatch(/^Rail t is too narrow/);
+  });
+  it('Auto by the narrower stile, whichever it is', () => {
+    expect(made(docOf(stile('l', 0), stile('r', 14.5, { width: 1.5 }), rail('t', 21.5), rail('b', 0)), DOOR).length).toBe(1.1875);
+    expect(made(docOf(stile('l', 1, { width: 1.5 }), stile('r', 14.5), rail('t', 21.5), rail('b', 0)), DOOR).length).toBe(1.1875);
+  });
+  it('a rail with a tenon already, and another part standing where a stile is', () => {
+    const t = { id: 'own', end: 'min' as const, length: 1, width: 1.5, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+    expect(refused(docOf(stile('l', 0), stile('r', 14.5), rail('t', 21.5, { rectTenons: [t] }), rail('b', 0)), DOOR)).toBe('Rail t already has a tenon on that end — remove it first.');
+    expect(refused(docOf(stile('z', 0, { name: 'Twin' }), ...door().boards as Board[]), DOOR)).toMatch(/sits on both Twin and Stile l/);
+  });
+  it('dovetails or box joints on a stile\'s end', () => {
+    const cap = createBoard({ id: 'c', name: 'Cap', width: 2.5, thickness: 0.75, length: 9, posture: 'flat', rotation: 90, position: [0, 23.25, 0.75] });
+    const d = docOf(...door().boards as Board[], cap);
+    const boxed = applyBoxJoints(d, boxJointPlan(d, ['l', 'c'], { width: 0.5, swap: false }) as never);
+    expect(by(boxed, 'l').cuts.length).toBeGreaterThan(0);
+    expect(run(boxed, DOOR)).toBe('The groove would run into another feature on Stile l — move or remove that feature first.');
+    const tailed = applyDovetails(d, dovetailPlan(d, ['l', 'c'], { slope: 8, count: null, swap: false, joint: 'through' }) as never);
+    expect(by(tailed, 'l').dovetails).toBeDefined();
+    expect(run(tailed, DOOR)).toBe('The mortise would run off its face or into another feature — move it or make it smaller.');
+  });
+  it('a panel already standing in the opening', () => {
+    const d = docOf(...door().boards as Board[], createBoard({ id: 'p', name: 'Old panel', length: 19, width: 12, thickness: 0.25, posture: 'upright', position: [2.5, 2.5, 0.25] }));
+    expect(refused(d, DOOR)).toBe('Panel would run into Old panel — move or delete Old panel first.');
+  });
+});
+
+describe('linked parts and assemblies (F10, F11)', () => {
+  const linked = (d: SloydDocument, ...groups: string[][]) => linkByRole(d, new Map(groups.flatMap((g, i) => g.map((id) => [id, `role${i}`] as [string, string]))));
+  it('linked stiles, one turned half round: one groove and one set of mortises serve both, and they stay linked', () => {
+    const d = linked(docOf(stile('l', 0), stile('r', 14.5, { rotation: 180 }), rail('t', 21.5), rail('b', 0)), ['l', 'r']);
+    expect(d.shapes).toHaveLength(1);
+    const p = made(d, DOOR);
+    sound(d, p);
+    expect(p.doc.shapes).toHaveLength(1);
+    expect([by(p.doc, 'l').cuts.length, mortisesOf(by(p.doc, 'r')).length]).toEqual([1, 2]);
+  });
+  it('linked stiles the same way round, and linked rails, refuse and are named', () => {
+    expect(run(linked(door(), ['l', 'r']), DOOR)).toBe('Stile l and Stile r are linked, but the frame cuts them differently — unlink them first.');
+    expect(run(linked(door(), ['t', 'b']), DOOR)).toMatch(/^Rail [tb] and Rail [tb] are linked, but the frame cuts them differently/);
+  });
+  it('linked middle rails share their grooves and tenons', () => {
+    const d = linked(docOf(...door().boards as Board[], rail('m', 7), rail('k', 14)), ['m', 'k']);
+    const p = made(d, [...DOOR, 'm', 'k']);
+    sound(d, p);
+    expect([p.panels, p.tenons, p.doc.shapes.length]).toEqual([3, 8, 1]);
+  });
+  it('a part linked to one outside the frame refuses', () => {
+    const d = linked(docOf(...door().boards as Board[], stile('z', 40)), ['l', 'z']);
+    expect(run(d, DOOR)).toBe('Stile l is linked to Stile z, which is not in this frame and would be cut too — unlink Stile l first.');
+  });
+  const placed = (...instances: Partial<SloydDocument['instances'][number]>[]): SloydDocument => ({ ...createDocument('d'), definitions: [{ id: 'D', boards: door().boards, instances: [], hardware: [] }],
+    instances: instances.map((i, k) => ({ id: `i${k}`, name: `Door ${k}`, definition: 'D', position: [30 * k, 2, 0], rotation: 0, ...i })) as SloydDocument['instances'] });
+  it('an assembly placed twice, the second turned: both get the panel, stored once', () => {
+    const d = placed({}, { rotation: 90 });
+    const p = made(d, DOOR.map((id) => `i0/${id}`));
+    expect(p.doc.definitions[0]!.boards).toHaveLength(5);
+    expect(mortiseJointsOf(worldParts(p.doc))).toHaveLength(8);
+    expect(findings(p.doc).filter((v) => v.kind === 'overlap')).toEqual([]);
+    expect(worldParts(p.doc).filter((b) => b.name === 'Panel').map((b) => partBounds(b).min[1])).toEqual([4.1875, 4.1875]);
+  });
+  it('linked stiles as a mirrored pair share one groove', () => {
+    const d = linked(door(), ['l', 'r']);
+    const pair = { ...d, boards: d.boards.map((b) => (b.id === 'r' ? { ...b, mirrored: true } : b)) } as SloydDocument;
+    const p = made(pair, DOOR);
+    sound(pair, p);
+    expect([by(p.doc, 'l').cuts.length, p.doc.shapes.length]).toEqual([1, 1]);
+  });
+  it('two placements whose doors stand in one another: said without a part to delete', () => {
+    const d = placed({}, { position: [6, 2, 0] });
+    const s = run(d, DOOR.map((id) => `i0/${id}`));
+    expect(s).toBe('Door 0 › Panel would run into Door 1 › Stile l once the frame is made — move them apart first.');
+  });
+  it('inside a mirrored copy, and parts of two assemblies, refuse', () => {
+    expect(run(placed({}, { mirrored: true, position: [80, 0, 0] } as object), DOOR.map((id) => `i1/${id}`))).toMatch(/mirrored copy yet/);
+    expect(typeof run(placed({}, { mirrored: true, position: [80, 0, 0] } as object), DOOR.map((id) => `i0/${id}`))).toBe('object');
+    const two: SloydDocument = { ...placed({ position: [0, 0, 0] }), boards: [stile('q', 14.5)], definitions: [{ id: 'D', boards: door().boards.filter((b) => b.id !== 'r'), instances: [], hardware: [] }] };
+    expect(run(two, ['i0/l', 'i0/t', 'i0/b', 'q'])).toBe(PF_CONTAINERS);
+  });
+  it('two frames on one leg: the second frame\'s tenons would meet the first\'s in the leg, which refuses; shorter ones fit', () => {
+    // A cabinet corner: legs 1-1/2" square, a side frame along x and a back frame along z on the same leg, the rails flush with the legs' outsides.
+    const leg = (id: string, x: number, z: number) => stile(id, 0, { width: 1.5, thickness: 1.5, position: [x, 0, z] });
+    const d = docOf(leg('l', 0, 0), leg('r', 13.5, 0), leg('f', 0, 13.5), rail('t', 0, { position: [1.5, 21.5, 0] }), rail('b', 0, { position: [1.5, 3, 0] }),
+      rail('u', 0, { rotation: 90, position: [0, 21.5, 1.5] }), rail('v', 0, { rotation: 90, position: [0, 3, 1.5] }));
+    const one = made(d, DOOR);
+    const said = run(one.doc, ['l', 'f', 'u', 'v']);
+    expect(said).toBe('A mortise would run into another mortise or a hole in Stile l — try shorter tenons, or move it.');
+    const short = made(d, DOOR, { tenon: 0.875 });
+    const both = made(short.doc, ['l', 'f', 'u', 'v'], { tenon: 0.875 });
+    expect(mortiseJointsOf(worldParts(both.doc))).toHaveLength(8);
+    expect(findings(both.doc).filter((v) => v.kind === 'overlap')).toEqual([]);
+  });
+});

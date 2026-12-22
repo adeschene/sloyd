@@ -65,6 +65,7 @@ import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from '../document/looseTenonPlan';
+import { panelFramePlan, type PanelFrameFields } from '../document/panelFrames';
 import { removeSlidingHalfPlan, removeSlidingPlan, slidingDovetailPlan, type SlidingFields } from '../document/slidingDovetails';
 import { SLIDING_HALF_LOCKED } from '../document/slidingDovetailText';
 import { DOMINO_MORTISE_LOCKED, LOOSE_MORTISE_LOCKED, looseAgainNote, looseRemovedNote, looseTenonedNote } from '../document/looseTenonText';
@@ -1191,6 +1192,12 @@ interface StoreState {
    * re-plan skips keeps its old mortises; every joint kept writes nothing (no undo entry).
    */
   looseTenonAgain: (ids: string[], f: LooseFields) => { joints: number; skipped: number; note: string } | string | null;
+  /**
+   * Frame and panel (fu 1223): the selected stiles and rails `ids` get their grooves, tenons and mortises, and a panel is added in each opening
+   * (`panelFramePlan` decides everything before `edit()`, ALL OR NOTHING; then the slot refusals). ONE `edit`, ONE undo entry; the selection is
+   * kept. The refusal, or null and nothing done while exploded or gesturing and for parts that make no frame.
+   */
+  framePanel: (ids: string[], f: PanelFrameFields) => { panels: number; tenons: number; length: number } | string | null;
   /**
    * Sliding dovetail the joints (fu 500, sliding dovetails spec S5) among world parts `ids`: `slidingDovetailPlan` decides everything before
    * `edit()` (its sentence returned; ALL OR NOTHING), then any miter slot, key kerf or face slot the plan would newly fault refuses
@@ -4920,6 +4927,20 @@ export const useStore = create<StoreState>((set, get) => {
       return { joints: plan.joints, skipped: plan.skipped.length, note };
     },
 
+    framePanel: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const p = panelFramePlan(doc0, ids, f, nextId);
+      if (p === null || typeof p === 'string') return p;
+      const world = new Map(worldParts(p.doc).map((b) => [b.id, b]));
+      for (const b of worldParts(doc0)) {
+        const slot = slotRefusal(doc0, b, world.get(b.id)!);
+        if (slot) return slot;
+      }
+      edit(() => p.doc);
+      judgeHeld(); // Inv 24: grooves and mortises were cut and the rails grew; judged on the written document.
+      return { panels: p.panels, tenons: p.tenons, length: p.length };
+    },
     slidingDovetailButts: (ids, f) => slide(ids, (doc) => slidingDovetailPlan(doc, ids, f, nextId)),
     removeSlidingDovetails: (ids) => slide(ids, (doc) => removeSlidingPlan(doc, ids)),
     removeSlidingHalf: (boardId, featureId) => {

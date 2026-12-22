@@ -27,6 +27,7 @@ import { DowelMiters } from './DowelMiters';
 import { BiscuitMiters } from './BiscuitMiters';
 import { BiscuitJoints, FaceSlotsPart } from './BiscuitJoints';
 import { LooseTenons } from './LooseTenons';
+import { PanelFrame } from './PanelFrame';
 import { SlidingDovetails, SlidingHalfNotes } from './SlidingDovetails';
 import { undercutWords } from '../document/slidingDovetailText';
 import { CamJointReadout, CamJointSection } from './CamJoint';
@@ -658,6 +659,8 @@ function GroupProperties({ library, bandLibrary, hardwareLibrary, onNewMaterial,
       {boards.length === 2 && boards.every((b) => b.posture === 'upright') && (
         <ApronSection legIds={[boards[0]!.id, boards[1]!.id]} onAdded={onApronAdded} />
       )}
+      {/* Frame and panel (fu 1223): two stiles and the rails between them; renders nothing for anything else. */}
+      {boards.length >= 4 && <PanelFrame ids={selectedIds} />}
       {/* Box-joints spec §4: two or more parts (all parts, no assemblies). */}
       {boards.length >= 2 && <BoxJointsSection ids={selectedIds} />}
       {/* Dovetails spec §4: beside Box joints, two or more parts. */}
