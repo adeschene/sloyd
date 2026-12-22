@@ -27,8 +27,8 @@ import { DowelMiters } from './DowelMiters';
 import { BiscuitMiters } from './BiscuitMiters';
 import { BiscuitJoints, FaceSlotsPart } from './BiscuitJoints';
 import { LooseTenons } from './LooseTenons';
-import { SlidingDovetails } from './SlidingDovetails';
-import { SLIDING_HALF_LOCKED, undercutWords } from '../document/slidingDovetailText';
+import { SlidingDovetails, SlidingHalfNotes } from './SlidingDovetails';
+import { undercutWords } from '../document/slidingDovetailText';
 import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
 import type { AddedStretcher } from './Stretcher';
@@ -54,17 +54,19 @@ const DIMENSION_LABEL: Record<Dimension, string> = {
 
 /** A sliding dovetail's socket (sliding dovetails spec S6): what it is, and Remove. Its numbers are its tail's, so none is edited here. */
 function SocketRow({ board, cut, units, solids }: { board: Board; cut: Cut; units: Units; solids: Region[] }) {
-  const removeCut = useStore((s) => s.removeCut);
+  const removeSlidingHalf = useStore((s) => s.removeSlidingHalf);
+  const [error, setError] = useState<string | null>(null);
   const word = cutShape(board, cut, solids).word;
   const f = (n: number) => formatLength(n, units);
   return (
     <div className="cut">
       <div className="cut-head">
         <span className="cut-label">{word}</span>
-        <button className="cut-remove" aria-label={`Remove cut (${word}, offset ${f(cut.offset)})`} onClick={() => removeCut(board.id, cut.id)}>✕</button>
+        <button className="cut-remove" aria-label={`Remove cut (${word}, offset ${f(cut.offset)})`} onClick={() => setError(removeSlidingHalf(board.id, cut.id))}>✕</button>
       </div>
       <p className="field-note">{`${f(cut.width)} wide at the face, ${f(cut.depth)} deep, ${undercutWords(cut.undercut!)}`}</p>
-      <p className="field-note">{SLIDING_HALF_LOCKED}</p>
+      <SlidingHalfNotes boardId={board.id} featureId={cut.id} />
+      {error !== null && <p className="field-error" role="alert">{error}</p>}
     </div>
   );
 }

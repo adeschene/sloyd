@@ -21,7 +21,7 @@ import {
 } from '../document/rectTenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
 import { AutoField } from './SplineMiters';
-import { SLIDING_HALF_LOCKED } from '../document/slidingDovetailText';
+import { SlidingHalfNotes } from './SlidingDovetails';
 import { DimensionField } from './DimensionField';
 import { cap } from '../document/textCase';
 import { EPS } from '../document/tolerance';
@@ -481,14 +481,14 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
 /** A sliding dovetail's tail (sliding dovetails spec S6): its bench line and Remove, which shrinks the part back; no number is edited alone. */
 function StoredTail({ board, tenon, onRefused }: { board: Board; tenon: RectTenon; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
-  const removeRectTenon = useStore((s) => s.removeRectTenon);
+  const removeSlidingHalf = useStore((s) => s.removeSlidingHalf);
   return (
     <div className="cut" role="group" aria-label={`Sliding dovetail at the length ${tenon.end} end`}>
       <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
       <p className="field-note">{rectTenonLine(board, tenon, units)}</p>
-      <p className="field-note">{SLIDING_HALF_LOCKED}</p>
+      <SlidingHalfNotes boardId={board.id} featureId={tenon.id} />
       <div className="row">
-        <button onClick={() => onRefused(removeRectTenon(board.id, tenon.id))}>Remove</button>
+        <button onClick={() => onRefused(removeSlidingHalf(board.id, tenon.id))}>Remove</button>
       </div>
     </div>
   );

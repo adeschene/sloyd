@@ -61,4 +61,6 @@ export const tailWords = (neck: number, tip: number, width: number, length: numb
 };
 /** The two halves are planned together, so neither is edited alone (spec S6). */
 export const SLIDING_HALF_LOCKED = 'This is half of a sliding dovetail. To change it, remove the joint and cut it again.';
+/** What a row's Remove reaches besides its own part (spec S6; as a dovetail's row, fu 504). */
+export const slidingRemoveReach = (others: readonly string[]) => `Remove takes the whole joint: ${others.join(', ')} ${others.length === 1 ? 'changes' : 'change'} too.`;
 export const TAIL_NO_MORTISE = 'A sliding dovetail slides into a socket, not a mortise.';

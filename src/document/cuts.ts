@@ -802,7 +802,8 @@ export function cutLabel(board: Board, cut: Cut, solids: Region[] = pocketCells(
  * A cut that removes nothing has no shape to follow and is also returned as is.
  */
 export function storedAsShape(board: Board, cut: Cut, solids: Region[] = pocketCells(board)): Cut {
-  // An undercut cut is never re-written: another `across` would undercut the other two walls.
+  // An undercut cut is never re-written: another `across` would undercut the other two walls. (`cutShape` already runs one along its stored
+  // `across`; this says so where the re-write is.)
   if (cut.undercut !== undefined || cutRemovesNothing(board, cut)) return cut;
   const s = cutShape(board, cut, solids);
   if (s.run === cut.across) return cut;

@@ -1,9 +1,9 @@
 import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
-import { SLIDING_ANGLES, slidingAmong, slidingButts, type SlidingFields } from '../document/slidingDovetails';
+import { SLIDING_ANGLES, removeSlidingHalfPlan, slidingAmong, slidingButts, type SlidingFields } from '../document/slidingDovetails';
 import {
-  SLIDING_BUTTON, SLIDING_FIELD_ANGLE, SLIDING_FIELD_DEPTH, SLIDING_FIELD_STOP, SLIDING_FIELD_STOP_BY, SLIDING_HEADING, SLIDING_PARSE_LENGTH,
-  SLIDING_REMOVE_BUTTON, SLIDING_THROUGH, slidingJointsCount, slidingMade, slidingRemoved, slidingStopOption,
+  SLIDING_BUTTON, SLIDING_FIELD_ANGLE, SLIDING_FIELD_DEPTH, SLIDING_FIELD_STOP, SLIDING_FIELD_STOP_BY, SLIDING_HALF_LOCKED, SLIDING_HEADING, SLIDING_PARSE_LENGTH,
+  SLIDING_REMOVE_BUTTON, SLIDING_THROUGH, slidingJointsCount, slidingMade, slidingRemoved, slidingRemoveReach, slidingStopOption,
 } from '../document/slidingDovetailText';
 import { formatLength, isMetric, parseLength } from '../units/length';
 import { AutoField } from './SplineMiters';
@@ -76,6 +76,18 @@ export function SlidingDovetails({ ids }: { ids: string[] }) {
       )}
       {made > 0 && <button className="add-cut" onClick={() => show(removeThem(ids), slidingRemoved)}>{SLIDING_REMOVE_BUTTON}</button>}
       {said}
+    </>
+  );
+}
+
+/** The two lines under either half's row (spec S6): it is locked, and which other parts its Remove changes. */
+export function SlidingHalfNotes({ boardId, featureId }: { boardId: string; featureId: string }) {
+  const doc = useStore((s) => s.doc);
+  const others = useMemo(() => { const p = removeSlidingHalfPlan(doc, boardId, featureId); return p === null || typeof p === 'string' ? [] : p.others; }, [doc, boardId, featureId]);
+  return (
+    <>
+      <p className="field-note">{SLIDING_HALF_LOCKED}</p>
+      {others.length > 0 && <p className="field-note">{slidingRemoveReach(others)}</p>}
     </>
   );
 }

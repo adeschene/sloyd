@@ -64,7 +64,7 @@ import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from '../document/looseTenonPlan';
-import { removeSlidingPlan, slidingDovetailPlan, type SlidingFields } from '../document/slidingDovetails';
+import { removeSlidingHalfPlan, removeSlidingPlan, slidingDovetailPlan, type SlidingFields } from '../document/slidingDovetails';
 import { SLIDING_HALF_LOCKED } from '../document/slidingDovetailText';
 import { DOMINO_MORTISE_LOCKED, LOOSE_MORTISE_LOCKED, looseAgainNote, looseRemovedNote, looseTenonedNote } from '../document/looseTenonText';
 import { applyRemoveLoose, looseAgainPlan, removeLoosePlan } from '../document/looseAgain';
@@ -1199,6 +1199,9 @@ interface StoreState {
   slidingDovetailButts: (ids: string[], f: SlidingFields) => { joints: number } | string | null;
   /** Take the sliding dovetails joining `ids` apart (`removeSlidingPlan`), on the same terms. */
   removeSlidingDovetails: (ids: string[]) => { joints: number } | string | null;
+  /** A sliding dovetail row's Remove (spec S6): the whole joint that tail or socket is half of (`removeSlidingHalfPlan`), or that half alone when
+   *  nothing is in it. The refusal, or null. */
+  removeSlidingHalf: (boardId: string, featureId: string) => string | null;
   /** Remove loose tenons (spec §5): `removeLoosePlan` decides before `edit()`; ONE `edit`. Null and nothing done while exploded or
    *  gesturing, and for a stale id. */
   removeLooseTenons: (ids: string[]) => { mortises: number; joints: number; note: string } | string | null;
@@ -4913,6 +4916,17 @@ export const useStore = create<StoreState>((set, get) => {
 
     slidingDovetailButts: (ids, f) => slide(ids, (doc) => slidingDovetailPlan(doc, ids, f, nextId)),
     removeSlidingDovetails: (ids) => slide(ids, (doc) => removeSlidingPlan(doc, ids)),
+    removeSlidingHalf: (boardId, featureId) => {
+      if (readOnly() || get().gesturing) return null;
+      if (removeSlidingHalfPlan(get().doc, boardId, featureId) === null) {
+        // Half a joint with nothing in it: its own row's feature alone.
+        const b = worldParts(get().doc).find((x) => x.id === boardId);
+        if (b?.cuts.some((c) => c.id === featureId)) { get().removeCut(boardId, featureId); return null; }
+        return get().removeRectTenon(boardId, featureId);
+      }
+      const r = slide([boardId], (doc) => removeSlidingHalfPlan(doc, boardId, featureId)!);
+      return typeof r === 'string' ? r : null;
+    },
 
     looseTenonButts: (ids, f) => {
       if (readOnly() || get().gesturing) return null;

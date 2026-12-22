@@ -39,6 +39,26 @@ describe('the store: sliding dovetails (spec S5, S6)', () => {
     expect(part('s').length).toBe(20);
     expect(part('l').cuts).toEqual([]);
   });
+  it('either row\'s Remove takes the whole joint, in one entry', () => {
+    for (const [id, feature] of [['l', () => part('l').cuts[0]!.id], ['s', () => part('s').rectTenons![0]!.id]] as const) {
+      s().replaceDocument(doc());
+      s().slidingDovetailButts(['l', 's'], F);
+      expect(s().removeSlidingHalf(id, feature())).toBeNull();
+      expect(past()).toBe(2);
+      expect(part('l').cuts).toEqual([]);
+      expect('rectTenons' in part('s')).toBe(false);
+      expect(part('s').length).toBe(20);
+    }
+  });
+  it('a half with nothing in it goes alone', () => {
+    s().slidingDovetailButts(['l', 's'], F);
+    s().updateBoard('s', { position: [30, 12, 0] });
+    expect(s().removeSlidingHalf('l', part('l').cuts[0]!.id)).toBeNull();
+    expect(part('l').cuts).toEqual([]);
+    expect(part('s').rectTenons).toHaveLength(1);
+    expect(s().removeSlidingHalf('s', part('s').rectTenons![0]!.id)).toBeNull();
+    expect('rectTenons' in part('s')).toBe(false);
+  });
   it('nothing while exploded', () => {
     s().setExplode(1);
     expect(s().slidingDovetailButts(['l', 's'], F)).toBeNull();

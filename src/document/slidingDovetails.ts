@@ -5,7 +5,8 @@ import { mapWorld } from './treeEdit';
 import { buttJoints } from './biscuits';
 import { growForTenon } from './tenonGrow';
 import { floorToGrid } from './stretchers';
-import { hasUndercut } from './cuts';
+import { hasUndercut, reachedRegion } from './cuts';
+import { builtTenons, featuresMeeting } from './roundTenons';
 import { dovetailCutRefusal } from './dovetails';
 import { fingerCutInZone } from './boxJoints';
 import { addedRectTenonFaults, builtRectTenons, faultOfKey, isTail, neckOf, rectTenonAt, rectTenonFaults, rectTenonsOf } from './rectTenons';
@@ -45,17 +46,20 @@ export function slidingButts(doc: SloydDocument, ids: readonly string[]): { a: s
   }));
 }
 
+const tailKey = (id: string, tenon: string) => `${id}|t|${tenon}`;
+const socketKey = (id: string, cut: string) => `${id}|c|${cut}`;
+
 /** Every tail in no socket and every socket with no tail, by world part: what the plan may not add to. */
 function halves(doc: SloydDocument): Map<string, string> {
   const boards = worldParts(doc);
   const out = new Map<string, string>();
   for (const b of boards) {
-    for (const t of rectTenonsOf(b)) if (isTail(t)) out.set(`${b.id}|t|${t.id}`, b.id);
-    if (hasUndercut(b)) for (const c of b.cuts) if (c.undercut !== undefined) out.set(`${b.id}|c|${c.id}`, b.id);
+    for (const t of rectTenonsOf(b)) if (isTail(t)) out.set(tailKey(b.id, t.id), b.id);
+    if (hasUndercut(b)) for (const c of b.cuts) if (c.undercut !== undefined) out.set(socketKey(b.id, c.id), b.id);
   }
   for (const j of slidingJointsOf(boards)) {
-    out.delete(`${boards[j.tail]!.id}|t|${j.tenon}`);
-    out.delete(`${boards[j.socket]!.id}|c|${j.cut}`);
+    out.delete(tailKey(boards[j.tail]!.id, j.tenon));
+    out.delete(socketKey(boards[j.socket]!.id, j.cut));
   }
   return out;
 }
@@ -134,6 +138,9 @@ export function slidingDovetailPlan(doc: SloydDocument, ids: readonly string[], 
     const span = spanFromWorldOffset(b, kr, [a.position[kr]! - b.position[kr]!, a.position[kr]! + a.width - b.position[kr]!]);
     const fault = socketFaults(next, added, span)[0];
     if (fault) return socketFaultText(fault, nameOf(j.b));
+    // Past the tail the socket may run out into a rabbet, never through anything else.
+    if (featuresMeeting(b, reachedRegion(next, added), 'min', null).some((x) => x !== 'cut' && x !== 'band')) return socketFaultText('meets', nameOf(j.b));
+    if (builtTenons(next).length < builtTenons(b).length) return slidingZone(nameOf(j.b));
     if (dovetailCutRefusal(next, added) !== null || fingerCutInZone(b, added)) return slidingZone(nameOf(j.b));
     for (const end of ['min', 'max'] as const) {
       const hit = addedRectTenonFaults(b, next, end)[0];
@@ -155,11 +162,10 @@ export function slidingAmong(doc: SloydDocument, ids: readonly string[]): { a: s
   }));
 }
 
-/** Take the sliding dovetails joining `ids` apart (spec S5): each tail's part shrinks back to its shoulder and each socket closes; a linked
- *  copy's half goes with it, and one left with the other half refuses. */
-export function removeSlidingPlan(doc: SloydDocument, ids: readonly string[]): { doc: SloydDocument; joints: number } | string {
-  const joints = slidingAmong(doc, ids);
-  if (joints.length === 0) return SLIDING_NONE_TO_REMOVE;
+type Joint = ReturnType<typeof slidingAmong>[number];
+
+/** `joints` taken off `doc`: each tail's part shrinks back to its shoulder, each socket closes. A linked copy's half is gone with the first. */
+function without(doc: SloydDocument, joints: readonly Joint[]): SloydDocument | string {
   let out = doc;
   for (const j of joints) {
     const t = rectTenonsOf(worldParts(out).find((b) => b.id === j.a)!).find((x) => x.id === j.tenon);
@@ -170,6 +176,42 @@ export function removeSlidingPlan(doc: SloydDocument, ids: readonly string[]): {
     }
     out = mapWorld(out, (w) => w.map((x) => (x.id === j.b && x.cuts.some((c) => c.id === j.cut) ? { ...x, cuts: x.cuts.filter((c) => c.id !== j.cut) } : x)));
   }
-  const left = orphan(doc, out);
-  return left !== null ? slidingLinked(left) : { doc: out, joints: joints.length };
+  return out;
+}
+
+/** Take `joints` apart (spec S5), and every joint a linked copy would be left half of: followed to a fixed point, as a dovetail's Remove
+ *  follows its corners (fu 504). */
+function takeApart(doc: SloydDocument, joints: readonly Joint[]): { doc: SloydDocument; joints: Joint[] } | string {
+  const all = slidingAmong(doc, worldParts(doc).map((b) => b.id));
+  const had = halves(doc);
+  let taken = [...joints];
+  for (;;) {
+    const out = without(doc, taken);
+    if (typeof out === 'string') return out;
+    const left = new Set([...halves(out).keys()].filter((k) => !had.has(k)));
+    const more = all.filter((j) => !taken.includes(j) && !taken.some((x) => sameJoint(x, j)) && (left.has(tailKey(j.a, j.tenon)) || left.has(socketKey(j.b, j.cut))));
+    if (more.length === 0) return { doc: out, joints: taken };
+    taken = [...taken, ...more];
+  }
+}
+const sameJoint = (x: Joint, y: Joint) => x.a === y.a && x.tenon === y.tenon && x.b === y.b && x.cut === y.cut;
+
+/** Remove sliding dovetails: those joining two parts of `ids`, and what `takeApart` follows them to. */
+export function removeSlidingPlan(doc: SloydDocument, ids: readonly string[]): { doc: SloydDocument; joints: number } | string {
+  const joints = slidingAmong(doc, ids);
+  if (joints.length === 0) return SLIDING_NONE_TO_REMOVE;
+  const p = takeApart(doc, joints);
+  return typeof p === 'string' ? p : { doc: p.doc, joints: p.joints.length };
+}
+
+/** A row's Remove (spec S6): the joints that tail or socket `feature` of part `id` is half of, taken apart whole, and the OTHER parts it
+ *  changes, by display name; null when it is seated in nothing (the row then removes its own half alone). */
+export function removeSlidingHalfPlan(doc: SloydDocument, id: string, feature: string): { doc: SloydDocument; joints: number; others: string[] } | string | null {
+  const joints = slidingAmong(doc, worldParts(doc).map((b) => b.id)).filter((j) => (j.a === id && j.tenon === feature) || (j.b === id && j.cut === feature));
+  if (joints.length === 0) return null;
+  const p = takeApart(doc, joints);
+  if (typeof p === 'string') return p;
+  const names = displayNames(doc);
+  const others = [...new Set(p.joints.flatMap((j) => [j.a, j.b]))].filter((x) => x !== id).map((x) => names.get(x) ?? x);
+  return { doc: p.doc, joints: p.joints.length, others };
 }

@@ -5,9 +5,9 @@ import { boardBodies, bodyVolume, partGeometry } from './bodies';
 import { checkDesign } from './designCheck';
 import { linkByRole } from './roleLinks';
 import { cutLabel, cutRegion, pocketCells, stockProbe, storedAsShape, stretchCut } from './cuts';
-import { builtRectTenons, mirrorRectTenons, rectTenonFaults } from './rectTenons';
+import { builtRectTenons, mirrorRectTenons, rectTenonAt, rectTenonCorners, rectTenonFaults } from './rectTenons';
 import { slidingJointsOf, slideWays, socketFaults } from './slidingJoints';
-import { removeSlidingPlan, slidingAmong, slidingDovetailPlan, type SlidingFields } from './slidingDovetails';
+import { removeSlidingHalfPlan, removeSlidingPlan, slidingAmong, slidingDovetailPlan, type SlidingFields } from './slidingDovetails';
 import { SLIDING_NO_JOINT, SLIDING_NONE_TO_REMOVE } from './slidingDovetailText';
 import { mapWorld } from './treeEdit';
 import { explodeOffsets } from './explode';
@@ -20,6 +20,9 @@ import { dovetailPlan } from './dovetails';
 import { findTenons } from './tenons';
 import { holeFaults } from './holeFaults';
 import { seatSide } from './mortiseJoints';
+import { mortiseFaults } from './mortises';
+import { biscuitSlotFaults } from './biscuitSlotFaults';
+import { woodVolume } from './weight';
 import { snapPointsFor, toWorld } from './snapPoints';
 
 /** Two uprights 3/4" thick standing 24" high, 10" deep, 20" apart inside, and a shelf 3/4" thick butting both, 12" up. */
@@ -348,16 +351,65 @@ describe('sliding dovetails: what stands beside them', () => {
     const stray = createBoard({ id: 'x', name: 'Stray', length: 24, width: 10, position: [40, 0, 0], cuts: [{ id: 'c', face: 'thickness', from: 'max', across: 'width', offset: 5, width: 0.5, depth: 0.25, stopMin: 0, stopMax: 0, undercut: 0.25 }] });
     expect(said({ ...base, boards: [...base.boards, stray] } as SloydDocument)).toMatchObject({ joints: 1 });
   });
-  it('Remove refuses to leave a linked copy half a joint', () => {
+  it('Remove follows a linked copy to its own joints, never leaving half of one', () => {
     const base = shelfDoc();
     const two = { ...base, boards: [...base.boards, { ...base.boards[2]!, id: 's2', name: 'Shelf 2', position: [0.75, 6, 0] }] } as SloydDocument;
     const p = run(linkByRole(two, new Map([['s', 'shelf'], ['s2', 'shelf']])), ['l', 'r', 's', 's2']);
-    const gone = mapWorld(p.doc, (w) => w);
-    // The two shelves are one Shape: taking the tails off the first takes them off the second, whose sockets stay only if they are not chosen.
-    const l = part(gone, 'l');
-    expect(l.cuts).toHaveLength(2);
-    const back = removeSlidingPlan(gone, ['l', 'r', 's']);
-    expect(back).toMatch(/is linked, and would be left with half a sliding dovetail/);
+    // The two shelves are one Shape: the tails off the first are off the second, whose sockets close too, though it was not chosen.
+    const back = removeSlidingPlan(p.doc, ['l', 'r', 's']);
+    if (typeof back === 'string') throw new Error(back);
+    expect(back.joints).toBe(4);
+    expect(worldParts(back.doc).flatMap((b) => [...b.cuts, ...(b.rectTenons ?? [])])).toEqual([]);
+    expect(part(back.doc, 's2').length).toBeCloseTo(20, 12);
+  });
+  it('a row takes its whole joint and names the other parts; linked sides take both ends', () => {
+    const p = run(shelfDoc());
+    const c = part(p.doc, 'l').cuts[0]!, t = rectTenonAt(part(p.doc, 's'), 'max')!;
+    for (const [id, feature, others, left] of [['l', c.id, ['Shelf'], 'r'], ['s', t.id, ['r'], 'l']] as const) {
+      const q = removeSlidingHalfPlan(p.doc, id, feature);
+      if (q === null || typeof q === 'string') throw new Error(String(q));
+      expect([q.joints, q.others]).toEqual([1, others]);
+      expect(slidingJointsOf(worldParts(q.doc))).toHaveLength(1);
+      expect(part(q.doc, left).cuts).toHaveLength(1);
+      expect(part(q.doc, 's').length).toBeCloseTo(20.25, 12);
+    }
+    expect(removeSlidingHalfPlan(p.doc, 'l', 'gone')).toBeNull();
+    const linked = run(linkByRole(shelfDoc(), new Map([['l', 'side'], ['r', 'side']])));
+    const q = removeSlidingHalfPlan(linked.doc, 'l', part(linked.doc, 'l').cuts[0]!.id);
+    if (q === null || typeof q === 'string') throw new Error(String(q));
+    expect([q.joints, q.others.sort()]).toEqual([2, ['Shelf', 'r']]);
+    expect(part(q.doc, 's').length).toBeCloseTo(20, 12);
+  });
+  describe('past the tail of a part narrower than the side', () => {
+    const narrow = (patch: Partial<Board>) => mapWorld(shelfDoc({}, 5), (w) => w.map((b) => (b.id === 'l' ? { ...b, ...patch } : b)));
+    const c = part(run(narrow({}), ['l', 's']).doc, 'l').cuts[0]!;
+    const mid = c.offset + c.width / 2;
+    it('a hole or a mortise in the socket\'s way refuses, a rabbet does not', () => {
+      const at = { face: 'thickness' as const, from: c.from, alongFrom: 'min' as const, along: 'length' as const, station: mid, acrossFrom: 'min' as const };
+      for (const inset of [1.5, 8.5]) {
+        const hole = { id: 'h', ...at, inset, diameter: 0.25, depth: 0.5, count: 1, pitch: 1 };
+        const mortise = { id: 'm', ...at, inset, long: 0.4, short: 0.3, depth: 0.5 };
+        const [h, m] = [said(narrow({ holes: [hole] })), said(narrow({ mortises: [mortise] }))];
+        for (const x of [h, m]) expect(x).toBe('The socket would run into another feature on l — move or remove that feature first.');
+      }
+      const rabbet: Cut = { id: 'x', face: 'thickness', from: c.from, across: 'length', offset: 0, width: 0.5, depth: 0.375, stopMin: 0, stopMax: 0 };
+      const far = { ...rabbet, offset: 9.5 };
+      expect([rabbet, far].map((x) => said(narrow({ cuts: [x] }))).filter((x) => typeof x !== 'string')).not.toEqual([]);
+    });
+  });
+  it('a narrow part lined up with one finger refuses', () => {
+    const joined = topped((d) => boxJointPlan(d, ['l', 'r', 'top'], { width: 2, swap: false }), 12);
+    const l = part(joined, 'l');
+    const set = fingerSets(l)[0]!;
+    expect(set).toBeDefined();
+    const notches = l.cuts.map((x) => [x.offset, x.offset + x.width]);
+    // A strip a finger wide, butting the side's outer face at the fingers, standing where the wood is.
+    const free = [0, 2, 4, 6, 8].filter((z) => !notches.some(([a, b]) => a! < z + 1.9 && b! > z + 0.1));
+    expect(free.length).toBeGreaterThan(0);
+    for (const z of free) {
+      const doc = mapWorld(joined, (w) => w.map((b) => (b.id === 's' ? { ...b, width: 1.5, position: [-20, 24, z + 0.25] as Board['position'] } : b)));
+      expect(said(doc)).toBe('The socket would run into another joint on l.');
+    }
   });
 });
 
@@ -374,6 +426,17 @@ describe('sliding dovetails: the recogniser, one rule at a time (spec S4)', () =
   it('a tail out of either end of the run is not seated', () => {
     expect(slidingJointsOf([l, at(s, [0, 0, -1])])).toEqual([]);
     expect(slidingJointsOf([l, at(s, [0, 0, 1])])).toEqual([]);
+  });
+  it('a narrow tail turned a quarter in the mouth is not seated', () => {
+    const c = l.cuts[0]!;
+    const t = { ...rectTenonAt(s, 'min')!, width: c.width, widthFrom: 'min' as const, widthInset: 1 };
+    // On edge: its thickness along the run, its neck flush with the end the run is measured from, its width just filling the mouth.
+    const turned: Board = { ...s, posture: 'on-edge', rotation: 0, rectTenons: [t], position: [s.position[0], 0, 0] };
+    const corner = rectTenonCorners(turned, t).slice(0, 4).map((p) => toWorld(turned, { length: p[0]!, width: p[1]!, thickness: p[2]! }));
+    const mouth = toWorld(l, { length: c.offset, width: 0, thickness: 0 })[1];
+    const seat = at(turned, [0, mouth - Math.min(...corner.map((p) => p[1])), 0 - Math.min(...corner.map((p) => p[2]))]);
+    expect(builtRectTenons(seat)).toHaveLength(1);
+    expect(slidingJointsOf([l, seat])).toEqual([]);
   });
   it('a tail pointing away from the socket is not seated', () => {
     const r = part(run(shelfDoc(), ['r', 's']).doc, 's');
@@ -429,6 +492,19 @@ describe('sliding dovetails: the socket is no other joint, and its flare is air 
     const tenon = createBoard({ length: 12, width: 5, cuts: [cheek('a', 'min'), cheek('b', 'max')] });
     expect(findTenons(tenon)).toHaveLength(1);
     expect(findTenons({ ...tenon, cuts: tenon.cuts.map((x) => ({ ...x, undercut: 0.1 })) })).toEqual([]);
+  });
+  it('so are a mortise and a face biscuit slot, and the wood weighed is the wood left', () => {
+    const { cuts: _c, ...rest } = l;
+    const [square, sloped] = [{ ...rest, cuts: [plain(c)] }, { ...rest, cuts: [c] }];
+    const m = { id: 'm', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: c.offset - 0.155, acrossFrom: c.from, inset: c.depth - 0.06, long: 0.3, short: 0.1, depth: 1 };
+    expect(mortiseFaults({ ...square, mortises: [m] }, m)).toEqual([]);
+    expect(mortiseFaults({ ...sloped, mortises: [m] }, m)).not.toEqual([]);
+    const slot = { id: 's', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: c.offset - 2.605, long: 2.586119752840296, acrossFrom: c.from, inset: 0.05, short: 4 / 25.4, depth: 0.48425196850393704, biscuit: '20' as const };
+    expect(biscuitSlotFaults({ ...square, biscuitSlots: [slot] }, slot)).toEqual([]);
+    expect(biscuitSlotFaults({ ...sloped, biscuitSlots: [slot] }, slot)).not.toEqual([]);
+    const lost = 2 * 0.5 * by * c.depth * l.width;
+    expect(volume(square) - volume(sloped)).toBeCloseTo(lost, 9);
+    expect(woodVolume(square) - woodVolume(sloped)).toBeCloseTo(lost, 9);
   });
   it('a hole into the flare is a fault though it clears the mouth', () => {
     const r = 0.05;
