@@ -112,6 +112,8 @@ describe('the inserts fill the slots of a section cap (fu 796, 805, 838)', () =>
     const [lo, hi] = [Math.min(...ys), Math.max(...ys)];
     const cut = (at: number, flip: boolean) => insertCaps(b, [halves[0]!], { axis: 'top', at, flip }).length;
     expect([cut(lo, true), cut(lo, false), cut(hi, true), cut(hi, false)]).toEqual([1, 0, 0, 1]);
+    // Flush but for rounding is flush.
+    expect([cut(lo + 1e-8, false), cut(hi - 1e-8, true)]).toEqual([0, 0]);
   });
 
   it('a loose tenon and a Domino fill their mortises but for the clearance', () => {

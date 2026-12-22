@@ -252,6 +252,7 @@ describe('PlansSheet section views (fu 256)', () => {
     const { container } = show(applySplines(doc, p) as typeof doc);
     const svg = container.querySelector('[aria-label^="Section A–A"]')!;
     expect(svg.querySelectorAll('.plans-insert')).toHaveLength(4);
+    expect(svg.querySelectorAll('.plans-plug-ground')).toHaveLength(4);
     const order = [...svg.querySelectorAll('path')].map((x) => x.getAttribute('class')!);
     const last = (c: string) => order.reduce((m, x, i) => (x.includes(c) ? i : m), -1);
     const first = (c: string) => order.findIndex((x) => x.includes(c));

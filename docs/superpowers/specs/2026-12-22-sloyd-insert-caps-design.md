@@ -27,5 +27,7 @@ under the autonomous backlog run (the user, 2026-12-21); the look review is fu 1
 `insertCaps.test.ts`: cap area + insert area = the cap of the same part with no slots, over eight documents, three axes, both flips, turned, re-postured,
 swung, leaning and exploded; the flush wall; the pair's missing middle line. `PlansSheet.test.tsx`: the paint order.
 
+Mutants: 14, 12 red at first; the two that lived (the plane's tolerance, the paper under the tone) each got a test and are red.
+
 ## Residue (fu 1199)
 Dowels and pins stay voids; a biscuit fills its whole slot; a loose tenon's end has no line of its own in the viewport.
