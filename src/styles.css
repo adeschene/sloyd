@@ -448,9 +448,9 @@ button[aria-pressed='true'] {
 
 /* The Add curve menu's details name sizes and, for a slid opening preset, where (fu 1156 (d), spec R6): they wrap inside
    the panel rather than run past its edge. */
-.add-curve .popover-popup { max-width: 17rem; }
-.add-curve .popover-item { white-space: normal; }
-.add-curve .popover-item-detail { overflow-wrap: anywhere; }
+.add-curve .popover-popup, .add-angle .popover-popup { max-width: 17rem; }
+.add-curve .popover-item, .add-angle .popover-item { white-space: normal; }
+.add-curve .popover-item-detail, .add-angle .popover-item-detail { overflow-wrap: anywhere; }
 
 /* ---------------------------------------------------------------- workspace */
 

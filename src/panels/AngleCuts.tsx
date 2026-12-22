@@ -14,7 +14,7 @@ import type { AngleCut, BevelFields, Board, ChamferFields, CutFrom, Dimension, C
 import { DimensionField } from './DimensionField';
 import { AngleField } from './AngleField';
 import { Popover, type PopoverItem } from './Popover';
-import { cutEndToFit as endToFit, cutEndToFitText } from '../document/rectTenonText';
+import { cutEndToFit as endToFit, cutEndToFitText, endMiterWords } from '../document/rectTenonText';
 import { displayNames } from '../document/tree';
 import { formatLength } from '../units/length';
 import { cap } from '../document/textCase';
@@ -308,7 +308,7 @@ export function AngleCuts({ board }: { board: Board }) {
     if (typeof plan === 'string') return [{ label, detail: plan, disabled: true, run: () => {} }];
     const names = displayNames(doc);
     const nameOf = (id: string) => names.get(id) ?? id;
-    return [{ label, detail: cutEndToFitText(plan, nameOf(board.id), nameOf(plan.targetId), plan.cut && angleLine(plan.after, plan.cut, units), units), run: () => setError(cutEndToFit(board.id, end)) }];
+    return [{ label, detail: cutEndToFitText(plan, nameOf(board.id), nameOf(plan.targetId), plan.cut && endMiterWords(plan.cut), units), run: () => setError(cutEndToFit(board.id, end)) }];
   });
   const raised = defaultRaisedPanel(board);
   // The menu's lengths read the project's units (presets minors 3); imperial formats as written before, `1/4"`.
@@ -319,6 +319,7 @@ export function AngleCuts({ board }: { board: Board }) {
       {board.angleCuts.map((cut) => <AngleRow key={cut.id} board={board} cut={cut} />)}
       <Popover className="add-angle" label={<>+ Add<span aria-hidden="true"> ▾</span></>} title="Add an angle cut"
         items={() => [
+          ...fits(),   // first: there only while an end meets a part
           { label: 'Taper', detail: 'Slope one face along the length', run: () => addAngleCuts(board.id, [defaultTaper(board)]) },
           // fu 278: independent rows in one undo entry; never withheld (each removes at most ¼ of either cross dimension).
           { label: 'Taper two faces', detail: "Slope two adjacent faces (a leg's inside faces)", run: () => addAngleCuts(board.id, defaultTaperFaces(board, TAPER_TWO)) },
@@ -335,7 +336,6 @@ export function AngleCuts({ board }: { board: Board }) {
           { label: 'Chamfer', detail: 'Knock off one edge at 45°', run: () => addAngleCuts(board.id, [defaultChamfer(board)]) },
           // Withheld under 1/2" thick (presets-batch spec §3.2): the 1/4" tongue would leave too shallow a bevel.
           ...(raised ? [{ label: 'Raised panel', detail: `Bevel the four front edges, leaving a ${tongue} tongue`, run: () => addAngleCuts(board.id, raised) }] : []),
-          ...fits(),
         ]} />
       {error && <p className="field-error" role="alert">{error}</p>}
     </>

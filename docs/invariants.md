@@ -4745,6 +4745,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       not change and no mortise is cut. **The shoulder MOVES here**, so `growForTenon`'s promise (nothing in the trimmed band while the shoulder
       stays) does not hold: whatever lies between the new shoulder's deepest corner and the old end is refused first, on the part as it was.
       Over 45° either way is refused. A leaning part and one angled in plan stay refused (residue fu 1209).
+      **An end with NO tenon** (fu 1209 (b); `cutEndToFitPlan`, the store's `cutEndToFitCheck` / `cutEndToFit`, offered in Angles' `+ Add` menu) is
+      the same plan with the end as a tenon of no length over the whole section (`bareEnd`: geometry only, never stored or judged as a tenon).
+      Not offered for an end with a joint of its own, on a face, in a housing or on a miter joint. ONE rule for a longer and a shorter end
+      (`inTheWay`): from the deeper of the old and new end planes to the old end, only what runs along the part and OUT through that end may stand;
+      anything else is refused, since `resizeEnd` keeps it in the world (a notch would become a dado, a bore be buried). The two ends are compared at
+      all four corners. A leaning part IS taken: a lean turns about the box, so `growForTenon`'s `bare` puts each user's far end back where it was.
       **A curve or profile edit adding a mortise fault is refused** (fu 735): `panels/curveRefusal.ts` `mortiseRefusal` beside
       `holeRefusal`, judged by `mortiseFaults`, refusing only an ADDED fault, wired at every Curves and Profiles site.
       **Remove** (`removeRectTenon`) does not shorten the part (fu 740). **Exploded** locks both sections (`EditLock`, inv 47).

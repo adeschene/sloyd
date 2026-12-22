@@ -14937,7 +14937,8 @@ on what an easing leaves of the key: 1/2" stock (9/16" deep) with a 3/8" cove le
 `Eased keys check (fu 804)`. **Status:** open (user; not blocking).
 **1209. Cut to fit: residue (fu 739, 2026-12-22).** (a) A rail that leans, or runs at an angle in plan: refused, as Add tenon refuses it (its shoulders could not be square to
 it); Add apron plans one at an angle in plan. (b) An end with NO tenon (a plain butt against a raked leg): Angles by hand. (c) The target is a part's STOCK face: a face made by
-an angle cut or a profile is never found, as Mortise to fit never finds one. **Status:** open (feature-sized; (b) first).
+an angle cut or a profile is never found, as Mortise to fit never finds one. **(b) BUILT 2026-12-22
+(`cut-to-fit-butt-1209`; spec `2026-12-22-sloyd-cut-end-to-fit-design.md`), leaning parts too.** **Status:** (b) closed; (a) and (c) open (feature-sized).
 **1210. Cut to fit: copy review (for the user).** The button `Cut to fit` and its line, `Cut to fit puts the shoulder on Right leg's face: miter 8.5° across the width at the length
 max end, long point on the width min side; Rail gets 3-3/16" longer.`, and its refusals (`cutToFit…` in `rectTenonText.ts`). Dev project `Cut to fit check (fu 739)`.
 **Status:** open (user; not blocking).
@@ -14948,3 +14949,8 @@ and blank would all have to stop at the band's inner face, and no reader of a sl
 
 **1212. Through splines in a shaped edge: copy review (for the user).** `An angle cut leaves too little of the miter at Left's length max end for a through slot — make the angle cut
 smaller, or set Slots to Stopped.` (also `An edge profile`, `A curve`). Dev project `Through splines in shaped edges (790)`. **Status:** owed to the user.
+
+**1213. Cut to fit on a bare end: residue and copy review (fu 1209 (b), 2026-12-22).** (a) The target is found by the end's CENTRE line only: a wide shelf whose centre passes
+between two legs is offered nothing. (b) Copy review (for the user): `Cut the max end to fit` / `To Right leg's face: a miter of 8.5°; Rail gets 2-1/2" longer.`; the refusals
+`Rail has a hole at its length max end — move or remove it before cutting that end to fit.` and `Cutting Rail to Leg's face would run into Rail's other end — move them further apart
+first.` Dev project `Cut an end to fit (1209 b)`. **Status:** (a) record-only until seen; (b) owed to the user.

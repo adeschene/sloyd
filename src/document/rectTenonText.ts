@@ -1,4 +1,4 @@
-import type { BandType, Board, CutFrom, Dimension, Mortise, RectTenon } from './types';
+import type { AngleCut, BandType, Board, CutFrom, Dimension, Mortise, RectTenon } from './types';
 import { endCutOf } from './roundTenons';
 import { faultOfKey, rectTenonClearHits, rectTenonFaults, tenonPinFaults, type RectTenonFault, type TenonPinFault } from './rectTenons';
 import { rectTenonsOf } from './rectTenons';
@@ -8,6 +8,7 @@ import { acrossOf } from './holes';
 import { asEntered, type Drawbore, type ThroughRelation } from './mortiseJoints';
 import { checked } from './checkedText';
 import { edgeName, endWord, holeFaceText, STOPPED_PIN_DEEP, STOPPED_PIN_SHORT, tiltText } from './holeText';
+import { angleDegrees } from './angleText';
 import { formatLength, type Units } from '../units/length';
 import { dominoDims } from './dominos';
 import { dominoName } from './looseTenonText';
@@ -456,7 +457,9 @@ export const cutToFitMirrored = (part: string) => `Cut to fit can't reach a part
 // ---- Cut to fit on an end with no tenon (fu 1209 (b); the Angles section's + Add menu; drafts for its copy review) ---------------
 
 export const cutEndToFit = (end: CutFrom) => `Cut the ${end} end to fit`;
-/** The menu item's second line: the face, how the end is cut (its bench line, or square) and what it does to the length. */
+/** The end's new miter, short enough for a menu; its row in Angles gives the bench line. */
+export const endMiterWords = (c: Pick<AngleCut, 'points' | 'across'>) => (c.across ? 'a compound miter' : `a miter of ${angleDegrees(c).toFixed(1)}°`);
+/** The menu item's second line: the face, how the end is cut (`endMiterWords`, or square) and what it does to the length. */
 export const cutEndToFitText = (p: { copies: number; linked: boolean; amount: number }, part: string, target: string, miter: string | null, units: Units) =>
   `To ${target}'s face: ${fitWords(p, part, miter, units)}`;
 export const CUT_END_TWO = (a: string, b: string) => `${a} and ${b} are equally near this end — move one to say which it is cut to.`;

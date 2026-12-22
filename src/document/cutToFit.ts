@@ -145,6 +145,17 @@ const bareEnd = (b: Board, end: CutFrom): RectTenon => ({
   id: 'cut-to-fit/end', end, length: 0, width: b.width, widthFrom: 'min', widthInset: 0, thickness: b.thickness, thicknessFrom: 'min', thicknessInset: 0,
 });
 
+/** Whether every mitered end of WORLD part `boardId` lies on another part's face: cut to fit there, whatever the floor says (the Lean
+ *  section's stale-level note asks; a leg whose lean changed since has left its face, and still reads as stale). */
+export function miteredEndsOnFaces(doc: SloydDocument, boardId: string): boolean {
+  const all = worldParts(doc);
+  const part = all.find((b) => b.id === boardId);
+  return part !== undefined && (['min', 'max'] as const).every((end) => {
+    const cut = endCutOf(part, end);
+    return cut === null || (cut !== 'other' && facesOnShoulder(all, part, bareEnd(part, end)).length > 0);
+  });
+}
+
 /** An end that already has a joint of its own: a tenon (a rect one has its own Cut to fit), a dovetail, fingers, slots or keys. */
 function jointed(b: Board, end: CutFrom): boolean {
   const here = (z: { dim: Dimension; end: CutFrom }) => z.dim === 'length' && z.end === end;

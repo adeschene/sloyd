@@ -564,6 +564,21 @@ describe('Cut to fit on a bare end (fu 1209 (b))', () => {
     await user.click(screen.getByRole('button', { name: '+ Add' }));
     expect(screen.queryByRole('button', { name: 'Cut the max end to fit' })).toBeNull();
   });
+  it('names the miter short enough for a menu, a compound one too, above the presets', async () => {
+    const user = userEvent.setup();
+    const lean = (x: number, z: number) => ({ x, z, face: 'width' as const, ...(z ? { square: true as const } : {}) });
+    openTwo(rail());
+    act(() => useStore.getState().replaceDocument({ ...useStore.getState().doc, boards: [rail(), { ...post, lean: lean(0.15, 0) }] }));
+    act(() => useStore.getState().selectBoard('leg'));
+    await user.click(screen.getByRole('button', { name: '+ Add' }));
+    expect(screen.getByText(/^To Post's face: a miter of 8\.5°; Rail gets .* longer\.$/)).toBeInTheDocument();
+    const items = [...document.querySelectorAll('.add-angle .popover-item-label')].map((x) => x.textContent);
+    expect(items.slice(0, 2)).toEqual(['Cut the max end to fit', 'Taper']);
+    act(() => useStore.getState().replaceDocument({ ...useStore.getState().doc, boards: [rail(), { ...post, lean: lean(0.15, 0.1) }] }));
+    act(() => useStore.getState().selectBoard('leg'));
+    if (!screen.queryByText('Taper')) await user.click(screen.getByRole('button', { name: '+ Add' }));
+    expect(screen.getByText(/^To Post's face: a compound miter; Rail gets .* longer\.$/)).toBeInTheDocument();
+  });
   it('a refusal is the item\'s own second line, and it cannot be pressed', async () => {
     const user = userEvent.setup();
     openTwo(rail({ cuts: [{ id: 'n', face: 'width', from: 'min', across: 'thickness', offset: 17.25, width: 0.75, depth: 1, stopMin: 0, stopMax: 0 }] }));
