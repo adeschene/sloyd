@@ -11087,7 +11087,7 @@ run, leaving at least 1/4" of it whole (`slotCore`); the refusal names what to m
 **791. The kerf's outline on a rabbet's faces as drawn lines (spec §4a, §9).** A through slot opens into a rectangular cut; the kerf's
 outline on the rabbet's own faces is not a drawn line (the mouth, floor and walls are clipped by the grown regions, TS-R14), so the Plans
 sheet shows no kerf where it meets a rabbet. Needs the outline of the slot against each region face.
-**Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 (`kerf-in-rabbet-791`): `slotDrawing`'s `openings`, in the viewport and every drawing; the lines drawn before are unchanged; look review fu 1216.
 
 **792. Changing a spline's material in place (spec §2, §9).** Today: Remove the slots, then Spline the miters again. A Properties select on
 one slot would break the pair's both-or-neither rule unless it wrote both halves in one edit (a joint-level action, not a part's).
@@ -14967,3 +14967,5 @@ end.` (biscuits and loose tenons), an end-to-end joint counted as `butt` in `8 j
 `Splined 4 corners, 2 rows of 1 spline each` and `Splined 4 corners with 2 rows of through splines`; Plans `Splined miter, 2 rows of 1 slot 1-5/16" × 1/8", 1/2" deep`; the
 refusals `Front and Side left are too thin where they meet for 2 rows of splines — set Rows to 1, or try a thinner kerf.` and `Across places a single row — clear it, or set
 Rows to 1.` Dev project `Double splines (798)`. **Status:** owed to the user.
+
+**1216. A spline's end outlined in a rabbet: look review (for the user) (fu 791, 2026-12-22).** Dev project `Splines into a rabbet (791)`, seen from behind and in Plans. **Status:** owed to the user.

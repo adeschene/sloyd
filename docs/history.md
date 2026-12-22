@@ -10590,3 +10590,9 @@ Spline the miters gained Rows (1 or 2), stopped or through, over the layout doub
 end; only the planner, Spline again, the words and the panel changed. The review before the suite found that the first layout refused every 3/4" mitered box, because equal wall and
 web put the outer row where only 0.16" of wood stands behind it: one grid step in leaves 0.22", so the place is now chosen among those deep enough. It also caught a failing Biscuit
 panel test (a second `Rows` label) that had been counted but not identified. Linked, mirrored and turned copies plan as one row does (the canonical slot order carries it).
+
+## A through slot's outline in a rabbet (fu 791) — 2026-12-22
+
+Lines were drawn for a through slot's mouth, floor and walls less any rabbet, so nothing marked where the kerf opened into the rabbet. The shaped-edge round (fu 790) had already
+outlined the kerf inside the part's bodies, which carry rabbets, so the missing lines were read off the same solid and added beside the old ones, which stayed byte for byte. A test
+of a rabbet flush with the kerf's wall found a line drawn across one flat surface; lines in the cut's corner are therefore never listed.

@@ -5222,7 +5222,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       through slot pairs only with a through slot (`splineJoints`' condition 0), both fault-free, faces and mouths coinciding as chunk 1's.
       **Lines and snaps (inv 16):** a through slot's lines are clipped by every rectangular region box GROWN past each stock face it reaches
       (`grownRegion`), so a rabbet's outer face (the stock's own face, air on both sides) is no wood edge, and a remainder whose free end lies in
-      the closed box is dropped (`segmentMinusBox`: the `HOLE_EPS·√2` sliver on a 45° segment: TS-R14); snap corners come from the drawn mouth
+      the closed box is dropped (`segmentMinusBox`: the `HOLE_EPS·√2` sliver on a 45° segment: TS-R14). **Its outline on the cut's own faces** (fu 791) is
+      `slotDrawing`'s `openings` (`slotSolids.ts`): of the floor's and walls' outlines inside the bodies, the lines on exactly ONE face of a region the prism
+      crosses (in the cut's corner it is the part's edge, or none where a wall is flush with the cut's bottom), each with the way its face looks; every
+      drawing and the viewport add them, a no-hidden-line view only those turned to the viewer; no snap point. Snap corners come from the drawn mouth
       lines, the centre dropped inside a grown region (`inRegionClosed`); in no-hidden-line views the edges lying ON a width face (both endpoints on
       the SAME face, TS-R5) draw so an exploded isometric shows the spline's end (C11). Caps subtract the prism (C12); what fills it is `insertCaps.ts`'s (inv 51, fu 796).
       **The spline of a through pair** (`splineOf`): `long` × (`sa.depth + sb.depth`) × `short`, EXACT in the other two, and `long` is the
