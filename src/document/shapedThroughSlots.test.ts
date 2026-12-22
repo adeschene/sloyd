@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, flatDocument, worldParts, type AngleCut, type Board, type MiterSlot } from './document';
 import { frameParts, boxParts, BOX, FRAME } from './splineFixtures';
 import { chamferCut, endMiterOf, keptHalfSpace, miterCut, miterLongSide, type V3 } from './angleCuts';
+import { biscuitSpec } from './biscuitModel';
 import { cutoutCurve } from './curves';
+import type { BandType, HoleRow } from './types';
 import { convexPiece, dot, prismPlanes } from './hulls';
 import { isThroughSlot, miterSlotsOf, slotFace, slotPrism } from './miterSlots';
 import { miterSlotFaults, slotCore } from './miterSlotFaults';
@@ -123,6 +125,7 @@ describe('what a shaped edge may not take', () => {
   const SLOT: MiterSlot = { id: 'x', end: 'min', through: true, insetFrom: 'min', inset: 0.45, short: 0.125, depth: 0.3125 };
   const p: Board = { ...base, angleCuts: [m], miterSlots: [SLOT] };
   const prism = slotPrism(p, SLOT)!;
+  const BIS = biscuitSpec('0');
 
   it('the whole length of the floor: a taper that leaves the mouth whole still breaks the slot out', () => {
     expect(miterSlotFaults(p, SLOT)).toEqual([]);
@@ -156,6 +159,41 @@ describe('what a shaped edge may not take', () => {
     expect(miterSlotFaults({ ...b, cuts: [cut(hi - 0.1)] }, SLOT)).toEqual([]);
     expect(miterSlotFaults({ ...b, cuts: [cut(hi)] }, SLOT)).toEqual(['meets']);
     expect(miterSlotFaults({ ...p, cuts: [cut(hi)] }, SLOT)).toEqual([]); // the rabbet alone leaves the end
+  });
+  it('nothing shaped: the core is the whole width exactly, at any miter angle, on both ends of a frame and a case miter', () => {
+    for (const deg of [22.5, 30, 37.3, 45, 52.7]) for (const across of ['width', 'thickness'] as const) for (const end of ['min', 'max'] as const) for (const longSide of ['min', 'max'] as const) for (const width of [1.5, 3.7]) {
+      const part0 = createBoard({ id: 'q', length: 12.3, width, thickness: 0.8 });
+      const b: Board = { ...part0, angleCuts: [{ id: 'm', ...miterCut({ end, across, longSide, ratio: Math.tan((deg * Math.PI) / 180) }, part0) }] };
+      const x: MiterSlot = { ...SLOT, end, inset: 0.3 };
+      expect(slotPrism(b, x)).not.toBeNull();
+      expect([deg, across, slotCore({ ...b, miterSlots: [x] }, x)]).toEqual([deg, across, [0, width]]);
+    }
+  });
+  it('a biscuit slot beside the same chamfer or roundover still faults', () => {
+    const bis = (station: number): MiterSlot => ({ id: 'x', end: 'min', stationFrom: 'min', station, long: BIS.long, insetFrom: 'min', inset: 0.45, short: BIS.short, depth: BIS.depth, biscuit: '0' });
+    const chamfer: AngleCut = { id: 'c', ...chamferCut({ face: 'width', from: 'max', along: 'thickness', alongFrom: 'max', legFace: 0.7, legAlong: 0.7 }, p) };
+    const sd = { across: 'width', from: 'max' } as const;
+    const round = { id: 'e', face: 'max', kind: 'roundover', size: 0.7, fillet: 0, facing: 'face', run: { start: { side: sd, through: 'min' }, end: { side: sd, through: 'max' } } } as const;
+    const near = bis(4 - BIS.long - 0.02), clear = bis(0.5);
+    for (const b of [{ ...p, angleCuts: [m, chamfer] }, { ...p, profiles: [round] }] as Board[]) {
+      expect(miterSlotFaults({ ...b, miterSlots: [clear] }, clear)).toEqual([]);
+      expect(slotCore(b, near)).toBeNull();
+      expect(miterSlotFaults({ ...p, miterSlots: [near] }, near)).toEqual([]);
+      expect(miterSlotFaults({ ...b, miterSlots: [near] }, near).length).toBeGreaterThan(0);
+      expect(miterSlotFaults(b, SLOT)).toEqual([]);
+    }
+  });
+  it('a band over its end, or a bore in its run, still faults beside a good core', () => {
+    const chamfer: AngleCut = { id: 'c', ...chamferCut({ face: 'width', from: 'max', along: 'thickness', alongFrom: 'max', legFace: 0.5, legAlong: 0.5 }, p) };
+    const b: Board = { ...p, angleCuts: [m, chamfer] };
+    expect(slotCore(b, SLOT)).not.toBeNull();
+    expect(miterSlotFaults(b, SLOT)).toEqual([]);
+    const types: BandType[] = [{ id: 't', name: 'Tape', kind: 'tape', thickness: 0.02, lengthAllowance: 0, tapeWidth: 1, pricePerFoot: null }];
+    expect(miterSlotFaults({ ...b, bands: [{ side: { across: 'width', from: 'min' }, type: 't' }] }, SLOT, types)).toEqual(['meets']);
+    const at = prism.floor.reduce((a, q) => a + q[0] / 4, 0);
+    const bore = (station: number): HoleRow => ({ id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 'through', along: 'length', alongFrom: 'min', station, count: 1, pitch: 0, acrossFrom: 'min', inset: 2 });
+    expect(miterSlotFaults({ ...b, holes: [bore(at)] }, SLOT)).toEqual(['meets']);
+    expect(miterSlotFaults({ ...b, holes: [bore(2.5)] }, SLOT)).toEqual([]);
   });
   it('a stopped slot is judged as before, and has no core', () => {
     const stopped: MiterSlot = { id: 'x', end: 'min', stationFrom: 'min', station: 0.25, long: 3.5, insetFrom: 'min', inset: 0.45, short: 0.125, depth: 0.3125 };
