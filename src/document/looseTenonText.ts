@@ -45,7 +45,7 @@ export const looseTooThin = (t: number, need: number, units: Units) =>
 /** Auto depth: a part too thin along its own normal to take the least half-depth (fu 906 B, names the part, as `buttPartTooThin`):
  *  `Top is too thin to take a loose tenon (needs 9/16")`. */
 /** Two rows do not fit the contact's short side (fu 902, doubled loose tenons spec §4; biscuits' `buttTooThinRows`): `need` the
- *  least width that takes two rows (`twoRowNeed`, ceiled to the planner's grid), then the display tick. */
+ *  least width that takes two rows (`rowsNeed`, ceiled to the planner's grid), then the display tick. */
 export const looseTooThinRows = (t: number, need: number, units: Units) =>
   `the joint is too thin for 2 rows of ${formatLength(t, units)} loose tenons (needs ${formatLength(ceilToTick(need, units), units)})`;
 /** As `looseTooThinRows`, for a Domino: `the joint is too thin for 2 rows of Domino 8 × 40 (needs 1-1/16")`. */

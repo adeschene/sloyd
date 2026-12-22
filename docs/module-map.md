@@ -1024,12 +1024,13 @@ src/
 │   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (every valid size, largest first: `20 10 0 H9 FF`; schema 44) SMALL_BISCUIT_SIZES (`H9 FF`) and autoBiscuitSizes(small) (Auto's walk: `20 10 0`, then the small sizes ticked as the shop's, fu 860),
 │   │                     BLADE_RADIUS (50 mm, inches; the arc-step constant only), biscuitSpec(size) (L, W, T, depth, the row's own blade radius `r` and kerf, and `long` = that blade's chord at that depth; inches; the three standard rows bit for bit as before), isBiscuitSlot (THE predicate:
 │   │                     `biscuit` present), biscuitArcRadius (derived, never stored); biscuitModel.test.ts
-│   ├── biscuitRows.ts    The two-row numbers of doubled biscuits (fu 833, 851; invs 68, 70), numbers only, imports only the document type: RowsField
+│   ├── biscuitRows.ts    The two-row numbers of doubled biscuits (fu 833, 851; invs 68, 70), numbers only, imports only the document type: RowCount (biscuits: 1 | 2 | 3, fu 864), RowsField
 │   │                     (1 | 2 | null for Auto), rowConsts(units) (WEB 1/8" or 3 mm; thick 1 1/2" or 38 mm), rowDistance (the grid step `c` inside the
-│   │                     interval nearest `target`, default w/3 (doubled loose tenons, fu 902, pass w/3 − T/6: equal wall and web), passing over steps `ok` refuses (fu 798: splines, for depth), the lower on a tie, null when none), webBound, twoRowNeed (the least width that fits two rows), rowsKept
+│   │                     interval nearest `target`, default w/3 (doubled loose tenons, fu 902, pass w/3 − T/6: equal wall and web), passing over steps `ok` refuses (fu 798: splines, for depth), the lower on a tie, null when none), webBound, rowsNeed (the least width that fits two rows, or three), rowsKept
 │   │                     (Again's read of a joint's old rows: 2 at two or more distinct across places, else 1), rowsNote (fu 863: the hardware line's `2 rows of 4 in each of 2 joints`, by `printedRows`), acrossPlace(inset, from, short, V) (THE slot's offset from its across
 │   │                     min side, V passed in: both Again planners and the Plans key), printedRows (2 only for exactly two places holding equal counts: whether
-│   │                     a rows split may be PRINTED, slot joint callouts §4.2); biscuitRows.test.ts
+│   │                     a rows split may be PRINTED, slot joint callouts §4.2); `most` 3 on rowsKept, printedRows and rowsNote: biscuits' third row (fu 864);
+│   │                     biscuitRows.test.ts, store/store.threeRows.test.ts
 │   ├── biscuitSlots.ts   THE face biscuit slot (butt biscuits, schema 43, inv 70; hole-like, NOT in the bodies), numbers only (no → units edge).
 │   │                     Imports only types, geometry.ts, miterSlots.ts (the lens core, SlotFace) and leaf helpers; never a *Faults module (BB-R1: the deciders
 │   │                     import it). BISCUIT_SLOT_FIELDS (inv 40) / biscuitSlotValues (-0 told apart) / sameBiscuitSlot / copyBiscuitSlot (built in the declared

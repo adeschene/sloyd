@@ -328,9 +328,9 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
         printedRows(m.map(({ miter: s }) => acrossPlace(s!.inset, s!.insetFrom, s!.short, slotFace(b, s!.end)!.V))));
       case 'key': return keyedMiterKeyText(m.map((x) => x.kerf!), units);
       case 'miter-biscuit': return biscuitJointKeyText('miter', m[0]!.miter!.biscuit!, m.length,
-        printedRows(m.map(({ miter: s }) => acrossPlace(s!.inset, s!.insetFrom, s!.short, slotFace(b, s!.end)!.V))));
+        printedRows(m.map(({ miter: s }) => acrossPlace(s!.inset, s!.insetFrom, s!.short, slotFace(b, s!.end)!.V)), 3));
       case 'face-biscuit': return biscuitJointKeyText('face', m[0]!.face!.biscuit, m.length,
-        printedRows(m.map(({ face: s }) => acrossPlace(s!.inset, s!.acrossFrom, s!.short, b[acrossDim(s!)]))));
+        printedRows(m.map(({ face: s }) => acrossPlace(s!.inset, s!.acrossFrom, s!.short, b[acrossDim(s!)])), 3));
       // Two rows (fu 902, spec §5.6) only when `printedRows` allows, over the mortises' across centres.
       case 'loose-tenon': return looseTenonKeyText(m.map((x) => x.mortise!), units, printedRows(m.map((x) => mortiseAcrossPlace(b, x.mortise!))));
       case 'domino': return dominoKeyText(m.map((x) => x.mortise!), printedRows(m.map((x) => mortiseAcrossPlace(b, x.mortise!))));

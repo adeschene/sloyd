@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rowConsts, acrossPlace, printedRows, rowDistance, rowsKept, twoRowNeed, webBound } from './biscuitRows';
+import { rowConsts, acrossPlace, printedRows, rowDistance, rowsKept, rowsNeed, webBound } from './biscuitRows';
 
 describe('rowConsts', () => {
   it('imperial and metric web and thick', () => {
@@ -36,14 +36,14 @@ describe('rowDistance', () => {
   });
 });
 
-describe('twoRowNeed', () => {
+describe('rowsNeed', () => {
   it('imperial: c* = ceil((short/2 + wall) * 16) / 16', () => {
     // short/2 + wall = 0.07874 + 0.0625 = 0.14124; *16 = 2.26 -> 3 -> c* = 3/16; 2c* + short + web = 0.375 + 0.15748 + 0.125
-    expect(twoRowNeed(4 / 25.4, 1 / 16, 1 / 8, 16)).toBeCloseTo(0.6575, 4);
+    expect(rowsNeed(4 / 25.4, 1 / 16, 1 / 8, 16)).toBeCloseTo(0.6575, 4);
   });
   it('metric: whole mm', () => {
     // (2 + 2) mm *1 = 4 -> c* = 4 mm... in mm: short/2 + wall = 2 + 2 = 4; 2*4 + 4 + 3 = 15
-    expect(twoRowNeed(4 / 25.4, 2 / 25.4, 3 / 25.4, 25.4) * 25.4).toBeCloseTo(15, 9);
+    expect(rowsNeed(4 / 25.4, 2 / 25.4, 3 / 25.4, 25.4) * 25.4).toBeCloseTo(15, 9);
   });
 });
 

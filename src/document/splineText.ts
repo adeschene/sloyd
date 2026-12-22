@@ -57,18 +57,20 @@ export function miterSlotLine(b: Board, s: MiterSlot, units: Units, bandTypes?: 
  *  EXACTLY, inv 18: slots at different insets never share a line) and kept faults (`1 #10 biscuit slot in the miter at the length min end`), at the first one's place. */
 export function miterSlotCutLines(b: Board, slots: readonly MiterSlot[], units: Units, bandTypes?: readonly BandType[]): string[] {
   const out: string[] = [];
-  const groups = new Map<string, { n: number; i: number; size: NonNullable<MiterSlot['biscuit']>; end: MiterSlot['end']; faults: MiterSlotFault[]; across: BiscuitSetting | null }>();
+  const groups = new Map<string, { n: number; i: number; size: NonNullable<MiterSlot['biscuit']>; end: MiterSlot['end']; faults: MiterSlotFault[]; across: BiscuitSetting | null; amid: boolean }>();
   for (const s of slots) {
     if (!isBiscuitSlot(s)) { out.push(miterSlotLine(b, s, units, bandTypes)); continue; }
     const faults = miterSlotFaults(b, s, bandTypes);
-    const across = biscuitPlace(b, s)?.across ?? null;
+    const place = biscuitPlace(b, s);
+    const across = place?.across ?? null;
+    const amid = place?.amid === true;
     const from = across === null ? '' : across.from === 'long' ? 'long' : `${across.from.dim}:${across.from.side}`;
-    const k = `${s.biscuit}|${s.end}|${across === null ? '' : `${from}:${across.d}`}|${faults.join(',')}`;
+    const k = `${s.biscuit}|${s.end}|${across === null ? (amid ? 'amid' : '') : `${from}:${across.d}`}|${faults.join(',')}`;
     const g = groups.get(k);
     if (g) g.n++;
-    else { groups.set(k, { n: 1, i: out.length, size: s.biscuit!, end: s.end, faults, across }); out.push(''); }
+    else { groups.set(k, { n: 1, i: out.length, size: s.biscuit!, end: s.end, faults, across, amid }); out.push(''); }
   }
-  for (const g of groups.values()) out[g.i] = biscuitSlotCutLine(g.n, g.size, g.end, g.faults, g.across, units);
+  for (const g of groups.values()) out[g.i] = biscuitSlotCutLine(g.n, g.size, g.end, g.faults, g.across, units, g.amid);
   return out;
 }
 

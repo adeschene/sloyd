@@ -27,7 +27,7 @@ import { mm } from './holes';
 import { TOUCH } from './checkTolerances';
 import { dot } from './vec';
 import { EPS } from './tolerance';
-import { rowConsts, rowDistance, twoRowNeed, webBound, type RowsField } from './biscuitRows';
+import { rowConsts, rowDistance, rowsNeed, webBound, type RowsField } from './biscuitRows';
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseDifferentMortise, dominoReusedMeet, dominoReusedMeetStored, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
@@ -427,7 +427,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         const { web } = rowConsts(doc.units);
         const c2 = rowDistance(T / 2 + r.wall, webBound(across, T, web), across, r.per, across / 3 - T / 6);
         if (c2 === null) {
-          const need = ceilGrid(twoRowNeed(T, r.wall, web, r.per));
+          const need = ceilGrid(rowsNeed(T, r.wall, web, r.per));
           return { why: size ? dominoTooThinRows(size, need, doc.units) : looseTooThinRows(T, need, doc.units) };
         }
         // Rows labelled by WORLD place (`buttLayout`'s rule): row 0 sits `c` from side A's q0 edge; a side whose v runs against

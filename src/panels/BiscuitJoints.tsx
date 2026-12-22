@@ -12,7 +12,7 @@ import {
   buttJointsCount, faceBiscuitNote,
 } from '../document/biscuitText';
 import { MITER_SLOT_REMOVE } from '../document/splineText';
-import type { RowsField } from '../document/biscuitRows';
+import type { RowCount } from '../document/biscuitRows';
 import { AutoField } from './SplineMiters';
 import { SmallBiscuits, useSmallBiscuits } from './SmallBiscuits';
 
@@ -35,7 +35,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   const removable = useMemo(() => (held === 0 ? 0 : removableBiscuitCount(doc, ids, 'face') ?? held), [doc, ids, held]);
   const small = useSmallBiscuits((s) => s.small);
   const [size, setSize] = useState<BiscuitSize | null>(null);
-  const [rows, setRows] = useState<RowsField>(null);
+  const [rows, setRows] = useState<RowCount | null>(null);
   const rowsId = useId();
   const [count, setCount] = useState<number | null>(null);
   const [bad, setBad] = useState(false);
@@ -94,8 +94,8 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
         <div className="field">
           <label htmlFor={rowsId}>{BISCUIT_FIELD_ROWS}</label>
           <select id={rowsId} className="input" value={rows === null ? 'auto' : String(rows)}
-            onChange={(e) => { setRows(e.target.value === 'auto' ? null : (Number(e.target.value) as 1 | 2)); clear(); }}>
-            {(['auto', '1', '2'] as const).map((k) => <option key={k} value={k}>{BISCUIT_ROWS_LABEL[k]}</option>)}
+            onChange={(e) => { setRows(e.target.value === 'auto' ? null : (Number(e.target.value) as RowCount)); clear(); }}>
+            {(['auto', '1', '2', '3'] as const).map((k) => <option key={k} value={k}>{BISCUIT_ROWS_LABEL[k]}</option>)}
           </select>
         </div>
         <AutoField label={BISCUIT_FIELD_COUNT} value={count} show={String} parse={parseCount} error={BUTT_COUNT}

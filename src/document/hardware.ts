@@ -101,9 +101,9 @@ function addPair<S>(out: Map<S, SizeJoints>, size: S, joint: number, place: numb
   at.joints.set(joint, [...(at.joints.get(joint) ?? []), place]);
   out.set(size, at);
 }
-/** The derived line of a size's pairs (inv 55): its count, and `rows` only when a joint is doubled. */
-function derivedLine(holder: string, s: SizeJoints): HardwareUseLine {
-  const rows = rowsNote([...s.joints.values()]);
+/** The derived line of a size's pairs (inv 55): its count, and `rows` only when a joint is doubled (or, `most` 3, tripled: biscuits, fu 864). */
+function derivedLine(holder: string, s: SizeJoints, most: 2 | 3 = 2): HardwareUseLine {
+  const rows = rowsNote([...s.joints.values()], most);
   return { holder, each: s.n, times: 1, fromHoles: 0, ...(rows ? { rows } : {}) };
 }
 
@@ -288,7 +288,7 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
     }
     // A marked type's derived line, after its stored-holder lines (biscuits spec §7): one biscuit per joint pair.
     const biscuits = type.biscuit !== undefined ? biscuitPairs(doc).get(type.biscuit) : undefined;
-    if (biscuits) uses.push(derivedLine(BISCUIT_JOINTS_HOLDER, biscuits));
+    if (biscuits) uses.push(derivedLine(BISCUIT_JOINTS_HOLDER, biscuits, 3));
     // A marked Domino type's derived line (Dominos spec §7): one Domino per Domino pair.
     const dominos = type.domino !== undefined ? dominoPairs(doc).get(type.domino) : undefined;
     if (dominos) uses.push(derivedLine(DOMINO_JOINTS_HOLDER, dominos));
