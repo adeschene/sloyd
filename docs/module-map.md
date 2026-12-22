@@ -959,7 +959,8 @@ src/
 │   │                     .assert tests, dowels.faceBiscuits.test.ts (fu 858, and the other miter planners pinned), store/dowelMiters.test.ts;
 │   │                     fu 818: dowelPlan(doc, ids, f, scope?) (DowelScope, private: `only` applied right after the finder, before the already checks;
 │   │                     `kept` merged over the fields per corner; no scope: byte for byte as before), DowelKept (a corner's kept count / diameter / depth),
-│   │                     dowelDepthGrid(units) (the grid Auto depths are stored on: 16 per inch, or 25.4 for whole mm)
+│   │                     dowelDepthGrid(units) (the grid Auto depths are stored on: 16 per inch, or 25.4 for whole mm); fu 819: DowelFields.each (each dowel
+│   │                     as deep as its own place allows, DowelLayout.depths; DowelPlan.span the least and most), dowels.depths.test.ts
 │   ├── dowelAgain.ts     Dowel again + Remove dowels (fu 818, inv 66; spec 2026-12-10 again-edits-and-dowels §B; its own module, as miterAgain.ts),
 │   │                     numbers only (no → units edge): dowelEndRows(b, end) (an end's dowel rows: dowelRow, `length` face from that end, entryWoodDepth
 │   │                     defined), dowelAgainPlan(doc, ids, DowelFields) (dowelCorners; no corner at all → DOWEL_AGAIN_NO_CORNER, or DOWEL_AGAIN_APRON when a selected part is an apron (aprons' apronOf, fu 1016 (e)); the dowelled corners, else DOWEL_AGAIN_NOTHING; C9
@@ -2155,7 +2156,7 @@ src/
                      useRefusal.ts (fu 802): the four miter sections' refusal, shown only while the document it was said of is still open and unchanged
                      DowelMiters (dowelled miters §7, invs 50, 66): DowelMiters (in the multi-selection panel for two or more parts, below KeyMiters, inside
                      its EditLock; renders nothing without a mitered corner (`dowelCorners`), a refusal shown with the button disabled; `N mitered corners`,
-                     Count, Diameter, Depth (each blank for Auto, AutoField from SplineMiters); the store's `dowelMiters` refusal verbatim as the alert, the
+                     Count, Diameter, Depth (each blank for Auto, AutoField from SplineMiters), Depths (fu 819: Auto / All the same / Each as deep as fits); the store's `dowelMiters` refusal verbatim as the alert, the
                      success note `Dowelled N corners, M dowels each, <d> × <2·depth>`; any field change clears the notes; `Dowel again` (fu 818, store
                      dowelMitersAgain, the same fields and note) and `Remove dowels` (store removeDowels, note `Removed N dowel holes`) with `N dowel holes`
                      (removableDowelCount), while a selected part holds a dowelEndRows row, alone when no corner is offered; mounted for ONE part too, in Properties); DowelMiters.test.tsx

@@ -4508,7 +4508,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       lower WORLD end, so two placements of one part, one turned over, planned differently); across a frame miter's thickness (measured from
       the lower world face) a row solved at the exact centre keeps it (`end / 2`, snapped bitwise on side b too, `snapFace`), and a case
       miter's across from its long point as before; the PACKED row keeps its slide direction. So equal corners write equal rows; each stored row's `station` and `inset` are chosen ≥ 0 (inv 50); a typed depth is judged by
-      faults only. Spline the miters and Key the miters refuse an end that is dowelled, and Dowel the miters one that is splined or keyed
+      faults only. **Each dowel its own depth (fu 819, `DowelFields.each`; NO schema change; spec `2026-12-22-sloyd-dowel-depths-design.md`):**
+      positions, count and the even / packed switch are decided exactly as for one depth; each dowel's depth is then its OWN least `depthLimit`
+      over BOTH parts, rounded down, at most the typed depth or the cap (`DowelLayout.depths`, the two halves of one dowel always equal); one that
+      reaches neither its diameter nor the typed depth refuses `dowelTooThin`. Spline the miters and Key the miters refuse an end that is dowelled, and Dowel the miters one that is splined or keyed
       (the both-ways rule). Words: `dowelText.ts`.
     - **Dowel again and Remove dowels (fu 818; follow-ups 2026-12-10h, NO schema change; spec
       `2026-12-10-sloyd-again-edits-and-dowels-design.md` §B):** `dowelAgain.ts` `dowelAgainPlan` is the ONE dowel re-planner and
@@ -4524,7 +4527,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       diameter; its depth in the wood (`entryWoodDepth`), snapped onto the planner's OWN depth grid (`dowelDepthGrid(units)`: 1/16", or
       whole mm) ONLY when within `EPS` of a grid point (a read-back carries a few ulps of noise; an off-grid typed depth stays as read;
       a 1e-9 lattice moved whole-mm metric depths, inv 40); and its count, ONLY when within `DOWEL_COUNT_MIN`..`DOWEL_COUNT_MAX`
-      (else Auto). A KEPT depth takes the TYPED path: judged by the hole decider only, the Auto too-thin rule does not re-fire. Any
+      (else Auto). A corner whose rows DIFFER in depth is kept `each` (fu 819), its deepest the most any may have; made one depth it takes the
+      LEAST, whichever row is listed first; `each` ASKED for keeps no depth (fitted afresh). A KEPT depth takes the TYPED path: judged by the hole decider only, the Auto too-thin rule does not re-fire. Any
       planner refusal refuses the WHOLE action; dowelPlan's link post-condition and pair assertion still run. A leftover HEADED bore is
       not an entering bore, so it stays and the new rows meet it: refused by `holeFaults` ("would run into another hole"), not by
       `dowelAlready` (which fires only on a leftover entering bore that is not a dowel row, a cam row). **Remove dowels** (no finder: a

@@ -419,7 +419,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
 66. **An apron is an ordinary `on-edge` part with end miters and single-hole dowel rows; `aprons.ts` is the ONE planner (Add apron, Fit);
     nothing about one is stored.** Its length is EXACT. **`dowelJoints.ts` is THE dowel-joint recogniser;
     `cutEntry` the ONE recogniser of a bore entering through an end cut's face** (inv 50); **`dowelPlan` is
-    the ONE planner of Dowel the miters** (pairs ASSERTED against `dowelJoints`); `dowelAgainPlan`/`removeDowelsPlan` (`dowelAgain.ts`) the Again/Remove homes (Remove takes pairs whole and never splits a Shape; the rest: the full text). Dowel-free is byte for byte as before, but for
+    the ONE planner of Dowel the miters** (pairs ASSERTED against `dowelJoints`; one depth per corner, or `each` dowel its own, both halves equal, fu 819); `dowelAgainPlan`/`removeDowelsPlan` (`dowelAgain.ts`) the Again/Remove homes (Remove takes pairs whole and never splits a Shape; the rest: the full text). Dowel-free is byte for byte as before, but for
     inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the
     CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction: only an axis swing refuses.
     **A LOOSE apron**: Add's `Loose tenon` joint frames the apron, then joins BOTH contacts through `looseTenonPlan` (never a

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { createDocument } from '../document/document';
 import type { SloydDocument } from '../document/document';
-import { FRAME, frameParts } from '../document/splineFixtures';
+import { FRAME, frameParts, rail, stile } from '../document/splineFixtures';
 import { DOWEL_COUNT, DOWEL_SIZE_POSITIVE } from '../document/dowelText';
 import { IMPERIAL, type Units } from '../units/length';
 import { Properties } from './Properties';
@@ -73,7 +73,7 @@ describe('the Dowel the miters section', () => {
   it('a note without per-corner numbers when Auto differed; a field change clears it', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
-    act(() => useStore.setState({ dowelMiters: vi.fn(() => ({ corners: 4, perCorner: null, d: null, depth: null })) }));
+    act(() => useStore.setState({ dowelMiters: vi.fn(() => ({ corners: 4, perCorner: null, d: null, depth: null, span: null })) }));
     await user.click(button());
     expect(screen.getByText('Dowelled 4 corners.')).toBeTruthy();
     await user.type(screen.getAllByLabelText('Depth').at(-1)!, '1/4');
@@ -89,6 +89,26 @@ describe('the Dowel the miters section', () => {
     await user.click(button());
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
     expect(s().past.length).toBe(0);
+  });
+});
+
+describe('Depths (fu 819)', () => {
+  it('Each as deep as fits gives a corner different depths, and the note says from what to what; Auto on Dowel again keeps them', async () => {
+    const user = userEvent.setup();
+    const w = 3;
+    open({ ...createDocument('Frame'), boards: [stile('L', 'Left', 0, -1, { width: w }), stile('R', 'Right', 12 - w, 1, { width: w }), rail('T', 'Top', true, { width: w }), rail('B', 'Bottom', false, { width: w })] }, FRAME);
+    const pick = screen.getByLabelText('Depths') as HTMLSelectElement;
+    expect(pick.value).toBe('auto');
+    await user.selectOptions(pick, 'Each as deep as fits');
+    await user.click(button());
+    expect(screen.getByText(/^Dowelled 4 corners, \d+ dowels each, .+ × .+ to .+\.$/)).toBeTruthy();
+    await user.selectOptions(pick, 'Auto');
+    expect(screen.queryByText(/^Dowelled/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Dowel again' }));
+    expect(screen.getByText(/^Dowelled 4 corners, .+ to .+\.$/)).toBeTruthy();
+    await user.selectOptions(pick, 'All the same');
+    await user.click(screen.getByRole('button', { name: 'Dowel again' }));
+    expect(screen.getByText(/^Dowelled 4 corners, \d+ dowels each, .+\.$/).textContent).not.toContain(' to ');
   });
 });
 

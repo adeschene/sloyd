@@ -75,13 +75,16 @@ export function dowelCorners(flat: FlatDocument, ids: readonly string[]): DowelC
  * The layout and the Auto rules (spec §7.2, §7.3).
  */
 
-/** The panel's fields (spec §7.3): each Auto (`null`) or typed, inches. */
-export interface DowelFields { count: number | null; diameter: number | null; depth: number | null }
+/** The panel's fields (spec §7.3): each Auto (`null`) or typed, inches. `each` (fu 819): true, every dowel as deep as ITS place
+ *  allows and a typed depth the most any may have; false, one depth per corner (C5); absent or null, one depth, or on Dowel again
+ *  whatever the corner has. */
+export interface DowelFields { count: number | null; diameter: number | null; depth: number | null; each?: boolean | null }
 
 /** One corner's planned dowels (spec §7.2), in side `a`'s face coordinates (`slotFace(a, endA)`: `u` along the face, `v` across
- *  it, from `o`): the diameter, the depth in the wood (the same in both parts, C5), each dowel's centre on the miter face in
- *  ascending `u`, and whether the row was PACKED (the user's ruling, "Shift dowels inward"). */
-export interface DowelLayout { d: number; depth: number; at: { u: number; v: number }[]; packed: boolean }
+ *  it, from `o`): the diameter, the depth in the wood (the same in both parts, C5; the LEAST of `depths`), each dowel's centre on the miter
+ *  face in ascending `u`, each one's own depth in that order (all equal but for `each`, fu 819), and whether the row was PACKED
+ *  (the user's ruling, "Shift dowels inward"). */
+export interface DowelLayout { d: number; depth: number; depths: number[]; at: { u: number; v: number }[]; packed: boolean }
 
 interface DowelRules { per: number; unit: number; sizes: readonly number[]; skin: number; cap: number }
 const MM = 1 / 25.4;
@@ -238,7 +241,10 @@ function solveV(
  *    again, its grid measured from `vRef` (a case miter's long point, a frame miter's lower world face);
  * 6. an Auto depth still below the diameter refuses (`dowelTooThin`); a TYPED depth is judged by the decider only (C11), so it
  *    is not compared, and it does not change the positions (the switch reads the Auto depth). No v keeping the skin refuses
- *    `dowelTooThin` whatever the depth.
+ *    `dowelTooThin` whatever the depth;
+ * 7. `each` (fu 819): the positions are the same, and each dowel's depth is its OWN least limit over both parts, rounded DOWN, at
+ *    most the typed depth (or the cap). One that reaches neither its diameter nor the typed depth refuses `dowelTooThin`: this
+ *    depth is always one that fits, so nothing is left for the decider to catch but what the planes don't know.
  */
 export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, units: SloydDocument['units']): DowelLayout | string {
   const bad = fieldRefusal(f);
@@ -316,7 +322,13 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
   if (!pick) return tooThin;
   const auto = autoOf(pick.limit);
   if (f.depth === null && auto < d - EPS) return tooThin;
-  return { d, depth: f.depth ?? auto, at: pick.us.map((u) => ({ u, v: pick!.v })), packed: pick.packed };
+  const at = pick.us.map((u) => ({ u, v: pick!.v }));
+  if (f.each !== true) return { d, depth: f.depth ?? auto, depths: at.map(() => f.depth ?? auto), at, packed: pick.packed };
+  const most = f.depth ?? rules.cap;
+  // Room for `most` to within EPS IS `most`: a typed whole-mm depth a few ulps off its grid point never makes two equal dowels differ.
+  const depths = at.map((p) => { const fit = floorTo(Math.min(...sides.map((s) => depthLimit(s, p, d, rules.skin)))); return fit >= most - EPS ? most : fit; });
+  if (depths.some((x) => x < Math.min(most, d) - EPS)) return tooThin;
+  return { d, depth: Math.min(...depths), depths, at, packed: pick.packed };
 }
 
 /* ------------------------------------------------------------------------------------------------------------------------
@@ -325,17 +337,18 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
 
 /** The plan: every dowelled WORLD part (its occurrence id) with its full new world board; `corners` dowelled; `perCorner`
  *  dowels in each, `d` the diameter and `depth` the depth in the wood (each `null` when the corners' values differ: the
- *  success note then cannot name one). */
+ *  success note then cannot name one); `span` the least and the most depth when a corner's own dowels differ (fu 819), else null. */
 /** `newTypes` (fu 677): the marked dowel type of each diameter the plan bores that no type is marked with yet, appended by
  *  `applyDowels` in the SAME edit. */
 export interface DowelPlan {
-  parts: Map<string, Board>; corners: number; perCorner: number | null; d: number | null; depth: number | null; newTypes: HardwareType[];
+  parts: Map<string, Board>; corners: number; perCorner: number | null; d: number | null; depth: number | null;
+  span: [number, number] | null; newTypes: HardwareType[];
 }
 
 export { hasEnteringBore };
 
 /** A corner's kept values (Dowel again, fu 818): each present key replaces the field for that corner. */
-export interface DowelKept { count?: number; diameter?: number; depth?: number }
+export interface DowelKept { count?: number; diameter?: number; depth?: number; each?: boolean }
 /** A dowel planner's restriction (Dowel again; `SplineScope`'s pattern): `only` is applied right after the finder, BEFORE the
  *  "already" checks; `kept` gives a corner's kept values, `sides` = `[c.a, c.b]`. A kept depth takes the TYPED-depth path (C11).
  *  No scope: byte for byte as before. */
@@ -500,10 +513,10 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
     const B = boardOf(c.b);
     const fa = slotFace(A, c.endA)!;
     const cornerPairs: [string, string][] = [];
-    for (const { u, v } of l.at) {
+    for (const [i, { u, v }] of l.at.entries()) {
       const pa = add(add(fa.o, scale(fa.u, u)), scale(fa.v, v));
-      const ra = dowelRowAt(A, c.endA, pa, l.d, l.depth, flipOf(A));
-      const rb = dowelRowAt(B, c.endB, facePointOn(B, c.endB, world(A, pa), per), l.d, l.depth, flipOf(B));
+      const ra = dowelRowAt(A, c.endA, pa, l.d, l.depths[i]!, flipOf(A));
+      const rb = dowelRowAt(B, c.endB, facePointOn(B, c.endB, world(A, pa), per), l.d, l.depths[i]!, flipOf(B));
       fresh.set(A.id, [...(fresh.get(A.id) ?? []), ra]);
       fresh.set(B.id, [...(fresh.get(B.id) ?? []), rb]);
       cornerPairs.push([ra.id, rb.id]);
@@ -554,9 +567,11 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
     const t = newDowelType({ ...doc, hardwareTypes: [...doc.hardwareTypes, ...newTypes] }, l.d);
     if (t) newTypes.push(t);
   }
+  const allDepths = layouts.flatMap((l) => l.depths);
   const plan: DowelPlan = {
     parts, corners: found.length,
-    perCorner: same(layouts.map((l) => l.at.length)), d: same(layouts.map((l) => l.d)), depth: same(layouts.map((l) => l.depth)),
+    perCorner: same(layouts.map((l) => l.at.length)), d: same(layouts.map((l) => l.d)), depth: same(allDepths),
+    span: layouts.some((l) => same(l.depths) === null) ? [Math.min(...allDepths), Math.max(...allDepths)] : null,
     newTypes,
   };
   const after = applyDowels(doc, plan);
