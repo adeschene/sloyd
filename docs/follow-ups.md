@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 652 (plain wood in the callouts; the autonomous backlog run):** DEPLOYED 2026-12-22 in `473de1f7` (`index-Dj1ESBRz.js`), no schema change; browser check `docs/browser-verification-plain-wood-callouts.md`; copy review fu 1222.
 - **fu 616 (placing a dimension; the autonomous backlog run):** DEPLOYED 2026-12-22 in `b61fb998` (`index-Njhgks8I.js`), SCHEMA 91; browser check `docs/browser-verification-dimension-placing.md`; copy and look review fu 1221.
 - **fu 864 (three biscuit rows; the autonomous backlog run):** DEPLOYED 2026-12-22 in `4a489c80` (`index-BNmCyzDf.js`), no schema change; browser check `docs/browser-verification-three-biscuit-rows.md`; copy and look review fu 1220.
 - **fu 819 (dowel depths; the autonomous backlog run):** DEPLOYED 2026-12-22 in `162b379e` (`index-D3ucutcf.js`), no schema change; browser check `docs/browser-verification-dowel-depths.md`; copy and look review fu 1219.
@@ -9820,7 +9821,7 @@ narrows (`dovetailTagZone`, `fingerSetZone`). Narrowing the refusal zone needs e
 (`featureKeys.ts`); the cut-list line names it. A callout clause (`, <a> plain above`) would need the head's words and the key's sharing
 rule (two fronts with different margins would no longer share a letter).
 **Status:** open (ask first).
-**Status:** BUILT 2026-12-22 on branch `plain-wood-652` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-plain-wood-callouts-design.md`): dovetail and box-joint callouts end with it, `1" plain above and 1/2" below`, on both parts of the corner. View only. Review fu 1222.
+**Status:** CLOSED, DEPLOYED 2026-12-22 in `473de1f7` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-plain-wood-callouts-design.md`): dovetail and box-joint callouts end with it, `1" plain above and 1/2" below`, on both parts of the corner. View only. Review fu 1222.
 
 **653. Uneven corners copy review (for the user).** Every new string, as built (lengths through `formatLength`; every string drafted,
 copy review owed by the spec and the plan):

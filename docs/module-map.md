@@ -1737,7 +1737,7 @@ src/
 │   │                     `Compound miter <a>° × <b>°` (inv 59), and overruns (exported) reads deepestCorner; joints (joint callouts,
 │   │                     jointFeatures, off the STORED part before geometryBoard): one key per stored tenon (round or rectangular, inv 67:
 │   │                     rectTenonText, one id scope), stored dovetail and
-│   │                     recognised finger set (`<part>:tenon:<id>`, `:dovetail:<id>`, `:box:<dim>-<end>`), no role or position words; a lipped dovetail's
+│   │                     recognised finger set (`<part>:tenon:<id>`, `:dovetail:<id>`, `:box:<dim>-<end>`), no role or position words but an uneven corner's plain wood (`plainWood.ts`, fu 652, the same on both parts); a lipped dovetail's
 │   │                     head `Lipped half-blind dovetails, …, <lap> lap, <lip> lip`
 │   │                     a FACE biscuit slot keys `'biscuit'` too (`Biscuit slot #<size>`: ONE Plans key row per size across kinds), trueNormal its face normal
 │   ├── drawing.ts        drawView: exact hidden-line vector drawing (plus `seams`, a stored glue-up's VISIBLE seam spans, fu 562, present only when any); every segment TAGGED with its feature (`Seg2.feature`); edges from boardEdges (inv 16) plus hole lines from
