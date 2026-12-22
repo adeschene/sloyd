@@ -149,6 +149,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     air, offered only when it lies on the stock), and its prism is air to `stockProbe` and to `lineFaces` through `inMortiseAir`
     (open across the section, closed at the caps: the mouth is air, as `insideHole`).
     Glue seams (fu 562) are NOT edges: they come only from `glueSeams.ts` (a stored glue-up's strip planes sliced through the part's own bodies), sit only on the part's surface, and are never part of `edges`, `visible` or `hidden`. Their snap points (fu 1075, seam snaps spec) come only from `capSnaps.ts`' `sectionSnapPointsFor`: a corner where a drawn sharp line crosses a seam at a turn of it, or at an open end (an end band), and an edge-mid at the middle of a straight run between two of those; never from a bore's rim or wall.
+    Two curves whose tangent joins fall on ONE line (fu 477, round stock spec R4: a turned rung's four roundovers, a bullnose's two) leave
+    no flat between them: `smoothLines` adds the pair of their own chord faces there, so no line runs along the join. Only a pair
+    whose OTHER faces are one plane counts; every other part's edges are byte for byte what they were. Plans still draws such a part's
+    long outline: it is the arcs' silhouettes (`silhouetteLines`), which those lines used to double.
 17. **UVs are parent-relative and `FIT` resolves against the board, not the solid**, so
     figure runs continuously across a cut.
 18. **On the cut list, stock dimensions collapse at display precision; cuts match
@@ -2125,6 +2129,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     joins (`smoothJoins` leaves out a `cove` face, as it does a round tenon's: `profileSilhouettes` assumes a profile). The
     bound is `floorBound` (a handhold's width / 2, a cut-out's corner radius) and the depth: past either, KEPT and faulted
     `floor-too-big`, built as stored; every writer refuses it. A mouth profile's `past-floor` compares with depth − r.
+    ROUND STOCK (fu 477, `docs/superpowers/specs/2026-12-22-sloyd-round-stock-design.md`) is no new kind of part and stores nothing of
+    its own: `roundStock.ts` is its ONE home. `roundOf` recognises it on the geometry VIEW (straight profiles are its curves there, so a
+    stored part and a diagram's view read alike): width = thickness and exactly four straight profiles along the length, one per long
+    edge, each an unfaulted, unstopped roundover with no fillet and half the width (1e-9). `curveLineEntries` claims the four BEFORE a
+    face's four edges and says them once (`Turn it round, 1" diameter, end to end`); the Plans key reads the entry's `round`. The store's
+    one writer is `setRound` (turn, another diameter, square again): a new diameter keeps the part on its centre line in the WORLD
+    (`resizedSection`), and every linked copy on its OWN (the section is the Shape's, the corner is not, inv 45), the legs following as for
+    any section edit; it refuses only a fault it ADDS. Typing Width or Thickness alone leaves four ordinary roundovers.
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;
@@ -3040,6 +3052,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       re-cuts the rung and its Shape mates, never another rung of the closure. Planned tenon lengths, slopes and pin places are stored to
       1e-10 (`tidy`): the cut list matches EXACTLY (inv 18), and noise split two alike rungs into two rows. A middle (H) rung has the option only where a rail's
       face is off square, which `isRail` does not allow today.
+    - **A ROUND rung (fu 477, round stock spec R5).** Add stretcher's `round` turns the rung (`turnedRound`, inv 53); every later reader knows it
+      by `roundStock` in `sectionOf` (`Section.round`), so Add, Fit again and the readout cannot disagree. `cornerExits` takes the circle's
+      nearest and farthest points on the leg's face exactly (the axis's crossing ± radius × the face's slope) where all of it lies on that
+      face; past the leg's edge `farthestWithin` clips the leg by a polygon that goes ROUND the circle, never an inscribed one, which could let
+      the shoulder into the leg. `onEntryFace` asks it of the circle, so a round rung can go where a square one's corners would hang off. Leaning
+      one way only, a round rung's gap is the square one's (its diameter × the slope); leaning both ways it is less. Square rungs unchanged.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they are
     each other's inverse** (box joints, dovetails chunk 1; NO schema change; spec `2026-10-26-sloyd-box-joints-design.md` and its

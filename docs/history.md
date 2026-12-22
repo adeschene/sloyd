@@ -10449,3 +10449,12 @@ one real hole was found in review: the overlap check takes a seated tenon away b
 SQUARE, so every flush shoulder would have read as running into its leg. A rung on square faces stores nothing, so choosing the
 option there is the same rung to the last bit. Thirty-two mutants; a first pass reported nineteen survivors, ten of them only because
 the runner read the first four lines of a long failure.
+
+## Round stock (fu 477) — 2026-12-22
+
+The fourth round of the autonomous run. The follow-up asked for a new kind of part; measuring first showed the engine already built the
+cylinder from four roundovers, so nothing is stored and the round is a recogniser, one line of words, and a planner that measures a circle.
+Review of the draft caught that the recogniser had to read the geometry view (a diagram never sees the stored profiles), that a linked
+rung's new diameter would have pulled its twin off its line, and that dropping the lines along the turning might take the outline off
+Plans; measured, the silhouettes already drew it, and it had been drawn twice. Twenty-seven mutants; the tests gained a thicker part, a
+mortise in the way, a rung a square could not fit, and a shoulder measured on the leg's own wood.
