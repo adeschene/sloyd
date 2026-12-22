@@ -36,6 +36,9 @@ ordinary rectangular cuts. Measured first on a door made by hand: four joints se
 A lip under 1/8" / 3 mm; a part with less than the panel's thickness behind the lip's line; a tenon with less than 1/8" / 3 mm of wood beside it. Linked parts by the result, as F10: stiles linked the same way round or turned half round refuse (the rabbet would
 come out on the wrong edge, or on the other face), a mirrored pair is made. A cut that came through a link is said to be so, never to be a feature in the way.
 
+- **R10. Two frames on one leg** (a glazed cabinet, both panes in from the inside): the second frame's rabbet may meet the first's where they come out through the leg's inside corner; that wood only comes away, and the lips and mortises are elsewhere. Any other
+  cut in the rabbet's way refuses.
+
 ## 4. Not here
 
 The stops or beads that hold the panel in; long-and-short shouldered joints (a rabbet run the stile's whole length); glass as a material; rabbets and grooves in one frame.

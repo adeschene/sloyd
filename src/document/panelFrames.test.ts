@@ -601,6 +601,31 @@ describe('rabbets (fu 1226 (c); docs/superpowers/specs/2026-12-22-sloyd-rabbeted
     expect(framed(rails(row('d', 7.5, 0), row('u', 7.5, 1), row('v', 7.5, 2)), [...DOOR, 'm', 'k', 'd', 'u', 'v']).panels).toBe(6);
     expect(refused(rails(row('d', 7.5, 0), row('u', 7.5, 1), row('v', 4, 2)), [...DOOR, 'm', 'k', 'd', 'u', 'v'])).toBe('Rail m and Rail k are linked, but the frame cuts them differently — unlink them first.');
   });
+  describe('two frames on one leg (R10)', () => {
+    /** A cabinet's corner: a frame along x and one along z on leg l at the origin, the rails flush outside; its inside is the high side of both. */
+    const corner = (o: Partial<Board> = {}) => {
+      const leg = (id: string, x: number, z: number, p: Partial<Board> = {}) => stile(id, 0, { width: 1.5, thickness: 1.5, position: [x, 0, z], ...p });
+      return docOf(leg('l', 0, 0, o), leg('r', 13.5, 0), leg('f', 0, 13.5), rail('t', 0, { position: [1.5, 21.5, 0] }), rail('b', 0, { position: [1.5, 3, 0] }),
+        rail('u', 0, { rotation: 90, position: [0, 21.5, 1.5] }), rail('v', 0, { rotation: 90, position: [0, 3, 1.5] }));
+    };
+    const SIDE = ['l', 'f', 'u', 'v'];
+    it('both panes in from the inside: the rabbets meet at the leg\'s corner, everything seated, both lips whole', () => {
+      const one = framed(corner(), DOOR, { other: true, tenon: 0.5 });
+      const two = rab(one.doc, SIDE, { other: true, tenon: 0.5 }) as Plan;
+      const parts = worldParts(two.doc);
+      expect(mortiseJointsOf(parts)).toHaveLength(8);
+      for (const b of parts) { for (const m of mortisesOf(b)) expect(mortiseFaults(b, m)).toEqual([]); for (const t of rectTenonsOf(b)) expect(rectTenonFaults(b, t)).toEqual([]); }
+      expect(findings(two.doc)).toEqual(findings(corner()));
+      expect(cutsOf(two.doc, 'l')).toEqual([[0.25, 5.125, 1.125, 1.5, 21.875, 1.5], [1.125, 5.125, 0.25, 1.5, 21.875, 1.5]]);
+      expect(['Panel', 'Panel (1)'].map((x) => box(two.doc, x))).toEqual([[1.1875, 5.1875, 0.25, 13.8125, 21.8125, 0.375], [0.25, 5.1875, 1.1875, 0.375, 21.8125, 13.8125]]);
+    });
+    it('a groove in the way still refuses, and so does a rabbet on the same face', () => {
+      const across: Cut = { id: 'x', face: 'thickness', from: 'max', across: 'length', offset: 0.75, width: 0.5, depth: 0.375, stopMin: 0, stopMax: 0 };
+      expect(refused(corner({ cuts: [across] }), DOOR, { other: true, tenon: 0.5 })).toBe('The rabbet would run into another feature on Stile l — move or remove that feature first.');
+      const same: Cut = { id: 'x', face: 'width', from: 'max', across: 'length', offset: 1, width: 0.5, depth: 0.25, stopMin: 0, stopMax: 0 };
+      expect(refused(corner({ cuts: [same] }), DOOR, { other: true, tenon: 0.5 })).toBe('The rabbet would run into another feature on Stile l — move or remove that feature first.');
+    });
+  });
   it('in an assembly placed twice', () => {
     const d: SloydDocument = { ...createDocument('d'), definitions: [{ id: 'D', boards: four().boards, instances: [], hardware: [] }],
       instances: [0, 1].map((k) => ({ id: `i${k}`, name: `Door ${k}`, definition: 'D', position: [30 * k, 2, 0], rotation: 90 * k })) as SloydDocument['instances'] };

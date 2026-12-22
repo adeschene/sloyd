@@ -8,7 +8,7 @@ import { checkDesign } from './designCheck';
 import { buttJoints } from './biscuits';
 import { growForTenon } from './tenonGrow';
 import { floorToGrid } from './stretchers';
-import { reachedRegion } from './cuts';
+import { cutLabel, reachedRegion } from './cuts';
 import { builtTenons, featuresMeeting } from './roundTenons';
 import { dovetailCutRefusal } from './dovetails';
 import { fingerCutInZone } from './boxJoints';
@@ -251,7 +251,9 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
     const next: Board = { ...b, cuts: [...b.cuts, added] };
     if (dovetailCutRefusal(next, added) !== null) return dovetailMoveClear(nameOf(g.id));
     if (fingerCutInZone(b, added)) return boxMoveClear(nameOf(g.id));
-    if (featuresMeeting(b, reachedRegion(next, added), 'min', null).some((x) => x !== 'band') || builtTenons(next).length < builtTenons(b).length
+    // Two rabbeted frames on one leg: their rabbets may meet at its inside corner, which only comes away (R10). Nothing else is left out.
+    const seen = rabbets ? { ...b, cuts: b.cuts.filter((c) => !(c.face !== added.face && c.across === 'length' && c.undercut === undefined && /rabbet$/.test(cutLabel(b, c)))) } : b;
+    if (featuresMeeting(seen, reachedRegion(next, added), 'min', null).some((x) => x !== 'band') || builtTenons(next).length < builtTenons(b).length
       || (['min', 'max'] as const).some((e) => addedRectTenonFaults(b, next, e).length > 0)) return pfMeets(nameOf(g.id), f.held);
     out = mapWorld(out, (w) => w.map((x) => (x.id === g.id ? { ...x, cuts: [...x.cuts, added] } : x)));
   }
