@@ -23,7 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
-- **fu 478 (a stretcher's shoulders cut to its legs; the autonomous backlog run):** built 2026-12-22 on `fitted-shoulders-478`, SCHEMA 87; browser check `docs/browser-verification-fitted-shoulders.md`. Owed: copy and look review 1174; residue 1173.
+- **fu 478 (a stretcher's shoulders cut to its legs; the autonomous backlog run):** DEPLOYED 2026-12-22 in `7484e53f` (`index-au-ZsXi1.js`), SCHEMA 87; browser check `docs/browser-verification-fitted-shoulders.md`. Owed: copy and look review 1174; residue 1173.
 - **fu 475 (diagonal and X stretchers, and an angle in plan for any level part, three-legged stools (481); the autonomous backlog run):** DEPLOYED 2026-12-21 in `a0cc4086` (`index-iKiGrljw.js`), SCHEMA 86; browser check `docs/browser-verification-diagonal-stretchers.md`. Owed: copy and look review 1172; residue 1171.
 - **fu 1166 (a) + (b) (a profile's band round an opening running into another profile's band; the autonomous backlog run):** DEPLOYED 2026-12-21 in `1bee1cc3` (`index-DeVrn9Yf.js`), no schema change; browser check `docs/browser-verification-opening-bands.md`. Owed: copy review 1170.
 - **fu 1142 (a) (explode along every joint: splines, biscuits, keys, cam locks, and the dados, rabbets, laps and cut tenons Add joinery makes; Claude's pick):** BUILT 2026-12-21 on branch `explode-every-joint-1142`, no schema change, MERGED and DEPLOYED 2026-12-21 in `f7b453a5` (`index-CALHJBzC.js`, CSS `index-D6NoN8X2.css` unchanged); browser check `docs/browser-verification-explode-every-joint.md`. Owed: the look, Claude's calls X1–X8 (spec), review 1169; residue 1168 (record-only).
@@ -8094,6 +8094,7 @@ shoulder that sits flush on a leaning leg's face is a compound cut no single sto
 face, around a round tenon). The readout prints the gap so the woodworker can pare or chamfer it.
 **Status:** open (feature-sized; needs a spec).
 **Status:** BUILT 2026-12-22 on branch `fitted-shoulders-478` (spec `docs/superpowers/specs/2026-12-21-sloyd-fitted-shoulders-design.md`, every ruling Claude's call; schema 87, a round tenon's `slopeWidth`/`slopeThickness`; invs 58, 60): Add stretcher and a found stretcher take Shoulders `Square` (as before) or `Cut to the legs`; both ends then lie flat on the legs' faces, compound on a splayed stool, and the bench line gives the angles. Fit again and a typed depth keep the choice. Browser check `docs/browser-verification-fitted-shoulders.md`. Residue 1173; review 1174.
+**Status:** MERGED and DEPLOYED 2026-12-22 in `7484e53f` (`index-au-ZsXi1.js`, SCHEMA 87).
 
 **479. A typed tenon depth kept across a re-fit (spec §8, §11).** Add stretcher runs each tenon to its leg's axis (the tip
 `(D − L)/2` short of it, the tenon what the squared shoulder leaves). A different depth is an edit after the Add (the rung's
