@@ -3,6 +3,7 @@ import { createBoard } from './document';
 import type { Board, Cut, RectTenon } from './types';
 import { stubTenonsOf } from './stubTenons';
 import { partGeometry } from './bodies';
+import { rectTenonFaults } from './rectTenons';
 import { bodyMesh } from '../viewport/grainTiling';
 
 /** Stub tenons (fu 1226 (b)): docs/superpowers/specs/2026-12-22-sloyd-stub-frames-design.md. */
@@ -23,19 +24,30 @@ describe('stubTenonsOf', () => {
     expect(stubTenonsOf([stile(), rail(tongue(), { position: [2.1875, 5, 0] })])).toEqual([]);
   });
   it('a loose one, one beside the groove, and one past a stopped groove\'s end are not held', () => {
-    expect(stubTenonsOf([stile(), rail(tongue({ thickness: 0.125, thicknessInset: 0.3125 }))])).toEqual([]);
+    // On one wall and loose off the other, each way round.
+    expect(stubTenonsOf([stile(), rail(tongue({ thickness: 0.1875, thicknessInset: 0.25 }))])).toEqual([]);
+    expect(stubTenonsOf([stile(), rail(tongue({ thickness: 0.1875, thicknessInset: 0.3125 }))])).toEqual([]);
     expect(stubTenonsOf([stile(), rail(tongue(), { position: [2.125, 5, 0.0625] })])).toEqual([]);
     expect(stubTenonsOf([stile([groove({ stopMin: 6 })]), rail()])).toEqual([]);
     expect(stubTenonsOf([stile([groove({ stopMin: 5, stopMax: 24 - 7.125 })]), rail()])).toHaveLength(1);
   });
-  it('a groove out through the stile\'s face, or no wider than the rail\'s shoulders stand past, is none', () => {
-    // A rabbet: one wall only, no wood behind one cheek.
-    expect(stubTenonsOf([stile([groove({ offset: 0, width: 0.5 })]), rail(tongue({ thickness: 0.5, thicknessInset: 0.0001 }))])).toEqual([]);
+  it('a shoulder that does not stand past the groove\'s wall, on either side, has nothing to close on', () => {
+    // A 1/2" rail with a hair (0.01") of shoulder on one cheek; 0.02" is past the wall.
+    // On edge, the thickness runs against z: this lays the tongue in the groove whatever the inset.
+    const thin = (inset: number) => rail(tongue({ thicknessInset: inset }), { thickness: 0.5, position: [2.125, 5, inset] });
+    expect(stubTenonsOf([stile(), thin(0.01)])).toEqual([]);
+    expect(stubTenonsOf([stile(), thin(0.24)])).toEqual([]);
+    expect(stubTenonsOf([stile(), thin(0.02)])).toHaveLength(1);
+    expect(stubTenonsOf([stile(), thin(0.23)])).toHaveLength(1);
   });
   it('never a tail or an undercut groove, a haunched tenon or a faulted one', () => {
-    expect(stubTenonsOf([stile([groove({ undercut: 0.1 })]), rail()])).toEqual([]);
+    const haunched = tongue({ width: 1.5, widthInset: 0.25, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25 });
+    // As thick as the undercut groove is at its floor: it could not go in at the mouth.
+    const wide = 0.25 + 2 * 0.1 * 0.375;
+    expect(stubTenonsOf([stile([groove({ undercut: 0.1 })]), rail(tongue({ thickness: wide, thicknessInset: 0.375 - wide / 2 }))])).toEqual([]);
     expect(stubTenonsOf([stile(), rail(tongue({ flare: 0.05 }))])).toEqual([]);
-    expect(stubTenonsOf([stile(), rail(tongue({ width: 1.5, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25 }))])).toEqual([]);
+    expect(stubTenonsOf([stile(), rail(haunched)])).toEqual([]);
+    expect(rectTenonFaults(rail(haunched), haunched)).toEqual([]);
     expect(stubTenonsOf([stile(), rail(tongue({ width: 2.75 }))])).toEqual([]);
   });
 });

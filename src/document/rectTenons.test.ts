@@ -343,7 +343,7 @@ describe('tenonOffset / tenonPlace (hand tenons, fu 712)', () => {
   it('flush is exactly 0, whatever the rounding: the loader drops a negative inset (fu 1226 (b))', () => {
     for (let w = 20; w < 120; w += 1) for (let s = 7; s < w; s += 1) {
       const [dim, size] = [w / 25.4, s / 25.4];
-      for (const at of [(dim - size) / 2, dim / 2 - size / 2]) expect(tenonPlace(size, at, dim)).toEqual({ from: 'max', inset: 0 });
+      for (const at of [(w - s) / 2 / 25.4, w / 2 / 25.4 - s / 2 / 25.4]) expect(tenonPlace(size, at, dim)).toEqual({ from: 'max', inset: 0 });
     }
   });
   it('centred is min-side with equal shoulders', () => expect(tenonPlace(0.25, 0, 0.75)).toEqual({ from: 'min', inset: 0.25 }));

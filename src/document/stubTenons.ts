@@ -42,7 +42,7 @@ function heldIn(a: Board, t: RectTenon, b: Board, c: Cut): boolean {
 export function stubTenonsOf(boards: readonly Board[]): StubTenon[] {
   return boards.flatMap((a, i) => builtRectTenons(a).filter((t) => !isTail(t) && !hasHaunch(t)).flatMap((t) => {
     for (const [j, b] of boards.entries()) {
-      const c = j === i ? undefined : b.cuts.find((x) => heldIn(a, t, b, x));
+      const c = b.cuts.find((x) => heldIn(a, t, b, x));
       if (c) return [{ tenonPart: i, tenon: t.id, groovePart: j, cut: c.id }];
     }
     return [];
