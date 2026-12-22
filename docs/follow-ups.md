@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 623 (running dimension lines; the autonomous backlog run):** DEPLOYED 2026-12-22 in `935c8e96` (`index-BpZKqf21.js`), no schema change; browser check `docs/browser-verification-running-dimensions.md`. Owed: look and copy review 1190; residue 1189.
 - **fu 542 (saved view moves and keys; the autonomous backlog run):** DEPLOYED 2026-12-22 in `1e92bdda` (`index-BHqAox7h.js`), no schema change; browser check `docs/browser-verification-saved-view-moves.md`. Owed: look and copy review 1188; residue 1187.
 - **fu 738 (Fit again for a hand-fitted mortise; the autonomous backlog run):** DEPLOYED 2026-12-22 in `6a89d224` (`index-DxO8HM6k.js`), no schema change; browser check `docs/browser-verification-mortise-fit-again.md`. Owed: copy review 1185; residue 1184.
 - **fu 470 (a compound miter typed by hand; the autonomous backlog run):** DEPLOYED 2026-12-22 in `bb633740` (`index-AQN_Wz3H.js`), no schema change; browser check `docs/browser-verification-typed-compound-miter.md`. Owed: copy review 1183; residue 1182.
@@ -9503,7 +9504,7 @@ labels onto the capture canvas (or as sprites) in the clean frame.
 room (Y 24, Y 30)`; spec Amended ruling 2). Shelf heights all measured from the floor share `from = 0`, so each opens a row; a baseline or ordinate
 style (one datum, labels stacked at the far end) would print them in one row. Cost if left: a 7th overlapping dimension is listed, not drawn.
 **Status:** open (feature; ask first).
-**Status:** BUILT 2026-12-22 on `baseline-rows-623` (spec `2026-12-22-sloyd-running-dimensions-design.md`): when a band is full, dimensions from one place
+**Status:** CLOSED 2026-12-22, DEPLOYED in `935c8e96` (`index-BpZKqf21.js`), built on `baseline-rows-623` (spec `2026-12-22-sloyd-running-dimensions-design.md`): when a band is full, dimensions from one place
 share a running line. Residue 1189; look and copy review 1190.
 
 **624. Off-drawing anchors widening the drawing bounds.** A placed dimension with an `{at}` anchor off the piece (a guide point, a line, an offset past
