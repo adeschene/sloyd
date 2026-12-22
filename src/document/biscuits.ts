@@ -38,7 +38,7 @@ import {
   BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked, biscuitAgainShared, biscuitNoRoomRows, buttTooThinRows,
 } from './biscuitText';
 import { storageKey } from './treeEdit';
-import { acrossPlace, rowConsts, rowDistance, rowsKept, twoRowNeed, webBound, type RowsField } from './biscuitRows';
+import { acrossPlace, rowConsts, rowDistance, rowsKept, rowsNeed, webBound, type RowCount } from './biscuitRows';
 import { dot, sub } from './vec';
 import { EPS } from './tolerance';
 
@@ -52,13 +52,13 @@ import { EPS } from './tolerance';
 
 /** The action's fields (spec §8.1): `null` is Auto. `rows` (doubled biscuits spec §4): absent or `null` is Auto; read by both
  *  planners. `small`: the face-frame sizes the shop can cut, which Auto may then use (fu 860); absent is none. */
-export interface BiscuitFields { size: BiscuitSize | null; count: number | null; rows?: RowsField; small?: readonly BiscuitSize[] }
+export interface BiscuitFields { size: BiscuitSize | null; count: number | null; rows?: RowCount | null; small?: readonly BiscuitSize[] }
 
 /** The plan: every slotted WORLD part (its occurrence id) with its full new world board; `corners` biscuited, `perCorner` biscuits
  *  in each ROW (`null` when Auto gave the corners different counts, KM-R8), the ONE `size` used, `rows` the rows in each corner
  *  (doubled biscuits spec §4; `null` when the corners differ), and the hardware type to append when none is marked with that
  *  size (C8; null when one is). */
-export interface BiscuitPlan { parts: Map<string, Board>; corners: number; perCorner: number | null; size: BiscuitSize; rows: 1 | 2 | null; newType: HardwareType | null }
+export interface BiscuitPlan { parts: Map<string, Board>; corners: number; perCorner: number | null; size: BiscuitSize; rows: RowCount | null; newType: HardwareType | null }
 
 /**
  * A planner's restriction (Biscuit again spec §4 step 3, C7): applied right after the finder, BEFORE the "already" checks, so a
@@ -72,7 +72,7 @@ export interface PlanScope {
   only: (sides: readonly string[]) => boolean;
   sizeFor?: (sides: readonly string[]) => BiscuitSize | null;
   /** The joint's rows (doubled biscuits spec §4), taking precedence over the typed Rows as `sizeFor` does Size; null falls back to `f.rows`. */
-  rowsFor?: (sides: readonly string[]) => 1 | 2 | null;
+  rowsFor?: (sides: readonly string[]) => RowCount | null;
 }
 
 
@@ -208,9 +208,10 @@ function across(doc: SloydDocument, c: FoundCorner, size: BiscuitSize): [number,
  * `acrossBand` (the depth limit with its wall, which on a case miter binds the row nearer the long point, and the mouth walls):
  * `c ∈ [w/2 + lo, w/2 + hi] ∩ [w/2 − hi, w/2 − lo]`, and the web between the kerfs `c ≤ webBound`. `c` is `rowDistance`'s grid
  * step in that interval nearest `w/3`. No slide (R9/R13 are the single row's): `c` is the rows' only adjustment. The same δ is
- * passed to both sides (`acrossY0` maps it by each side's v), so a row is ONE world place on both sides.
+ * passed to both sides (`acrossY0` maps it by each side's v), so a row is ONE world place on both sides. THREE rows (fu 864): the same, the
+ * third down the exact middle (δ 0, inside the band because both outer rows are), a web on each side of it, `c` nearest `w/4`.
  */
-function acrossRows(doc: SloydDocument, c: FoundCorner, size: BiscuitSize): [number, number][] | null {
+function acrossRows(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 2 | 3): [number, number][] | null {
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const sp = biscuitSpec(size);
   const [lo, hi] = acrossBand(doc, c, size);
@@ -219,9 +220,9 @@ function acrossRows(doc: SloydDocument, c: FoundCorner, size: BiscuitSize): [num
   const w = A.q[1] - A.q[0];
   const h = w / 2;
   const { web } = rowConsts(doc.units);
-  const at = rowDistance(Math.max(h + lo, h - hi), Math.min(h + hi, h - lo, webBound(w, sp.short, web)), w, rules.per);
+  const at = rowDistance(Math.max(h + lo, h - hi), Math.min(h + hi, h - lo, webBound(w, sp.short, web, rows)), w, rules.per, w / (rows + 1));
   if (at === null) return null;
-  return [-(h - at), h - at].map((d) => [acrossY0(c, size, 0, d), acrossY0(c, size, 1, d)] as [number, number]);
+  return (rows === 3 ? [-(h - at), 0, h - at] : [-(h - at), h - at]).map((d) => [acrossY0(c, size, 0, d), acrossY0(c, size, 1, d)] as [number, number]);
 }
 
 /** The stock across a mitered side (doubled biscuits spec §4): the part's extent along its OTHER cross dimension, the one of width
@@ -238,13 +239,13 @@ const thickCorner = (doc: SloydDocument, c: FoundCorner) => c.sides.every((s) =>
 /** One corner's layout for one size: each row's insets (`y0[row][side]`, one or two rows), the two stops (index as `run`) and the
  *  available run; or why not (`noRows`: two rows have no place across, doubled biscuits spec §3; `keyed`: the kerfs on that side leave no run, `pastKeys`).
  *  `past` (fu 802): how far from the long point the kerfs in line with it, on side `s`, want the first slot; `stops` do not hold it. */
-type Layout = { y0: [number, number][]; stops: [number, number]; avail: number; past?: { s: Side; from: number } } | { small: true } | { noRows: true } | { blocked: string } | { keyed: Side };
+type Layout = { y0: [number, number][]; stops: [number, number]; avail: number; past?: { s: Side; from: number } } | { small: true } | { noRows: 2 | 3 } | { blocked: string } | { keyed: Side };
 
 /** The corner's numbers for `size` with `rows` (spec §8.2; doubled biscuits spec §3): across (one row `across`, two `acrossRows`),
  *  then the Auto stops (`cutStops` and `autoStopNeed` over the JUDGED lens's vertices, plus the allowance, rounded UP; per row, the
  *  LARGER at each end, so both rows share one run), then the run left; `small` when one row has no place or `long` does not fit
  *  once, `noRows` when two rows have no place across. */
-function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 1 | 2): Layout {
+function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: RowCount): Layout {
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const ceilTo = (x: number) => Math.ceil(x * rules.per - 1e-9) / rules.per;
   const sp = biscuitSpec(size);
@@ -254,8 +255,8 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 1
     if (!y0) return { small: true };
     y0s = [y0];
   } else {
-    const ys = acrossRows(doc, c, size);
-    if (!ys) return { noRows: true };
+    const ys = acrossRows(doc, c, size, rows);
+    if (!ys) return { noRows: rows };
     y0s = ys;
   }
   const stops: [number, number] = [0, 0];
@@ -323,7 +324,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   // Step 4: the one size (largest first), every corner laid out with it and its rows (doubled biscuits spec §4): typed Rows tried
   // alone (a typed 2 that has no place goes to the next size on Size Auto, C10); Auto two rows when the corner is THICK and they
   // fit with room for a typed Count, else one row at the SAME size (C4: never a smaller size to double).
-  const rowsOfCorner = (c: FoundCorner): 1 | 2 | null => scope?.rowsFor?.(sidesOf(c)) ?? f.rows ?? null;
+  const rowsOfCorner = (c: FoundCorner): RowCount | null => scope?.rowsFor?.(sidesOf(c)) ?? f.rows ?? null;
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const roundTo = (x: number) => Math.round(x * rules.per) / rules.per;
   // Each slot's start along the run from run[0], rounded ONCE from a reference both sides share (D8, narrowed; code review M2:
@@ -368,7 +369,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   for (const z of typed !== null ? [typed] : autoBiscuitSizes(f.small)) {
     const ls = found.map((c) => {
       const rowsWanted = rowsOfCorner(c);
-      const lay = (rows: 1 | 2) => pastKeys(c, layoutOf(doc, c, z, rows), biscuitSpec(z).long);
+      const lay = (rows: RowCount) => pastKeys(c, layoutOf(doc, c, z, rows), biscuitSpec(z).long);
       if (rowsWanted !== null) return lay(rowsWanted);
       // Two rows "fit" only with room for a typed Count too (final review, DB-R9, as `buttBiscuitPlan`): else one row.
       if (thickCorner(doc, c)) {
@@ -381,21 +382,21 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
     if (bad < 0) { size = z; layouts = ls; break; }
     const l = ls[bad]!;
     const [A, B] = found[bad]!.sides;
-    why = 'keyed' in l ? biscuitKeysInTheWay(l.keyed.b.name, l.keyed.end) : 'blocked' in l ? biscuitCutInTheWay(l.blocked) : 'noRows' in l ? biscuitNoRoomRows(A.b.name, B.b.name, z) : biscuitTooSmall(A.b.name, B.b.name, z);
+    why = 'keyed' in l ? biscuitKeysInTheWay(l.keyed.b.name, l.keyed.end) : 'blocked' in l ? biscuitCutInTheWay(l.blocked) : 'noRows' in l ? biscuitNoRoomRows(A.b.name, B.b.name, z, l.noRows) : biscuitTooSmall(A.b.name, B.b.name, z);
   }
   if (size === null) return why!;
   const sp = biscuitSpec(size);
 
   const planned = new Map<string, PlannedEnd[]>();
   let perCorner: number | null | undefined;
-  let rowsOf: 1 | 2 | null | undefined;
+  let rowsOf: RowCount | null | undefined;
   for (const [k, c] of found.entries()) {
     const l = layouts[k] as Extract<Layout, { avail: number }>;
     const [A, B] = c.sides;
     const N = countOf(c, l, sp.long);   // a typed Count that does not fit refuses
     if (!fits(c, l, N, sp.long)) return biscuitTooShort(A.b.name, B.b.name, N, size);
     perCorner = perCorner === undefined || perCorner === N ? N : null;
-    const R = l.y0.length as 1 | 2;
+    const R = l.y0.length as RowCount;
     rowsOf = rowsOf === undefined || rowsOf === R ? R : null;
     const at = startsOf(c, l, N, sp.long);   // each slot's start along the run from run[0] (`from`), rounded once
     const froms = Array.from({ length: N }, (_, j) => at[c.first === 0 ? j : N - 1 - j]!);   // slot j counted from the stops[0] end
@@ -449,8 +450,8 @@ export interface ButtJoint { a: string; b: string; kind: ButtKind; sides: [FaceS
  *  skipped joint with its reason (display names); and the marked hardware types to append, one per size with none. */
 export interface ButtPlan {
   parts: Map<string, Board>; joints: number; sizes: BiscuitSize[]; skipped: { a: string; b: string; reason: string }[]; newTypes: HardwareType[];
-  /** How many of `joints` got two rows (doubled biscuits spec §4). */
-  doubled: number;
+  /** How many of `joints` got two rows (doubled biscuits spec §4), and how many three (fu 864). */
+  doubled: number; tripled: number;
   /** Parallel to `skipped`: each skipped joint's two WORLD part ids (`ButtJoint.a`, `.b`), so Again matches a skip back by id, never by display name. */
   skippedIds?: [string, string][];
 }
@@ -611,13 +612,13 @@ type ButtLayout = { y0: [number, number][]; stops: [number, number]; avail: numb
  * `short` and a wall each side (else `buttTooThin`, BB-R26, its need `short + 2 × wall` rounded UP), the slot centred EXACTLY on it
  * (C4: no slide, no rounding); with `rows` 2 (doubled biscuits spec §3) instead two rows at `c` from each across edge of the
  * shared span (`rowDistance`: on the grid, a wall to each edge, `web` between the kerfs; else `buttTooThinRows`, its need
- * `twoRowNeed` rounded UP); the Auto stops at each run end (`cutStops` over the stock's rectangular cuts and the BAND strips,
+ * `rowsNeed` rounded UP); the Auto stops at each run end (`cutStops` over the stock's rectangular cuts and the BAND strips,
  * C9, then `autoStopNeed` over the JUDGED lens, plus the allowance, rounded UP; per row, the LARGER at each end); a region no stop clears is `buttInTheWay`; the
  * run left must hold `long` once (else `buttTooNarrow`, copy review fu 847 C: the run FLOORED to the grid, the need `long` plus
  * the two stops USED, raised ones included, rounded UP, so the printed need is never below the real one). `narrow` is set only on
  * that too-narrow return; the Auto loop reads it (never the text) for the `buttPickSmall` tail.
  */
-function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize, rows: 1 | 2): ButtLayout {
+function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize, rows: RowCount): ButtLayout {
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const ceilTo = (x: number) => Math.ceil(x * rules.per - 1e-9) / rules.per;
   const sp = biscuitSpec(size);
@@ -634,10 +635,12 @@ function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize, rows: 1
     const A = j.sides[0];
     const w = A.q[1] - A.q[0];
     const { web } = rowConsts(doc.units);
-    const c = rowDistance(sp.short / 2 + rules.wall, webBound(w, sp.short, web), w, rules.per);
-    if (c === null) return { why: buttTooThinRows(size, ceilToGrid(twoRowNeed(sp.short, rules.wall, web, rules.per), doc.units), doc.units) };
+    const c = rowDistance(sp.short / 2 + rules.wall, webBound(w, sp.short, web, rows), w, rules.per, w / (rows + 1));
+    if (c === null) return { why: buttTooThinRows(size, ceilToGrid(rowsNeed(sp.short, rules.wall, web, rules.per, rows), doc.units), doc.units, rows) };
     const at = (s: FaceSide, row: 0 | 1) => ((row === 0) === (dot(s.v, A.v) >= 0) ? s.q[0] + c : s.q[1] - c) - sp.short / 2;
     y0s = ([0, 1] as const).map((row) => j.sides.map((s) => at(s, row)) as [number, number]);
+    // A third (fu 864) down the exact middle, as a single row is, listed between the other two.
+    if (rows === 3) y0s.splice(1, 0, j.sides.map((s) => (s.q[0] + s.q[1]) / 2 - sp.short / 2) as [number, number]);
   }
   const c: FoundCorner = { sides: j.sides, first: 0 };
   const strips = (s: Side) => bandRegions(s.b, doc.bandTypes).flatMap((x) => (x.region ? [x.region] : []));
@@ -764,9 +767,9 @@ function buttPlanOf(doc: SloydDocument, ids: readonly string[], f: BiscuitFields
 
   const skipped: ButtPlan['skipped'] = [];
   const skippedIds: [string, string][] = [];
-  const planned = new Map<string, { s: FaceSide; p: SideSlot; size: BiscuitSize; k: number; joint: number; row: 0 | 1 }[]>();
+  const planned = new Map<string, { s: FaceSide; p: SideSlot; size: BiscuitSize; k: number; joint: number; row: number }[]>();
   const taken: ButtJoint[] = [];
-  const takenRows: (1 | 2)[] = [];   // parallel to `taken`: each joint's rows
+  const takenRows: RowCount[] = [];   // parallel to `taken`: each joint's rows
   const { thick } = rowConsts(doc.units);
   // Each slot's start along the run from run[0], its station rounded ONCE, in a's STORED frame (side 0's dir is +1). The ONE
   // station function: the count's written-gap test (fu 842) and the write both read it.
@@ -791,7 +794,7 @@ function buttPlanOf(doc: SloydDocument, ids: readonly string[], f: BiscuitFields
     const skip = (reason: string) => { skipped.push({ a: A.b.name, b: B.b.name, reason }); skippedIds.push([j.a, j.b]); };
     const blocked = faceBlocked(A, rules.wall, doc.bandTypes) ?? faceBlocked(B, rules.wall, doc.bandTypes);
     if (blocked) { skip(blocked); continue; }
-    let chosen: { size: BiscuitSize; l: Extract<ButtLayout, { avail: number }>; N: number; rows: 1 | 2 } | null = null;
+    let chosen: { size: BiscuitSize; l: Extract<ButtLayout, { avail: number }>; N: number; rows: RowCount } | null = null;
     let why = '';
     let narrow = false;
     const typed = scope?.sizeFor?.([j.a, j.b]) ?? f.size;
@@ -799,7 +802,7 @@ function buttPlanOf(doc: SloydDocument, ids: readonly string[], f: BiscuitFields
     // Auto tries two rows first only when the joint is THICK (the contact's short side at least `thick`), then one row at the SAME
     // size, so Auto never takes a smaller size to double (C4).
     const rowsWanted = scope?.rowsFor?.([j.a, j.b]) ?? f.rows ?? null;
-    const tries: (1 | 2)[] = rowsWanted !== null ? [rowsWanted] : A.q[1] - A.q[0] >= thick - EPS ? [2, 1] : [1];
+    const tries: RowCount[] = rowsWanted !== null ? [rowsWanted] : A.q[1] - A.q[0] >= thick - EPS ? [2, 1] : [1];
     for (const z of typed !== null ? [typed] : autoBiscuitSizes(f.small)) {
       for (const rows of tries) {
         const l = buttLayout(doc, j, z, rows);
@@ -816,10 +819,10 @@ function buttPlanOf(doc: SloydDocument, ids: readonly string[], f: BiscuitFields
     }
     // Auto's LAST reason too narrow (at the smallest size it may use): name the small sizes that do fit (spec §5.3), by the
     // layout's flag, never the text. A ticked one that fits was chosen, so only one it may not use is ever named (fu 860).
-    // Never on a typed Rows 2 (a small size not ticked is only ever offered for one row); only the sizes that fit ONE row, H9 then FF.
+    // Never on a typed Rows 2 or 3 (a small size not ticked is only ever offered for one row); only the sizes that fit ONE row, H9 then FF.
     if (!chosen) {
       let tail = '';
-      if (typed === null && narrow && rowsWanted !== 2) {
+      if (typed === null && narrow && (rowsWanted ?? 1) === 1) {
         const fits = SMALL_BISCUIT_SIZES.filter((z) => {
           const l = buttLayout(doc, j, z, 1);
           return 'avail' in l && countFits(1, l.avail, biscuitSpec(z).long, doc.units);
@@ -839,7 +842,7 @@ function buttPlanOf(doc: SloydDocument, ids: readonly string[], f: BiscuitFields
       // Every row at the station (row 0, then 1): the same station, each row at its own inset.
       l.y0.forEach((y0, r) => j.sides.forEach((s, w) => {
         const p: SideSlot = { x0: s.dir === 1 ? s.r[0] + from : s.r[1] - from - sp.long, long: sp.long, y0: y0[w]!, short: sp.short, depth: sp.depth };
-        planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, p, size, k: i, joint, row: r as 0 | 1 }]);
+        planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, p, size, k: i, joint, row: r }]);
       }));
     }
   }
@@ -868,8 +871,8 @@ function buttPlanOf(doc: SloydDocument, ids: readonly string[], f: BiscuitFields
     skippedIds.push([taken[bad.joint]!.a, taken[bad.joint]!.b]);
   }
   const sizes = BISCUIT_SIZES.filter((z) => [...minted.values()].some((l) => l.some((e) => live.has(e.joint) && e.size === z)));
-  if (live.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped, newTypes: [], skippedIds, doubled: 0 };
-  const doubled = takenRows.filter((r, k) => r === 2 && live.has(k)).length;
+  if (live.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped, newTypes: [], skippedIds, doubled: 0, tripled: 0 };
+  const [doubled, tripled] = [2, 3].map((n) => takenRows.filter((r, k) => r === n && live.has(k)).length) as [number, number];
   const kept = new Map([...minted].map(([id, l]) => [id, l.filter((e) => live.has(e.joint))] as const).filter(([, l]) => l.length > 0));
   const fresh = new Map([...kept].map(([id, l]) => [id, l.map((e) => e.x)]));
   const joints = taken.filter((_, k) => live.has(k));
@@ -932,7 +935,7 @@ function buttPlanOf(doc: SloydDocument, ids: readonly string[], f: BiscuitFields
     if (doc.hardwareTypes.some((t) => t.biscuit === z)) continue;
     newTypes.push({ id: nextId(), name: uniqueName(biscuitTypeName(z), [...doc.hardwareTypes, ...newTypes]), packSize: PACK, pricePerPack: null, biscuit: z });
   }
-  return { parts, joints: live.size, sizes, skipped, newTypes, skippedIds, doubled };
+  return { parts, joints: live.size, sizes, skipped, newTypes, skippedIds, doubled, tripled };
 }
 
 /** Write a butt plan (spec §8.3): the parts through `writePlanned` (`writeBackParts`, keepWorld, inv 46) and `newTypes` appended,
@@ -1038,7 +1041,7 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
   const all = findCorners(flatDocument(doc), ids, WORDS);
   if (typeof all === 'string') return all;
   const kept = new Map<string, BiscuitSize>();
-  const keptRows = new Map<string, 1 | 2>();
+  const keptRows = new Map<string, RowCount>();
   const drop = new Map<string, Set<string>>();
   const written: string[] = [];
   for (const c of all) {
@@ -1051,7 +1054,7 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
     const sw = c.sides.find((s) => old.some((o) => o.id === s.b.id))!;
     const V = slotFace(sw.b, sw.end)!.V;
     keptRows.set(jointKey(c.sides.map((s) => s.b.id)), rowsKept(old.filter((o) => o.id === sw.b.id)
-      .map((o) => acrossPlace(o.x.inset, o.x.insetFrom, o.x.short, V))));
+      .map((o) => acrossPlace(o.x.inset, o.x.insetFrom, o.x.short, V)), 3));
     for (const { id, x } of old) drop.set(id, (drop.get(id) ?? new Set()).add(x.id));
     written.push(...c.sides.map((s) => s.b.id));
   }
@@ -1083,7 +1086,7 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
 export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields): ButtPlan | string {
   const all = buttJoints(flatDocument(doc), ids);
   if (typeof all === 'string') return all;
-  type Job = { k: number; key: string; old: { id: string; slots: BiscuitSlot[] }[]; size: BiscuitSize; rows: 1 | 2 };
+  type Job = { k: number; key: string; old: { id: string; slots: BiscuitSlot[] }[]; size: BiscuitSize; rows: RowCount };
   const jobs: Job[] = [];
   all.forEach((j, k) => {
     const old = j.sides.map((s) => ({ id: s.b.id, slots: faceSlotsInContact(s) }));
@@ -1093,7 +1096,7 @@ export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: Bis
     const w = old[0]!.slots.length > 0 ? 0 : 1;   // side 0, or side 1 when only it holds slots (a resize broke the pairing)
     const V = j.sides[w]!.b[acrossDim(j.sides[w]!)];
     const places = old[w]!.slots.map((x) => acrossPlace(x.inset, x.acrossFrom, x.short, V));
-    jobs.push({ k, key: jointKey([j.a, j.b]), old, size: largestSize(sizes), rows: places.length > 0 ? rowsKept(places) : 1 });
+    jobs.push({ k, key: jointKey([j.a, j.b]), old, size: largestSize(sizes), rows: places.length > 0 ? rowsKept(places, 3) : 1 });
   });
   if (jobs.length === 0) return BISCUIT_AGAIN_NOTHING;
   // Code review M8: one old slot in two joints (two parts overlapping where they meet a third) refuses whole, before planning. Planned
@@ -1117,7 +1120,7 @@ export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: Bis
   const kept: (ButtPlan['skipped'][number] & { k: number })[] = [];
   const named = () => kept.sort((x, y) => x.k - y.k).map(({ k: _k, ...s }) => s);
   for (;;) {
-    if (J.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped: named(), newTypes: [], doubled: 0 };
+    if (J.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped: named(), newTypes: [], doubled: 0, tripled: 0 };
     const drop = new Map<string, Set<string>>();
     for (const j of J.values()) for (const o of j.old) for (const x of o.slots) drop.set(o.id, (drop.get(o.id) ?? new Set()).add(x.id));
     const { trial, parts: stripped } = withoutSlots(doc, drop, 'face');

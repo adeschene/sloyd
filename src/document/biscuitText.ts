@@ -5,6 +5,7 @@ import type { FacePlace, FaceSetting } from './biscuitSlots';
 import { faceSlotsAtEnd } from './biscuitSlots';
 import { checked, endWord } from './checkedText';
 import type { ButtKind } from './biscuits';
+import type { RowCount } from './biscuitRows';
 import { ceilToTick, floorToTick, formatLength, type Units } from '../units/length';
 import { cap } from './textCase';
 import { SMALL_BISCUIT_SIZES } from './biscuitModel';
@@ -195,8 +196,8 @@ export const biscuitAlreadyDowelled = (name: string, end: CutFrom) => `${cap(end
 export const biscuitTooSmall = (a: string, b: string, size: BiscuitSize) => `The miter between ${a} and ${b} is too small for ${biscuitSizeWithArticle(size)} biscuit.`;
 /** Typed Rows 2 with no room for two rows across the miter at `size` (doubled biscuits spec §8.4; with Size Auto, the smallest
  *  size tried, C10). */
-export const biscuitNoRoomRows = (a: string, b: string, size: BiscuitSize) =>
-  `The miter between ${a} and ${b} has no room for 2 rows of ${biscuitSizeLabel(size)} biscuits.`;
+export const biscuitNoRoomRows = (a: string, b: string, size: BiscuitSize, rows: 2 | 3 = 2) =>
+  `The miter between ${a} and ${b} has no room for ${rows} rows of ${biscuitSizeLabel(size)} biscuits.`;
 /** A typed Count that does not fit the miter's run with its gaps (spec §8.2). */
 export const biscuitTooShort = (a: string, b: string, n: number, size: BiscuitSize) =>
   `The miter between ${a} and ${b} is too short for ${n} ${biscuitSizeLabel(size)} ${n === 1 ? 'biscuit' : 'biscuits'}.`;
@@ -240,11 +241,11 @@ export const biscuitLinkSplit = (names: readonly string[]) =>
 /** The success note (spec §8.3; doubled biscuits spec §8.2, fu 861 item 2: it names the size): `Biscuited 4 corners, 3 #20
  *  biscuits each`; doubled `Biscuited 4 corners, 2 rows of 3 #20 biscuits each`; `Biscuited 4 corners with #20 biscuits` when Auto
  *  gave the corners different counts or rows (KM-R8's rule widened to rows: `perCorner` or `rows` null). */
-export function biscuitedNote(corners: number, perCorner: number | null, size: BiscuitSize, rows: 1 | 2 | null): string {
+export function biscuitedNote(corners: number, perCorner: number | null, size: BiscuitSize, rows: RowCount | null): string {
   const head = `Biscuited ${corners} ${corners === 1 ? 'corner' : 'corners'}`;
   if (perCorner === null || rows === null) return `${head} with ${biscuitSizeLabel(size)} biscuits`;
   const each = `${perCorner} ${biscuitSizeLabel(size)} ${perCorner === 1 ? 'biscuit' : 'biscuits'} each`;
-  return rows === 2 ? `${head}, 2 rows of ${each}` : `${head}, ${each}`;
+  return rows > 1 ? `${head}, ${rows} rows of ${each}` : `${head}, ${each}`;
 }
 
 /*
@@ -256,8 +257,8 @@ export const BISCUIT_BUTTON = 'Biscuit the miters';
 export const BISCUIT_FIELD_SIZE = 'Size';
 export const BISCUIT_FIELD_COUNT = 'Count';
 export const BISCUIT_FIELD_ROWS = 'Rows';
-/** The Rows select's option labels (fu 833, 851): Auto, one row, two rows. */
-export const BISCUIT_ROWS_LABEL: Record<'auto' | '1' | '2', string> = { auto: 'Auto', '1': '1', '2': '2' };
+/** The Rows select's option labels (fu 833, 851, 864): Auto, one row, two, three (biscuits only). */
+export const BISCUIT_ROWS_LABEL: Record<'auto' | '1' | '2' | '3', string> = { auto: 'Auto', '1': '1', '2': '2', '3': '3' };
 export const BISCUIT_SIZE_AUTO = 'Auto';
 /** The size select's labels, by size. */
 export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10': '#10', '20': '#20', H9: 'H9', FF: 'FF' };
@@ -330,9 +331,9 @@ export const buttPartTooThin = (name: string, size: BiscuitSize, need: number, u
 export const buttTooThin = (size: BiscuitSize, need: number, units: Units) =>
   `the joint is too thin for ${biscuitSizeWithArticle(size)} biscuit (needs ${formatLength(ceilToTick(need, units), units)})`;
 /** Two rows do not fit the contact's short side (doubled biscuits spec §8.5): `the joint is too thin for 2 rows of #20 biscuits
- *  (needs 11/16")`, `need` the least width that takes two rows (`twoRowNeed`), CEILED by the planner's grid, then the display tick. */
-export const buttTooThinRows = (size: BiscuitSize, need: number, units: Units) =>
-  `the joint is too thin for 2 rows of ${biscuitSizeLabel(size)} biscuits (needs ${formatLength(ceilToTick(need, units), units)})`;
+ *  (needs 11/16")`, `need` the least width that takes two rows (`rowsNeed`), CEILED by the planner's grid, then the display tick. */
+export const buttTooThinRows = (size: BiscuitSize, need: number, units: Units, rows: 2 | 3 = 2) =>
+  `the joint is too thin for ${rows} rows of ${biscuitSizeLabel(size)} biscuits (needs ${formatLength(ceilToTick(need, units), units)})`;
 /** A face slot already inside the contact (copy review fu 847 E; `buttBiscuitedNote` groups it when it repeats). */
 export const buttAlreadyBiscuited = 'already biscuited (remove the slots there first)';
 /** A slot, kerf, bore, mortise, tenon, dovetail or box-joint cut at the contact. */
@@ -367,12 +368,13 @@ export const buttLinkSplit = (names: readonly string[]) =>
 
 /** The action's note (spec §8.3): `Biscuited N joints.`, with the sizes when more than one was used (`Biscuited 6 joints with #20 and
  *  #10 biscuits.`) or the one is a face-frame size, which needs a cutter of its own (`Biscuited 1 joint with FF biscuits.`, fu 860), and the doubled joints (doubled biscuits spec §8: `Biscuited 6 joints in 2 rows.` when every one has two rows,
- *  `Biscuited 6 joints, 2 in 2 rows.` when some do), or `Nothing biscuited.` when every joint was skipped; then the skips (copy review fu 847 B), grouped by IDENTICAL
+ *  `Biscuited 6 joints, 2 in 2 rows.` when some do, `…, 2 in 2 rows and 1 in 3 rows.` with `tripled` ones too, fu 864), or `Nothing biscuited.` when every joint was skipped; then the skips (copy review fu 847 B), grouped by IDENTICAL
  *  reason in the order of each reason's first skip: a reason given twice or more is ONE sentence, capitalised, its joints listed
  *  (`Already biscuited (remove the slots there first): Left – Bottom, Right – Bottom and Divider – Bottom.`), a reason given once
  *  its own `buttSkipped` sentence. */
-export function buttBiscuitedNote(joints: number, sizes: readonly BiscuitSize[], skipped: readonly { a: string; b: string; reason: string }[], doubled = 0): string {
-  const rows = doubled > 0 && doubled === joints ? ' in 2 rows' : doubled > 0 && doubled < joints ? `, ${doubled} in 2 rows` : '';
+export function buttBiscuitedNote(joints: number, sizes: readonly BiscuitSize[], skipped: readonly { a: string; b: string; reason: string }[], doubled = 0, tripled = 0): string {
+  const many = ([[2, doubled], [3, tripled]] as const).filter(([, n]) => n > 0);
+  const rows = many.length === 0 ? '' : many[0]![1] === joints ? ` in ${many[0]![0]} rows` : `, ${listed(many.map(([r, n]) => `${n} in ${r} rows`))}`;
   const head = joints === 0 ? 'Nothing biscuited.'
     : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 || sizes.some((z) => SMALL_BISCUIT_SIZES.includes(z)) ? ` with ${listed(sizes.map((z) => biscuitSizeLabel(z)))} biscuits` : ''}${rows}.`;
   const groups = new Map<string, { a: string; b: string }[]>();
@@ -431,9 +433,9 @@ export const BISCUIT_REMOVE_BUTTON = 'Remove biscuits';
  *  4 FF biscuits` (face). `count` is the TOTAL; `rows` 2 (the caller passes it only from `printedRows`, so `count` is even) prints
  *  `2 rows of <count / 2> #10 biscuits each` (the user's ruling 2026-11-13: `each`, as `biscuitedNote` says it). The noun is
  *  plural unless the printed count is 1. */
-export function biscuitJointKeyText(kind: 'miter' | 'face', size: BiscuitSize, count: number, rows: 1 | 2): string {
-  const per = rows === 2 ? count / 2 : count;
+export function biscuitJointKeyText(kind: 'miter' | 'face', size: BiscuitSize, count: number, rows: RowCount): string {
+  const per = count / rows;
   const noun = per === 1 ? 'biscuit' : 'biscuits';
   const lead = kind === 'miter' ? 'Biscuited miter' : 'Biscuit joint';
-  return `${lead}, ${rows === 2 ? `2 rows of ${per}` : `${per}`} ${biscuitSizeLabel(size)} ${noun}${rows === 2 ? ' each' : ''}`;
+  return `${lead}, ${rows > 1 ? `${rows} rows of ${per}` : `${per}`} ${biscuitSizeLabel(size)} ${noun}${rows > 1 ? ' each' : ''}`;
 }

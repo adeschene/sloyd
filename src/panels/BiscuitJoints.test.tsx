@@ -67,18 +67,18 @@ describe('the Biscuit the joints section', () => {
     expect(button().disabled).toBe(true);
   });
 
-  it('a Rows select (Auto, 1, 2); choosing 2 passes rows: 2', async () => {
+  it('a Rows select (Auto, 1, 2, 3); choosing 3 passes rows: 3', async () => {
     const user = userEvent.setup();
     open(docOf(carcase()), ALL);
     // The last Rows select ABOVE the Loose tenons section (fu 902 added its own below).
     const loose = screen.queryByRole('heading', { name: 'Loose tenons' });
     const sel = screen.getAllByLabelText('Rows').filter((x) => !loose || (loose.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING)).at(-1) as HTMLSelectElement;
-    expect(Array.from(sel.options).map((o) => o.text)).toEqual(['Auto', '1', '2']);
+    expect(Array.from(sel.options).map((o) => o.text)).toEqual(['Auto', '1', '2', '3']);
     const fn = vi.fn(() => ({ joints: 3, skipped: 0, note: 'ok' }));
     act(() => useStore.setState({ biscuitButts: fn }));
-    await user.selectOptions(sel, '2');
+    await user.selectOptions(sel, '3');
     await user.click(button());
-    expect(fn).toHaveBeenCalledWith(ALL, { size: null, count: null, rows: 2, small: [] });
+    expect(fn).toHaveBeenCalledWith(ALL, { size: null, count: null, rows: 3, small: [] });
   });
 
   it('submits the picked size and count; the note shows the skipped joints; a field change clears it', async () => {
