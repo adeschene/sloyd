@@ -18,8 +18,8 @@ corner makes every dowel as short as that one: on a 2 1/2" frame 9/16" a side, w
 - **D4. Nothing new is stored.** A hole row has always had its own depth, so there is no schema change and rolling back is free. An
   older build reads such a corner as the same joint (`dowelJoints` compares diameters and lines, never depths).
 - **D5. Dowel again** on Auto keeps the corner's way, read off its rows: depths that differ are fitted again with the deepest as the
-  most any may have (an unchanged corner comes back the same). `All the same` takes the least, which fits them all. `Each` on a corner
-  of one depth is fitted afresh.
+  most any may have (an unchanged corner comes back the same). `All the same` takes the least, which fits them all. `Each`
+  asked for keeps no depth: every dowel is fitted afresh (so a corner held to a typed most is let go; type it again to hold it).
 - **D6. The note** gives the shortest and longest dowel: `1/4" × 1 1/8" to 2"`. Each hole row lists its own depth, as before.
 
 **If wrong:** a row typed by hand to a depth of its own is re-fitted by Dowel again (before, every dowel took the first row's depth).

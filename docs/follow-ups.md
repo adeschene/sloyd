@@ -14986,6 +14986,6 @@ at the shoulder and 5/8" at the tip …`. A row's `Remove takes the whole joint:
 beyond the socket's floor there, and it is allowed); and the defaults: 14°, a third of the socketed part deep, a 1/16" shoulder each side of the tail, 1/2" short when stopped. Dev project
 `Sliding dovetails (500)`. **Status:** owed to the user.
 
-**1219. Dowel depths: copy and look review (for the user) (fu 819, 2026-12-22).** Dowel the miters' new `Depths`: `Auto` / `All the same` / `Each as deep as fits`, beside `Depth` (are the two labels too alike?), and
+**1219. Dowel depths: copy and look review (for the user) (fu 819, 2026-12-22).** Dowel the miters' new `Depths`: `Auto` / `All the same` / `Each as deep as fits`, beside `Depth` (are the two labels too alike?); with a depth typed that doesn't fit, the refusal still ends `or type a depth`; and
 the note `Dowelled 4 corners, 2 dowels each, 1/4" × 1-1/2" to 2".` To judge at the bench: whether `Each as deep as fits` should be what Auto does on a new corner (today Auto is one depth, one dowel length to
 cut). Dev project `Dowel depths (819)`. **Status:** owed to the user.

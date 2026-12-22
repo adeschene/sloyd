@@ -4528,7 +4528,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       whole mm) ONLY when within `EPS` of a grid point (a read-back carries a few ulps of noise; an off-grid typed depth stays as read;
       a 1e-9 lattice moved whole-mm metric depths, inv 40); and its count, ONLY when within `DOWEL_COUNT_MIN`..`DOWEL_COUNT_MAX`
       (else Auto). A corner whose rows DIFFER in depth is kept `each` (fu 819), its deepest the most any may have; made one depth it takes the
-      LEAST, whichever row is listed first; one depth made `each` keeps no depth (fitted afresh). A KEPT depth takes the TYPED path: judged by the hole decider only, the Auto too-thin rule does not re-fire. Any
+      LEAST, whichever row is listed first; `each` ASKED for keeps no depth (fitted afresh). A KEPT depth takes the TYPED path: judged by the hole decider only, the Auto too-thin rule does not re-fire. Any
       planner refusal refuses the WHOLE action; dowelPlan's link post-condition and pair assertion still run. A leftover HEADED bore is
       not an entering bore, so it stays and the new rows meet it: refused by `holeFaults` ("would run into another hole"), not by
       `dowelAlready` (which fires only on a leftover entering bore that is not a dowel row, a cam row). **Remove dowels** (no finder: a

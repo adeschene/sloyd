@@ -10,12 +10,13 @@ import { entryWoodDepth, holeFaults } from './holeFaults';
 import { dowelDone, dowelTooThin } from './dowelText';
 import { chamferCut } from './angleCuts';
 import { endFacing } from './geometry';
-import { IMPERIAL } from '../units/length';
+import { IMPERIAL, type Units } from '../units/length';
 
 // Fu 819: each dowel as deep as its own place allows. The hand figure, a 45° frame corner of 3/4" stock with 1/4" dowels: a dowel
 // `u` along the miter from the long point is u/√2 in from the outer edge; the bit runs at 45° toward that edge, its bottom disc
 // reaches 0.125/√2 along the edge's normal, and 1/8" of wood stays: depth = (u/√2 − 0.125/√2 − 0.125)·√2, down to a 1/16".
 
+const METRIC: Units = { display: 'metric-mm', precision: 16 };
 const AUTO: DowelFields = { count: null, diameter: null, depth: null };
 const EACH: DowelFields = { ...AUTO, each: true };
 const ok = <T,>(p: T | string): T => { if (typeof p === 'string') throw new Error(p); return p; };
@@ -91,6 +92,16 @@ describe('each dowel its own depth (fu 819)', () => {
     expect(plan.span).toEqual([ends[0]![0], ends[0]![2]]);
   });
 
+  it('METRIC: a typed depth a hair off the outer dowel\'s own whole mm gives every dowel that depth, no span', () => {
+    const doc = { ...docOf(wideFrame()), units: METRIC };
+    const least = Math.round(ok(dowelPlan(doc, FRAME, { ...EACH, count: 2 })).span![0] * 25.4) / 25.4;
+    for (const hair of [0, 1e-12, -1e-12]) {
+      const plan = ok(dowelPlan(doc, FRAME, { ...EACH, count: 2, depth: least + hair }));
+      expect(plan.span).toBeNull();
+      expect(plan.depth).toBe(least + hair);
+    }
+  });
+
   it('a box, whose dowels all have the same room, comes out as one depth does', () => {
     const doc = docOf(boxParts(0.75));
     const [one, each] = [AUTO, EACH].map((f) => ok(dowelPlan(doc, BOX, f)));
@@ -109,6 +120,25 @@ describe('Dowel again keeps each corner\'s way (fu 819)', () => {
     for (const depth of [null, 0.75]) {
       const doc = with3({ ...EACH, depth });
       expect(new Set(depthsOf(doc)[0]).size).toBeGreaterThan(1);
+      expect(values(again(doc))).toEqual(values(doc));
+    }
+  });
+
+  it('Each asked for again is fitted afresh: a corner held to 3/4" reaches the 1" cap', () => {
+    const doc = with3({ ...EACH, depth: 0.75 });
+    expect(Math.max(...depthsOf(doc)[0]!)).toBe(0.75);
+    expect(depthsOf(again(doc, EACH))).toEqual(depthsOf(with3(EACH)));
+    expect(Math.max(...depthsOf(again(doc, EACH))[0]!)).toBe(1);
+  });
+
+  it('METRIC: whole-mm depths, the cap and a typed most come back bitwise', () => {
+    const mm = { ...doc0, units: METRIC };
+    for (const depth of [null, 22 / 25.4]) {
+      const doc = applyDowels(mm, ok(dowelPlan(mm, FRAME, { ...EACH, depth, count: 3 })));
+      const ds = depthsOf(doc)[0]!.map((x) => x * 25.4);
+      expect(ds[2]).toBeCloseTo(depth === null ? 25 : 22, 4);
+      expect(ds[0]!).toBeLessThan(ds[2]! - 1);
+      for (const x of ds) expect(x).toBeCloseTo(Math.round(x), 4);
       expect(values(again(doc))).toEqual(values(doc));
     }
   });

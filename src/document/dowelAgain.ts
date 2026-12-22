@@ -61,11 +61,11 @@ export function dowelAgainPlan(doc: SloydDocument, ids: readonly string[], f: Do
     const first = sides.find((s) => s.rows.length > 0)!;
     const rows = first.rows;
     // Fu 819: a corner whose dowels differ in depth stays so unless told otherwise, its deepest the most any may have; made one
-    // depth, it takes the least (the one that fits every dowel). One depth made `each` is fitted afresh.
+    // depth, it takes the least (the one that fits every dowel). `each` ASKED for keeps no depth: every dowel is fitted afresh.
     const depths = rows.map((r) => snapToGrid(entryWoodDepth(first.b, r)!, per));
     const differ = Math.max(...depths) - Math.min(...depths) > EPS;
     const each = f.each ?? differ;
-    const depth = !each ? Math.min(...depths) : differ ? Math.max(...depths) : null;
+    const depth = !each ? Math.min(...depths) : f.each ? null : Math.max(...depths);
     kept.set(jointKey([c.a, c.b]), {
       each,
       ...(f.diameter === null ? { diameter: rows[0]!.diameter } : {}),

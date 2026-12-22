@@ -325,7 +325,8 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
   const at = pick.us.map((u) => ({ u, v: pick!.v }));
   if (f.each !== true) return { d, depth: f.depth ?? auto, depths: at.map(() => f.depth ?? auto), at, packed: pick.packed };
   const most = f.depth ?? rules.cap;
-  const depths = at.map((p) => Math.min(most, floorTo(Math.min(...sides.map((s) => depthLimit(s, p, d, rules.skin))))));
+  // Room for `most` to within EPS IS `most`: a typed whole-mm depth a few ulps off its grid point never makes two equal dowels differ.
+  const depths = at.map((p) => { const fit = floorTo(Math.min(...sides.map((s) => depthLimit(s, p, d, rules.skin)))); return fit >= most - EPS ? most : fit; });
   if (depths.some((x) => x < Math.min(most, d) - EPS)) return tooThin;
   return { d, depth: Math.min(...depths), depths, at, packed: pick.packed };
 }
