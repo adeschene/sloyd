@@ -1059,6 +1059,15 @@ export function mortisesAgree(a: Omit<Mortise, 'id'>, b: Omit<Mortise, 'id'>): b
   });
 }
 
+/** Mortise `m` of part `b` as stored from its OTHER face (fu 1131): the same hole, only `from` turned, a pin's `pinAt` counted from the
+ *  new mouth and its stagger's sign turned (both run along the axis from the mouth). Its own inverse. Null when the hole is not the
+ *  same from both faces, or not exactly written so: blind, stepped, tilted or twisted. */
+export function fromOtherFace(b: Pick<Board, Dimension>, m: Mortise): Mortise | null {
+  if (!isThrough(m) || hasStep(m) || [m.tiltAlong, m.tiltAcross, m.twist].some((x) => (x ?? 0) !== 0)) return null;
+  return { ...m, from: m.from === 'min' ? 'max' : 'min', ...(m.pinAt !== undefined ? { pinAt: mortiseDepth(b, m) - m.pinAt } : {}),
+    ...(m.pinStagger !== undefined ? { pinStagger: -m.pinStagger } : {}) };
+}
+
 /** Two mortises of part `b` the SAME BOX (fu 931, final review I1; shared since fu 940): `mortisesAgree` once each is written from its `'min'` side along
  *  and across (a mirror flips a flag and writes `extent − station`; the box is the same), so a mirrored link-mate's mortise reuses. */
 export function sameMortiseBox(b: Board, x: Mortise, y: Mortise): boolean {

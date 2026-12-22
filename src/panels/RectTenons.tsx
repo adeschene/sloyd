@@ -3,7 +3,7 @@ import type { Board, CutFrom, Dimension, Mortise, RectTenon } from '../document/
 import { acrossOf, displayNames, mm, worldParts } from '../document/document';
 import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
-import { drawbore, mortiseJoints, pinSense, relationKey, throughRelations, wedgeGrainRisks, type ThroughRelation } from '../document/mortiseJoints';
+import { drawbore, mortiseJoints, pinAtShoulder, pinSense, relationKey, throughRelations, wedgeGrainRisks, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPinFaults, tenonPlace } from '../document/rectTenons';
 import { looseLockedMortises, type LooseLock } from '../document/looseTenons';
 import { catalogOf } from '../document/materials';
@@ -240,7 +240,7 @@ function suggestedPin(t: RectTenon, units: Units): number {
 
 /**
  * The Drawbore pin block on a SEATED tenon's row (drawbore pins spec D6, D7): `Pin` (None or a diameter), and while pinned
- * `From the shoulder` (the mortise's `pinAt`), `Draw` (`mortise.pinAt − tenon.pinAt`, derived, D2) and `Bored from` (the
+ * `From the shoulder` (the mortise's `pinAt`, read from this tenon's shoulder, `pinAtShoulder`), `Draw` (that less the tenon's `pinAt`, derived, D2) and `Bored from` (the
  * mortise's across dimension's two sides, in the mortised part's face words). Every change sends the WHOLE spec to the store's
  * `setDrawbore` (the closure, one undo entry); a select's refusal shows on the section's alert, a field's at the field. Picking a
  * diameter from None takes the defaults (D7): From the shoulder half the tenon's length, at most 1/2"; Draw 1/16"; the min side.
@@ -279,8 +279,10 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const firstAt = defaultAt(t, units);
   const DEFAULT_DRAW = defaultDraw(units);
   const PIN_DIAMETERS = pinDiameters(units);
-  const at = m.pinAt ?? (t.pinAt !== undefined ? t.pinAt + DEFAULT_DRAW : firstAt);
-  const draw = m.pinAt !== undefined && t.pinAt !== undefined ? m.pinAt - t.pinAt : DEFAULT_DRAW;
+  // From THIS tenon's shoulder; the mortise's own number is from its mouth, which a tenon entering at the exit faces away from (fu 1131).
+  const turn = (x: number) => pinAtShoulder(a, t, b, m, x);
+  const at = m.pinAt !== undefined ? turn(m.pinAt) : t.pinAt !== undefined ? t.pinAt + DEFAULT_DRAW : firstAt;
+  const draw = m.pinAt !== undefined && t.pinAt !== undefined ? at - t.pinAt : DEFAULT_DRAW;
   const from: CutFrom = m.pinFrom ?? 'min';
   const offset = m.pinOffset ?? 0;
   const depth = m.pinDepth;
@@ -301,13 +303,13 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   // T7: a pair's default spacing and the offset for it, judged with the stored pin's numbers.
   const pairFromOne = () => {
     const sp = defaultPinSpacing(m, units);
-    const off = defaultPairOffset(b, m, { diameter: diameter ?? suggestedPin(t, units), at, from, spacing: sp }, units);
+    const off = defaultPairOffset(b, m, { diameter: diameter ?? suggestedPin(t, units), at: turn(at), from, spacing: sp }, units);
     return send({ spacing: sp, offset: off, stagger: undefined });
   };
   // S6's stopped depth for side `side` (the stored pin's numbers, that side; diameter `d`, else the stored one).
-  const stopAt = (side: CutFrom, d = diameter ?? suggestedPin(t, units)) => stoppedPinDepth(b, { ...m, pinDiameter: d, pinAt: at, pinFrom: side }, units);
+  const stopAt = (side: CutFrom, d = diameter ?? suggestedPin(t, units)) => stoppedPinDepth(b, { ...m, pinDiameter: d, pinAt: turn(at), pinFrom: side }, units);
   const pinFromNone = (d: number) => {
-    const off = defaultPinOffset(b, m, { diameter: d, at: firstAt, from: 'min' });
+    const off = defaultPinOffset(b, m, { diameter: d, at: turn(firstAt), from: 'min' });
     // The side and depth judged on the WHOLE closure through the store's own decision (`defaultDrawborePlace`), read at the click.
     const place = defaultDrawborePlace(useStore.getState().doc, a.id, t.id, { diameter: d, at: firstAt, draw: DEFAULT_DRAW, offset: off }, units);
     return send({ diameter: d, at: firstAt, draw: DEFAULT_DRAW, from: place.from, offset: off, depth: place.depth });

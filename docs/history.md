@@ -10459,3 +10459,12 @@ rung's new diameter would have pulled its twin off its line, and that dropping t
 Plans; measured, the silhouettes already drew it, and it had been drawn twice. The review before merging asked what a LARGER diameter did to
 a seated rung: its shoulder went 0.016" into the leg, unreported, so the diameter now re-fits the rung in one edit. Mutation: the tests gained a thicker part, a
 mortise in the way, a rung a square could not fit, and a shoulder measured on the leg's own wood.
+
+## A through mortise from either face (fu 1131) — 2026-12-22
+
+The fifth round of the autonomous run. The recogniser's change was three lines; what it touched was the round. The entry had asked for
+unpinned tenons only, but a pin never unseats a joint, so leaving pins out would have let pinning one leg unseat the other; the round pins
+already read a bore from the side the tenon enters, and the square ones now do the same. Review of the spec found the gap between "fits
+there" and "holds the joint": at the mouth they are one question, and from two faces they are not, so Mortise to fit and Fit again would
+have called a second apron fitted while the check called it an overlap. Mutation left six survivors on the first tests; five were the
+tests' (an offset the wrong way, two holes both entered from one side), one is recorded.

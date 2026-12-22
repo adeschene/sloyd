@@ -152,13 +152,18 @@ describe('Add apron, Through (fu 755)', () => {
     expect(again.legs.some((l) => l.mortises !== undefined)).toBe(false);
   });
 
-  it('D9: legs linked as one Shape refuse a through apron in their own words (one hole from both faces); blind still plans', () => {
+  it('D9: legs linked as one Shape refuse a HAUNCHED through apron in their own words (its slot is cut from one face); blind still plans', () => {
     // The four legs share ONE Shape: the front apron's two ends would cut the same stored mortise from opposite faces.
     const d = linkedTableDocument(true);
-    expect(planOf(d, 'Front left', 'Front right', { ...O, offset: 0, through: true })).toBe(apronThroughShared('Front left'));
+    expect(planOf(d, 'Front left', 'Front right', { ...O, offset: 0, through: true, haunched: true })).toBe(apronThroughShared('Front left', true));
     expect(typeof planOf(d, 'Front left', 'Front right', { ...O, offset: 0, tenonLength: 1 / 2 })).not.toBe('string');
     // Blind tenons long enough to meet in the shared Shape keep the existing words: D9 is the through plan's only.
     expect(planOf(d, 'Front left', 'Front right', { ...O, offset: 0, tenonLength: 1 })).toBe(apronMortiseFaulted('Front left', 'meet another mortise'));
+  });
+
+  it('D9: linked legs at two heights, their two holes overlapping without lining up, refuse in the other words', () => {
+    const d = mapWorld(linkedTableDocument(true), (w) => w.map((b) => (b.name === 'Front right' ? { ...b, position: [b.position[0], 0.5, b.position[2]] as V3 } : b)));
+    expect(planOf(d, 'Front left', 'Front right', { ...O, offset: 0, through: true })).toBe(apronThroughShared('Front left', false));
   });
 
   it('D9 is not a hole: a through mortise meeting a dowel hole keeps the existing words', () => {

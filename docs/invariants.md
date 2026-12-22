@@ -4547,8 +4547,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`mortiseDepth`), so the tip lies flush with the far face, end by end; the typed `tenonLength` is not read (nor validated). A
       mortise with any tilt or twist refuses (`apronThroughLeaning`, naming the leg): a square tip cannot lie flush on a face it meets at
       an angle. Legs whose stored mortises are one (a link, one definition) refuse when the two ends' new through mortises meet
-      there (`apronThroughShared`, judged on the final lists, only for this Add's own mortises; any other meet keeps its words): one
-      hole entered from both faces, which `seatedInMortise` does not seat (fu 1131). `wedged` (read ONLY with `through`) adds `APRON_WEDGES` (2) kerfs at `wedgeDefaults`, THE kerf defaults (the Tenons
+      there (`apronThroughShared`, judged on the final lists, only for this Add's own mortises; any other meet keeps its words): since
+      fu 1131 one PLAIN hole serves both ends (the far tenon seats at its exit, inv 67, and the plan reuses the near end's), so what is
+      left is a haunched pair, whose slot is cut from one face, or two holes that overlap without being one. `wedged` (read ONLY with `through`) adds `APRON_WEDGES` (2) kerfs at `wedgeDefaults`, THE kerf defaults (the Tenons
       section's too). A haunch stays blind in the through mortise. Absent or false, the plan is byte for byte the blind one. A stored
       mortise is reused, as for a blind Add, only when the planned tenon seats in it (`seatedInMortise`): a left-over through one is; a
       blind one there is met by the planned one and refuses (`apronDifferentMortise`). `apronOf`'s tenon kind reports `through` and `wedged` end by end;
@@ -4854,6 +4855,22 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       It used to refuse `… would now run the other way` on every reversed apron, even an untouched one, so turning an assembly 180°, or
       Fit from the copy that had not added the apron, refused (delete-and-add only moved the refusal to the other copy). An apron the
       world shows canonically (turn 0 along X, 90 along Z) plans exactly as before.
+    - **Either face (fu 1131; spec `2026-12-22-sloyd-through-either-face-design.md`; no schema change).** One plain hole right through a part
+      takes a tenon from either side, so `seatSide` (`mortiseJoints.ts`, THE decider of the side) returns `'mouth'`, `'exit'` or null: at
+      the EXIT the mortise must be THROUGH and step-free and the tenon haunch-free (a step is cut from the mouth only; the haunch
+      prohibition below is unchanged), the shoulder on the exit face's plane, every other condition as at the mouth. `mortiseFaults` is
+      untouched. **`seatedInMortise` is GEOMETRY (`seatSide !== null`); which tenon HOLDS a hole is `mortiseJointsOf`'s claim**: every
+      mouth seat first, in the old order, then each tenon's exit seats on what is left, so no joint recognised before fu 1131 moved, and
+      two tenons entering ONE world mortise from its two faces are one joint. So Mortise to fit answers "already fits" at an exit only
+      for the tenon holding the joint, and Fit again refuses (`apronTaken`) when a re-fitted placement's exit seat is held by another.
+      One STORED mortise used in two linked legs is two world ones: Add apron's far end reuses the near end's. **A pin** is stored from
+      the MOUTH as ever and never unseats the joint; anything comparing it with a tenon reads it from that tenon's shoulder through
+      `pinAtShoulder` (`depth − at` at the exit, its own inverse), and `pinSense` turns a stagger's sign once more there. `setDrawbore`'s
+      `at` is from the TARGET tenon's shoulder; `drawborePlan` decides each stored feature's place beside its offset, and a tenon two
+      joints want bored at two places along itself refuses (`DRAWBORE_TWO_PLACES`). **`fromOtherFace` (`mortises.ts`)** is the same hole
+      stored from its other face (`from` turned, `pinAt` and `pinStagger` with it; null when blind, stepped, tilted or twisted): Fit
+      again writes a re-planned mortise from the face the stored one has (`enteredFrom`) BEFORE it carries the pin (`keepMortisePin`),
+      or the pin's number would be read from the wrong face; the Plans key reads one joint's hole from its own tenon's (`asEntered`).
     - **Round ends (fu 898, schema 48; spec `2026-12-02-sloyd-round-ended-mortises-design.md`).** A mortise may be ROUND-ENDED: a stored
       `ends: 'round'` (shop-made, written only by the loose tenon planner on BOTH halves, never `'square'`, never `undefined`) or ANY
       Domino (round by its size: a Domino NEVER stores `ends`, the loader drops the key on one, C9). **`roundEnded` (`mortises.ts`) is the
@@ -4887,7 +4904,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **Drawbore pins (fu 711, schema 57, spec `2026-12-13-sloyd-drawbore-pins-design.md`):** a pin is each half's OWN bore:
       `RectTenon.pinDiameter`/`pinAt` (from the shoulder; centred on the width; cheek to cheek) and `Mortise.pinDiameter`/`pinAt`/
       `pinFrom` (from the mouth; centred on the long span; along the across dimension, right through the part); all keys or none.
-      The draw is DERIVED (`mortise.pinAt − tenon.pinAt`), never stored. A pin's faults are its own deciders, `tenonPinFaults` and
+      The draw is DERIVED (the mortise's `pinAt` read from the tenon's shoulder, `pinAtShoulder`, less `tenon.pinAt`), never stored. A pin's faults are its own deciders, `tenonPinFaults` and
       `mortisePinFaults`, NEVER kinds of `rectTenonFaults` or `mortiseFaults`: a pin gone wrong neither unbuilds the tenon nor
       unseats the joint, and no other decider reads a pin (a later hole or mortise reaching one faults the pin, noted). A faulted
       pin draws no bore. `drawbore(a, t, b, m)` (`mortiseJoints.ts`) recognises a seated pair: drawbored when both are pinned and
