@@ -1043,6 +1043,23 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
     expect(screen.queryAllByRole('alert')).toHaveLength(0);
   });
 
+  it('in a groove (fu 759) the default pin is set in from the groove\'s floor, so picking a diameter is never refused', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    const m = mortisesOf(world('R'))[0]!;
+    const across = m.face === 'width' ? 'thickness' : 'width';
+    act(() => {
+      const s = useStore.getState();
+      s.addCut('R');
+      s.updateCut('R', world('R').cuts.at(-1)!.id, { face: m.face, from: m.from, across: 'length', stopMin: 0, stopMax: 0, depth: 0.375, width: m.short,
+        offset: (m.acrossFrom === 'min' ? m.inset : world('R')[across] - m.inset) - m.short / 2 });
+    });
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    expect(mortisesOf(world('R'))[0]!.pinAt).toBeGreaterThan(0.5);
+    expect(within(block()).getByText('Drawbored 1/16"')).toBeInTheDocument();
+  });
+
   it('Along the mortise (D11): signed, writes the mortise\'s pinOffset and the tenon\'s computed match; 0 writes no key', async () => {
     const user = userEvent.setup();
     seatedDoor();

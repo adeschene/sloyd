@@ -8,6 +8,7 @@ import { mortiseToFitPlan } from './mortiseFit';
 import { looseTenonJoints } from './looseTenons';
 import { MORTISE_FIT_NO_FACE, MORTISE_FIT_GROOVE_SHORT, mortiseFitText, mortiseText } from './rectTenonText';
 import { mortiseDrawingSegments } from './holeDrawing';
+import { sectionSnapPointsFor } from './capSnaps';
 import { checkDesign } from './designCheck';
 import { flatDocument, worldParts } from './tree';
 
@@ -47,6 +48,11 @@ describe('the groove under a mortise (G2, G3)', () => {
     const d: Cut = { id: 'd', face: 'width', from: 'max', across: 'thickness', offset: 22.5, width: 0.5, depth: 0.5, stopMin: 0, stopMax: 0 };
     expect(mortiseFaults(stile({ cuts: [groove('max'), d] }), mortise())).toEqual(['off-flat']);
   });
+  it('a mouth edge on the stock\'s end is no groove wall: its line is kept', () => {
+    const m = mortise({ station: 0.75 });
+    const s = mortiseShapes(stile({ mortises: [m] }))[0]!;
+    expect(mortiseLines(stile(), s, true).mouth.map(([a, b]) => [a[0], b[0]])).toEqual([[22.5, 22.5], [24, 24]]);
+  });
   it('waives nothing else: a mouth past the end still breaks out', () => {
     expect(mortiseFaults(stile(), mortise({ station: 0.5 }))).toEqual(['off-flat', 'breaks-out']);
   });
@@ -81,6 +87,16 @@ describe('what is drawn begins at the floor (G4)', () => {
     expect(step(0.5).haunch!.mouth.every((p) => p[1] === 2.125)).toBe(true);
     expect(step(0.5).haunch!.bottom.every((p) => Math.abs(p[1] - 2) < 1e-9)).toBe(true);
   });
+  it('a deeper slot run out through the end leaves the end\'s lines meeting it exactly', () => {
+    const ends = partGeometry(stile({ mortises: [mortise({ long: 1.25, station: 1.375, haunchSide: 'min', haunchLong: 0.75, haunchDepth: 0.75 })] })).edges
+      .filter(([p, q]) => p.length === 24 && q.length === 24 && p.thickness === 0.25 && q.thickness === 0.25);
+    expect(ends.map(([p, q]) => [p.width, q.width].sort())).toEqual([[2.125, 2.5]]);
+  });
+  it('a section cutting the opening offers no snap where the walls go on', () => {
+    const on = (b: Board) => sectionSnapPointsFor(b, { axis: 'top', at: 22.7, flip: false }).filter((s) => Math.abs(s.at[0] - 2.125) < 1e-6 && Math.abs(s.at[1] - 22.7) < 1e-6);
+    expect(on(stile({ mortises: [mortise()] }))).toEqual([]);
+    expect(on(stile({ cuts: [groove('max', { offset: 0.1875, width: 0.375 })], mortises: [mortise()] })).length).toBeGreaterThan(0);
+  });
   it('a section shows the mortise under the groove, and a drawing no line across the opening', () => {
     const area = (b: Board) => sectionCaps(b, { axis: 'top', at: 22.75, flip: false })!.pieces.reduce((n: number, poly) => {
       let a = [0, 0, 0];
@@ -106,6 +122,7 @@ describe('the rail\'s own groove ends in the shoulder\'s waste (G5)', () => {
     ['one that cuts into the tenon', {}, { widthInset: 0.25 }],
     ['one that cuts into the haunch', { cuts: [groove('max')] }, haunch],
     ['one stopped inside the waste', { cuts: [groove('min', { stopMin: 0.5 })] }, {}],
+    ['a notch across the end, in the waste', { cuts: [{ id: 'n', face: 'width', from: 'min', across: 'thickness', offset: 0, width: 0.5, depth: 0.25, stopMin: 0, stopMax: 0 }] }, {}],
     ['a dado across the waste', { cuts: [{ id: 'd', face: 'width', from: 'min', across: 'thickness', offset: 0.5, width: 0.5, depth: 0.25, stopMin: 0, stopMax: 0 }] }, {}],
   ])('still refused: %s', (_n, b, t) => expect(faults(b, t)).toEqual(['clear']));
   it('nothing of the groove is left past the shoulder', () => {
@@ -148,6 +165,15 @@ describe('Mortise to fit and the seat (G6, G7, G10)', () => {
     expect(plan(wide, rail())).toBe(MORTISE_FIT_NO_FACE('Rail'));
     const s = { ...wide, mortises: [mortise({ long: 1.25, station: 1.375 })] };
     expect(mortiseJointsOf([s, rail()])).toHaveLength(0);
+  });
+  it('a groove running past one side of the rail leaves the shoulder no face on that side', () => {
+    const thick = stile({ thickness: 1.5, cuts: [groove('max', { offset: 0.25, width: 0.75 })] });
+    expect(plan(thick, rail())).toBe(MORTISE_FIT_NO_FACE('Rail'));
+    expect(plan(stile({ thickness: 1.5 }), rail())).toMatchObject({ receiverId: 's' });
+  });
+  it('no wood under the groove\'s floor: no face either', () => {
+    const cut: Cut = { id: 'w', face: 'thickness', from: 'max', across: 'length', offset: 1, width: 1.2, depth: 0.75, stopMin: 0, stopMax: 0 };
+    expect(plan(stile({ cuts: [groove('max'), cut] }), rail())).toBe(MORTISE_FIT_NO_FACE('Rail'));
   });
   it('a pin in the groove\'s depth has no cheek to bear on (G11)', () => {
     const pinned = (pinAt: number) => mortise({ pinDiameter: 0.25, pinAt, pinFrom: 'min' });
