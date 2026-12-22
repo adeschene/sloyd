@@ -2,7 +2,7 @@ import type { Board, CutFrom, Dimension, Mortise, RectTenon, SloydDocument } fro
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER, snapStep } from './geometry';
 import { mortiseFor, mortiseNullCause, type WorldTenon } from './aprons';
-import { seatedInMortise } from './mortiseJoints';
+import { mortiseJointsOf, seatedInMortise, seatSide } from './mortiseJoints';
 import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf, withMortises } from './mortises';
 import { hasHaunch, rectTenonCorners, rectTenonsOf, sectionOf } from './rectTenons';
 import { legRefusal } from './stretchers';
@@ -132,7 +132,8 @@ function blindTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
  *    tenon, so the plane is compared with the SHOULDER's normal, never `−into` (as `seatedInMortise`'s check 5);
  * 3. the two parts' checks (`legRefusal`, called with `[part, receiver]`: a turned-twist lean, the container, a mirrored
  *    instance on the chain, `mortiseFitMirrored`);
- * 4. a mortise of the receiver's already seating the tenon (`seatedInMortise`): `MORTISE_FIT_DONE`;
+ * 4. a mortise of the receiver's already seating the tenon (`seatSide`; at a through one's exit, only when the tenon holds the
+ *    joint): `MORTISE_FIT_DONE`;
  * 5. the mortise (`mortiseFor`, planned THROUGH first for the receiver's depth `D`: `L ≥ D − TOUCH` stays through; `L + c < D` is
  *    blind, depth `L + c` (`c` = `mortiseClearance`; a wedged tenon refuses it, `MORTISE_FIT_WEDGED_BLIND`); between them
  *    `MORTISE_FIT_BETWEEN`; planned in both section pairings and the
@@ -189,7 +190,10 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
 
   const refused = legRefusal(doc, [part, receiver], nameOf, mortiseFitMirrored, mortiseFitContainers(nameOf(part), nameOf(receiver)));
   if (refused) return refused;
-  if (mortisesOf(receiver).some((m) => seatedInMortise(part, t, receiver, m, doc.bandTypes))) return MORTISE_FIT_DONE(nameOf(part));
+  // At an exit (fu 1131, E7) it is done only when this tenon HOLDS the hole: an apron on the leg's other face may.
+  const sides = mortisesOf(receiver).map((m) => seatSide(part, t, receiver, m, doc.bandTypes));
+  if (sides.includes('mouth') || (sides.includes('exit')
+    && mortiseJointsOf(all, doc.bandTypes).some((j) => all[j.tenonPart]!.id === part.id && j.tenon === t.id))) return MORTISE_FIT_DONE(nameOf(part));
 
   // Both pairings (ruling 1): the one whose twist is finite and smaller in magnitude, a tie to the width edge's. A width edge
   // lying along the face's across axis (a flat rail into a post) gives the width pairing an infinite twist. The slopes are

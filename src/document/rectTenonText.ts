@@ -5,7 +5,7 @@ import { rectTenonsOf } from './rectTenons';
 import { hasStep, mortiseFaults, mortiseFrame, mortisePinFaults, mortisesOf, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault, type MortisePinFault } from './mortises';
 import { DIMENSION_ORDER, axisFrame } from './geometry';
 import { acrossOf } from './holes';
-import type { Drawbore, ThroughRelation } from './mortiseJoints';
+import { asEntered, type Drawbore, type ThroughRelation } from './mortiseJoints';
 import { checked } from './checkedText';
 import { edgeName, endWord, holeFaceText, STOPPED_PIN_DEEP, STOPPED_PIN_SHORT, tiltText } from './holeText';
 import { formatLength, type Units } from '../units/length';
@@ -297,6 +297,7 @@ export function throughRelationText(r: ThroughRelation, units: Units): string {
  * far face` (`jointRelationText`): its own clause LAST, so it reads as the tenon's end and never as the shoulders' or the chopping's.
  * Composed from `rectTenonText`'s and `mortiseText`'s own clauses (`tenonExtras`, `mortiseExtras`). No position words: the tag
  * points at the joint. Takes the objects, never checks the seat (`mortiseJointsOf` does).
+ * The mortise is read from the face this tenon enters (`asEntered`, fu 1131), so `in from the face` is one face for both halves.
  * The haunch and step edge words read the boards given, with the default `vertical`.
  * The step words read the trio part passed in (not `geometryBoard`): equal for any unfaulted seated mortise.
  */
@@ -305,7 +306,7 @@ export function mortiseTenonKeyText(tb: Board, t: RectTenon, mb: Board, m: Morti
   // The drawbore's clause (spec D9) before the through relation, which stays LAST.
   const rel = `${drawbore ? `; ${drawboreText(drawbore, units)}` : ''}${relation ? `; tenon ${jointRelationText(relation, units)}` : ''}`;
   return `${t.ends === 'round' ? 'Round-edged mortise and tenon' : 'Mortise and tenon'} ${f(t.thickness)} × ${f(t.width)}: tenon ${f(t.length)} long — length includes it${tenonExtras(tb, t, units, true)}`
-    + `; mortise ${m.through ? 'through' : `${f(m.depth ?? 0)} deep`}${mortiseExtras(m, units, mb, true)}${rel}`;
+    + `; mortise ${m.through ? 'through' : `${f(m.depth ?? 0)} deep`}${mortiseExtras(asEntered(tb, t, mb, m), units, mb, true)}${rel}`;
 }
 
 /** The joint line's through relation (copy review fu 1056): `flush with the far face`, `<by> proud of the far face`, `<by> short of

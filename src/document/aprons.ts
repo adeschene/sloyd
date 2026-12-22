@@ -24,10 +24,10 @@ import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
-import { hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesAgree, mortisesOf, sameMortiseBox, withMortises } from './mortises';
+import { fromOtherFace, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesAgree, mortisesOf, sameMortiseBox, withMortises } from './mortises';
 import { claimedMortises, dominoOf, looseOldMortises, looseTenonJoints, looseTenonOf } from './looseTenons';
 import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sameRectTenon, sectionOf, withRectTenons } from './rectTenons';
-import { seatedInMortise } from './mortiseJoints';
+import { mortiseJointsOf, seatedInMortise, seatSide } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
 import { containerAt, displayNames, flatDocument, joinPath, lastSegment, parentPath, resolvedPartAt, worldParts } from './tree';
 import { plainOf } from './shapes';
@@ -1350,10 +1350,11 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const m = mortisesOf(leg).find((x) => x.id === id)!;
     const faults = mortiseFaults(leg, m, doc.bandTypes);
     // fu 755 D9: a through end whose leg shares its stored mortises with the other end's leg (a link, or one definition) meets
-    // the other end's new mortise from the opposite face: one hole entered from both faces, which no recogniser seats yet.
+    // the other end's new mortise from the opposite face. One plain hole serves both (reused above, fu 1131); what is left is a
+    // haunched pair (its step is cut from one face) or two holes that overlap without being one.
     const shared = () => mortisesOf(leg).some((x) => x.id !== id && placed.some((p) => p.id === x.id)
       && mortiseFaults({ ...leg, holes: [], mortises: [x] }, m, doc.bandTypes).includes('meets'));
-    if (through0 && faults.includes('meets') && shared()) return apronThroughShared(nameOf(leg));
+    if (through0 && faults.includes('meets') && shared()) return apronThroughShared(nameOf(leg), o.haunched === true);
     if (faults.length > 0) return apronMortiseFaulted(nameOf(leg), mortiseWords(leg, m, faults, doc));
   }
   for (const t of tenons) {
@@ -1647,8 +1648,8 @@ function usedMortise(world: readonly Board[], apron: Board, t: RectTenon, leg: B
   const same = (x: number, y: number) => Math.abs(x - y) <= EPS;
   const near = ms.filter((m) => !mortiseHolder(world, leg, m, except, bandTypes)
     && ((same(m.long, t.width) && same(m.short, t.thickness)) || (same(m.long, t.thickness) && same(m.short, t.width)))
-    && facing(leg, m, u)).map((m) => {
-    const q = mortiseMouth(leg, m);
+    && sideFacing(leg, m, u, !hasHaunch(t)) !== null).map((m) => {
+    const q = mortiseMouth(leg, m, sideFacing(leg, m, u, !hasHaunch(t))!);
     return { m, d: Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) };
   }).sort((x, y) => x.d - y.d);
   if (near.length === 0) return null;
@@ -1656,10 +1657,11 @@ function usedMortise(world: readonly Board[], apron: Board, t: RectTenon, leg: B
   return tied.length > 1 ? { tied: tied.map((n) => n.m) } : near[0]!.m;
 }
 
-/** Mortise `m`'s mouth centre on `leg`, in the world. */
-function mortiseMouth(leg: Board, m: Mortise): V3 {
-  const c = mortiseFrame(leg, m).centre;
-  return toWorld(leg, { length: c[0], width: c[1], thickness: c[2] });
+/** Mortise `m`'s mouth centre on `leg`, in the world; a through one's exit centre with `side` `'exit'` (fu 1131). */
+function mortiseMouth(leg: Board, m: Mortise, side: 'mouth' | 'exit' = 'mouth'): V3 {
+  const fr = mortiseFrame(leg, m);
+  const c = side === 'mouth' ? fr.centre : [0, 1, 2].map((i) => fr.bottom.reduce((s, p) => s + p[i]!, 0) / 4);
+  return toWorld(leg, { length: c[0]!, width: c[1]!, thickness: c[2]! });
 }
 
 /** Whether mortise `m` of `leg` is entered from the side a tenon running along world `u` (unit, out of its part) comes from:
@@ -1667,11 +1669,19 @@ function mortiseMouth(leg: Board, m: Mortise): V3 {
  *  alone let a perpendicular face's mortise on a square-set leg through). A mortise on the far face, or an adjacent face, is
  *  another apron's. */
 function facing(leg: Board, m: Mortise, u: V3): boolean {
+  return sideFacing(leg, m, u, false) !== null;
+}
+
+/** The face of `m` a tenon running along `u` comes to, by `facing`'s 45° rule: its mouth, or, with `exits`, the exit of a through,
+ *  step-free one (fu 1131: one hole serves the legs at both ends of an apron when they share it). Null: neither. */
+function sideFacing(leg: Board, m: Mortise, u: V3, exits: boolean): 'mouth' | 'exit' | null {
   const fr = mortiseFrame(leg, m);
   const a = toWorld(leg, { length: fr.centre[0], width: fr.centre[1], thickness: fr.centre[2] });
   const b = toWorld(leg, { length: fr.centre[0] + fr.axis[0], width: fr.centre[1] + fr.axis[1], thickness: fr.centre[2] + fr.axis[2] });
   const w: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  return dotL(w, u) > Math.SQRT1_2 * Math.hypot(w[0], w[1], w[2]);
+  const d = dotL(w, u), near = Math.SQRT1_2 * Math.hypot(w[0], w[1], w[2]);
+  if (d > near) return 'mouth';
+  return exits && isThrough(m) && !hasStep(m) && d < -near ? 'exit' : null;
 }
 
 /** A found tenoned apron's tenon offset toward ITS OWN outside face (spec §4.2's outside: away from the middle of the piece,
@@ -2025,6 +2035,13 @@ function sharedPlansAgree(a: Shape, b: Shape): boolean {
     && a.holes.length === b.holes.length && a.holes.every((r, i) => r === b.holes[i] || rowsAgree(r, b.holes[i]!));
 }
 
+
+/** Planned mortise `planned` of `leg` written from the face `old` is stored from, when that is its other face and it is the same hole
+ *  from both (`fromOtherFace`); otherwise itself (fu 1131). */
+function enteredFrom(leg: Board, planned: Mortise, old: Mortise | null | undefined): Mortise {
+  if (!old || !isThrough(old) || hasStep(old) || old.face !== planned.face || old.from === planned.from) return planned;
+  return fromOtherFace(leg, planned) ?? planned;
+}
 
 /** Planned mortise `planned` with `from`'s drawbore pin keys (its `pinOffset` too, D11, a stopped pin's `pinDepth`, fu 1058, and a pair's `pinSpacing`, fu 1063, and `pinStagger`, fu 1064, and the picked `pegMaterial`, fu 1067) when it has none of its own (drawbore pins spec D8: Fit again
  *  carries the OLD mortise's pin onto the refit one), appended in `MORTISE_FIELDS`' order (they are its last). A pin the move
@@ -2416,7 +2433,9 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
         const old = p.m.mortises[i];
         const now = old ? mortisesOf(leg).find((x) => x.id === old.id) : undefined;
         // Drawbore pins spec D8 (fu 711): a moved mortise keeps its pin (the plan never makes one), before both comparisons.
-        const planP = keepMortisePin(planM, now ?? old);
+        // fu 1131: written from the face the stored one is entered from (one hole, either face), so its pin's numbers keep their
+        // meaning and two members' plans of it agree. Before the pin is carried.
+        const planP = keepMortisePin(enteredFrom(legAfter, planM, now ?? old), now ?? old);
         const mm: Mortise = now && mortisesAgree(now, planP) ? now : { ...planP, id: old?.id ?? planM.id };
         const by = claim(mkeyOf(leg, mm), p, leg);
         // By another member or by THIS one at its other end (fu 931 §6): the two plans must agree.
@@ -2506,6 +2525,23 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
     for (const t of rectTenonsOf(a)) {
       const faults = rectTenonFaults(a, t);
       if (faults.length > 0) return apronTenonFaulted(nameOf(a), apronTenonWords(faults[0]!));
+    }
+  }
+
+  // fu 1131 (E7): two aprons on opposite faces of ONE leg may both reach its one through hole, and only one holds it
+  // (`mortiseJointsOf`'s claim). Every placement of a member is asked, since the closure itself never counts as "taken".
+  if (planned.some((p) => p.m.mortises.some((m) => m !== null && isThrough(m)))) {
+    const joints = mortiseJointsOf(after, bt);
+    for (const a of after) {
+      if (!except.has(a.id)) continue;
+      for (const t of builtRectTenons(a)) {
+        if (joints.some((j) => after[j.tenonPart]!.id === a.id && j.tenon === t.id)) continue;
+        for (const leg of after) {
+          const m = mortisesOf(leg).find((x) => seatSide(a, t, leg, x, bt) === 'exit');
+          const holder = m && joints.find((j) => after[j.mortisePart]!.id === leg.id && j.mortise === m.id);
+          if (holder) return apronTaken(nameOf(after[holder.tenonPart]!));
+        }
+      }
     }
   }
 

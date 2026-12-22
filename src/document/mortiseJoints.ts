@@ -3,7 +3,7 @@ import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
 import { builtRectTenons, hasHaunch, hasTenonPin, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane, tenonPinAxis, tenonPinFaults } from './rectTenons';
-import { hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisePinAxis, mortisePinFaults, mortisesOf, roundEnded, stepCentre } from './mortises';
+import { fromOtherFace, hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisePinAxis, mortisePinFaults, mortisesOf, roundEnded, stepCentre } from './mortises';
 import { toWorld } from './snapPoints';
 import type { Hole } from './holes';
 import { TOUCH } from './checkTolerances';
@@ -38,6 +38,9 @@ export interface MortiseJoint {
   mortise: string;
 }
 
+/** Which face of a mortise a seated tenon enters by (fu 1131): the `mouth` it is stored from, or a through one's `exit`. */
+export type SeatSide = 'mouth' | 'exit';
+
 type P = readonly number[];
 const norm = (a: P) => Math.hypot(a[0]!, a[1]!, a[2]!);
 const unit = (a: P): V3 => { const l = norm(a); return [a[0]! / l, a[1]! / l, a[2]! / l]; };
@@ -55,12 +58,15 @@ const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
 };
 
 /**
- * Whether rect tenon `t` of world part `a` is SEATED in mortise `m` of world part `b` (spec §5.1), all in the world:
+ * Where rect tenon `t` of world part `a` is SEATED in mortise `m` of world part `b` (spec §5.1), all in the world, or null: at its
+ * `mouth`, or at its `exit`, the far face of a THROUGH mortise (fu 1131: one hole takes a tenon from either side; the shoulder on the
+ * exit's plane, everything else as at the mouth). A step is cut from the mouth, so neither a stepped mortise nor a haunched tenon seats
+ * at the exit. THE decider of the side: no reader tests a direction itself. The conditions:
  * 1. both are built and unfaulted: `t` among `builtRectTenons(a)`; `m` with no fault at all (`mortiseFaults`, judged with
  *    the document's `bandTypes` when given, so a banded part is not wrongly unseated; without them any band faults, the
  *    conservative rule) — a faulted mortise holds nothing;
  * 2. the tenon's axis runs ALONG the mortise's axis — parallel to 1e-9 AND the same sense (the tenon's outward direction
- *    into the mortise; a mortise entered from behind is no seat);
+ *    into the mortise; the opposite sense is the exit, a through mortise's only);
  * 3. the sections' edges are parallel and the sizes equal, each to 1e-9: the tenon's width edge along one mortise edge and
  *    its thickness edge along the other, with the matching sizes (`width = long`, `thickness = short`, or the turned pairing
  *    when the edges lie that way: geometrically the same rectangle);
@@ -75,23 +81,25 @@ const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
  *    corner line `depth`) — for a BLIND mortise only: a THROUGH mortise has no length condition (through-tenons spec §5), a
  *    flush, proud or short tenon being engaged over its length either way (`throughRelation` says which).
  */
-export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes?: readonly BandType[]): boolean {
-  if (a === b || a.id === b.id) return false;
+export function seatSide(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes?: readonly BandType[]): SeatSide | null {
+  if (a === b || a.id === b.id) return null;
   // A Domino mortise seats no cut tenon (it is a loose tenon's, inv 71). Round ends, both or neither (fu 926, inv 67): a round
   // tenon seats only in a round-ended mortise and a square one only in a square one.
-  if (m.domino !== undefined) return false;
-  if ((t.ends === 'round') !== roundEnded(m)) return false;
-  if (!builtRectTenons(a).some((x) => x === t || (x.id === t.id && sameRectTenon(x, t)))) return false;
-  if (!isThrough(m) && t.length > mortiseDepth(b, m) + TOUCH) return false;
-  if (mortiseFaults(b, m, bandTypes).length > 0) return false;
+  if (m.domino !== undefined) return null;
+  if ((t.ends === 'round') !== roundEnded(m)) return null;
+  if (!builtRectTenons(a).some((x) => x === t || (x.id === t.id && sameRectTenon(x, t)))) return null;
+  if (!isThrough(m) && t.length > mortiseDepth(b, m) + TOUCH) return null;
+  if (mortiseFaults(b, m, bandTypes).length > 0) return null;
   const sh = rectTenonCorners(a, t);
-  if (sh.length < 4) return false;
+  if (sh.length < 4) return null;
   const [s0, s1, s2, s3] = sh as [V3, V3, V3, V3];
   const c: V3 = [(s0[0] + s1[0] + s2[0] + s3[0]) / 4, (s0[1] + s1[1] + s2[1] + s3[1]) / 4, (s0[2] + s1[2] + s2[2] + s3[2]) / 4];
   const out = worldDir(a, c, [t.end === 'max' ? 1 : -1, 0, 0]);
   const fr = mortiseFrame(b, m);
   const axis = worldDir(b, fr.centre, fr.axis);
-  if (!parallel(out, axis) || dot(out, axis) <= 0) return false;
+  if (!parallel(out, axis)) return null;
+  const side: SeatSide = dot(out, axis) > 0 ? 'mouth' : 'exit';
+  if (side === 'exit' && (!isThrough(m) || hasStep(m) || hasHaunch(t))) return null;
 
   const tw = worldDir(a, c, [0, 1, 0]);
   const tt = worldDir(a, c, [0, 0, 1]);
@@ -101,20 +109,28 @@ export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, ba
   const widthLong = parallel(tw, long) && parallel(tt, short) && same(t.width, m.long) && same(t.thickness, m.short);
   const matched = widthLong
     || (parallel(tw, short) && parallel(tt, long) && same(t.width, m.short) && same(t.thickness, m.long));
-  if (!matched) return false;
-  if (hasHaunch(t) !== hasStep(m)) return false;
-  if (hasHaunch(t) && !(widthLong && haunchSeated(a, t, c, b, m, world(b, fr.centre), long))) return false;
+  if (!matched) return null;
+  if (hasHaunch(t) !== hasStep(m)) return null;
+  if (hasHaunch(t) && !(widthLong && haunchSeated(a, t, c, b, m, world(b, fr.centre), long))) return null;
 
   const cw = world(a, c);
-  const mc = world(b, fr.centre);
+  // The face the tenon comes from: the mouth's centre, or the exit's (the mean of its corners: the axis, slid onto the far face).
+  const e = fr.bottom;
+  const mc = world(b, side === 'mouth' ? fr.centre : [0, 1, 2].map((i) => (e[0][i]! + e[1][i]! + e[2][i]! + e[3][i]!) / 4));
   const d = sub(cw, mc);
   const along = dot(d, axis);
-  if (norm([d[0] - along * axis[0], d[1] - along * axis[1], d[2] - along * axis[2]]) > TOUCH) return false;
+  if (norm([d[0] - along * axis[0], d[1] - along * axis[1], d[2] - along * axis[2]]) > TOUCH) return null;
 
   const face = planeNormal(b, fr.mouth[0], fr.mouth[1], fr.mouth[3]);
   const shoulder = planeNormal(a, s0, s1, s3);
-  if (!parallel(face, shoulder)) return false;
-  return Math.abs(dot(face, d)) <= TOUCH;
+  if (!parallel(face, shoulder)) return null;
+  return Math.abs(dot(face, d)) <= TOUCH ? side : null;
+}
+
+/** Whether `t` of `a` is seated in `m` of `b` at all (`seatSide`). Geometry only: which tenon HOLDS a hole two tenons enter from its
+ *  two faces is `mortiseJointsOf`'s claim (fu 1131, E7). */
+export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes?: readonly BandType[]): boolean {
+  return seatSide(a, t, b, m, bandTypes) !== null;
 }
 
 /**
@@ -140,7 +156,8 @@ function haunchSeated(a: Board, t: RectTenon, c: P, b: Board, m: Mortise, mc: P,
 /**
  * Every seated rect tenon in `doc` (spec §5.1), in one pass in world order: each part's built tenons (`builtRectTenons`),
  * each matched against every OTHER part's mortises in world order, stored order within a part; the first match wins, one
- * joint per tenon (as `tenonJoints`) and one per mortise (a mortise already taken seats no second tenon). The mortises are
+ * joint per tenon (as `tenonJoints`) and one per mortise (a mortise already taken seats no second tenon). Every MOUTH seat is claimed
+ * first; an exit seat (fu 1131) takes only a tenon and a mortise no mouth seat did, so it never displaces one. The mortises are
  * judged with the document's band types. Board indices into `doc.boards`. Empty for a document with no built rect tenon or
  * no mortise (one scan each).
  */
@@ -153,24 +170,41 @@ export function mortiseJointsOf(boards: readonly Board[], bandTypes?: readonly B
   const out: MortiseJoint[] = [];
   if (!boards.some((b) => b.mortises !== undefined && b.mortises.length > 0)) return out;
   const taken = new Set<string>();
+  // Each tenon's exit seats, found in the one pass (a second would judge every mortise again), claimed after every mouth's.
+  const exits: { joint: MortiseJoint; key: string }[][] = [];
   boards.forEach((a, i) => {
     for (const t of builtRectTenons(a)) {
+      const late: { joint: MortiseJoint; key: string }[] = [];
+      let held = false;
       find: for (let j = 0; j < boards.length; j += 1) {
         if (j === i) continue;
         const b = boards[j]!;
         for (const m of mortisesOf(b)) {
           const key = `${j}\u0000${m.id}`;
           if (taken.has(key)) continue;
-          if (seatedInMortise(a, t, b, m, bandTypes)) {
-            out.push({ tenonPart: i, tenon: t.id, mortisePart: j, mortise: m.id });
-            taken.add(key);
-            break find;
-          }
+          const side = seatSide(a, t, b, m, bandTypes);
+          if (side === null) continue;
+          const joint = { tenonPart: i, tenon: t.id, mortisePart: j, mortise: m.id };
+          if (side === 'exit') { late.push({ joint, key }); continue; }
+          out.push(joint);
+          taken.add(key);
+          held = true;
+          break find;
         }
       }
+      if (!held && late.length > 0) exits.push(late);
     }
   });
-  return out;
+  if (exits.length === 0) return out;
+  for (const late of exits) {
+    const free = late.find((x) => !taken.has(x.key));
+    if (!free) continue;
+    out.push(free.joint);
+    taken.add(free.key);
+  }
+  // World order again, as every reader has it: an exit seat stands where its tenon does.
+  const at = (j: MortiseJoint) => builtRectTenons(boards[j.tenonPart]!).findIndex((t) => t.id === j.tenon);
+  return out.sort((x, y) => x.tenonPart - y.tenonPart || at(x) - at(y));
 }
 
 /*
@@ -180,7 +214,7 @@ export function mortiseJointsOf(boards: readonly Board[], bandTypes?: readonly B
 /** The most draw a drawbore takes (spec D3): past 1/8" the pin would split the tenon. Inches. */
 const MAX_DRAW = 1 / 8;
 
-/** A seated joint's pin state (spec D3): `drawbored` with its `draw` (`mortise.pinAt − tenon.pinAt`, derived, never stored, D2);
+/** A seated joint's pin state (spec D3): `drawbored` with its `draw` (`mortise.pinAt − tenon.pinAt`, the mortise's read from the tenon's shoulder, `pinAtShoulder`; derived, never stored, D2);
  *  `misaligned`, a pin on both sides that does not draw; `half`, a pin on one side only. */
 export type Drawbore = { state: 'drawbored'; draw: number } | { state: 'misaligned' } | { state: 'half' };
 
@@ -234,7 +268,7 @@ export function drawbore(a: Board, t: RectTenon, b: Board, m: Mortise): Drawbore
   if (!parallel(worldDir(a, th.centre, th.bit), worldDir(b, mh.centre, mh.bit))) return { state: 'misaligned' };
   // Pin stagger spec G5 (fu 1064): the two staggers are the SAME physical bores, the tenon's the mortise's times σ.
   if (!sameSpacing(t.pinStagger ?? 0, pinSense(a, t, b, m) * (m.pinStagger ?? 0))) return { state: 'misaligned' };
-  const draw = (m.pinAt as number) - (t.pinAt as number);
+  const draw = pinAtShoulder(a, t, b, m, m.pinAt as number) - (t.pinAt as number);
   if (!(draw > EPS && draw <= MAX_DRAW + EPS)) return { state: 'misaligned' };
   return pinAcross(a, t, th, b, mh) <= COAXIAL ? { state: 'drawbored', draw } : { state: 'misaligned' };
 }
@@ -271,17 +305,39 @@ export function mortisePinOffsetFor(a: Board, t: RectTenon, b: Board, m: Mortise
  * `mortisePinOffsetFor`'s) in the WORLD, else −1. A stagger is signed in its own half's `+` frame, so the halves' staggers are the same
  * bores when the tenon's is the mortise's times σ, whichever of each half's flags a mirror flipped. On a seated `width ↔ long` pair
  * the two directions lie along one world line (|dot| = 1); read only there (`drawbore` after its parallel test, `drawborePlan` on
- * seated members). Defensive: two directions square to each other (never a seated pair) read +1.
+ * seated members). A tenon entering at the EXIT turns it once more (fu 1131): "farther in from the mouth" is nearer its shoulder. Defensive: two directions square to each other (never a seated pair) read +1.
  */
 export function pinSense(a: Board, t: RectTenon, b: Board, m: Mortise): 1 | -1 {
   const fr = mortiseFrame(b, m);
   const w = worldDir(a, [0, 0, 0], [0, t.widthFrom === 'min' ? 1 : -1, 0]);
   const l = worldDir(b, fr.centre, fr.long);
-  return dot(w, l) < 0 ? -1 : 1;
+  return (dot(w, l) < 0) !== atExit(a, t, b, m) ? -1 : 1;
 }
 
 /** Two halves' pair spacings agree (two pins spec T5): both one pin, or both a pair within 1e-9 (and two staggers, G5). */
 const sameSpacing = (x: number | undefined, y: number | undefined): boolean => (x === undefined || y === undefined ? x === y : Math.abs(x - y) <= EPS);
+
+/** Whether tenon `t` (world part `a`), SEATED in mortise `m` (world part `b`), enters it at the exit (`seatSide`'s side, without judging
+ *  the seat again). */
+function atExit(a: Board, t: RectTenon, b: Board, m: Mortise): boolean {
+  const fr = mortiseFrame(b, m);
+  return dot(worldDir(a, [0, 0, 0], [t.end === 'max' ? 1 : -1, 0, 0]), worldDir(b, fr.centre, fr.axis)) < 0;
+}
+
+/**
+ * A pin's distance `at` along the axis of mortise `m`, turned between the mortise's own reading (from its MOUTH, as `pinAt` is stored)
+ * and the seated tenon's (from its SHOULDER): the same at the mouth, `depth − at` at the exit (fu 1131, E5; the round pins'
+ * `entersAtMouth` rule). Its own inverse.
+ */
+export function pinAtShoulder(a: Board, t: RectTenon, b: Board, m: Mortise, at: number): number {
+  return atExit(a, t, b, m) ? mortiseDepth(b, m) - at : at;
+}
+
+/** Mortise `m` as tenon `t` seated in it meets it (fu 1131): stored from the face the tenon enters, its pin's numbers counted from there
+ *  (`fromOtherFace`), for the words that describe ONE joint. Itself at the mouth, and where the other face cannot be written. */
+export function asEntered(a: Board, t: RectTenon, b: Board, m: Mortise): Mortise {
+  return atExit(a, t, b, m) ? fromOtherFace(b, m) ?? m : m;
+}
 
 /** A computed offset with float drift read as 0 (a centred bore writes no key). */
 const clean = (x: number): number => (Math.abs(x) < 1e-9 ? 0 : x);

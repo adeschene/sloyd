@@ -160,10 +160,13 @@ export const apronMortiseFaulted = (leg: string, words: string) =>
   `${leg}'s mortise would ${words} — choose a different height, or a smaller tenon.`;
 /** A planned mortise past the ONE tilt bound (`withinTiltBound`): the leg's lean is what to change. */
 export const apronMortiseTooSteep = (leg: string) => `${leg}'s mortise would tilt past 45° — reduce the leg's lean.`;
+/** Add apron, Through, on legs sharing their mortises (fu 755 D9, reworded fu 1131; draft for the copy review): one plain hole serves
+ *  both ends, but a haunch slot is cut from one face, and two holes that overlap without lining up are not one. */
+export const apronThroughShared = (leg: string, haunched: boolean): string => (haunched
+  ? `${leg} is linked to the other end's leg, and a haunched through mortise takes a tenon from one side only — leave off the haunches, or unlink the legs.`
+  : `${leg} is linked to the other end's leg, and their through mortises would overlap without lining up — unlink the legs, or use blind tenons.`);
 /** Add apron, Through (fu 755, Claude's call D4; draft for the copy review): the leg's through mortise would tilt or twist (a
  *  leaning or raked leg), where a square tenon's tip cannot lie flush with the far face. */
-export const apronThroughShared = (leg: string): string =>
-  `${leg} is linked to the other end's leg, so their through mortises would be one hole cut from both faces — unlink the legs, or use blind tenons.`;
 export const apronThroughLeaning = (leg: string) => `${leg} leans, so a through tenon can't come out flush — use a blind tenon there.`;
 /** One of the apron's own tenons with a fault (`rectTenonFaults`); `words` are `apronTenonWords`'. */
 export const apronTenonFaulted = (apron: string, words: string) =>
