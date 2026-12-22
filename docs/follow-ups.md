@@ -15027,7 +15027,7 @@ alone (common on doors with plywood panels) reads with no fault and no finding, 
 
 **1226. Frame and panel residues (fu 1223, 2026-12-22).** (a) A muntin or a centre stile standing between two rails (a four-panel door). (b) Stub tenons held by the groove alone (with fu 1224 (f)). (c) A rabbet for a loose or glazed
 panel in place of the groove. (d) Mitered frames. (e) Taking the whole frame apart in one action (undo, or the rows, today). (f) Linked outer rails refuse: one Shape would need its groove on both edges.
-**Status:** (a) BUILT 2026-12-22 on branch `muntins-1226` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-muntins-design.md`, every decision Claude's call), no schema change; CLOSED, DEPLOYED 2026-12-22 in `d1c49afc`; browser check `docs/browser-verification-muntins.md`; residues fu 1230, review fu 1231. (b) to (f) open ((c) first by shop worth).
+**Status:** (a) BUILT 2026-12-22 on branch `muntins-1226` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-muntins-design.md`, every decision Claude's call), no schema change; CLOSED, DEPLOYED 2026-12-22 in `d1c49afc`; browser check `docs/browser-verification-muntins.md`; residues fu 1230, review fu 1231. (c) BUILT 2026-12-22 on branch `rabbet-frames-1226` (spec `docs/superpowers/specs/2026-12-22-sloyd-rabbeted-frames-design.md`, every decision Claude's call), no schema change; browser check `docs/browser-verification-rabbeted-frames.md`; residues fu 1232, review fu 1233. (b), (d), (e) and (f) open.
 
 **1227. Frame and panel: copy and look review (for the user) (fu 1223, 2026-12-22).** The section's words (`2 stiles, 3 rails, 2 openings`, `Room for the panel`, `Frame the panels`, `Framed 2 panels: 6 tenons 1-1/2" long, grooves 3/8" deep.`), the
 defaults (1/4" panel, 3/8" groove, 1/16" room, Auto tenon), the panels' names (`Panel`, `Panel (1)`), and one general refusal that could name the part: a stile dovetailed at its end reads `The mortise would run off its face or into another feature — move it or make it smaller.` Dev project `Frame and panel (1223)`. **Status:** owed to the user.
@@ -15045,3 +15045,11 @@ tenons (always Auto today). **Status:** open ((b) first by shop worth).
 
 **1231. Muntins: copy and look review (for the user) (fu 1226 (a), 2026-12-22).** The word `muntin` for the centre upright (some say mullion or centre stile); `2 stiles, 3 rails, 2 muntins, 4 openings`; `Framed 4 panels: 6 tenons 1-1/2" long and 4 in the muntins 1-5/16" long, grooves 3/8" deep.`;
 `Rail is too narrow for the muntins' tenons — try shallower grooves, or a wider rail.`; 1/4" of wood kept between two muntins' mortises in one rail; the refusal says `muntins'` for a single one too. Dev project `Four-panel door (1226)`. **Status:** owed to the user.
+
+**1232. Rabbeted frame residues (fu 1226 (c), 2026-12-22).** (a) The stops or beads that hold a loose panel in its rabbet: four strips an opening, their size and mitered or butted corners. (b) Glass as a material (its weight, its colour, no grain, not in the board
+feet): a pane takes the first rail's wood today. (c) A rabbet run the stile's whole length with a long-and-short shouldered rail. (d) A panel in a groove in one row and a rabbet in another (a door glazed above, solid below): two rows framed two ways.
+**Status:** open ((a) and (b) first by shop worth).
+
+**1233. Rabbeted frames: copy and look review (for the user) (fu 1226 (c), 2026-12-22).** `Panel held in` with `Grooves` and `Rabbets`; `Rabbet depth`, `Lip`, `Rabbet the other face`; the defaults (1/8" / 4 mm pane, 3/8" rabbet, 1/4" lip); the back being the face away from
+the Front or Side view, the top on a frame lying flat; the panels still named `Panel`; tenons 1/8" past the rabbet; `Stile is too thin for the panel to lie behind that lip — try a thinner lip or panel, or line the parts up.` and `The lip must be at least 1/8" thick.` Dev project `Glazed door (1226 c)`.
+**Status:** owed to the user.
