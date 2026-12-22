@@ -14864,7 +14864,7 @@ open (record-only; ask first). **Status:** (e) BUILT 2026-12-16 on branch `reame
 
 **1194. Placed dimensions off the piece: residue (fu 624, 2026-12-22).** (a) The floor or wall a dimension runs to is not drawn; its extension line is all
 there is. (b) The reach (twice the piece's largest size) is fixed. (c) A feature tag may sit over such a dimension's line, as over other lines
-(fu 381's ruling). **Status:** open (record-only).
+(fu 381's ruling). (d) A dimension left out for lack of a row still has paper kept for its ends. **Status:** open (record-only).
 
 **1195. Placed dimensions off the piece: look and copy review (for the user).** The Plans sheet of the dev project `Far dimensions check (fu 624)`, and the note
 `it reaches too far from the piece`. **Status:** open (user; not blocking).

@@ -159,8 +159,10 @@ function paperFor([f, s, t]: readonly [Drawing, Drawing, Drawing], front: readon
  * below the view and they would reach its column, or a height's extension line would run through them.
  */
 function pastEdges(f: Drawing, s: Drawing, fh: readonly PlacedLine[], fv: readonly PlacedLine[], sh: readonly PlacedLine[], packed: Packed, sc: number): PlacedFit['past'] {
-  const below = (d: Drawing, ls: readonly PlacedLine[]) => ls.flatMap((l) => [l.a, l.b]).map((p) => (d.bounds.min[1] - p[1]) * sc);
-  const beyond = (ls: readonly PlacedLine[]) => Math.max(0, ...ls.flatMap((l) => [l.a, l.b]).map((p) => (p[0] - f.bounds.max[0]) * sc));
+  // An end on the piece but for rounding is on it, as `taking` reads it: no paper, and no row moved by a hair.
+  const px = (off: number) => (off > ON_DRAWING_EPS ? off * sc : 0);
+  const below = (d: Drawing, ls: readonly PlacedLine[]) => ls.flatMap((l) => [l.a, l.b]).map((p) => px(d.bounds.min[1] - p[1]));
+  const beyond = (ls: readonly PlacedLine[]) => Math.max(0, ...ls.flatMap((l) => [l.a, l.b]).map((p) => px(p[0] - f.bounds.max[0])));
   const own = Math.max(0, ...below(f, fh));
   const levels = below(f, fv);
   const frontRight = beyond([...fh, ...fv]);

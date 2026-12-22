@@ -604,6 +604,61 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
     }
   });
 
+  it('the paper to the left is room for a value with none on its right (fu 624)', () => {
+    const post = createBoard({ id: 'p', length: 84, width: 3, thickness: 3, posture: 'upright' });
+    const b = boardsBounds([post])!;
+    const wide: PlacedDimension = { id: 'w', axis: 'x', a: { at: [b.min[0], b.min[1], b.max[2]] }, b: { at: [b.max[0] - 1 / 16, b.min[1], b.max[2]] } };
+    const left: PlacedDimension = { id: 'l', axis: 'x', a: { at: [b.min[0] - 20, b.min[1], b.max[2]] }, b: { at: [b.min[0], b.min[1], b.max[2]] } };
+    const anchorOf = (placed: PlacedDimension[]) => {
+      const { container, unmount } = render(<PlanTrio parts={[post]} units={IMPERIAL} label="post" placed={placed} />);
+      const svg = container.querySelector('svg')!;
+      inside(svg);
+      const a = labelExtents(svg).find((e) => e.text.textContent === '2-15/16"')!.text.getAttribute('text-anchor');
+      unmount();
+      return a;
+    };
+    expect(anchorOf([wide])).toBe('start');
+    expect(anchorOf([wide, left])).toBe('end');
+  });
+
+  it('tags and the cutting line stay with their own views, and the section keeps the scale (fu 624)', () => {
+    const hole: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 1, depth: 0.5, along: 'length', alongFrom: 'min', station: 6, count: 1, pitch: 1, acrossFrom: 'min', inset: 4 };
+    const board = createBoard({ id: 'b', length: 30, width: 11.25, thickness: 1.5, position: [0, 54, 0], holes: [hole] });
+    const section = { axis: 'front' as const, at: 5, flip: false };
+    const look = (placed: PlacedDimension[]) => {
+      const { container, unmount } = render(<PlanTrio parts={[board]} units={IMPERIAL} label="k" keyed={new Set(['b'])} section={section} placed={placed} />);
+      const svg = container.querySelector('svg')!;
+      const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+      const plan = [...views(container)[0]!.querySelectorAll('.plan-visible')].flatMap((p) => [...p.getAttribute('d')!.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const));
+      const [x0, x1, y0, y1] = [Math.min(...plan.map((p) => p[0])), Math.max(...plan.map((p) => p[0])), Math.min(...plan.map((p) => p[1])), Math.max(...plan.map((p) => p[1]))];
+      const scale = trioScale([board], [], placed, IMPERIAL);
+      const tags = [...svg.querySelectorAll('.plans-key-mark')].map((g) => {
+        const c = g.querySelector('.plans-key-tag')!;
+        const d = g.querySelector('.plans-leader-dot')!;
+        const n = (e: Element, k: string) => Number(e.getAttribute(k));
+        expect(n(c, 'cx') >= 0 && n(c, 'cx') <= w! && n(c, 'cy') >= 0 && n(c, 'cy') <= h!).toBe(true);
+        // On the plan, in the drawing's own inches; and how far the tag stands from what it names.
+        return { x: (n(d, 'cx') - x0) / scale, y: (n(d, 'cy') - y0) / scale, off: Math.hypot(n(c, 'cx') - n(d, 'cx'), n(c, 'cy') - n(d, 'cy')) };
+      });
+      const cut = svg.querySelector('.plans-cut-line')!.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number);
+      const out = { tags, cut: [cut[0]! - x0, cut[2]! - x1, (cut[1]! - y0) / (y1 - y0)] };
+      unmount();
+      return out;
+    };
+    const near = look([]);
+    expect(near.tags.length).toBeGreaterThan(0);
+    for (const placed of [[floor], [floor, { id: 'x', axis: 'x', a: { at: [-20, 54, 11.25] }, b: { at: [0, 54, 11.25] } } as PlacedDimension]]) {
+      const far = look(placed);
+      expect(far.tags).toHaveLength(near.tags.length);
+      far.tags.forEach((t, i) => {
+        expect(t.x).toBeCloseTo(near.tags[i]!.x, 1);
+        expect(t.y).toBeCloseTo(near.tags[i]!.y, 1);
+        expect(t.off).toBeLessThan(near.tags[i]!.off + DIM_BAND);
+      });
+      far.cut.forEach((c, i) => expect(c).toBeCloseTo(near.cut[i]!, 1));
+    }
+  });
+
   it('what hugs the piece stays by it when the paper grows, and a dimension on the piece grows none (fu 624)', () => {
     const on: PlacedDimension = { id: 'on', axis: 'x', a: { at: [0, 54, 11.25] }, b: { at: [12, 54, 11.25] } };
     const near = farSheet([on]);

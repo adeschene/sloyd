@@ -4271,8 +4271,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       project's sheet and drawings are byte for byte as before** (pinned; its file gains only `dimensions: []` and version 33).
     - **The `→ units` edge:** `placedDims.ts` imports `units/length` for `placedDimLines`' labels alone (`formatLengthBare`); the viewport
       and the list format the value with `formatLength`, the document's own `Units`.
-    - **Left out on purpose (fu 615–624):** a per-dimension view, assembly figures, dragging, aligned/angle/radius/diameter, selecting in
-      the viewport, Refine carrying them, a typed offset, an ordinate style (built in part, fu 623).
+    - **Left out on purpose (fu 615–624):** a per-dimension view, assembly figures, dragging, aligned/angle/radius/diameter,
+      Refine carrying them, a typed offset, an ordinate style (built in part, fu 623).
     **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
     Follow-ups 615–628.
 
