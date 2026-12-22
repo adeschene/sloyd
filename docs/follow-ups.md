@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 1209 (b) (Cut to fit on an end with no tenon; the autonomous backlog run):** DEPLOYED 2026-12-22 in `66e2feb0` (`index-BXzryNso.js`), schema 88 unchanged; browser check `docs/browser-verification-cut-end-to-fit.md`; copy review fu 1213 (b).
 - **fu 790 (through splines out of a shaped edge; the autonomous backlog run):** DEPLOYED 2026-12-22 in `4f5a427f` (`index-Bd_YdIn9.js`), schema 88 unchanged; browser check `docs/browser-verification-shaped-through-slots.md`; copy review fu 1212.
 - **fu 1207 (a) (chamfered miters; the autonomous backlog run):** DEPLOYED 2026-12-22 in `82128342` (`index-BH4l8xb5.js`), schema 88 unchanged; browser check `docs/browser-verification-chamfered-miters.md`; no new copy.
 - **fu 739 (Cut to fit; the autonomous backlog run):** DEPLOYED 2026-12-22 in `1d75fcb8` (`index-2D4pfOPw.js`), schema 88 unchanged; browser check `docs/browser-verification-cut-to-fit.md`; copy review fu 1210.
@@ -14938,7 +14939,7 @@ on what an easing leaves of the key: 1/2" stock (9/16" deep) with a 3/8" cove le
 **1209. Cut to fit: residue (fu 739, 2026-12-22).** (a) A rail that leans, or runs at an angle in plan: refused, as Add tenon refuses it (its shoulders could not be square to
 it); Add apron plans one at an angle in plan. (b) An end with NO tenon (a plain butt against a raked leg): Angles by hand. (c) The target is a part's STOCK face: a face made by
 an angle cut or a profile is never found, as Mortise to fit never finds one. **(b) BUILT 2026-12-22
-(`cut-to-fit-butt-1209`; spec `2026-12-22-sloyd-cut-end-to-fit-design.md`), leaning parts too.** **Status:** (b) closed; (a) and (c) open (feature-sized).
+(`cut-to-fit-butt-1209`; spec `2026-12-22-sloyd-cut-end-to-fit-design.md`), leaning parts too; DEPLOYED in `66e2feb0`.** **Status:** (b) closed; (a) and (c) open (feature-sized).
 **1210. Cut to fit: copy review (for the user).** The button `Cut to fit` and its line, `Cut to fit puts the shoulder on Right leg's face: miter 8.5° across the width at the length
 max end, long point on the width min side; Rail gets 3-3/16" longer.`, and its refusals (`cutToFit…` in `rectTenonText.ts`). Dev project `Cut to fit check (fu 739)`.
 **Status:** open (user; not blocking).
