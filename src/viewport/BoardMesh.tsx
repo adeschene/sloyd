@@ -745,8 +745,8 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
       ))}
 
       {/* The through spline halves (spec §5.2): flat colour, no grain (C5), pulled toward the camera by a polygon offset so a half
-          wins where it shows on the part's width faces; inside the wood the part's faces hide it. Front faces only, so a section
-          through it shows the kerf's void (C12). Clickable as the part (the same handlers, raycast and tag). Keyed on `faded`, as the grain
+          wins where it shows on the part's width faces; inside the wood the part's faces hide it. Front faces only; where a section
+          cuts it, `insertNode` fills the cut (fu 796). Clickable as the part (the same handlers, raycast and tag). Keyed on `faded`, as the grain
           materials are (three bakes `transparent` into the program). */}
       {splines?.map(({ geo, color: c, faded: fc }, index) => (
         <mesh key={`spline-${index}`} geometry={geo} receiveShadow renderOrder={faded ? FADED_HALF_RENDER_ORDER : 0}

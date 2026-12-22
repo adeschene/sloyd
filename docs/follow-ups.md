@@ -11105,7 +11105,7 @@ area threshold `EPS·(U + short)` is unexplained there too). A wall rule per reg
 **796. The spline as a fill in section caps and on the Plans sheet (spec §9; fu 773 widened).** A section through a through spline shows the
 kerf's void (C12, TS-R11, kept by the user's eye); the cap fill and the Plans sheet's fill (hatched, in the spline's material) are
 fu 773's, widened.
-**Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 on `insert-caps-796` (spec `2026-12-22-sloyd-insert-caps-design.md`, `insertCaps.ts`; residue fu 1199, look review fu 1200).
 
 **797. Doubled edge-on strokes of a through slot's drawing segments (Task 5 review; spec R2).** A through slot's drawing segments bypass
 `outline`'s edge-on collapse, so a face seen exactly edge-on can draw two strokes for one line. Not seen on the Plans sheet.
@@ -11177,7 +11177,7 @@ case; the kerf's wood would be the prism minus the removed region.
 
 **805. The key as a fill in section caps and on the Plans sheet (spec §2, §5; fu 796's sibling).** A section through a key shows the
 kerf's void; the Plans sheet draws the kerf's lines with no fill.
-**Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 on `insert-caps-796` (spec `2026-12-22-sloyd-insert-caps-design.md`, `insertCaps.ts`; residue fu 1199, look review fu 1200).
 
 **806. Key the miters again (spec §2).** A resize or angle edit keeps the kerfs' numbers and a caused fault is KEPT and noted (a resized
 rail shows the kerf fault); a re-plan action would re-key the corner (fu 771's sibling).
@@ -11420,7 +11420,7 @@ Widened by fu 853 (face biscuit joints).
 
 **838. A biscuit fill in section caps and on the Plans sheet (spec §2, §10).** The biscuit is not drawn: a section cap shows the slot's void,
 the Plans sheet its lines (as a spline's fill, fu 796).
-**Status:** open (ask first).
+**Status:** BUILT 2026-12-22 on `insert-caps-796` (spec `2026-12-22-sloyd-insert-caps-design.md`, `insertCaps.ts`; residue fu 1199, look review fu 1200).
 
 **839. Generate, Refine and joinery authoring biscuits (spec §2, §10; fu 322).** A biscuited part is kept whole by Refine and refused by
 joinery and Repair as any slot is; none of them authors a slot. Generate's schema is byte-identical.
@@ -14878,3 +14878,10 @@ tab's ticks show after a reload. (c) A tick undone while browser storage is fail
 
 **1198. Auto and the shop's small biscuits: copy review (for the user).** `Auto may also use` with ticks `H9` and `FF`, under Size in Biscuit the joints and Biscuit the
 miters (dev project `Small biscuits check (fu 860)`), and `Biscuited 1 joint with FF biscuits.` **Status:** open (user; not blocking).
+
+**1199. Joint inserts on a section: residue (fu 796, 805, 838, 2026-12-22).** (a) Dowels and drawbore pins still show as voids on a cut. (b) A biscuit fills its whole
+slot, though a real one is a little smaller. (c) A loose tenon's end has no line of its own in the viewport (Plans draws one). (d) Every insert has the same tone on
+Plans, whatever its wood. **Status:** open (record-only).
+
+**1200. Joint inserts on a section: look review (for the user).** The dev project `Section inserts check (fu 796)` with Section on, in the viewport and on Plans: the
+splines, keys and biscuits filled, and the biscuit's colour. **Status:** open (user; not blocking).

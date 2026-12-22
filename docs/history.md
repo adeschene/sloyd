@@ -10522,3 +10522,8 @@ left the views alone. The first screenshot was correct and poor: every width had
 
 The thirteenth round. Auto had been kept from H9 and FF because it could not know what the shop owns. So it asks, once, beside the control it affects. A filter written to keep a
 ticked size out of the hint turned out never to act (a ticked size that fits is chosen), and went.
+
+## Joint inserts on a section (fu 796, 805, 838) — 2026-12-22
+
+The fourteenth round. The first Plans version hatched each spline as its own piece, and nothing showed: an eighth of an inch on paper is thinner than the gap between hatch
+lines. The area test, cap plus insert against a part with no slots, found a hull that dropped a corner on a leaning part, which no picture had shown.

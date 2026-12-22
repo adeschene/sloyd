@@ -1821,7 +1821,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `plugPieces` (fu 1100 (j))**: present exactly when `plugLines` is, no material read (so `capKey` is not widened), never in
     `pieces` or `outline`; `drawView` projects it as `CapDrawing.plugPolys`, and `SectionBlock` lays paper over the part's hatch
     there and hatches the plug as its own piece (`plugHatches`, `sectionView.ts`: the part's hatch at the other angle, or the
-    other spacing at that angle when a cap touching the plug's glue line already uses it).
+    other spacing at that angle when a cap touching the plug's glue line already uses it). **What FILLS a joint's slot on the cut (fu 796,
+    805, 838) comes only from `insertCaps.ts`**: every JOINED spline (through or stopped), key, loose tenon (Domino) and biscuit, as
+    `jointInserts(doc)`'s part-local halves (once per document object) cut by `insertCaps`; an unpaired or faulted slot stays a void. It
+    is never in `sectionCaps`' pieces, outline, cache or snap points (it depends on the partner part). The solid is what the cap cut
+    away: the drawn halves, a stopped slot's prism, a biscuit slot's DRAWN lens. BoardMesh draws it in the insert's own wood at the
+    cap's shade, faded with its part (nothing lies under it); a biscuit's colour is a display constant there, never a material. Plans
+    draws ONE toned piece per insert (`insertDrawings`: both halves together, no line where they meet), not a hatch, after the lines
+    beyond and before the heavy outlines.
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the DOCUMENT's own `Units`**
     (`formatLength`/`parseLength` take `Units`; there is no module- or browser-level unit setting, so a background run or a
     sheet formats with its own document). Stored values are inches always; a units switch (`setUnitsDisplay`, one edit,
@@ -5182,7 +5189,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`grownRegion`), so a rabbet's outer face (the stock's own face, air on both sides) is no wood edge, and a remainder whose free end lies in
       the closed box is dropped (`segmentMinusBox`: the `HOLE_EPS·√2` sliver on a 45° segment: TS-R14); snap corners come from the drawn mouth
       lines, the centre dropped inside a grown region (`inRegionClosed`); in no-hidden-line views the edges lying ON a width face (both endpoints on
-      the SAME face, TS-R5) draw so an exploded isometric shows the spline's end (C11). Caps subtract the prism, no cap fill (C12).
+      the SAME face, TS-R5) draw so an exploded isometric shows the spline's end (C11). Caps subtract the prism (C12); what fills it is `insertCaps.ts`'s (inv 51, fu 796).
       **The spline of a through pair** (`splineOf`): `long` × (`sa.depth + sb.depth`) × `short`, EXACT in the other two, and `long` is the
       OWN-FRAME union of the two parts' sheared floors, `U + max(0, sa, sb) − min(0, sa, sb)` over the `throughShear`s (never world
       corners; `throughSplineSpan` the unrounded number), **rounded UP to the grid** (C9: it is cut as a blank and trimmed flush, so it must
@@ -5190,7 +5197,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       blank never shorter than stored (rounded up at display precision: TS-R10); Buying packs a through piece at its rounded-up length, so
       nesting and board feet buy the blank cut (TS-R13). **The spline is DRAWN as wood** (viewport only; `throughSplineHalves(flat)`): per
       half, in each part's own group (so it explodes split at the joint, C4), each half the part's `throughSlotPieces` in board-local
-      coordinates, in the spline's material's flat colour, `FrontSide` so a section shows the kerf's void (TS-R11). In X-ray the selected part's halves draw full in the spline's colour and its neighbours' fade; a faulted or unpaired through slot is an empty kerf, lines only. The viewport computes the halves
+      coordinates, in the spline's material's flat colour, `FrontSide` (TS-R11), a section's cut through it filled by `insertCaps.ts` (inv 51, fu 796). In X-ray the selected part's halves draw full in the spline's colour and its neighbours' fade; a faulted or unpaired through slot is an empty kerf, lines only. The viewport computes the halves
       once per document and only when some part has a through slot (inv 50: TS-R12).
       **Spline the miters, Through** (`splinePlan`): the panel's `Slots` select (`Stopped` default, chunk 1 byte for byte, or `Through`):
       one slot per side, Count and both stops hidden, Kerf and Depth as before; refuses unless both miter faces are whole and equal along u
@@ -5930,7 +5937,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       part's depth; `looseTenonKeyText`, draft), a faulted one never takes joint words, an unjoined one keeps its line byte for byte.
       The viewport: `looseTenonHalves` (each joined mortise's prism from the mouth to `depth − c`, a Domino pair's to `l / 2` (DA-R9), ONE exact convex piece, the
       tenon's material on both halves, `looseTenonOf`'s, fu 900) merges into Viewport's `splineHalves` map, drawn as a key half is (inside the part's group: explode,
-      hide, X-ray and the section plane follow; a section shows a VOID, the through splines C12 ruling; no cap fill). A document with
+      hide, X-ray and the section plane follow; a section fills it through `insertCaps.ts`, inv 51, fu 796). A document with
       no blind, step-free mortise adds nothing. `looseTenonJoints` first runs an EXACT geometric pre-check (`someLoosePair`: no two
       blind, step-free mortises on two parts pass `isLoosePair` → `[]`, before any claim or fault), so a tenoned-apron table pays no
       `mortiseJoints` run per drag frame (`viewport/looseHalvesPerf.test.ts`).
