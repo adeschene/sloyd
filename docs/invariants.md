@@ -1134,7 +1134,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `explodeMode` (`'centre'`, the default, or `'joints'`, fu 257): view state with ONE writer, `setExplodeMode`, never in the
     document, undo or a saved view; every reader passes it to `explodeOffsets`, whose cache keys on `mode|amount`. In `'joints'` a
     part's directions come only from `jointDirections`: the named recognisers (invs 58, 61, 62, 66–71, `camJointEnds`), then
-    `housings.ts` for the pairs none of them joins (fu 1142: dados, rabbets, laps, cut tenons, told from `worldSolids`; read by
+    `housings.ts` for the pairs none of them joins (fu 1142: dados, rabbets, laps, cut tenons, told from `worldSolids`, and where those boxes meet though the wood does not, a raised panel in its grooves, from `contactSolids`, fu 1240; read by
     the explode ONLY, it decides no check and no support); `pullOf` opens no joint by more than one reach. **`setExplode` above 0 clears
     the guide selection** (selectable guides spec §7): guides are not drawn or picked while exploded (`GuidePicker` mounts with
     `GuideMarkers`/`GuideLines` under `showGuides && explode === 0`) and the Guides list's eyes sit inside `EditLock`. The
@@ -4912,6 +4912,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       shared thickness in its middle, 1/8" / 3 mm PAST the rabbet, so every mortise is in whole wood and `mortiseGroove` is null there (flush, the wall between would have no thickness).
       **STUBS (fu 1226 (b); spec `2026-12-22-sloyd-stub-frames-design.md`):** `PanelFrameFields.joints` `'stub'` (grooves only): every tongue as long as the groove is deep, flush with an outer rail's edge, no haunch and no mortise; the grooves run right along, or stop at the outer rail's edge
       where a leg or a horn runs on. `stubTenonsOf` (`stubTenons.ts`) is THE recogniser, never stored, read by the planner's last check and the Plans' key alone: the groove is air already, so no check, support rule or explode reads it.
+      **RAISED PANELS (fu 1240; spec `2026-12-22-sloyd-raised-panels-design.md`):** `PanelFrameFields.shape` `'raised'` (grooves only): four ordinary chamfers (`raisedEdges`, the preset's own), one bevel for the whole frame, the slope reckoned so the panel is exactly as thick as its groove at the groove's MOUTH
+      (never at its edge, which is thinner); its back on the groove's back wall. One face only: a panel raised on both touches its groove along lines alone and is held by nothing (fu 1241 (a)). Never glass.
       **STOPS (fu 1232 (a); spec `2026-12-22-sloyd-glazing-stops-design.md`):** `PanelFrameFields.stops` (never with grooves): four ordinary strips an opening, filling its rabbets from the panel's back to the rabbeted face of the THINNEST part round that
       opening, mitered (long side outward) or square, in the first rail's wood; nothing records what they hold, and less than 1/8" / 4 mm of room refuses the frame.
       Linked parts are judged by RESULT (and a cut that came through a link is refused as linked before anything reads it as a feature in the way): each member ends with exactly the grooves and the MORTISES planned for it (linked rails with muntins at other places would otherwise be given each other's; a joint seated in a mortise the part already had cuts none and is not counted), every tenon seated, and no part outside the frame changed but another placement of its own parts.
