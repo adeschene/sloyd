@@ -56,6 +56,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     hole draws rims, never wall facets; a curve its outline, a through line only at a SHARP vertex; a stopped profile's run-out, a swept profile,
     a round tenon's round side, a ROUND rect tenon's arc (`rectTenonSmoothPair`, both paths; silhouettes from its stadium) and a TAPERED round tenon's cone (`tenonSmoothPair`; silhouettes `taperedTenonSilhouettes`) draw none. **A run-out joins only faces of its own path end**. **The fast swept edge path skips
     edges but never faces**. Glue seams (fu 562) are NOT edges: they come only from `glueSeams.ts` (a stored glue-up's strip planes sliced through the part's own bodies), sit only on the part's surface, and are never part of `edges`, `visible` or `hidden`. Their snap points (fu 1075, seam snaps spec) come only from `capSnaps.ts`' `sectionSnapPointsFor`: a corner where a drawn sharp line crosses a seam at a turn of it, or at an open end (an end band), and an edge-mid at the middle of a straight run between two of those; never from a bore's rim or wall.
+    Two curves' tangent joins on ONE line (a turned rung's four, a bullnose) are smooth too: no line along it (`smoothLines`, fu 477).
 17. **UVs are parent-relative and `FIT` resolves against the board, not the solid**, so
     figure runs continuously across a cut.
 18. **On the cut list, stock dimensions collapse at display precision; cuts match
@@ -295,6 +296,9 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     `meets-profile` (touching allowed), kept, builds nothing; the outer edge profile is never faulted for it (fu 1166 (a), (b)).
     A round floor (`recess.floor`, fu 1158 (a)): ONE convex piece of tilted planes per cell, only through `floorPieces`;
     faces tagged `cove`, drawn only at the mouth (`covePair`), never a profile's joins; bound `floorBound` (`floor-too-big`, kept).
+    ROUND STOCK (fu 477) is no part kind: `roundStock.ts` is its ONE home. Recognised, never stored (`roundOf`, on the geometry view): width =
+    thickness and four plain End to end roundovers of half the width along the length. One bench line and key; written only by `setRound`, which
+    re-fits a seated rung in the same edit (a larger section would stand in the leg) and drops a chamfer the turning takes away.
 
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band
@@ -355,6 +359,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     shoulder clears the leg's own edge (`farthestWithin`); `stretcherOf` finds one kind or the other, never mixed; station from SHOULDER spans.
     Shoulders CUT TO THE LEGS (fu 478) are its `fitted` option: centred at `mouthAt`, exact, sloped to the leg's face (`slopesOn`); no slope on
     square faces, so then the square plan exactly; a rung with any slope IS fitted and every re-fit keeps it (`isFitted`); `flush`/`off` from `stretcherOf`.
+    A ROUND rung (fu 477) is measured on its circle (`Section.round`, read off the rung by `sectionOf`): exact on the leg's face, past its
+    edge by a polygon ROUND the circle (never an inscribed one); a square rung's numbers are as before.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they
     are each other's inverse** (box-joint-free is byte for byte as before). The recogniser reads SHAPE.

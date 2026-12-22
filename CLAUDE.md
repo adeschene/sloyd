@@ -201,7 +201,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 58. **A round tenon is a stored end feature; `roundTenons.ts` its ONE home**; tenon-free parts have NO `tenons` key. A SLOPED shoulder (fu 478) is bodies, read only through `shoulderStationAt`, `innerShoulderAt`, `shoulderSides`. A TAPERED one (fu 449) is bodies, seated only at its angle within 1/64" at the mouth; a WEDGED one (fu 1099 (b)) is bodies too (`bodyTenons`), its kerf `roundKerf`; a wedge's turn is `wedgeAngle`, folded by `foldKerf`, its direction read only through `kerfTheta`. A PIN (fu 1099 (d)) is each half's own bore (`roundPinFaults`, `socketPinFaults`), recognised by `roundPin` (between bore lines), written by `setRoundPin` (the leg follow re-pins through it, `followPins`, fu 1113; a re-bore too, `followSocketPins`, fu 1118, and a seat edit, fu 1119, or its turn or move, fu 1117, or its mirror, an assembly's turn or mirror, Align and spacing, fu 1120 (b); a stale-turned seat's re-bore, `staleLegPins`, fu 1120 (a); a leg's own Turn, move or mirror, fu 1120 (c), or an assembly's, `lineSides`; a linked leg's move (typed, the Move tool, Align, spacing, Stretch) that would re-fit its ends unlike its copies refused, `movesRefusal`, fu 1125, fu 1126; no re-pin moves a pin that read pinned, `keepsPinned`, a partner's stored depth kept, `keptDepths`, fu 1127); a STAKED pin (fu 1106) stops in the socket (`pinDepth`) and crosses the tenon obliquely (`pinTurn`/`pinTilt`, read only by `tenonPinDir`).
    - **PROHIBITION: never judge a pin fault inside `tenonFaults`, `holeFaults` or `seatedIn`.**
 59. **A square-set lean is `m = T`** (`leanMap`); compound end miters via `hasCompoundCut`.
-60. **A stretcher is an ordinary part; `stretchers.ts` is the ONE planner**; only a typed tenon depth is stored; a middle (H) rung between two stretchers is the same planner (`lineBetween`, fu 476), and a diagonal (`diagonalLine`, Add stretcher's alone; `rungLine` still refuses, fu 475); shoulders cut to the legs are its `fitted` option, known by their slopes (fu 478).
+60. **A stretcher is an ordinary part; `stretchers.ts` is the ONE planner**; only a typed tenon depth is stored; a middle (H) rung between two stretchers is the same planner (`lineBetween`, fu 476), and a diagonal (`diagonalLine`, Add stretcher's alone; `rungLine` still refuses, fu 475); shoulders cut to the legs are its `fitted` option, known by their slopes (fu 478); round stock (fu 477) is four roundovers, `roundStock.ts` its ONE home.
 61. **A box joint is ordinary rectangular cuts; `boxJoints.ts` is layout, recogniser and planner**; write-back `writeBackParts` (`keepWorld`); a stretch re-lays a set only through `relaidFingerCuts`; a PIN is two ordinary through bores, `boxPins.ts` its ONE home (fu 490).
    - **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a kept part butt, and do not drop the (c) guard.**
    - **PROHIBITION: never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.**
@@ -236,7 +236,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 23018 tests (3 todo) across 883 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 23063 tests (3 todo) across 886 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -244,7 +244,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1174; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1176; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

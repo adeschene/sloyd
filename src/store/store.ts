@@ -39,6 +39,8 @@ import { CUT_GEOMETRY_KEYS } from '../document/cuts';
 import { allFinite } from '../document/finite';
 import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, keptRunout, sameProfile, stoppedChamferOf } from '../document/profiles';
+import { resizedSection, roundRefusal, roundStock, squaredAgain, turnedRound } from '../document/roundStock';
+import { ROUND_MEETS_HOLE, ROUND_MEETS_MORTISE, ROUND_MEETS_PROFILE, ROUND_NOT_POSITIVE } from '../document/roundStockText';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, libraryMatch, pruneHardwareLinks, sameHardware, withHardwareLink, withRememberedHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
@@ -969,6 +971,9 @@ interface StoreState {
   /** Fu 449: `taper` (degrees; absent or 0 straight) reams every socket from the seat's underside, and Tenon the legs fits each
    *  leg's top tenon to that cone (`socketPlan`); out of bound it is refused with the bound's words. */
   boreLegSockets: (seatId: string, diameter: number, tenonLegs?: boolean, taper?: number) => { note: string } | string | null;
+  /** Turn world part `id` round (fu 477, round stock spec R2) at `diameter` (its width and thickness), kept on its centre line, a linked
+   *  part's copies each on its own; null makes its long edges square again. ONE edit; the refusal, or null. No change: no entry (inv 4). */
+  setRound: (id: string, diameter: number | null) => string | null;
   /**
    * Add stretcher (stretchers spec §6.1) between world legs `legIds` at world height `height`, a `size` square rung with
    * `diameter` round tenons: `stretcherPlan` decides every refusal before `edit()` (its sentence returned), then ONE
@@ -978,7 +983,7 @@ interface StoreState {
    * done while exploded (inv 47) or gesturing (the store's convention: there is no sentence for either), and for a stale
    * leg id (the hole actions').
    */
-  addStretcher: (legIds: [string, string], height: number, size: number, diameter: number, fitted?: boolean) => string | null;
+  addStretcher: (legIds: [string, string], height: number, size: number, diameter: number, fitted?: boolean, round?: boolean) => string | null;
   /** Add the cam-and-bolt joint between a side and a shelf end (`camJointPlan`): the refusal sentence; null when nothing was
    *  done silently (exploded, gesturing, a stale id, a planner bug); else the notes (linked parts that gained a row).
    *  It also FITS again (fu 602): the same call on a joined, since-moved pair moves B's bores in place, in the same one entry. */
@@ -4283,13 +4288,54 @@ export const useStore = create<StoreState>((set, get) => {
       return notes.length > 0 ? { note: notes.join(' ') } : null;
     },
 
-    addStretcher: (legIds, height, size, diameter, fitted = false) => {
+    setRound: (id, diameter) => {
+      if (readOnly() || get().gesturing) return null;
+      if (diameter !== null && !(Number.isFinite(diameter) && diameter > 0)) return ROUND_NOT_POSITIVE;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      const board = world0.find((b) => b.id === id);
+      if (!board) return null; // a stale id
+      const now = roundStock(board);
+      if (now === diameter) return null; // inv 4: round at that diameter already, or not round
+      const sized = (b: Board) => (diameter === null || (b.width === diameter && b.thickness === diameter) ? b : resizedSection(b, diameter));
+      const after = diameter === null ? squaredAgain(board) : turnedRound(sized(board));
+      const hit = diameter === null ? null : roundRefusal(board, after, doc0.bandTypes);
+      if (hit) return hit === 'profile' ? ROUND_MEETS_PROFILE : hit === 'hole' ? ROUND_MEETS_HOLE : ROUND_MEETS_MORTISE;
+      for (const end of ['min', 'max'] as const) {
+        const fault = addedTenonFaults(board, after, end)[0];
+        if (fault) return tenonFaultText(fault);
+      }
+      const joint = rectTenonHit(board, after) ?? jointClearRefusal(doc0, board, after) ?? slotRefusal(doc0, board, after);
+      if (joint) return joint;
+      // As a section edit (`updateBoards`): the profiles go through the ONE target, each mate's section about its OWN centre line
+      // (its corner is its own, inv 45), the legs following (fu 436).
+      const targets = new Set([id]);
+      const side = sideAt(doc0, id);
+      const mates = new Set(oneEditPerTarget(doc0, [id, ...sameSideFirst(doc0, shapeMates(world0, targets), () => side)]));
+      mates.delete(id);
+      const next = mapWorld(doc0, (w) => w.map((b) => (b.id === id ? after : mates.has(b.id) ? sized(b) : b)));
+      const drop = () => { if (get().grabbed?.owner.id === id) set({ grabbed: null }); };
+      // A seated rung is re-fitted in the same edit, as a typed depth is (fu 479): its shoulder stands where its OLD section cleared the
+      // legs, so a larger round, or the square's corners, would stand in the wood. A refused fit writes nothing.
+      const turned = worldParts(next).find((b) => b.id === id)!;
+      if (stretcherOf(world0, board)?.seated && stretcherOf(worldParts(next), turned)) {
+        const refused = writeRefit(next, id);
+        if (refused === null) drop();
+        return refused;
+      }
+      drop();
+      edit((doc) => (sized(board) === board ? next : followLegs(doc, next, targets)));
+      judgeHeld();
+      return null;
+    },
+
+    addStretcher: (legIds, height, size, diameter, fitted = false, round = false) => {
       if (readOnly() || get().gesturing) return null;
       const doc0 = get().doc;
       const world0 = worldParts(doc0);
       if (!legIds.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
       // Every refusal (the legs, the axis, the fit, the tenons, each socket) is decided here, before edit().
-      const plan = stretcherPlan(doc0, legIds, { height, size, diameter, fitted });
+      const plan = stretcherPlan(doc0, legIds, { height, size, diameter, fitted, round });
       if (typeof plan === 'string') return plan;
       const { rung, container, legs } = plan;
       // Dovetails spec §3.6, before edit(): a socket in a dovetailed leg's zone.

@@ -1,3 +1,4 @@
+import { roundLine } from './roundStockText';
 import type { AngleCut, BandType, BiscuitSlot, Board, CurveCut, CutFrom, Dimension, HoleRow, MiterKey, MiterSlot, Mortise, ProfileCut } from './types';
 import { dominoKeyText, looseTenonKeyText } from './looseTenonText';
 import type { Vec3 } from './frames';
@@ -380,7 +381,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
       continue;
     }
     const cs = e.ids.map((id) => b.curves.find((c) => c.id === id)!);
-    push('curve', e.ids, curveText(cs[0]!, b, units, e.ids.length === 4), cs.some((c) => curveFaulted(b, c)), axisOf(b, cs[0]!.through), null);
+    push('curve', e.ids, e.round !== undefined ? roundLine(e.round, units) : curveText(cs[0]!, b, units, e.ids.length === 4), cs.some((c) => curveFaulted(b, c)), axisOf(b, cs[0]!.through), null);
   }
   // Mortises (apron tenons spec §5.3): a hole-like feature, true looking down its face when square; judged with the band types.
   // A loose tenon's mortise keys its joint (fu 904), through `walk` as slots do, at the mortise's own place in the key.
