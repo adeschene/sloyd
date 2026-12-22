@@ -47,6 +47,18 @@ describe('Auto may also use (fu 860)', () => {
     expect(await storage.getSmallBiscuits()).toEqual([]);
   });
 
+  it('the miter section plans with it too', async () => {
+    s().replaceDocument({ ...createDocument('Frame'), boards: frameParts().map((b) => ({ ...b, miterSlots: undefined })) });
+    const real = { biscuitMiters: s().biscuitMiters, biscuitMitersAgain: s().biscuitMitersAgain };
+    const fn = vi.fn(() => ({ corners: 4, perCorner: 1, size: 'FF' as const, rows: 1 as const }));
+    act(() => useStore.setState({ biscuitMiters: fn }));
+    render(<BiscuitMiters ids={FRAME} />);
+    await userEvent.click(screen.getByLabelText('FF'));
+    await userEvent.click(screen.getByRole('button', { name: 'Biscuit the miters' }));
+    expect(fn).toHaveBeenCalledWith(FRAME, { size: null, count: null, rows: null, small: ['FF'] });
+    act(() => useStore.setState(real));
+  });
+
   it('what was ticked before is read back, by either section, and the two agree', async () => {
     await storage.setSmallBiscuits(['H9']);
     s().replaceDocument({ ...createDocument('Frame'), boards: [...frameParts().map((b) => ({ ...b, miterSlots: undefined })), ...pair().boards.map((b) => ({ ...b, position: [b.position[0] + 60, b.position[1], b.position[2]] as [number, number, number] }))] });

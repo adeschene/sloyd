@@ -742,14 +742,13 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
       }
       if (chosen) break;
     }
-    // Auto's LAST reason too narrow (at the smallest size it may use): name the small sizes it may not (spec §5.3, fu 860), by the
-    // layout's flag, never the text.
+    // Auto's LAST reason too narrow (at the smallest size it may use): name the small sizes that do fit (spec §5.3), by the
+    // layout's flag, never the text. A ticked one that fits was chosen, so only one it may not use is ever named (fu 860).
     // Never on a typed Rows 2 (a small size not ticked is only ever offered for one row); only the sizes that fit ONE row, H9 then FF.
     if (!chosen) {
       let tail = '';
       if (typed === null && narrow && rowsWanted !== 2) {
         const fits = SMALL_BISCUIT_SIZES.filter((z) => {
-          if (f.small?.includes(z)) return false;
           const l = buttLayout(doc, j, z, 1);
           return 'avail' in l && countFits(1, l.avail, biscuitSpec(z).long, doc.units);
         });
