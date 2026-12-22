@@ -145,7 +145,7 @@ describe('the Spline the miters section', () => {
     const user = userEvent.setup();
     const d = frame();
     s().replaceDocument(d);
-    expect(s().splineMiters(FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null })).toEqual({ corners: 4, perCorner: 1 });
+    expect(s().splineMiters(FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null })).toEqual({ corners: 4, perCorner: 1, rows: 1 });
     s().selectBoard('L');
     render(<Properties />);
     expect(screen.getByRole('heading', { name: /^Miter slots/ })).toBeTruthy();
@@ -164,7 +164,7 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
    *  slots 2 and 3 at each end break out, slot 1 stays clean (read off the decider below). */
   const resized = () => {
     s().replaceDocument(frame());
-    expect(s().splineMiters(FRAME, { count: 3, kerf: null, depth: null, stops: [null, null], through: false, material: null })).toEqual({ corners: 4, perCorner: 3 });
+    expect(s().splineMiters(FRAME, { count: 3, kerf: null, depth: null, stops: [null, null], through: false, material: null })).toEqual({ corners: 4, perCorner: 3, rows: 1 });
     expect(s().updateBoard('T', { width: 1 })).toBeUndefined();
     const T = (s().doc.boards as Board[]).find((b) => b.id === 'T')!;
     const faults = T.miterSlots!.map((x) => miterSlotFaults(T, x, s().doc.bandTypes));
@@ -207,7 +207,7 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
 });
 
 describe('Slots and Spline selects (through splines Task 9)', () => {
-  const spy = () => { const fn = vi.fn(() => ({ corners: 4, perCorner: 1 })); act(() => useStore.setState({ splineMiters: fn })); return fn; };
+  const spy = () => { const fn = vi.fn(() => ({ corners: 4, perCorner: 1, rows: 1 as const })); act(() => useStore.setState({ splineMiters: fn })); return fn; };
   it('Through hides Count, both Stop fields and the stops note; Kerf and Depth stay', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
@@ -282,6 +282,28 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
 describe('Spline again (fu 771)', () => {
   beforeEach(() => { act(() => useStore.setState({ splineMiters: realSplineMiters })); });
   const again = () => screen.queryByRole('button', { name: 'Spline again' });
+  it('fu 798: Rows is 1 by default; 2 hides Across and clears its draft, submits rows: 2, and the note says so', async () => {
+    const user = userEvent.setup();
+    open({ ...createDocument('Box'), boards: boxParts(1.5) }, BOX);
+    const rows = () => screen.getAllByLabelText('Rows')[0] as HTMLSelectElement;
+    expect(rows().value).toBe('1');
+    expect(Array.from(rows().options).map((o) => o.text)).toEqual(['1', '2']);
+    await user.type(field('Across from inside'), 'x');
+    await user.tab();
+    expect(button()).toHaveProperty('disabled', true);
+    await user.selectOptions(rows(), '2');
+    expect(screen.queryByLabelText('Across from inside')).toBeNull();
+    await user.click(button());
+    expect(screen.getByText('Splined 4 corners, 2 rows of 1 spline each')).toBeTruthy();
+    // Splined: As now leads and is chosen, so Spline again keeps the two rows.
+    expect(rows().value).not.toBe('1');
+    expect(rows().selectedOptions[0]!.text).toBe('As now');
+    await user.click(screen.getByRole('button', { name: 'Spline again' }));
+    expect(screen.getByText('Splined 4 corners, 2 rows of 1 spline each')).toBeTruthy();
+    await user.selectOptions(rows(), '1');
+    await user.click(screen.getByRole('button', { name: 'Spline again' }));
+    expect(screen.getByText('Splined 4 corners, 1 spline each')).toBeTruthy();
+  });
   it('is absent while no selected part holds a spline slot', () => {
     open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
     expect(again()).toBeNull();

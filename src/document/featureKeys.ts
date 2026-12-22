@@ -324,7 +324,8 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   const jointText = (e: Entry): string => {
     const m = e.members;
     switch (e.joint!.kind) {
-      case 'spline': return splinedMiterKeyText(m.map((x) => x.miter!), units);
+      case 'spline': return splinedMiterKeyText(m.map((x) => x.miter!), units,
+        printedRows(m.map(({ miter: s }) => acrossPlace(s!.inset, s!.insetFrom, s!.short, slotFace(b, s!.end)!.V))));
       case 'key': return keyedMiterKeyText(m.map((x) => x.kerf!), units);
       case 'miter-biscuit': return biscuitJointKeyText('miter', m[0]!.miter!.biscuit!, m.length,
         printedRows(m.map(({ miter: s }) => acrossPlace(s!.inset, s!.insetFrom, s!.short, slotFace(b, s!.end)!.V))));

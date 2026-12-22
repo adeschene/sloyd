@@ -198,12 +198,18 @@ export const splineLinkedDisagree = (names: readonly string[]) =>
 export const splineLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same slots — select every one's corners or unlink first.`;
 
-/** The success note (spec §7.3): `Splined N corners, M splines each`; without `M` when Spline again kept different counts (fu 771). */
-export const splinedNote = (corners: number, perCorner: number | null) =>
-  `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'}${perCorner === null ? '' : `, ${perCorner} ${perCorner === 1 ? 'spline' : 'splines'} each`}`;
+/** Two rows of slots (fu 798) that a corner has no room for: on its face, or behind the row nearest the outside. Draft words. */
+export const splineRowsTooThin = (a: string, b: string) => `${a} and ${b} are too thin where they meet for 2 rows of splines — set Rows to 1, or try a thinner kerf.`;
+/** A typed Across with two rows, which are always laid evenly about the middle (fu 798). Draft words. */
+export const SPLINE_ROWS_ACROSS = 'Across places a single row — clear it, or set Rows to 1.';
+
+/** The success note (spec §7.3): `Splined N corners, M splines each`; without `M` when Spline again kept different counts (fu 771); `2 rows of M
+ *  splines each` where every corner has two rows (fu 798). */
+export const splinedNote = (corners: number, perCorner: number | null, rows: 1 | 2 | null = 1) =>
+  `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'}${perCorner === null ? '' : `, ${rows === 2 ? '2 rows of ' : ''}${perCorner} ${perCorner === 1 ? 'spline' : 'splines'} each`}`;
 
 /** The success note for through splines (through splines spec §6): `Splined N corners with through splines`. */
-export const splinedThroughNote = (corners: number) => `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'} with through splines`;
+export const splinedThroughNote = (corners: number, rows: 1 | 2 | null = 1) => `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'} with ${rows === 2 ? '2 rows of ' : ''}through splines`;
 
 /*
  * ---- The Spline the miters panel (spec §7.2, §7.3; Task 8). Copy draft, copy review owed. ----
@@ -213,6 +219,8 @@ export const SPLINE_BUTTON = 'Spline the miters';
 export const splineCornersLine = (n: number) => `${n} mitered ${n === 1 ? 'corner' : 'corners'}`;
 export const SPLINE_FIELD_COUNT = 'Count';
 export const SPLINE_FIELD_KERF = 'Kerf';
+/** Fu 798. Draft words. */
+export const SPLINE_FIELD_ROWS = 'Rows';
 export const SPLINE_FIELD_DEPTH = 'Depth';
 export const SPLINE_FIELD_STOP_FIRST = 'Stop at the long point';
 export const SPLINE_FIELD_STOP_SECOND = 'Stop at the other end';
@@ -287,11 +295,13 @@ export function miterSlotKeyText(s: MiterSlot, units: Units): string {
 
 /** A splined corner's Plans key line (slot joint callouts spec §4.1): the joint, its slot count and the one slot's key size, never
  *  where. `Splined miter, 2 slots 2" × 1/8", 1/2" deep`; a through corner `Splined miter, through slot 1/8", 1/2" deep` (`2 through
- *  slots …` when more than one). Every slot prints the same `miterSlotKeyText` (the caller guarantees it); the count is `slots.length`. */
-export function splinedMiterKeyText(slots: readonly MiterSlot[], units: Units): string {
+ *  slots …` when more than one). Every slot prints the same `miterSlotKeyText` (the caller guarantees it); the count is `slots.length`;
+ *  `rows` 2 (only from `printedRows`, stopped slots) prints `2 rows of 3 slots …` (fu 798). */
+export function splinedMiterKeyText(slots: readonly MiterSlot[], units: Units, rows: 1 | 2 = 1): string {
   const n = slots.length;
   const f = (x: number) => formatLength(x, units);
   const s = slots[0];
   if (isThroughSlot(s)) return `Splined miter, ${n > 1 ? `${n} through slots` : 'through slot'} ${f(s.short)}, ${f(s.depth)} deep`;
-  return `Splined miter, ${n} ${n === 1 ? 'slot' : 'slots'} ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep`;
+  const per = rows === 2 ? n / 2 : n;
+  return `Splined miter, ${rows === 2 ? '2 rows of ' : ''}${per} ${per === 1 ? 'slot' : 'slots'} ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep`;
 }

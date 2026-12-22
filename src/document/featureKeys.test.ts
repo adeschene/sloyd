@@ -793,6 +793,13 @@ describe('slot joint callouts', () => {
         expect(jointsOf(w).map((x) => x.text)).toEqual(['Biscuited miter, 3 #20 biscuits', 'Biscuited miter, 3 #20 biscuits']);
       }
     });
+    it('splines (fu 798): stopped slots print their rows, one joint a corner; a through pair is just two slots', () => {
+      const d = docOf([stile('L', 'Left', 0, -1, { thickness: 1.5 }), stile('R', 'Right', 10.5, 1, { thickness: 1.5 }), rail('T', 'Top', true, { thickness: 1.5 }), rail('B', 'Bottom', false, { thickness: 1.5 })]);
+      for (const [through, want] of [[false, 'Splined miter, 2 rows of 2 slots 7/16" × 1/8", 1/2" deep'], [true, 'Splined miter, 2 through slots 1/8", 1/2" deep']] as const) {
+        const doc = applySplines(d, ok(splinePlan(d, FRAME, { count: 2, kerf: null, depth: null, stops: [null, null], through, material: null, rows: 2 })));
+        for (const { with: w } of nonEmpty([...keyed$(doc).values()])) expect(jointsOf(w).map((x) => x.text)).toEqual([want, want]);
+      }
+    });
     it('a 1 3/4" butt glue-up at Rows 2, Count 3: `Biscuit joint, 2 rows of 3 #20 biscuits each`', () => {
       const d = glueUp(1.75);
       const p = ok(buttBiscuitPlan(d, ['1', '2'], { size: '20', count: 3, rows: 2 }));

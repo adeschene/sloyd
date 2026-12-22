@@ -11,7 +11,7 @@ import { biscuitSlotRow } from '../document/biscuitText';
 import {
   MITER_SLOTS_HEADING, MITER_SLOT_REMOVE, SPLINE_BUTTON, SPLINE_COUNT, SPLINE_FIELD_COUNT, SPLINE_FIELD_DEPTH, SPLINE_FIELD_KERF,
   SPLINE_FIELD_ACROSS, SPLINE_FIELD_MATERIAL, SPLINE_FIELD_SLOTS, SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_MATERIAL_SAME, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
-  SPLINE_AGAIN_BUTTON, SPLINE_AS_NOW, SPLINE_REMOVE_BUTTON, SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote, splineSlotsCount, splinesRemovedNote,
+  SPLINE_AGAIN_BUTTON, SPLINE_FIELD_ROWS, SPLINE_AS_NOW, SPLINE_REMOVE_BUTTON, SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote, splineSlotsCount, splinesRemovedNote,
 } from '../document/splineText';
 import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
@@ -102,6 +102,8 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   // The number beside Again / Remove is what Remove would take, partners included; the selection-only count when it refuses.
   const removable = useMemo(() => (held === 0 ? 0 : removableSplineCount(doc, ids) ?? held), [doc, ids, held]);
   const [count, setCount] = useState<number | null>(null);
+  /** Null: As now, while Again is offered (fu 798). */
+  const [rows, setRows] = useState<1 | 2 | null>(null);
   const [kerf, setKerf] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
   const [across, setAcross] = useState<number | null>(null);
@@ -118,15 +120,17 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   if (typeof material === 'string' && !catalog.ids.includes(material)) setMaterial(offered ? KEEP : null);
   if (!offered && through === null) setThrough(false);
   if (!offered && material === KEEP) setMaterial(null);
+  if (!offered && rows === null) setRows(1);
   // The panel stays mounted through an Undo, so when Again is offered AGAIN the drafts go back to As now (the spec: it is the default
   // while shown), or a press would convert through slots to stopped and strip the material. Adjusted during render.
   const [wasOffered, setWasOffered] = useState(offered);
   if (offered !== wasOffered) {
     setWasOffered(offered);
-    if (offered) { setThrough(null); setMaterial(KEEP); }
+    if (offered) { setThrough(null); setMaterial(KEEP); setRows(null); }
   }
   const slotsId = useId();
   const materialId = useId();
+  const rowsId = useId();
   const [error, setError] = useRefusal(doc);
   const [note, setNote] = useState<string | null>(null);
   const clear = () => { setError(null); setNote(null); };
@@ -142,16 +146,16 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= COUNT_MAX ? Number(t) : null);
   const showLen = (v: number) => formatLength(v, units);
   const run = () => {
-    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops, through: through ?? false, material: material === KEEP ? null : material, across });
+    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops, through: through ?? false, material: material === KEEP ? null : material, across, rows: rows ?? 1 });
     setError(typeof r === 'string' ? r : null);
-    setNote(r !== null && typeof r === 'object' ? (through === true ? splinedThroughNote(r.corners) : splinedNote(r.corners, r.perCorner)) : null);
+    setNote(r !== null && typeof r === 'object' ? (through === true ? splinedThroughNote(r.corners, r.rows) : splinedNote(r.corners, r.perCorner, r.rows)) : null);
   };
   // Spline again: blank Count keeps each corner's count (Spline the miters reads it as 1), every blank field keeps the corner's own.
   const again = () => {
-    const r = splineMitersAgain(ids, { count, kerf, depth, stops, through, material, across });
+    const r = splineMitersAgain(ids, { count, kerf, depth, stops, through, material, across, rows });
     setError(typeof r === 'string' ? r : null);
     // A Through choice converted every corner to through slots: say so, as Spline the miters does.
-    setNote(r !== null && typeof r === 'object' ? (through === true ? splinedThroughNote(r.corners) : splinedNote(r.corners, r.perCorner)) : null);
+    setNote(r !== null && typeof r === 'object' ? (through === true ? splinedThroughNote(r.corners, r.rows) : splinedNote(r.corners, r.perCorner, r.rows)) : null);
   };
   const remove = () => {
     const r = removeSplines(ids);
@@ -199,12 +203,24 @@ export function SplineMiters({ ids }: { ids: string[] }) {
           onCommit={(n) => { setCount(n); clear(); }} onErrorChange={flag(0)} />}
         <AutoField label={SPLINE_FIELD_KERF} value={kerf} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setKerf(n); clear(); }} onErrorChange={flag(1)} />
-      </div>
-      <div className="field-grid field-grid-2">
+        <div className="field">
+          <label htmlFor={rowsId}>{SPLINE_FIELD_ROWS}</label>
+          <select id={rowsId} className="input" value={rows ?? KEEP_VALUE} onChange={(e) => {
+            const next = e.target.value === KEEP_VALUE ? null : e.target.value === '2' ? 2 : 1;
+            setRows(next);
+            // Two rows take no Across: its field goes, and its draft and parse error with it (as Through's).
+            if (next === 2) { setAcross(null); setBad((p) => [p[0], p[1], p[2], p[3], p[4], false]); }
+            clear();
+          }}>
+            {offered && <option value={KEEP_VALUE}>{SPLINE_AS_NOW}</option>}
+            <option value="1">1</option>
+            <option value="2">2</option>
+          </select>
+        </div>
         <AutoField label={SPLINE_FIELD_DEPTH} value={depth} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setDepth(n); clear(); }} onErrorChange={flag(2)} />
-        <AutoField label={SPLINE_FIELD_ACROSS} value={across} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
-          onCommit={(n) => { setAcross(n); clear(); }} onErrorChange={flag(5)} />
+        {rows !== 2 && <AutoField label={SPLINE_FIELD_ACROSS} value={across} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
+          onCommit={(n) => { setAcross(n); clear(); }} onErrorChange={flag(5)} />}
       </div>
       {through !== true && <div className="field-grid field-grid-2">
         <AutoField label={SPLINE_FIELD_STOP_FIRST} value={stops[0]} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}

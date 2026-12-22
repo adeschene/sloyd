@@ -22,7 +22,7 @@ const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocumen
 const AUTO: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null };
 const stored = () => s().doc.boards as Board[];
 /** Success: the counts the plan used (any). */
-const DONE = { corners: expect.any(Number), perCorner: expect.any(Number) };
+const DONE = { corners: expect.any(Number), perCorner: expect.any(Number), rows: 1 };
 
 /** The action refuses with `sentence`, before edit(): the document object unchanged, nothing pushed. */
 function refuses(ids: string[], f: SplineFields, sentence: string | null) {
@@ -38,7 +38,7 @@ beforeEach(() => setup(docOf(frameParts())));
 describe('splineMiters (spec §7.3)', () => {
   it('the 4-part frame: ONE undo entry for 4 corners; undo restores the before with no miterSlots key left (Review Focus 3)', () => {
     const before = s().doc;
-    expect(s().splineMiters(FRAME, AUTO)).toEqual({ corners: 4, perCorner: 1 });   // the counts the plan used (the panel's note)
+    expect(s().splineMiters(FRAME, AUTO)).toEqual({ corners: 4, perCorner: 1, rows: 1 });   // the counts the plan used (the panel's note)
     expect(s().past.length).toBe(1);
     expect(stored().every((b) => b.miterSlots!.length === 2)).toBe(true);
     s().undo();
@@ -50,10 +50,10 @@ describe('splineMiters (spec §7.3)', () => {
 
   it('a mitered box and a scarf, one entry each', () => {
     setup(docOf(boxParts(0.75)));
-    expect(s().splineMiters(BOX, AUTO)).toEqual({ corners: 4, perCorner: 1 });
+    expect(s().splineMiters(BOX, AUTO)).toEqual({ corners: 4, perCorner: 1, rows: 1 });
     expect(s().past.length).toBe(1);
     setup(docOf(scarf(1)));
-    expect(s().splineMiters(['A', 'B'], AUTO)).toEqual({ corners: 1, perCorner: 1 });
+    expect(s().splineMiters(['A', 'B'], AUTO)).toEqual({ corners: 1, perCorner: 1, rows: 1 });
     expect(s().past.length).toBe(1);
   });
 
@@ -160,7 +160,7 @@ describe('splineMiters (spec §7.3)', () => {
           setup(shapeDoc());
           // The mirrored user resolves to the right stile: its long points on the outside (world X max).
           expect(worldParts(s().doc).find((b) => b.id === 'R')!.angleCuts).toEqual(stile('R', 'Right', 10.5, 1).angleCuts);
-          expect(s().splineMiters(FRAME, { ...AUTO, count })).toEqual({ corners: 4, perCorner: count });
+          expect(s().splineMiters(FRAME, { ...AUTO, count })).toEqual({ corners: 4, perCorner: count, rows: 1 });
           expect(s().doc.shapes).toHaveLength(1);
           const ss = s().doc.shapes[0]!.miterSlots!;
           expect(ss).toHaveLength(2 * count);
@@ -192,7 +192,7 @@ describe('removeMiterSlot (C6)', () => {
     expect(stored().find((x) => x.id === 'L')!.miterSlots).toEqual(b);
     // With two on one end (Count 2), one removal keeps the other.
     setup(docOf(frameParts()));
-    expect(s().splineMiters(['L', 'T'], { ...AUTO, count: 2 })).toEqual({ corners: 1, perCorner: 2 });
+    expect(s().splineMiters(['L', 'T'], { ...AUTO, count: 2 })).toEqual({ corners: 1, perCorner: 2, rows: 1 });
     const [k0, k1] = stored().find((x) => x.id === 'L')!.miterSlots!;
     s().removeMiterSlot('L', k0!.id);
     expect(stored().find((x) => x.id === 'L')!.miterSlots).toEqual([k1]);
@@ -219,7 +219,7 @@ describe('splineMiters, Through and the spline material (through splines spec §
     for (const [doc, ids, n] of [[docOf(frameParts()), FRAME, 4], [docOf(boxParts(0.75)), BOX, 4], [docOf(scarf(1)), ['A', 'B'], 1]] as const) {
       setup(doc);
       const before = s().doc;
-      expect(s().splineMiters([...ids], THROUGH)).toEqual({ corners: n, perCorner: 1 });
+      expect(s().splineMiters([...ids], THROUGH)).toEqual({ corners: n, perCorner: 1, rows: 1 });
       expect(s().past.length).toBe(1);
       expect(stored().filter((b) => b.miterSlots).every((b) => b.miterSlots!.every((x) => x.through === true))).toBe(true);
       s().undo();
@@ -242,7 +242,7 @@ describe('splineMiters, Through and the spline material (through splines spec §
     setup(docOf(frameParts().map((b) => (b.id === 'L' || b.id === 'R' ? { ...b, material: wenge.id } : b)), { materials: [wenge] }));
     const before = s().doc;
     for (const through of [false, true]) {
-      expect(s().splineMiters(FRAME, { ...AUTO, through, material: wenge.id })).toEqual({ corners: 4, perCorner: 1 });
+      expect(s().splineMiters(FRAME, { ...AUTO, through, material: wenge.id })).toEqual({ corners: 4, perCorner: 1, rows: 1 });
       expect(stored().every((b) => b.miterSlots!.every((x) => x.material === wenge.id))).toBe(true);
       s().updateBoards(['L', 'R'], { material: 'pine' });
       expect(stored().every((b) => b.material === 'pine')).toBe(true);
@@ -302,7 +302,7 @@ describe('splineMiters, Through and the spline material (through splines spec §
         { id: 'R', name: 'Right', position: [10.5, 0, 0], rotation: 0, shape: 's1', mirrored: true } satisfies ShapedBoard,
         T!, B!,
       ] as unknown as Board[], { shapes: [{ id: 's1', ...sharedOf(shared as Board) }] }));
-      expect(s().splineMiters(FRAME, THROUGH)).toEqual({ corners: 4, perCorner: 1 });
+      expect(s().splineMiters(FRAME, THROUGH)).toEqual({ corners: 4, perCorner: 1, rows: 1 });
       expect(s().doc.shapes).toHaveLength(1);
       const ss = s().doc.shapes[0]!.miterSlots!;
       expect(ss.map((x) => [x.end, x.through, x.insetFrom])).toEqual([['min', true, 'min'], ['max', true, 'min']]);

@@ -31,7 +31,9 @@ import {
   splineCutInTheWay, splineLeaning, splineLinkedDisagree, splineLinkSplit, splineMeetsAt, splineOffset, splineOutsideDefinition,
   splineRatios, splineThroughLengths, splineThroughMeets, splineThroughShaped, splineTooShort, splineTwoParts, type ThroughMeetsKind,
   splineAcrossFrame, splineAcrossOut, splineAcrossWall,
+  SPLINE_ROWS_ACROSS, splineRowsTooThin,
 } from './splineText';
+import { rowConsts, rowDistance, webBound } from './biscuitRows';
 import { add, dot, scale, sub } from './vec';
 import { EPS } from './tolerance';
 
@@ -531,18 +533,20 @@ export interface SplineFields {
   /** Fu 772 (ruling R4): the distance from the miter's INSIDE (heel) face to the slot's near face, measured across the miter face
    *  (its v) on a CASE corner; absent or null is Auto, the slot centred across the shared face (byte for byte as before). */
   across?: number | null;
+  /** Fu 798: two parallel rows of slots across the miter face (a double spline), stopped or through; `count` is then per row. Absent or null: one row (`As now` to Spline again). */
+  rows?: 1 | 2 | null;
 }
 
 /** The plan: every slotted WORLD part (its occurrence id) with its full new world board; `corners` splined, `perCorner` slots
- *  in each. */
-export interface SplinePlan { parts: Map<string, Board>; corners: number; perCorner: number | null }
+ *  in each row, `rows` in each (either null when Spline again kept different ones). */
+export interface SplinePlan { parts: Map<string, Board>; corners: number; perCorner: number | null; rows: 1 | 2 | null }
 
 /**
  * Spline again's per-corner KEPT values (fu 771): each present key wins over the field for that corner (the caller passes one
  * only where the field is Auto; `through` only on As now, i.e. `through: null`). `count` the corner's old slot count; `kerf`, `depth` its old slots'; `material`
  * its old spline material (null: none); `across` its old place from the inside face (null: centred); `through` its old kind.
  */
-export interface SplineKept { count?: number; kerf?: number; depth?: number; material?: string | null; through?: boolean; across?: number | null }
+export interface SplineKept { count?: number; kerf?: number; depth?: number; material?: string | null; through?: boolean; across?: number | null; rows?: 1 | 2 }
 /**
  * A spline planner's restriction (Spline again, fu 771; `PlanScope`'s pattern, biscuits.ts): applied right after the finder,
  * BEFORE the "already" checks, so a corner `only` rejects is never looked at. `sides` is the corner's two world part ids in the
@@ -833,6 +837,7 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   const floorTo = (x: number) => Math.floor(x * rules.per + 1e-9) / rules.per;
   const ceilTo = (x: number) => Math.ceil(x * rules.per - 1e-9) / rules.per;
   const counts = new Set<number>();
+  const rowCounts = new Set<1 | 2>();
 
   // Per side, its planned slots (part-local) in shared order k = 0..N−1.
   const planned = new Map<string, PlannedEnd[]>();   // world id -> its planned ends
@@ -848,9 +853,17 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     counts.add(N);
     const kerf = kept.kerf ?? f.kerf ?? rules.kerf;
     // Across (fu 772): Auto centres the slot across the shared face (as before); a typed Across places it from the inside face.
-    const placed = acrossPlace(c, 'across' in kept ? kept.across! : f.across ?? null, kerf, rules.wall);
+    // Two rows (fu 798) are symmetric about the shared face's middle, so they take no typed place.
+    const rows = kept.rows ?? f.rows ?? 1;
+    rowCounts.add(rows);
+    const across = 'across' in kept ? kept.across! : f.across ?? null;
+    if (rows === 2 && across !== null) return SPLINE_ROWS_ACROSS;
+    const placed = acrossPlace(c, across, kerf, rules.wall);
     if (typeof placed === 'string') return placed;
-    const y0 = placed ?? ((s: Side) => (s.q[0] + s.q[1] - kerf) / 2);
+    const two = rows === 2 ? rowPlaces(c, kerf, rules, rowConsts(doc.units).web) : null;
+    if (rows === 2 && two === null) return splineRowsTooThin(A.b.name, B.b.name);
+    /** Each row's near edge on a side's face (row 0, then 1, the same world row on both sides). */
+    const y0s: ((s: Side) => number)[] = two ?? [placed ?? ((s: Side) => (s.q[0] + s.q[1] - kerf) / 2)];
     // THROUGH (spec §6): each side's shared run must be its WHOLE face, and the two faces equally long (within `TOUCH`), or the
     // spline would stop inside one of them.
     if (through) {
@@ -858,23 +871,28 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
       if (!whole(A) || !whole(B) || Math.abs(A.f.U - B.f.U) > TOUCH) return splineThroughLengths(A.b.name, B.b.name);
     }
     const depth = kept.depth ?? f.depth ?? floorTo(Math.min(DEPTH_CAP, Math.min(A.b.thickness, B.b.thickness) / 2,
-      ...c.sides.map((s) => depthLimit(s, y0(s), kerf, rules.wall))));
+      ...c.sides.flatMap((s) => y0s.map((y0) => depthLimit(s, y0(s), kerf, rules.wall)))));
+    // On a case corner a row near the outside face has little wood behind it: too shallow a pair of splines is no use (fu 798).
+    if (rows === 2 && kept.depth === undefined && f.depth === null && depth < leastRowDepth(doc.units) - EPS) return splineRowsTooThin(A.b.name, B.b.name);
     // A typed Across whose place leaves Auto no depth inside the wall on either side (`depthLimit`, per side at the place).
     if (placed !== null && !(depth > 0)) return splineAcrossWall(A.b.name, B.b.name);
-    // A through slot has no stops and no planned run (rectangular cut regions are the decider's: §4a waives them); one per side.
+    // A through slot has no stops and no planned run (rectangular cut regions are the decider's: §4a waives them); one per row.
+    const own = scope ? { kind: ck } : {};
     if (through) {
-      const hit = c.sides.find((s) => kerfInWay(s, { x0: 0, long: s.f.U, y0: y0(s), short: kerf, depth }, rules.wall));
+      const whole = (s: Side) => y0s.map((y0): SideSlot => ({ x0: 0, long: s.f.U, y0: y0(s), short: kerf, depth }));
+      const hit = c.sides.find((s) => whole(s).some((p) => kerfInWay(s, p, rules.wall)));
       if (hit) return splineKeysInTheWay(hit.b.name, hit.end);
-      for (const s of c.sides) planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots: [{ x0: 0, long: s.f.U, y0: y0(s), short: kerf, depth }], ...(scope ? { kind: ck } : {}) }]);
+      for (const s of c.sides) planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots: whole(s), ...(rows === 2 ? { rows: [0, 1] } : {}), ...own }]);
       continue;
     }
     // SM-R14: the rectangular cut regions the slot run would meet (`cutStops`), then each stop over BOTH sides' prism corners.
-    const pts = (s: Side) => boxEnd(y0(s), kerf, depth);
-    const cuts = cutStops(c, (s) => runBox(s, y0(s), kerf, depth), pts);
+    const pts = (s: Side) => y0s.flatMap((y0) => boxEnd(y0(s), kerf, depth));
+    const band = (s: Side): [number, number] => { const ys = y0s.map((y0) => y0(s)); return [Math.min(...ys), Math.max(...ys) - Math.min(...ys) + kerf]; };
+    const cuts = cutStops(c, (s) => runBox(s, ...band(s), depth), pts);
     if ('blocked' in cuts) return splineCutInTheWay(cuts.blocked);
     const { cutStop, cutPart } = cuts;
     // Fu 802: at a frame corner's long point the Auto stop also clears the kerfs in line with the slot.
-    const keys = c.sides.map((s) => kerfStop(s, ...endAt(s, c.first), y0(s), kerf, rules.wall));
+    const keys = c.sides.map((s) => Math.max(...y0s.map((y0) => kerfStop(s, ...endAt(s, c.first), y0(s), kerf, rules.wall))));
     const stop = (which: 0 | 1) => f.stops[which === c.first ? 0 : 1]
       ?? ceilTo(Math.max(autoStopNeed(c, which, cutStop, pts), which === c.first ? Math.max(...keys) : 0) + rules.allowance);
     const [s0, s1] = [stop(0), stop(1)];
@@ -901,16 +919,16 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     const rem = span - (2 * N - 1) * long;
     const caseStarts = fromFirst ? [] : symmetricRound(span, Array.from({ length: N }, (_, k) => rem / 2 + 2 * k * long), long, floorTo).map((x) => s0 + x);
     for (const s of c.sides) {
-      const slots = Array.from({ length: N }, (_, k): SideSlot => {
+      const slots = Array.from({ length: N }, (_, k): SideSlot[] => {
         // `from`: the slot's start along the run, from run[0]; slot k counted from the `stops[0]` end.
         const from = !fromFirst ? caseStarts[c.first === 0 ? k : N - 1 - k]!
           : c.first === 0 ? s0 + 2 * k * long : runLen - s1 - (2 * k + 1) * long;
         const x0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - long;
-        return { x0, long, y0: y0(s), short: kerf, depth };
-      });
+        return y0s.map((y0) => ({ x0, long, y0: y0(s), short: kerf, depth }));
+      }).flat();
       // A case corner's kerfs run across the slot, so no stop clears them; a frame corner's typed stop is the decider's (SM-R14 (b)).
       if (!frame && slots.some((p) => kerfInWay(s, p, rules.wall))) return splineKeysInTheWay(s.b.name, s.end);
-      planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots, ...(scope ? { kind: ck } : {}) }]);
+      planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots, ...(rows === 2 ? { rows: slots.map((_, i) => i % 2) } : {}), ...own }]);
     }
   }
 
@@ -936,7 +954,23 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   if (typeof confirmed === 'string') return confirmed;
   const parts = finishSlotPlan(doc, flat, found, planned, confirmed, SPLINE_PLAN_WORDS, splineJoints, 'splinePlan', 'spline joint');
   if (typeof parts === 'string') return parts;
-  return { parts, corners: found.length, perCorner: counts.size === 1 ? [...counts][0]! : null };
+  return { parts, corners: found.length, perCorner: counts.size === 1 ? [...counts][0]! : null, rows: rowCounts.size === 1 ? [...rowCounts][0]! : null };
+}
+
+/** The least Auto depth worth two rows (fu 798), inches: 3/16", 5 mm. */
+const leastRowDepth = (units: SloydDocument['units']) => (units.display === 'metric-mm' ? 5 / 25.4 : 3 / 16);
+
+/**
+ * Two rows' places across a corner (fu 798; doubled loose tenons' layout, `rowDistance`): each row's centre the same distance from its own edge of
+ * the shared face, on the grid, the walls and the web between as near equal as it allows; null when they do not fit. Rows are told apart by WORLD
+ * place: row 0 is by side A's `q[0]` edge, which is a side's own far edge when its v runs against A's.
+ */
+function rowPlaces(c: FoundCorner, kerf: number, rules: AutoRules, web: number): ((s: Side) => number)[] | null {
+  const [A] = c.sides;
+  const w = A.q[1] - A.q[0];
+  const at = rowDistance(kerf / 2 + rules.wall, webBound(w, kerf, web), w, rules.per, w / 3 - kerf / 6);
+  if (at === null) return null;
+  return ([0, 1] as const).map((row) => (s: Side) => ((row === 0) === (dot(s.v, A.v) >= 0) ? s.q[0] + at : s.q[1] - at) - kerf / 2);
 }
 
 /**
