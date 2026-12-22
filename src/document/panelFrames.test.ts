@@ -1031,6 +1031,7 @@ describe('mitered frames (fu 1226 (d); docs/superpowers/specs/2026-12-22-sloyd-m
   it.each<[string, () => SloydDocument, string[]]>([
     ['three of the four', mitered, FRAME.slice(1)],
     ['a fifth part', () => docOf(...frameParts(), createBoard({ id: 'x', position: [40, 0, 0] })), [...FRAME, 'x']],
+    ['a fifth part standing across', () => docOf(...frameParts(), createBoard({ id: 'x', posture: 'flat', rotation: 90, position: [40, 0, 0] })), [...FRAME, 'x']],
     ['a narrower rail', () => mitered({ railWidth: 1 }), FRAME],
     ['a box\'s miters', () => docOf(...boxParts(0.75)), BOX],
     ['a part standing off', () => docOf(mStile('L', 'Left', 0, -1), mStile('R', 'Right', 10.75, 1), mRail('T', 'Top', true), mRail('B', 'Bottom', false)), FRAME],
@@ -1086,6 +1087,15 @@ describe('mitered frames (fu 1226 (d); docs/superpowers/specs/2026-12-22-sloyd-m
   });
   it('framed twice: the second panel refuses', () => {
     expect(run(made(mitered(), FRAME).doc, FRAME)).toBe('Panel (1) would run into Panel — move or delete Panel first.');
+  });
+  it('a tenon length or a kind of joint left from a butted frame changes nothing', () => {
+    for (const o of [{ tenon: 0.25 }, { joints: 'stub' as const }]) expect(print(made(mitered(), FRAME, o))).toBe(print(made(mitered(), FRAME)));
+  });
+  it('a frame 1/4" thick, rabbeted: no tenon asks for wood beside it', () => {
+    const thin = docOf(...frameParts().map((b) => ({ ...b, thickness: 0.25 })));
+    const o = { ...RABBETS, lip: 0.125, stops: 'none' as const };
+    clean(made(thin, FRAME, o).doc);
+    expect(run(thin, FRAME)).toMatch(/^Left would keep less than 1\/8" of wood beside its groove/);
   });
   it('a hole or a chamfer in the groove\'s way still refuses', () => {
     const d = mitered();

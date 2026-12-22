@@ -105,19 +105,18 @@ export function panelFrameOf(doc: SloydDocument, ids: readonly string[]): PanelF
  *  are the upright ones, or in a frame lying flat the longer. */
 function miteredFrameOf(doc: SloydDocument, ids: readonly string[]): PanelFrame | null {
   const flat = flatDocument(doc);
-  const corners = ids.length === 4 ? findCorners(flat, ids) : [];
+  const corners = findCorners(flat, ids);
   if (typeof corners === 'string' || corners.length !== 4) return null;
   if (!corners.every((c) => c.sides.every((s) => Math.abs(s.r[0]) <= TOUCH && Math.abs(s.r[1] - s.f.U) <= TOUCH))) return null;
   const world = new Map(worldParts(doc).map((b) => [b.id, b]));
   const axisOf = (id: string, d: 'length' | 'thickness') => axisDimensions(world.get(id)!).indexOf(d);
   const through = axisOf(ids[0]!, 'thickness');
-  if (!ids.every((id) => axisOf(id, 'thickness') === through)) return null; // a box's miters
   const longest = ids.reduce((x, y) => (world.get(y)!.length > world.get(x)!.length + TOUCH ? y : x));
   const up = through === 1 ? axisOf(longest, 'length') : 1;
   const run = 3 - up - through;
   const by = (k: number, along: number) => ids.filter((id) => axisOf(id, 'length') === k).sort((x, y) => world.get(x)!.position[along]! - world.get(y)!.position[along]!);
   const [stiles, rails] = [by(up, run), by(run, up)];
-  if (stiles.length !== 2 || rails.length !== 2) return null;
+  if (stiles.length !== 2 || rails.length !== 2 || ids.length !== 4) return null; // a box's sides run neither way; a fifth part
   return { stiles: stiles as [string, string], rails, rows: [[]], openings: 1, up, run, through, mitered: true };
 }
 
@@ -144,7 +143,7 @@ export function panelFramePlan(doc: SloydDocument, ids: readonly string[], f: Pa
   const { up, run, through } = frame;
   const rabbets = f.held === 'rabbets';
   const mitered = frame.mitered === true;
-  const stub = !rabbets && !mitered && f.joints === 'stub';
+  const stub = !rabbets && f.joints === 'stub';
   const raised = !rabbets && f.shape === 'raised';
   if (![f.panel, f.groove, f.tenon ?? 1, ...(raised ? [f.stock ?? 1, f.bevel ?? 1] : [])].every((v) => Number.isFinite(v) && v > 0)) return pfSizes(f.held);
   if (!(f.room >= 0 && f.room < f.groove - EPS)) return pfRoom(f.held);
