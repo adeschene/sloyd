@@ -972,6 +972,10 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   }
   // A tenoned part with no side view opens the thickness view (the band precedent), so it always shows its shoulder —
   // after every feature has opened its views and before the holes and curves are drawn into them.
+  // A sloped shoulder (fu 478) shows only in the view across its slope: each axis it slopes on opens that view when neither side is there.
+  for (const [k, face] of [['slopeWidth', 'thickness'], ['slopeThickness', 'width']] as const) {
+    if (tenons.some((t) => t[k] !== undefined) && ![...views.values()].some((v) => v.face === face)) ensure(face, 'min');
+  }
   if ((tenons.length > 0 || rects.length > 0) && ![...views.values()].some((v) => v.face !== 'length')) ensure('thickness', 'min');
   // A banded part's marks ride on every thickness view, so one is opened when there is none (edge banding 2, Q1) — here, with
   // the tenon's, so the holes and curves below are drawn into it like any other view (code review R9: opened after them, it

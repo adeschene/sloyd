@@ -125,6 +125,16 @@ describe('drawn and printed (F9)', () => {
     expect(s.start[0]).toBeCloseTo(19 - 0.5 * (5 / 16), 9);
     expect(s.start[1]).toBeCloseTo(19 + 0.5 * (5 / 16), 9);
   });
+  it('each axis the shoulder slopes on has a view that shows it, and no other view is opened', () => {
+    const faces = (t: RoundTenon) => buildDiagrams(rung(t), createDocument().units).map((v) => v.face).filter((f) => f !== 'length').sort();
+    const { slopeWidth, slopeThickness, ...square } = T;
+    expect(faces(square)).toEqual(['thickness']);
+    expect(faces({ ...square, slopeWidth })).toEqual(['thickness']);
+    expect(faces({ ...square, slopeThickness })).toEqual(['width']);
+    expect(faces(T)).toEqual(['thickness', 'width']);
+    const v = buildDiagrams(rung(), createDocument().units).find((x) => x.face === 'width')!;
+    expect(v.tenons![0]!.slope!.line[1] - v.tenons![0]!.slope!.line[0]).toBeCloseTo(-0.25, 9);
+  });
   it('a tapered side starts where its cone meets the slope', () => {
     for (const end of ['min', 'max'] as const) {
       const t: RoundTenon = { ...T, end, taper: 20 };

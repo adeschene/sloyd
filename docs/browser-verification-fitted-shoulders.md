@@ -12,5 +12,9 @@ claude-in-chrome). Dev project `Fitted shoulders check (fu 478)` (new, left in p
 | 5 | Leg D to 0.3" off; Fit the stretcher again | stale, then cut to the new angle (0.52333 = 15.7/30); no overlap | PASS |
 | 6 | Top view with X-ray | both shoulders lie flat on the legs' faces | PASS |
 | 7 | Cut list | the angle and longer edge in words; the thickness view draws both sloped shoulders | PASS |
+| 8 | Reload | the slopes and the readout as they were | PASS |
+| 9 | The square-set stool (new project `Fitted shoulders check: stool (fu 478)`), four rungs through the panel, `Cut to the legs` | all four added, compound slopes (0.8° and 11.9° or 7.8°), checks clean | PASS |
+| 10 | Its cut list | first look: only the thickness view was drawn, so the main slope did not show. FIXED: a view opens for each axis a shoulder slopes on; both now drawn | PASS after the fix |
+| 11 | Reload, console | slopes and readout kept; no errors | PASS |
 
-7/7. By the user's eye: review 1174.
+11/11 (steps 8 to 11 at `b2c0f053` and after). By the user's eye: review 1174.
