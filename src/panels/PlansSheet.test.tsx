@@ -529,8 +529,8 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
 
   it('rows are capped at PLACED_ROWS_MAX per band: the scale stays positive and the note names the rest (Amended ruling 2)', () => {
     const parts = [createBoard({ id: 'b', length: 20, width: 10, thickness: 1, posture: 'upright' })];
-    // 19 heights all from the floor: every one overlaps every other, so each would open a row.
-    const ys: PlacedDimension[] = Array.from({ length: 19 }, (_, k) => ({ id: `y${k + 1}`, axis: 'y', a: { at: [0, 0, 0] }, b: { at: [0, k + 1, 0] } }));
+    // 19 spans about the middle, no two sharing an end (fu 623 has nothing to put on one line): each would open a row.
+    const ys: PlacedDimension[] = Array.from({ length: 19 }, (_, k) => ({ id: `y${k + 1}`, axis: 'y', a: { at: [0, (18 - k) / 2, 0] }, b: { at: [0, 10 + (k + 1) / 2, 0] } }));
     const bb = boardsBounds(parts)!;
     const across = (bb.max[0] - bb.min[0]) + (bb.max[2] - bb.min[2]);
     const down = (bb.max[2] - bb.min[2]) + (bb.max[1] - bb.min[1]);
@@ -549,8 +549,51 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
     expect(m).not.toBeNull();
     const named = m[1]!.split(', ');
     expect(named.every((n) => n.startsWith('Y '))).toBe(true);
-    expect([...drawn, ...named.map((n) => n.slice(2))].sort()).toEqual(Array.from({ length: 19 }, (_, k) => `${k + 1}"`).sort());
+    expect(new Set([...drawn, ...named.map((n) => n.slice(2))]).size).toBe(19);
     inside(container.querySelector('svg')!);
+  });
+
+  it.each([['y', 'floor', 'Front'], ['y', 'top', 'Front'], ['x', 'left', 'Front'], ['z', 'back', 'Side']] as const)(
+    'fu 623: 19 along %s from the %s are all drawn, on running lines, and %s says how to read them', (axis, from, view) => {
+      const parts = [createBoard({ id: 'b', length: 20, width: 20, thickness: 20 })];
+      const i = ({ x: 0, y: 1, z: 2 } as const)[axis];
+      const p = (v: number) => { const q: [number, number, number] = [0, 0, 0]; q[i] = v; return { at: q }; };
+      const dims: PlacedDimension[] = Array.from({ length: 19 }, (_, k) => ({ id: `d${k + 1}`, axis, a: p(from === 'top' ? 20 : 0), b: p(from === 'top' ? 19 - k : k + 1) }));
+      const { container } = render(<PlanTrio parts={parts} units={IMPERIAL} label="s" placed={dims} />);
+      const svg = container.querySelector('svg')!;
+      expect([...svg.querySelectorAll('.plan-dim-placed text')].map((t) => t.textContent!).sort()).toEqual(Array.from({ length: 19 }, (_, k) => `${k + 1}"`).sort());
+      const circles = svg.querySelectorAll('.plan-dim-datum');
+      expect(circles.length).toBeGreaterThan(0);
+      expect(circles.length).toBeLessThanOrEqual(PLACED_ROWS_MAX);
+      // Drawn after every placed line, so the extension lines through the datum are masked.
+      const last = [...svg.querySelectorAll('.plan-dim-placed')].at(-1)!;
+      for (const c of circles) expect(last.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const along = axis === 'y' ? 'cy' : 'cx';
+      expect(new Set([...circles].map((c) => Number(c.getAttribute(along)).toFixed(3))).size).toBe(1);
+      // On one row each draws only its own stretch: none lies over another.
+      const rows = new Map<string, [number, number][]>();
+      for (const l of [...svg.querySelectorAll('.plan-dim-placed .plan-dim')].map((g) => g.querySelector('line')!)) {
+        const [p1, p2, across] = (axis === 'y' ? ['y1', 'y2', 'x1'] : ['x1', 'x2', 'y1']).map((n) => Number(l.getAttribute(n))) as [number, number, number];
+        rows.set(across.toFixed(2), [...(rows.get(across.toFixed(2)) ?? []), [Math.min(p1, p2), Math.max(p1, p2)]]);
+      }
+      for (const spans of rows.values()) {
+        spans.sort((p, q) => p[0] - q[0]);
+        for (let j = 1; j < spans.length; j++) expect(spans[j]![0]).toBeGreaterThanOrEqual(spans[j - 1]![1] - 1e-6);
+      }
+      const notes = [...container.querySelectorAll('.plans-notes li')].map((li) => li.textContent!);
+      expect(notes).toContain(`${view}: dimensions sharing one line are each measured from its circle`);
+      expect(notes.some((n) => n.includes('no room'))).toBe(false);
+      inside(svg);
+      lines(svg);
+    });
+
+  it('fu 623: six from the floor keep a row each, as before', () => {
+    const parts = [createBoard({ id: 'b', length: 20, width: 10, thickness: 1, posture: 'upright' })];
+    const ys: PlacedDimension[] = Array.from({ length: 6 }, (_, k) => ({ id: `y${k}`, axis: 'y', a: { at: [0, 0, 0] }, b: { at: [0, 3 * (k + 1), 0] } }));
+    const { container } = render(<PlanTrio parts={parts} units={IMPERIAL} label="s" placed={ys} />);
+    expect(container.querySelectorAll('.plan-dim-placed')).toHaveLength(6);
+    expect(container.querySelector('.plan-dim-datum')).toBeNull();
+    expect(container.textContent).not.toContain('measured from its circle');
   });
 
   it('a detached dimension is not drawn, and the note says so', () => {

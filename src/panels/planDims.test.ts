@@ -121,6 +121,99 @@ describe('packPlaced (placed-dimensions spec §6.2, as amended)', () => {
     expect(r.packed.map((p) => [p.line.id, p.row])).toEqual([['A', 0], ['B', 1]]);
     expect(r.dropped.map((l) => l.id)).toEqual(['C']);
   });
+
+  describe('running lines, when a band overflows (fu 623)', () => {
+    const heights = (...tos: number[]) => tos.map((t) => line(`h${t}`, 0, t));
+    const at = (r: ReturnType<typeof packPlaced>) => Object.fromEntries(r.packed.map((p) => [p.line.id, { row: p.row, label: p.label, span: p.span, ...(p.datum === undefined ? {} : { datum: p.datum }) }]));
+
+    it('not while every line has a row', () => {
+      expect(packPlaced(heights(10, 20, 30), SCALE, { maxRows: 3 }).packed.map((p) => p.row)).toEqual([0, 1, 2]);
+    });
+    it('one datum: one row, each drawn past the one before it, the circle on the first', () => {
+      const r = packPlaced(heights(30, 10, 20), SCALE, { maxRows: 2 });
+      expect(r.dropped).toEqual([]);
+      expect(at(r)).toEqual({ h10: { row: 0, label: 'atTo', span: [0, 10], datum: 0 }, h20: { row: 0, label: 'atTo', span: [10, 20] }, h30: { row: 0, label: 'atTo', span: [20, 30] } });
+    });
+    it('a shared far end runs back from it', () => {
+      const r = packPlaced([line('A', 0, 30), line('B', 10, 30), line('C', 20, 30)], SCALE, { maxRows: 1 });
+      expect(at(r)).toEqual({ C: { row: 0, label: 'atFrom', span: [20, 30], datum: 30 }, B: { row: 0, label: 'atFrom', span: [10, 20] }, A: { row: 0, label: 'atFrom', span: [0, 10] } });
+    });
+    it('an end with no room for its label past the last starts a second running line', () => {
+      const need = (labelWidth('a') + DIM_LABEL_PAD) / SCALE;
+      const r = packPlaced(heights(10, 10 + need - 0.01, 20, 20 + need - 0.01), SCALE, { maxRows: 2 });
+      expect(r.dropped).toEqual([]);
+      expect(new Set(r.packed.map((p) => p.row)).size).toBe(2);
+      expect(r.packed.filter((p) => p.datum !== undefined)).toHaveLength(2);
+      const exact = packPlaced(heights(16, 16 + need + 1e-9, 30), SCALE, { maxRows: 1 });
+      expect(exact.dropped).toEqual([]);
+    });
+    it('one too short for its label keeps its own row and label', () => {
+      const r = packPlaced(heights(0.25, 10, 20), SCALE, { maxRows: 2 });
+      expect(r.dropped).toEqual([]);
+      expect(at(r)['h0.25']).toMatchObject({ label: 'past', span: [0, 0.25] });
+      expect(at(r).h10!.row).not.toBe(at(r)['h0.25']!.row);
+    });
+    it('the datum most share is taken first; a line left over keeps its own row', () => {
+      const r = packPlaced([...heights(10, 20, 30), line('B', 10, 30), line('C', 5, 25)], SCALE, { maxRows: 3 });
+      expect(r.dropped).toEqual([]);
+      expect(at(r)).toMatchObject({ h30: { label: 'atTo' }, B: { label: 'centre', span: [10, 30] }, C: { label: 'centre', span: [5, 25] } });
+    });
+    it('a line measured from both places goes with the one more share', () => {
+      const r = packPlaced([line('A', 0, 30), line('B', 0, 10), line('C', 10, 30), line('D', 20, 30)], SCALE, { maxRows: 2 });
+      expect(at(r)).toMatchObject({ A: { label: 'atFrom' }, C: { label: 'atFrom' }, D: { label: 'atFrom', datum: 30 }, B: { label: 'centre' } });
+    });
+    it('places a hair apart are one place', () => {
+      const r = packPlaced([line('A', 0, 10), line('B', 1e-9, 20)], SCALE, { maxRows: 1 });
+      expect(r.dropped).toEqual([]);
+      expect(packPlaced([line('A', 0, 10), line('B', 1e-3, 20)], SCALE, { maxRows: 1 }).dropped).toHaveLength(1);
+    });
+    it('many places shared by two: a thousand lines are quick', () => {
+      const ls = Array.from({ length: 1000 }, (_, i) => ({ ...line(`l${i}`, Math.floor(i / 2) * 0.01, 50 + ((i * 37) % 1000) * 0.02) }));
+      const t = performance.now();
+      packPlaced(ls, SCALE, { maxRows: 6 });
+      expect(performance.now() - t).toBeLessThan(1500);
+    });
+    it('one alone on a running line is an ordinary line', () => {
+      const r = packPlaced(heights(10, 10.5, 20), SCALE, { maxRows: 2 });
+      expect(at(r)['h10.5']).toEqual({ row: expect.any(Number), label: 'centre', span: [0, 10.5] });
+    });
+    it('kept only when it leaves fewer out: a long running line never takes the row short ones shared', () => {
+      const r = packPlaced([line('A', 0, 5), line('B', 0, 50), line('C', 6, 12), line('D', 13, 20)], SCALE, { maxRows: 1 });
+      expect(r.packed.map((p) => p.line.id)).toEqual(['A', 'C', 'D']);
+      expect(r.dropped.map((l) => l.id)).toEqual(['B']);
+    });
+    /** Rows alone, worked here: by start, first row that clears (every label below fits its span or sits past it). */
+    const plainDropped = (ls: PlacedLine[], maxRows: number) => {
+      const ends: number[] = [];
+      let n = 0;
+      const w = labelWidth('a');
+      const u = ls.map((l, i) => ({ s: l.from * SCALE, e: l.to * SCALE + (w + DIM_LABEL_PAD <= (l.to - l.from) * SCALE ? 0 : EXT_GAP + w), t: l.to, i }));
+      for (const x of u.sort((p, q) => p.s - q.s || p.t - q.t || p.i - q.i)) {
+        const row = ends.findIndex((e) => e + DIM_LABEL_PAD <= x.s);
+        if (row >= 0) ends[row] = x.e; else if (ends.length < maxRows) ends.push(x.e); else n++;
+      }
+      return n;
+    };
+    it('never leaves out more than rows alone would, and loses none', () => {
+      let seed = 7;
+      const rnd = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+      for (let k = 0; k < 300; k++) {
+        const ls = Array.from({ length: 3 + rnd(10) }, (_, i) => { const f = rnd(5); return line(`l${i}`, f, f + 1 + rnd(12)); });
+        const maxRows = 1 + rnd(4);
+        const all = packPlaced(ls, SCALE);
+        const rowsAlone = Math.max(...all.packed.map((p) => p.row)) + 1;
+        const r = packPlaced(ls, SCALE, { maxRows });
+        expect([...r.packed.map((p) => p.line.id), ...r.dropped.map((l) => l.id)].sort()).toEqual(ls.map((l) => l.id).sort());
+        const alone = plainDropped(ls, maxRows);
+        expect(r.dropped.length).toBeLessThanOrEqual(alone);
+        if (rowsAlone <= maxRows) expect(r.packed.some((p) => p.datum !== undefined)).toBe(false);
+        for (let row = 0; row < maxRows; row++) {
+          const spans = r.packed.filter((p) => p.row === row).map((p) => p.span).sort((p, q) => p[0] - q[0]);
+          for (let j = 1; j < spans.length; j++) expect(spans[j]![0]).toBeGreaterThanOrEqual(spans[j - 1]![1]);
+        }
+      }
+    });
+  });
 });
 
 describe('noRoomNote (Amended ruling 2)', () => {

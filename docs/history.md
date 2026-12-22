@@ -10501,3 +10501,8 @@ dovetail came out again: the mutants showed that case never reaches it.
 The ninth round of the autonomous run. The camera goes round the model rather than straight between two points, which would pass through it. The
 move ends by writing the saved pose, not the last step of the sum, so a view reached by moving is the view reached by jumping. The keys took
 longer to choose than to write: plain digits begin a length, and the browser owns most of the rest.
+
+## Running lines for placed dimensions (fu 623) — 2026-12-22
+
+The tenth round. Shelf heights from the floor are the commonest thing to dimension on a bookcase, and the seventh fell off the drawing. The first
+version always took running lines on overflow; writing the "never worse" test showed a long one could take a row that several short lines had shared.

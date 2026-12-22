@@ -10,7 +10,7 @@ import { planLines } from '../document/planLines';
 import { dimensionView, type DimLine } from '../document/dimensions';
 import type { Units } from '../units/length';
 import { explodeOffsets, type ExplodeMode } from '../document/explode';
-import { DIM_LABEL_PAD, EXT_GAP, fitChain, noRoomNote, offDrawingNote, packPlaced, type PackedLine, type PlacedLabel } from './planDims';
+import { DIM_LABEL_PAD, EXT_GAP, fitChain, noRoomNote, offDrawingNote, packPlaced, runningNote, type PackedLine, type PlacedLabel } from './planDims';
 import { DIM_BAND, DIM_ROW, ISO_MARGIN, PLACED_ROWS_MAX, PLAN_WIDTH, VIEW_GAP, layoutTrio, toSvg, type Placement, type TrioLayout, type TrioRows } from './planLayout';
 import { detachedNote, placedDimLines, type PlacedLine } from '../document/placedDims';
 import type { Section } from '../document/section';
@@ -68,7 +68,8 @@ function Lines({ d, map, hidden }: { d: Drawing; map: ToSvg; hidden: boolean }) 
 
 /** One dimension line between SVG points a and b, label centred; `vertical` rotates the label. A placed dimension's label
  *  too wide for its span (placed-dimensions spec §6.2, Amended rulings 1, 3) starts just beyond `b` (`past`, the span's far
- *  end) or ends just before `a` (`before`). */
+ *  end) or ends just before `a` (`before`); on a running line (fu 623) it ends just short of `b` (`atTo`) or starts just
+ *  beyond `a` (`atFrom`), inside the span. */
 function Dim({ a, b, label, vertical, at = 'centre' }: { a: P2; b: P2; label: string; vertical: boolean; at?: PlacedLabel }) {
   const mx = (a[0] + b[0]) / 2;
   const my = (a[1] + b[1]) / 2;
@@ -86,6 +87,14 @@ function Dim({ a, b, label, vertical, at = 'centre' }: { a: P2; b: P2; label: st
         <text className="plan-dim-label" x={a[0] - EXT_GAP} y={a[1] + EXT_GAP} textAnchor="end" transform={`rotate(-90 ${a[0] - EXT_GAP} ${a[1] + EXT_GAP})`}>{label}</text>
       ) : (
         <text className="plan-dim-label" x={a[0] - EXT_GAP} y={a[1] - EXT_GAP} textAnchor="end">{label}</text>
+      )) : at === 'atTo' ? (vertical ? (
+        <text className="plan-dim-label" x={b[0] - EXT_GAP} y={b[1] + EXT_GAP} textAnchor="end" transform={`rotate(-90 ${b[0] - EXT_GAP} ${b[1] + EXT_GAP})`}>{label}</text>
+      ) : (
+        <text className="plan-dim-label" x={b[0] - EXT_GAP} y={b[1] - EXT_GAP} textAnchor="end">{label}</text>
+      )) : at === 'atFrom' ? (vertical ? (
+        <text className="plan-dim-label" x={a[0] - EXT_GAP} y={a[1] - EXT_GAP} textAnchor="start" transform={`rotate(-90 ${a[0] - EXT_GAP} ${a[1] - EXT_GAP})`}>{label}</text>
+      ) : (
+        <text className="plan-dim-label" x={a[0] + EXT_GAP} y={a[1] - EXT_GAP} textAnchor="start">{label}</text>
       )) : vertical ? (
         <text className="plan-dim-label" x={mx - EXT_GAP} y={my} textAnchor="middle" transform={`rotate(-90 ${mx - EXT_GAP} ${my})`}>{label}</text>
       ) : (
@@ -167,8 +176,10 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
     const notes = [
       offDrawingNote(FRONT.title, [...off(lines.frontH, f, 'X'), ...off(lines.frontV, f, 'Y')]),
       noRoomNote(FRONT.title, [...fh.dropped.map((line) => ({ axis: 'X' as const, line })), ...fv.dropped.map((line) => ({ axis: 'Y' as const, line }))]),
+      runningNote(FRONT.title, [...fh.packed, ...fv.packed]),
       offDrawingNote(SIDE.title, off(lines.sideH, s, 'Z')),
       noRoomNote(SIDE.title, sh.dropped.map((line) => ({ axis: 'Z' as const, line }))),
+      runningNote(SIDE.title, sh.packed),
     ].filter((n): n is string => n !== null);
     const settled = HELD_KEYS.every((k) => next[k] === held[k]);
     return { fit: { lay, frontH: fh.packed, frontV: fv.packed, sideH: sh.packed, notes }, next, settled };
@@ -186,6 +197,9 @@ export function fitPlaced(drawings: readonly [Drawing, Drawing, Drawing], lines:
 }
 type Held = Required<TrioRows>;
 const HELD_KEYS: readonly (keyof Held)[] = ['frontBelow', 'frontRight', 'sideBelow', 'overGap', 'overRight', 'overTop'];
+
+/** The circle a running line is measured from (fu 623), in SVG units: inside EXT_GAP·√2, the nearest a label's corner comes. */
+const DATUM_R = 5;
 
 /** The leader's end dot, in SVG units. */
 const DOT_R = 2.5;
@@ -245,26 +259,27 @@ function Elevation({ d, at, scale, h, v, view, lines, placedH, placedV }: {
       <Dim a={[x, Y(line.from)]} b={[x, Y(line.to)]} label={line.label} vertical />
     </g>
   );
-  const hPlaced = ({ line, row, label }: PackedLine) => {
-    const y = bottom + DIM_BAND + (row + 1) * DIM_ROW - 8;
+  const datumMark = (p: P2, id: string) => <circle key={`pc${id}`} className="plan-dim-datum" cx={p[0]} cy={p[1]} r={DATUM_R} />;
+  const hRow = (row: number) => bottom + DIM_BAND + (row + 1) * DIM_ROW - 8;
+  const vRow = (row: number) => right + DIM_BAND + (row + 1) * DIM_ROW - 8;
+  const hPlaced = ({ line, row, label, span }: PackedLine) => {
+    const y = hRow(row);
     const ext = (p: P2) => <line className="plan-ext" x1={X(p[0])} y1={Y(p[1])} x2={X(p[0])} y2={y + (y > Y(p[1]) ? TICK : -TICK)} />;
     return (
       <g className="plan-dim-placed" key={`ph${line.id}`}>
         {ext(line.a)}
         {ext(line.b)}
-        <Dim a={[X(line.from), y]} b={[X(line.to), y]} label={line.label} vertical={false} at={label} />
-      </g>
+        <Dim a={[X(span[0]), y]} b={[X(span[1]), y]} label={line.label} vertical={false} at={label} />      </g>
     );
   };
-  const vPlaced = ({ line, row, label }: PackedLine) => {
-    const x = right + DIM_BAND + (row + 1) * DIM_ROW - 8;
+  const vPlaced = ({ line, row, label, span }: PackedLine) => {
+    const x = vRow(row);
     const ext = (p: P2) => <line className="plan-ext" x1={X(p[0])} y1={Y(p[1])} x2={x + (x > X(p[0]) ? TICK : -TICK)} y2={Y(p[1])} />;
     return (
       <g className="plan-dim-placed" key={`pv${line.id}`}>
         {ext(line.a)}
         {ext(line.b)}
-        <Dim a={[x, Y(line.from)]} b={[x, Y(line.to)]} label={line.label} vertical at={label} />
-      </g>
+        <Dim a={[x, Y(span[0])]} b={[x, Y(span[1])]} label={line.label} vertical at={label} />      </g>
     );
   };
   return (
@@ -277,6 +292,9 @@ function Elevation({ d, at, scale, h, v, view, lines, placedH, placedV }: {
           markup is exactly as before (inv 65). */}
       {placedH && byRowOutermostFirst(placedH).map(hPlaced)}
       {placedV && byRowOutermostFirst(placedV).map(vPlaced)}
+      {/* The circles last: every member's extension line runs through its running line's datum, and the circle masks them. */}
+      {placedH?.map((p) => p.datum !== undefined && datumMark([X(p.datum), hRow(p.row)], p.line.id))}
+      {placedV?.map((p) => p.datum !== undefined && datumMark([vRow(p.row), Y(p.datum)], p.line.id))}
       {h.overall && hDim(h.overall, bottom + DIM_BAND / 2, bottom)}
       {h.chain.map((c) => hDim(c, top - DIM_BAND / 2, top))}
       {v.overall && vDim(v.overall, right + DIM_BAND / 2, right)}

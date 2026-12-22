@@ -4258,7 +4258,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`packPlaced`, `panels/planDims.ts`): sorted by occupied start, a row reused when the gap is at least `DIM_LABEL_PAD`; a label that
       fits its span is centred in it, else it sits by ROOM (past `to`, else before `from`, else past `to` with the layout reserving the
       overhang, so no label clips: Amended ruling 3). **At most `PLACED_ROWS_MAX` (6) rows per band** (front-below, front-right,
-      side-below): a line that would open a 7th is not drawn and the figure's notes name it (`noRoomNote`); one whose span or an anchor's
+      side-below): a line that would open a 7th first sends the band's lines that share a datum onto RUNNING lines (`withRunning`, fu 623; kept only
+      if fewer are then left out, a sheet that fits is untouched; circle at the datum, `runningNote`), and one still without a row is not
+      drawn and the figure's notes name it (`noRoomNote`); one whose span or an anchor's
       projection lies outside its view's drawing bounds (beyond `DIM_EPS`) is not drawn and is noted (`offDrawingNote`; Amended ruling 4,
       decided before packing). `trioScale(parts, bandTypes, placed?, units?)` and `layoutTrio`'s rows count the rows in the scale, and
       `fitPlaced` re-packs at each new scale until the row counts hold (rows and reserves only grow, so it terminates). **A dimension-free

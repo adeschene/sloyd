@@ -376,7 +376,8 @@ Recorded by the build (2026-10-31). **APPROVED by the user 2026-10-31** ("ruling
    pad keeps two neighbours' ticks and labels apart. A label that does not fit (`labelWidth + DIM_LABEL_PAD` > the span) is
    drawn past `hi`, and its row reserves `EXT_GAP + labelWidth` beyond `hi` before the pad. `packPlaced` in
    `panels/planDims.ts`; the fit loop (`fitPlaced`) re-packs at each new scale until the row counts hold.
-2. **Task 6 fix round (controller ruling): at most `PLACED_ROWS_MAX = 6` rows per band** (front-below, front-right,
+2. *(Amended 2026-12-22, fu 623: a band that would leave a line out first puts the lines sharing a datum on running lines,
+   `2026-12-22-sloyd-running-dimensions-design.md`; the cap itself stands.)* **Task 6 fix round (controller ruling): at most `PLACED_ROWS_MAX = 6` rows per band** (front-below, front-right,
    side-below; `panels/planLayout.ts`). Without a floor the rows could take the whole page and the scale go negative (shelf
    heights all measured from the floor share `from = 0`, so each opens a row). A line that would open a 7th row is not
    drawn, and the figure's notes say so per view, naming each by axis and its own label:

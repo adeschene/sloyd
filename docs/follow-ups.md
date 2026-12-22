@@ -9501,6 +9501,8 @@ labels onto the capture canvas (or as sprites) in the clean frame.
 room (Y 24, Y 30)`; spec Amended ruling 2). Shelf heights all measured from the floor share `from = 0`, so each opens a row; a baseline or ordinate
 style (one datum, labels stacked at the far end) would print them in one row. Cost if left: a 7th overlapping dimension is listed, not drawn.
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-22 on `baseline-rows-623` (spec `2026-12-22-sloyd-running-dimensions-design.md`): when a band is full, dimensions from one place
+share a running line. Residue 1189; look and copy review 1190.
 
 **624. Off-drawing anchors widening the drawing bounds.** A placed dimension with an `{at}` anchor off the piece (a guide point, a line, an offset past
 the piece) is not drawn on the sheet and the figure's notes say so (`it reaches past the drawing`; spec Amended ruling 4), because widening the bounds
@@ -11423,6 +11425,7 @@ Widened by fu 854 (face biscuit slots).
 **840. Counting dowels from dowel joints by the same shape (spec §7, §10; with fu 821, 677).** A marked hardware type read from
 `dowelJoints` would count dowels as the biscuit type counts biscuits. Recorded here and in fu 821.
 **Status:** open (feature-sized; ask first).
+**Status:** CLOSED 2026-12-22 (docs only; found stale while choosing the next follow-up): fu 677 shipped it, `9dd462b5` (SCHEMA 52), as fu 821 was closed.
 
 **841. A hole or kerf refused by a biscuit slot's box but clear of its arc (spec §10; record-only until seen).** Every decider sees the
 JUDGED lens through `slotHull`/`slotPlanes`, but a site that reads only the box (see 843) can over-report beside a lens.
@@ -14844,3 +14847,7 @@ open (record-only; ask first). **Status:** (e) BUILT 2026-12-16 on branch `reame
 **1187. Saved view moves and keys: residue (fu 542, 2026-12-22).** (a) The standard views, F and Home still jump. (b) A view in the other projection jumps. (c) Explode, the section and hidden parts change at once while the camera moves. (d) A view past the ninth has no key, and views cannot be reordered to give it one. (e) Save image pressed mid-move pictures the camera where it has got to, though Save view saves where it is going. **Status:** open (record-only).
 
 **1188. Saved view moves and keys: look and copy review (for the user).** How the move feels (350 ms, eased) on the dev project `View moves check (fu 542)` or any project with two views, and the button's title `Go to this view (Shift+1)`. **Status:** open (user; not blocking).
+
+**1189. Running dimension lines: residue (fu 623, 2026-12-22).** (a) They appear only when a band is full; there is no way to ask for them. (b) A band that filled up at a larger scale keeps the room of the rows it first asked for. (c) A height too close above the one before it still takes a line of its own. **Status:** open (record-only).
+
+**1190. Running dimension lines: look and copy review (for the user).** Plans on the dev project `Running dims check (fu 623)`: the circle, the values against their ticks, and the note `Front: dimensions sharing one line are each measured from its circle`. The question to judge: could a value between two ticks be read as the gap between them, as on the spacing chain at the left? **Status:** open (user; not blocking).
