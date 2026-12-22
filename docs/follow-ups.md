@@ -23,6 +23,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 ## Owed to the user (index)
 
+- **fu 860 (Auto and the shop's small biscuits; the autonomous backlog run):** DEPLOYED 2026-12-22 in `ae3ccde6` (`index-BQ6F8j0C.js`), no schema change; browser check `docs/browser-verification-joiner-sizes.md`; copy review fu 1198.
 - **fu 624 (placed dimensions off the piece; the autonomous backlog run):** DEPLOYED 2026-12-22 in `54a9bdaa` (`index-BXOACdgk.js`) with fu 1196, no schema change; browser check `docs/browser-verification-far-dimensions.md`. Owed: look and copy review 1195; residue 1194.
 - **fu 618 (select a placed dimension; the autonomous backlog run):** DEPLOYED 2026-12-22 in `47a6fcb5` (`index-BnLMdZXr.js`) with fu 1191, no schema change; browser check `docs/browser-verification-select-dimension.md`. Owed: look and copy review 1193; residue 1192.
 - **fu 623 (running dimension lines; the autonomous backlog run):** DEPLOYED 2026-12-22 in `935c8e96` (`index-BpZKqf21.js`), no schema change; browser check `docs/browser-verification-running-dimensions.md`. Owed: look and copy review 1190; residue 1189.
@@ -11666,7 +11667,7 @@ Note (fu 970, 2026-12-08): both refusals named above are lifted (fu 905 round 1,
 **860. A "my joiner" shop setting so Auto may use FF or H9 (face-frame biscuits spec §8, C3).** Auto walks #20, #10, #0 only, because
 FF and H9 need a different joiner or blade (Porter-Cable's 2" FF blade, Lamello's 78 mm H9 cutter) and Auto cannot know the shop owns one. A setting that says so
 would let Auto pick them.
-**Status:** open (feature-sized; ask first). **Status:** BUILT 2026-12-22 on `joiner-sizes-860` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-joiner-sizes-design.md`, every call Claude's): two ticks beside Size on Auto, kept by the browser. Browser check `docs/browser-verification-joiner-sizes.md`. Residue 1197; copy review 1198.
+**Status:** open (feature-sized; ask first). **Status:** DEPLOYED 2026-12-22 in `ae3ccde6`, built on `joiner-sizes-860` (the autonomous backlog run; spec `docs/superpowers/specs/2026-12-22-sloyd-joiner-sizes-design.md`, every call Claude's): two ticks beside Size on Auto, kept by the browser. Browser check `docs/browser-verification-joiner-sizes.md`. Residue 1197; copy review 1198.
 
 **861. Face-frame biscuits: the copy review (fu 848 round).** Owed wording questions, none a defect:
 - The Auto too-narrow tail ` — pick FF or H9 in Size` (spec §5.3, FF-R4): it also shows on carcase joints, and where FF and H9 would be too
