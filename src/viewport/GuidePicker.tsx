@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { isAnyLine } from '../document/document';
@@ -71,6 +71,11 @@ export function GuidePicker({ enabled, guides: withGuides }: { enabled: boolean;
   // Filtered in a memo, never in a selector (inv 43).
   const shown = useMemo(() => (withGuides ? visibleGuides(guides, hiddenGuideIds) : []), [withGuides, guides, hiddenGuideIds]);
 
+  // The handlers read the latest of both here, so a document change never resubscribes them: the blur of a typed field commits
+  // between a press and its click, and a new subscription would have forgotten the press.
+  const now = useRef({ dims, shown });
+  useLayoutEffect(() => { now.current = { dims, shown }; }, [dims, shown]);
+
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
@@ -111,6 +116,7 @@ export function GuidePicker({ enabled, guides: withGuides }: { enabled: boolean;
     };
 
     const under = (clientX: number, clientY: number): Picked | null => {
+      const { dims, shown } = now.current;
       const label = dims.length > 0 ? labelUnder(clientX, clientY) : null;
       if (label !== null) return { kind: 'dimension', id: label };
       const guide = pickAt(clientX, clientY, shown);
@@ -210,10 +216,9 @@ export function GuidePicker({ enabled, guides: withGuides }: { enabled: boolean;
       setPointing(false);
       point(null);
     };
-    // `size.width`/`.height` rather than `size`, so a re-created size object does not resubscribe. `shown` changes
-    // with the guides; the press and the last hit are per-subscription and a guide edit between a press and its click
-    // is not reachable by the pointer.
-  }, [enabled, shown, dims, gl, camera, scene, size.width, size.height]);
+    // `size.width`/`.height` rather than `size`, so a re-created size object does not resubscribe. The guides and dimensions come
+    // through `now`, never as deps (above): the press and the last hit are per-subscription.
+  }, [enabled, gl, camera, scene, size.width, size.height]);
 
   return null;
 }

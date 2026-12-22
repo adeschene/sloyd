@@ -9,5 +9,5 @@
 - **S5.** What is not drawn is not selected (`dimensionShown`): an end's part deleted or hidden, exploded, another project. Hiding or deleting the part drops it.
 - **S6. What a click takes,** in order: a value, a guide, a dimension's line (within 5 px, less than a guide's 12: a dimension often runs along a part's
   edge), then the part or nothing. One component decides (`GuidePicker`), since two would both hear every click.
-- **Found on the way (fu 1191):** after a page load the first placed dimension showed no value, in production too. `labelPortal.ts`.
+- **Found on the way (fu 1191):** after a page load the first placed dimension showed no value (seen on the dev server, very likely in production). `labelPortal.ts`.
 - **Not here:** editing a dimension, more than one, dragging (fu 616), H.
