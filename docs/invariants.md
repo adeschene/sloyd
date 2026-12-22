@@ -4876,7 +4876,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **A stepped mortise is TWO convex pieces** (the headed-bore precedent, inv 50): the main prism and the step prism (the same short edge,
       `haunchLong` past the main section's long end, `haunchDepth` deep). `mortiseFaults` judges each PIECE (`size`, `tilt` on the one axis,
       `off-flat` at its mouth, `breaks-out`, `meets` against other mortises and holes; the two pieces of one mortise never meet each other),
-      reporting the kinds once. **THE ONE EXEMPTION: the step piece may break out through the receiver's END and nowhere else.** The end is
+      reporting the kinds once. **THE ONE `breaks-out` EXEMPTION: the step piece may break out through the receiver's END and nowhere else.** The end is
       that of the stock dimension the step's long direction points NEAREST to (`stepToward`, `stepEnd`: square, or its ONE end miter,
       `endCutOf`'s rule); every other corner past a limit is `breaks-out`. **The exemption covers the step's two mouth tests in `off-flat`
       too** (a step-mouth corner past the entry face's edge AT that end, or on that end's miter's removed side, is not `off-flat`; without it

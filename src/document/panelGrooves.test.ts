@@ -244,4 +244,18 @@ describe('a whole door (acceptance)', () => {
     for (const b of parts) for (const m of b.mortises ?? []) expect(mortiseFaults(b, m)).toEqual([]);
     expect(checkDesign(flatDocument(doc), { width: null, depth: null, height: null, maxParts: 99 })).toEqual([]);
   });
+  it('a middle rail grooved on both edges, between two panels: two joints, no findings', () => {
+    let s1 = stile(), s2 = stile({ id: 'q', name: 'Stile 2', position: [14.5, 0, 0], cuts: [groove('min')] });
+    const own = { width: 1.25, widthInset: 0.625 };
+    const mid = rail({ name: 'Middle rail', position: [1, 11, 0], cuts: [groove('min'), groove('max')], rectTenons: [tenon('min', own), tenon('max', own)] });
+    expect(mid.rectTenons!.map((t) => rectTenonFaults(mid, t))).toEqual([[], []]);
+    for (const t of mid.rectTenons!) {
+      const p = mortiseToFitPlan(docOf(s1, s2, mid), mid.id, t.id);
+      if (typeof p === 'string') throw new Error(p);
+      if (p.receiverId === 's') s1 = withMortises(s1, [{ ...p.mortise, id: 'm' }]); else s2 = withMortises(s2, [{ ...p.mortise, id: 'm' }]);
+    }
+    const parts = worldParts(docOf(s1, s2, mid));
+    expect(mortiseJointsOf(parts)).toHaveLength(2);
+    for (const b of parts) for (const m of b.mortises ?? []) expect(mortiseFaults(b, m)).toEqual([]);
+  });
 });
