@@ -4206,7 +4206,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **Miter keys (inv 69):** likewise (`keyedAcross`: `<Part> has keyed miters, so it can't be stretched — move the line off it.`).
     **Face biscuit slots (inv 70):** likewise (`biscuitSlotsAcross`: `<Part> has biscuit slots, so it can't be stretched — move the line
     off it.`); a part wholly on one side moves with its slots as a placement.
-65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis, or `aligned` (schema 33, 88; fu 253; spec
+65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis, or `aligned`, or an angle's three (schema 33, 88, 89; fu 253; spec
     `2026-10-31-sloyd-placed-dimensions-design.md`).** `SloydDocument.dimensions: PlacedDimension[]` (`{ id, a, b, axis }`; always present,
     `[]` when none), each anchor exactly one of `{ part, frac }`, `{ part, local }`, `{ at }` (`types.ts`).
     - **`placedDims.ts` holds the ONE resolver, `resolveAnchor(parts, anchor)`, and the ONE converter the other way, `anchorFor(parts, p)`.**
@@ -4246,6 +4246,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Straight (aligned) dimensions (schema 88, fu 617):** `axis: 'aligned'` is the distance between the points, kept by Shift+D
       (`keepTapeDimension(true)`, both handlers), refused under an axis lock (the readout shows another number). It has no axis to turn
       (`turnDimensions` skips it). On Plans only where it reads TRUE; the lock refusal above now also names Shift+D.
+    - **Angles (schema 89, fu 1204; spec `2026-12-22-sloyd-angle-dimensions-design.md`):** `{ id, axis: 'angle', apex, a, b }`, three anchors and no
+      value or `view`. `angleOf` is the ONE reader: `detached` (a part gone), `flat` (a side on the corner, or the three in one line: an edit can
+      bring them there and undo takes them back, so it is NEVER said to have lost its part), or the degrees and the three points. `anchorsOf`
+      (`dimAnchors.ts`) is the ONE list of a dimension's anchors, the corner included: the re-key, Ungroup's taken paths and the shown test read
+      it. No axis to turn (`turnDimensions` skips it). Prints in the one view BOTH its sides lie parallel to, in its own list of `ViewLines`
+      (never packed in rows), else a note names it; a further one at the same corner is drawn wider (`ring`); its label is held on the page.
+      Kept with A in the Tape tool, the anchor its corner: `keepTapeAngle` is the ONE action behind both A handlers. The marked side is VIEW
+      state, not a held point (inv 24): `tapeSide` keeps an ANCHOR and the `tapeAnchor` object it was marked against, read only through
+      `shownTapeSide`; `setTapeAnchor` clears it, for a snap candidate is one cached object and the same corner picked again after Escape would
+      bring the old side back.
     - **The view it prints in (schema 88, fu 615):** `dimensionViews` is the ONE decider (X Front or Plan, Y Front or Side, Z Side or Plan,
       the first the default; aligned, those it is parallel to); `printView` reads the stored `view` through it, so one it cannot print in is
       IGNORED, never repaired; `setDimensionView` is the one writer and stores the default as no key. On load a `view` that is not one
@@ -4290,7 +4300,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       project's sheet and drawings are byte for byte as before** (pinned; its file gains only `dimensions: []` and version 33).
     - **The `→ units` edge:** `placedDims.ts` imports `units/length` for `placedDimLines`' labels alone (`formatLengthBare`); the viewport
       and the list format the value with `formatLength`, the document's own `Units`.
-    - **Left out on purpose (fu 616, 619, 1204):** assembly figures, dragging, angle/radius/diameter,
+    - **Left out on purpose (fu 616, 619, 1204):** assembly figures, dragging, radius/diameter (an anchor is a point, not a hole or curve),
       Refine carrying them, a typed offset, an ordinate style (built in part, fu 623).
     **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
     Follow-ups 615–628, 1204.

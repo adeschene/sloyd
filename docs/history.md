@@ -10596,3 +10596,9 @@ panel test (a second `Rows` label) that had been counted but not identified. Lin
 Lines were drawn for a through slot's mouth, floor and walls less any rabbet, so nothing marked where the kerf opened into the rabbet. The shaped-edge round (fu 790) had already
 outlined the kerf inside the part's bodies, which carry rabbets, so the missing lines were read off the same solid and added beside the old ones, which stayed byte for byte. A test
 of a rabbet flush with the kerf's wall found a line drawn across one flat surface; lines in the cut's corner are therefore never listed.
+
+## Angle dimensions (fu 1204) — 2026-12-22
+
+The third anchor made the type a union, so the compiler named most readers; the lists of `[d.a, d.b]` it could not name went to one `anchorsOf`. The marked side was meant to need no clearing at
+all, valid only while the Tape's anchor is the same object. A test of the exploded view, failing for another reason (a side left from the test before), showed that a snap candidate is one cached
+object: Escape, then the same corner again, would have brought the old side back. Setting an anchor now clears it.
