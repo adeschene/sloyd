@@ -1,5 +1,7 @@
 # Glass as a material (fu 1232 (b))
 
+**Shipped:** merged in `66cd4a0d` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A pane in a rabbeted frame (fu 1226 (c)) takes the first rail's wood: it weighs as pine, is bought as boards, and hides what stands behind it. Every decision here is Claude's (the autonomous backlog run); the copy and the look are the user's to review.
 
 ## 1. The material

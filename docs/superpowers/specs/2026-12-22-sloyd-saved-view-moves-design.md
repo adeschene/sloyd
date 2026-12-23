@@ -1,5 +1,7 @@
 # Saved views: a smooth move, and a key for each (fu 542)
 
+**Shipped:** merged in `1e92bdda` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 - **V1. The camera moves to a saved view** in 350 ms, eased, by orbiting: the target slides, the camera goes round it the shorter way, distance and
   an orthographic height change by ratio (`poseBetween`). It ends on the saved pose itself, the numbers a jump writes.
 - **V2. It jumps, as before,** when the view is in the other projection (perspective and orthographic have no pose between them), under

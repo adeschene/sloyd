@@ -1,5 +1,7 @@
 # Selecting a placed dimension (fu 618)
 
+**Shipped:** merged in `47a6fcb5` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 - **S1.** In the Select tool a click on a placed dimension's value or line selects it; its row's text in the Dimensions list does the same. A second click
   lets it go. One at a time. It is view state (`selectedDimension`): no undo entry, not saved.
 - **S2.** Parts, guides and a dimension are never selected together: selecting one kind clears the others. A click on nothing clears it.

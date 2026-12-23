@@ -1,5 +1,7 @@
 # Doubled joints on the hardware line (fu 863)
 
+**Shipped:** merged in `d1776ed4` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Decisions are Claude's, under the autonomous backlog run (the user, 2026-12-21); copy review fu 1202.
 
 - **R1.** A biscuit or Domino type's derived line says which of its joints are doubled: `Biscuit joints: 8 (2 rows of 4)` when that is its one joint, else

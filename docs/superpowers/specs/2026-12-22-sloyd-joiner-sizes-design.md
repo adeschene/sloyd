@@ -1,5 +1,7 @@
 # Auto and the shop's small biscuits (fu 860)
 
+**Shipped:** merged in `ae3ccde6` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Auto chose among #20, #10 and #0 and never H9 or FF, since each needs a cutter or joiner of its own and Auto could not know the shop has it (face-frame biscuits
 spec C3). A 1-1/2" face-frame rail was skipped with a hint to pick FF by hand, every time.
 

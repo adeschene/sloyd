@@ -1,5 +1,7 @@
 # Raised panels in Frame and panel (fu 1240)
 
+**Shipped:** merged in `0b93aad1` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A frame-and-panel door with a raised panel is the classic one, and today it takes arithmetic by hand: Frame and panel (fu 1223, §5 "Raised panel does it after") makes the panel as thin as its grooves are wide, so it must be made thicker, moved back into line and beveled, and the `Raised panel`
 preset leaves a 1/4" edge that is too thick where the panel enters a 1/4" groove (the bevel goes on rising inside it): the check then finds the panel running into all four parts. Every decision is Claude's (the autonomous backlog run). No schema change: a raised panel is a part with four ordinary chamfers.
 

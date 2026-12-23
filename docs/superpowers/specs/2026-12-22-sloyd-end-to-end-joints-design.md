@@ -1,5 +1,7 @@
 # Biscuits and loose tenons end to end (fu 849)
 
+**Shipped:** merged in `cacf70ca` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Date: 2026-12-22. Status: BUILT on `end-to-end-biscuits-849`. No schema change. Claude's design (the autonomous backlog run).
 
 ## 1. The gap

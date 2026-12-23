@@ -1,5 +1,7 @@
 # Stub tenons held by the groove alone (fu 1226 (b), fu 1224 (f))
 
+**Shipped:** merged in `321cb417` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A plywood-panel door is grooved right along its stiles, and the rails' ends are cut to tongues that fill the groove: no mortise. Frame and panel (fu 1223) made mortises only. Every decision is Claude's (the autonomous backlog run).
 
 ## 1. The tongue

@@ -1,5 +1,7 @@
 # Placing a dimension's line: off its points, and which row (fu 616)
 
+**Shipped:** merged in `b61fb998` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Amends `2026-10-31-sloyd-placed-dimensions-design.md` §1 (non-goal "dragging a dimension's row or offset"). Claude's calls, in the
 autonomous run; review fu 1221.
 

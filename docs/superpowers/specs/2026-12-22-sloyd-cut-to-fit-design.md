@@ -1,5 +1,7 @@
 # Cut to fit: a hand-placed tenon's shoulder cut to the face it meets (fu 739)
 
+**Shipped:** merged in `1d75fcb8` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Date: 2026-12-22. Status: BUILT on `cut-to-fit-739`. No schema change. Claude's design (the autonomous backlog run).
 
 ## 1. The gap

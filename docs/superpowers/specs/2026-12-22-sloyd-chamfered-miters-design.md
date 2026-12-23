@@ -1,5 +1,7 @@
 # Chamfered miters: a mitered corner eased through Angles (fu 1207 (a))
 
+**Shipped:** merged in `82128342` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Date: 2026-12-22. Status: BUILT on `chamfered-miters-1207`. No schema change. Claude's design (the autonomous backlog run).
 
 ## The gap

@@ -1,5 +1,7 @@
 # Typed compound miters (fu 470, 280)
 
+**Shipped:** merged in `bb633740` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-22. BUILT. The autonomous backlog run; every ruling Claude's call. No schema change: `AngleCut.across` has been stored since schema 25
 and the loader already bounds it.
 

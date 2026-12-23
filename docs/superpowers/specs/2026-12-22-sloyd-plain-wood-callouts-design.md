@@ -1,5 +1,7 @@
 # Plain wood in the Plans callouts (fu 652)
 
+**Shipped:** merged in `473de1f7` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 An uneven corner (fu 485) leaves the taller part plain past the joint. The Plans sheet draws it and the cut list names it by the part's own edges; the callout said
 nothing. The user asked for the backlog; design choices below are Claude's.
 

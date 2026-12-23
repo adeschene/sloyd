@@ -10602,3 +10602,9 @@ of a rabbet flush with the kerf's wall found a line drawn across one flat surfac
 The third anchor made the type a union, so the compiler named most readers; the lists of `[d.a, d.b]` it could not name went to one `anchorsOf`. The marked side was meant to need no clearing at
 all, valid only while the Tape's anchor is the same object. A test of the exploded view, failing for another reason (a side left from the test before), showed that a snap candidate is one cached
 object: Escape, then the same corner again, would have brought the old side back. Setting an anchor now clears it.
+
+## The rest of the autonomous backlog run — 2026-12-22
+
+No narrative was written for the rounds after angle dimensions, from sliding dovetails (fu 500) to cross-pieces (fu 1230 (b)). Their record is `docs/rounds.md` (table and Status log), each round's spec and its
+`docs/browser-verification-*.md`. The run ended on 2026-12-22 at the user's word, after the host ran out of memory: mutant runs, probes and `tsc` had been run beside the full suite. Hence `maxWorkers: 2` and the
+rule in `CLAUDE.md` "Commands" that nothing heavy runs beside it.

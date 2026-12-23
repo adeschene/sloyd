@@ -13,7 +13,7 @@ built around hand woodworking.
 
 **Boards**
 - Add boards, then set length, width, thickness, material and grain direction. Fields take fractional inches,
-  decimals or millimetres. Built-in materials are pine, oak, maple, walnut, cherry, plywood and MDF; **Materials &
+  decimals or millimetres. Built-in materials are pine, oak, maple, walnut, cherry, plywood, MDF and glass; **Materials &
   prices** adds your own solid woods and sheet goods (kept in a browser library and copied into each project that uses
   them). Pine and nominal-sized custom woods show **nominal names** (a ¾ × 5½ board reads 1×6).
 - **Posture** (flat, on edge, upright) and **turn** (0°, 90°, 180°, 270°, true rotations).
@@ -64,6 +64,13 @@ built around hand woodworking.
   per joint.
 - **Dovetail the corners**: through or half-blind dovetails with a typed slope and tail count, half pins at both edges.
   The cut list gives one line per joint and bench drawings on the tail part's row.
+- **Frame and panel**: select the stiles, rails, muntins and cross-pieces of a door and one action cuts the joints and
+  makes a panel for every opening: in grooves or rabbets, flat, raised or glass with stops, with mortises and tenons, stub
+  tenons or mitered corners.
+- **More joints**: mortises and tenons (through, wedged, haunched, drawbored), sliding dovetails, loose tenons and Dominos,
+  dowels, biscuits, and splines or keys across a miter. **Cut to fit** trims a part's end to the face it meets.
+- **Aprons and stretchers** are planned between legs, at an angle in plan too, and round stock is recognised as round.
+- **Openings**: cut-outs, pockets, handholds and free curves, with edge profiles round an opening.
 
 **Linked parts, assemblies and components**
 - **Link** parts so they share size, material, grain, posture and cuts. Edit one and every
@@ -140,14 +147,14 @@ what keeps undo, save, load and export simple.
 
 Every load path runs the document through a versioned migration chain. Older files open
 unchanged and are upgraded in place, and a file from a newer build is refused rather than
-guessed at. The current schema is **84** (the history of each bump: `docs/versioning.md`).
+guessed at. The current schema is **93** (the history of each bump: `docs/versioning.md`).
 
 ## Development
 
 ```bash
 npm install
 npm run dev      # start the Vite dev server
-npm test         # run the Vitest suite (about 22,800 tests)
+npm test         # run the Vitest suite (about 24,000 tests)
 npm run build    # tsc -b && eslint src && vite build: type-checks, checks hook rules, produces dist/
 ```
 

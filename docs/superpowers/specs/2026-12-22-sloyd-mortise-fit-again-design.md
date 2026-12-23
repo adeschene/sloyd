@@ -1,5 +1,7 @@
 # Fit again for a hand-fitted mortise (fu 738)
 
+**Shipped:** merged in `6a89d224` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Mortise to fit cuts a mortise for a hand-placed tenon. When the part moves, or the tenon is resized, the mortise stays behind: it either
 blocks a new one ("would meet another mortise") or is left as a stray hole. Until now the way out was to find it on the other part and remove it.
 

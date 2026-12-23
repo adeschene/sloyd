@@ -1,5 +1,7 @@
 # Running lines for placed dimensions (fu 623)
 
+**Shipped:** merged in `935c8e96` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A band of the Plans sheet holds six rows of placed dimensions. Heights all measured from the floor overlap, so each took a row and the seventh was only
 named in a note.
 

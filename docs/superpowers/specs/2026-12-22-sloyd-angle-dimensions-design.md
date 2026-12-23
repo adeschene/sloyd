@@ -1,5 +1,7 @@
 # Angle dimensions (fu 1204, the angle part)
 
+**Shipped:** merged in `b4038d31` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-22. Claude's design, under the user's autonomous backlog run. Schema 88 → 89.
 
 ## 1. What it is

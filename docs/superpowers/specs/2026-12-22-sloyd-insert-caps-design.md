@@ -1,5 +1,7 @@
 # Joint inserts on a section (fu 796, 805, 838)
 
+**Shipped:** merged in `cee3e98f` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Splines, keys and biscuits were left as voids where a section cuts them (through splines C12: "the cap fill is a follow-up"). Decisions are Claude's,
 under the autonomous backlog run (the user, 2026-12-21); the look review is fu 1200.
 

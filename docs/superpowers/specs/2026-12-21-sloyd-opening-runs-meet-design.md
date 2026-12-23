@@ -1,5 +1,7 @@
 # Sloyd — profiles round openings that meet (fu 1156 (c), (d); 1158 (e) in part)
 
+**Shipped:** merged in `541f9f15` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-21. Claude's pick under "Choose another feature-sized follow-up and build it"; every ruling below is Claude's call
 (the user delegates them: memory "Delegates decisions; record them").
 

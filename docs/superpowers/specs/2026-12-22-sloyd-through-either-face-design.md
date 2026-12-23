@@ -1,5 +1,7 @@
 # A through mortise entered from either face (fu 1131)
 
+**Shipped:** merged in `d414413c` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-22. No schema change (87). Claude's calls throughout (the backlog run, the user 2026-12-21).
 
 ## The problem

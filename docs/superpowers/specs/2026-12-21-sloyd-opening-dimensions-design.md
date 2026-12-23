@@ -1,5 +1,7 @@
 # Sloyd — dimensioned openings on the part diagram (fu 1154 (e), 1150 (f), 1152 (e))
 
+**Shipped:** merged in `9d9d0d8a` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-21. Claude's pick under "Choose another feature-sized follow-up and build it"; every ruling below is Claude's call
 (the user delegates them: memory "Delegates decisions; record them").
 

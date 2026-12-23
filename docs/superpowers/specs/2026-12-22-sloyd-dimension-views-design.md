@@ -1,5 +1,7 @@
 # Placed dimensions 2: the view, and straight dimensions (fu 615, 617), with a hole note (fu 820)
 
+**Shipped:** merged in `fa005049` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Decisions are Claude's, under the autonomous backlog run (the user, 2026-12-21); copy and look review fu 1203. Schema **88**.
 
 - **P1. Stored.** A placed dimension may carry `view` (`front` | `side` | `top`), and its `axis` may be `aligned`. Absent `view` = the default, never written.

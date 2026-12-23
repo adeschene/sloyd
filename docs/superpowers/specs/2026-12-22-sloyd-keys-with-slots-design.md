@@ -1,5 +1,7 @@
 # Keys together with a spline or biscuits on one miter (fu 802)
 
+**Shipped:** merged in `c9f7e283` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Built in the autonomous backlog run (the user, 2026-12-21). Every choice here is Claude's call, recorded for review.
 
 ## 1. What was in the way

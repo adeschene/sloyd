@@ -1,5 +1,7 @@
 # Rabbeted frames: a glazed or loose panel in Frame and panel (fu 1226 (c))
 
+**Shipped:** merged in `656e29dd` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A glass door, a mirror or a panel that must come out again sits in a rabbet, not a groove. Frame and panel (fu 1223, F1 to F11; muntins fu 1226 (a), N1 to N10) makes grooves only. Every decision is Claude's (delegated). No schema change: rabbets are
 ordinary rectangular cuts. Measured first on a door made by hand: four joints seated, no fault, no finding, the pane against its lip read as held.
 

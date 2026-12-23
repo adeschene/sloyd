@@ -1,5 +1,7 @@
 # Sloyd — rounded pocket floors (a core-box bit; fu 1158 (a), 1152 (d)'s other half) — design
 
+**Shipped:** merged in `7e42db30` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Date: 2026-12-21. Claude's pick under the user's "Choose another feature-sized follow-up and build it"; every ruling is
 Claude's call (the user delegates), each with its reason and what pins it.
 

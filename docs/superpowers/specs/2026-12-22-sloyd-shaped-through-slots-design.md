@@ -1,5 +1,7 @@
 # Through splines out of a shaped edge (fu 790)
 
+**Shipped:** merged in `4f5a427f` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Date: 2026-12-22. Status: BUILT on `through-slot-edges-790`. No schema change. Claude's design (the autonomous backlog run), after a review of the draft.
 
 ## The gap

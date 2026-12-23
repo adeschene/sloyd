@@ -1,6 +1,8 @@
 # Sloyd — square corners on cut-outs and pockets (fu 1154 (a) and (d))
 
-Date: 2026-12-21. Status: BUILT on branch `square-corners-1154a`, NOT merged. Claude's pick under "choose a feature-sized task or a
+**Shipped:** merged in `f1607f08` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
+Date: 2026-12-21. Status: BUILT on branch `square-corners-1154a`, since merged (above). Claude's pick under "choose a feature-sized task or a
 set of related follow-ups to work on, use your best judgement when it comes to questions, and build it"; every ruling below (S1–S10)
 is Claude's call under that standing instruction, recorded with its reason. The look and the words are owed to the user.
 

@@ -1,5 +1,7 @@
 # Round (turned) stock (fu 477)
 
+**Shipped:** merged in `cd32d2f2` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-22. The autonomous backlog run's fourth round; every ruling is Claude's call, recorded for review.
 
 ## The need

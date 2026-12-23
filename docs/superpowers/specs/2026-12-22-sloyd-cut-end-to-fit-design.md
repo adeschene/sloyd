@@ -1,5 +1,7 @@
 # Cut to fit: an end with no tenon (fu 1209 (b))
 
+**Shipped:** merged in `66e2feb0` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Date: 2026-12-22. Status: BUILT on `cut-to-fit-butt-1209`. No schema change. Claude's design (the autonomous backlog run).
 
 ## 1. The gap

@@ -1,5 +1,7 @@
 # Three rows of biscuits (fu 864)
 
+**Shipped:** merged in `4a489c80` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Amends `2026-11-11-sloyd-doubled-biscuits-design.md` (non-goal "three or more rows"). Claude's calls, in the autonomous run; review
 fu 1220.
 

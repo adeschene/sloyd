@@ -1,5 +1,7 @@
 # Double splines (fu 798): two rows of slots on a mitered corner
 
+**Shipped:** merged in `32ecd2fd` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Date: 2026-12-22. Schema 88 unchanged: the slots are the stored ones, one row or two.
 
 Today a through slot is always one per corner and a stopped spline always one row, centred across the stock. Thick frames and boxes want

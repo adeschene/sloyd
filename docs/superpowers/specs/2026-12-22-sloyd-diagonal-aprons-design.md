@@ -1,5 +1,7 @@
 # Sloyd — aprons between legs that are not square to each other (fu 679)
 
+**Shipped:** merged in `c131e629` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-22, the autonomous backlog run. Every ruling is Claude's call (the user delegates them). BUILT.
 
 ## Today

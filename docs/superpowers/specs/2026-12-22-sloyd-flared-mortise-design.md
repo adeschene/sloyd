@@ -1,5 +1,7 @@
 # Flared mortises and fox wedging (fu 750, fu 753)
 
+**Shipped:** merged in `402b1e8b` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-22, round 34 of the autonomous backlog run. SCHEMA 91 -> 92. Claude's calls throughout, for the copy and look review.
 
 ## 1. What is missing

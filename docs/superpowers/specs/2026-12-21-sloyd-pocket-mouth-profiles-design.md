@@ -1,5 +1,7 @@
 # Sloyd — profiles round a pocket's mouth (fu 1156 (a), 1152 (d)'s roundover half) — design
 
+**Shipped:** merged in `163fc75f` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Date: 2026-12-21. Claude's pick under the user's "Choose another feature-sized follow-up and build it"; every ruling
 below is Claude's call (the user delegates; each says why and what pins it).
 

@@ -1,5 +1,7 @@
 # Mitered frames in Frame and panel (fu 1226 (d))
 
+**Shipped:** merged in `4c2b3ba9` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A picture frame, a mirror or a mitered door: four parts mitered at the corners, a groove or a rabbet round the inside, and a panel or glass in it. Frame and panel (fu 1223) knew butted corners only. Every decision is Claude's (the autonomous backlog run). No schema change.
 
 ## 1. The frame

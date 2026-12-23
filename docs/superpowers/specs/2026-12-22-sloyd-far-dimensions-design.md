@@ -1,5 +1,7 @@
 # Placed dimensions with an end off the piece, on Plans (fu 624)
 
+**Shipped:** merged in `54a9bdaa` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A wall cabinet's height above the floor, or its distance from a wall, has an end where no part is. The Plans sheet left such a dimension out and
 said so in a note. Amended ruling 4 of the placed-dimensions spec refused to widen the drawings' bounds, because every view would move.
 

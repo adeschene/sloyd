@@ -1,5 +1,7 @@
 # Sloyd — level parts at an angle in plan, and diagonal stretchers (fu 475; 481 follows)
 
+**Shipped:** merged in `a0cc4086` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-21, the autonomous backlog run. Every ruling is Claude's call (the user delegates them); an inv 57 widening. DRAFT.
 
 ## Today

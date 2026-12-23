@@ -1,5 +1,7 @@
 # A mortise in a panel groove (fu 759)
 
+**Shipped:** merged in `dc45772a` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Frame and panel: stiles and rails carry a groove along their inner edges, the panel sits in it, and the rails' tenons go into mortises cut in the FLOOR of the
 stiles' grooves. Where a stile's groove runs out at its end a haunch on the tenon fills it. Sloyd refuses all of it today. Design choices are Claude's (the
 autonomous backlog run).

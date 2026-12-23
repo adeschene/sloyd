@@ -1,5 +1,7 @@
 # Stops that hold a panel in its rabbet (fu 1232 (a))
 
+**Shipped:** merged in `e5caddf1` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A pane in a rabbeted frame (fu 1226 (c), glass fu 1232 (b)) lies against the lip with nothing behind it. A shop nails four thin strips in after it. Every decision is Claude's (the autonomous backlog run). No schema change: the strips are ordinary parts, their miters
 ordinary end miters. Measured first on a door made by hand, mitered and square: no finding, no overlap, every strip held.
 

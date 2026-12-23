@@ -1,5 +1,7 @@
 # Keys through an eased corner (fu 804)
 
+**Shipped:** merged in `f743a60a` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Status: built 2026-12-22 on `eased-keys-804`. No schema change. The autonomous backlog run: the design choices are Claude's calls.
 
 ## 1. The problem, measured

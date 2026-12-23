@@ -1,5 +1,7 @@
 # Cross-pieces in Frame and panel (fu 1230 (b))
 
+**Shipped:** merged in `ac3b5cc6` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A door with one tall upright down its middle and short level pieces butted to it, a window whose bars do not line up, a cross-piece in one half only. Muntins (fu 1226 (a), spec `2026-12-22-sloyd-muntins-design.md`, N1 to N10) stood only between two rails that follow each other. Every decision is Claude's (the autonomous backlog run). No schema change.
 
 ## 1. What is a frame now

@@ -1,5 +1,7 @@
 # Each dowel its own depth (fu 819)
 
+**Shipped:** merged in `162b379e` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 Amends `2026-11-04-sloyd-dowelled-miters-design.md` (C5, one depth per corner). Claude's calls, in the autonomous run; copy and
 look review fu 1219.
 

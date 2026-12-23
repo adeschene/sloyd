@@ -1,5 +1,7 @@
 # Frame and panel in one action (fu 1223)
 
+**Shipped:** merged in `9d888914` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 A door, a cabinet side or a framed back is laid out as plain parts: two long ones and the rails between them, butted. Making it a real frame and panel today is a groove in each part, a tenon on
 each rail end, Mortise to fit for each, and a panel sized by hand. This action does it all, on what fu 759 made possible. Every decision below is Claude's (delegated). No schema change: grooves, tenons,
 mortises and the panel are ordinary features and an ordinary part; nothing says they were made together (inv 1).

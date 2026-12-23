@@ -2244,6 +2244,7 @@ src/
 │                     (the dovetail bench pair: no font-size on its text, inv 19; blackened and kept together in print;
 │                     `.cutlist-bench-lap`, half-blind's lap plane: a dashed line as the baseline, the lap unshaded wood — fu 520)
 ├── App.persistence.test.tsx  App over the REAL storage adapter and jsdom localStorage (fu 871): load-is-not-a-save, kept/retried writes, delete, pagehide, another tab; re-imports the module graph per test (`fresh()`) because the adapter singleton keeps `available`
+├── test-setup.ts     Vitest's setup file (`setupFiles` in `vite.config.ts`); not imported by anything else
 ├── layers.test.ts    CLAUDE.md's layer order over every production module's runtime imports (cleanup round, fu 889)
 ├── exports.test.ts   no new export without a production importer; today's set is `exports.allow.json`, which only
 │                     shrinks (`UPDATE_EXPORTS_ALLOW=1` regenerates it, on purpose only)

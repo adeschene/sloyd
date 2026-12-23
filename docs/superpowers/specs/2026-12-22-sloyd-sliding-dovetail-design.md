@@ -1,5 +1,7 @@
 # Sliding dovetails (fu 500, one part of it): design
 
+**Shipped:** merged in `f2244da3` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-22, the autonomous backlog run. Every ruling is Claude's call; the advisor reviewed the storage choice (S1).
 
 An END of one part joined into the FACE of another by a tail that widens toward its tip, slid along a socket with undercut walls: a shelf into a case side, a

@@ -1,5 +1,7 @@
 # A stretcher's shoulders cut to its legs (fu 478)
 
+**Shipped:** merged in `7484e53f` and DEPLOYED (the record: `docs/rounds.md`); any "BUILT" or "DRAFT" below is from before that.
+
 2026-12-21. The third round of the autonomous backlog run. Rulings are Claude's calls. Branch `fitted-shoulders-478`.
 
 ## The problem
